@@ -1,0 +1,37 @@
+# Login implementation
+
+## Overview
+
+`/login` signs a visitor in with email and password, or with a passkey, and stores the resulting Django tokens in an encrypted Auth.js session cookie. The browser never talks to Django and never receives the tokens.
+
+## Flow
+
+1. [LoginForm](../_components/LoginForm.tsx) validates input with [LoginInputSchema](../_lib/schemas.ts) and calls a [server action](../actions.ts).
+2. The action calls Auth.js `signIn` with `redirect: false`. The provider in [auth.ts](../../../auth.ts) exchanges credentials through [lib/auth/django.ts](../../../lib/auth/django.ts).
+3. On success the action returns a same-site path from [getSafeRedirectPath](../_lib/redirect.ts); the form does a full navigation so the shell's session state reloads.
+4. On failure Django's problem `code` is mapped to a message in [messages.ts](../_lib/messages.ts).
+
+Passkey login adds a browser step: `getPasskeyLoginOptions` fetches a challenge, [webauthn.ts](../_lib/webauthn.ts) runs `navigator.credentials.get()`, and `loginWithPasskey` sends the assertion to the `passkey` provider.
+
+## Django endpoints used
+
+| Step | Endpoint |
+| --- | --- |
+| Password login | `POST /auth/token/` |
+| Passkey challenge | `POST /auth/passkey/authenticate/options/` |
+| Passkey login | `POST /auth/passkey/authenticate/complete/` |
+| Refresh (in the `jwt` callback) | `POST /auth/token/refresh/` |
+| Logout (in the `signOut` event) | `POST /auth/logout/` |
+
+## Session behaviour
+
+- User identity and access-token expiry come from the claims Django embeds in the access token.
+- The access token is refreshed 30 seconds before expiry. Django rotates and blacklists refresh tokens, so a rejected refresh ends the session; an unreachable Django keeps it for a later retry.
+- The session cookie lasts 24 hours, matching Django's refresh-token lifetime.
+- A signed-in visitor opening `/login` is redirected to the `callbackUrl` or `/`.
+
+## Known gaps
+
+- No account can use passkey login yet: the registration form's passkey mode never creates a WebAuthn credential (see [registration notes](../../registration/docs/implementation.md)), and local Django settings expect the WebAuthn origin `http://localhost:8000` rather than the frontend origin. Password is therefore the default tab.
+- There is no forgot-password or resend-verification page, although Django exposes both endpoints.
+- Nothing in the frontend calls authenticated Django endpoints yet, so there is no helper for reading the access token from the session.

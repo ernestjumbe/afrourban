@@ -1,0 +1,46 @@
+# Frontend testing
+
+## Quality commands
+
+Run from `frontend/`, using the environment described in [setup](setup.md) for build/runtime checks:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run test:e2e
+NODE_ENV=production FRONTEND_PORT=3030 SITE_URL=http://localhost:3030 npm run build
+```
+
+[ESLint](../eslint.config.mjs) uses Next.js core-web-vitals with zero allowed warnings. [TypeScript](../tsconfig.json) enables strict mode; the build uses [standalone output](../next.config.ts).
+
+## Unit tests
+
+[Vitest configuration](../vitest.config.ts) selects `tests/unit/**/*.test.ts` and `*.test.tsx`, uses jsdom, React transformation, and TypeScript path aliases. [Setup](../tests/vitest.setup.ts) loads jest-dom matchers.
+
+- Library tests exercise runtime configuration and navigation defaults.
+- Component tests render shell/navigation with Next.js module mocks.
+- Registration tests cover schemas, result contracts, password controls, basic form rendering, and verification state components.
+- The files named [actions.test.ts](../tests/unit/registration/actions.test.ts) and [verify-actions.test.ts](../tests/unit/registration/verify-actions.test.ts) construct result objects and validate schemas. They do not invoke the real actions or prove Django integration.
+
+For focused feedback:
+
+```bash
+npm run test -- tests/unit/registration
+npm run test:watch
+```
+
+## Browser tests
+
+[Playwright configuration](../playwright.config.ts) runs Chromium, fully parallel, with two retries in CI and traces on the first retry.
+
+- Without `PLAYWRIGHT_BASE_URL`, it starts or reuses a development server on `FRONTEND_PORT` (default 3030), setting matching `SITE_URL` and `NODE_ENV=test`.
+- With `PLAYWRIGHT_BASE_URL`, no server is managed; the caller must supply a reachable configured instance.
+- [Homepage](../tests/e2e/homepage.spec.ts) and [startup](../tests/e2e/local-startup.spec.ts) checks cover rendering, mobile overflow, and an API-blocked homepage.
+- [Registration browser checks](../tests/e2e/registration.spec.ts) cover shell/form rendering, default passkey selection, empty-submit behavior, and error-free page loads. They do not complete registration, email delivery, or WebAuthn.
+
+If Chromium is missing, install the configured browser with `npx playwright install chromium` before rerunning. Select a single file with `npm run test:e2e -- tests/e2e/registration.spec.ts`.
+
+## Known checkout drift
+
+Existing assertions are not a clean-baseline guarantee: [site-config tests](../tests/unit/lib/site-config.test.ts) and homepage browser tests still expect Home-only navigation, while current source exposes category links. The [shell test](../tests/unit/components/page-shell.test.tsx) expects a trim test ID absent from the current shell, whose top trim is commented out. These discrepancies predate this documentation and should be reconciled in implementation work.

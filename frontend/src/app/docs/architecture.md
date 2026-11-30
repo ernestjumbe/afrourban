@@ -1,0 +1,26 @@
+# App route architecture
+
+## Overview
+
+[layout.tsx](../layout.tsx) wraps every route with shared chrome and validates runtime configuration. [page.tsx](../page.tsx) renders a deliberately sparse editorial homepage rather than a listings feed.
+
+## Key design decisions
+
+- Server pages own copy and metadata; interactive components own browser state.
+- Registration and login follow the Auth Page composition from the [canonical recipes](../../../../guide/RECIPES.md), while reusing the root shell. Login reuses the `registration-*` form styles in `globals.css` and the shared [AuthMethodTabs](../../components/auth/auth-method-tabs.tsx).
+- Feature code lives in private `_components` and `_lib` folders rather than expanding shared modules prematurely.
+- Styling comes from [globals.css](../globals.css) and the [canonical design system](../../../../guide/FRONTEND_DESIGN_SYSTEM.md). The gold trim is pinned inside the fixed header.
+
+## Component relationships
+
+- The root layout renders [PageShell](../../components/page-shell.tsx) around route children.
+- The homepage feeds content props to [HomeHero](../../components/home-hero.tsx) and [HomeEmptyState](../../components/home-empty-state.tsx), which currently reside in shared components despite their homepage-specific role.
+- [RegistrationPage](../registration/page.tsx) composes an editorial introduction with a client form backed by a server action.
+- [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
+
+## Patterns in use
+
+- Server-composed children pass through a client shell without requiring page modules to become client components.
+- Route-specific Zod schemas validate form input and external response shapes; see [registration implementation](../registration/docs/implementation.md).
+- No category index pages exist in the current route tree; links to them are future-facing UI. The only `/api` handler is Auth.js under `/api/auth`.
+- [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login` is the only dynamic page; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).

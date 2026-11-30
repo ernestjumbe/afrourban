@@ -1,0 +1,44 @@
+# User testing
+
+## Commands and configuration
+
+Run from `backend/` in its Poetry environment (`task install:backend`):
+
+```bash
+poetry run pytest apps/users/tests -q
+```
+
+For registration, verification, username, and cross-app privacy changes, use one focused invocation:
+
+```bash
+poetry run pytest \
+  apps/users/tests/test_registration.py \
+  apps/users/tests/test_email_verification.py \
+  apps/users/tests/test_username_change.py \
+  apps/users/tests/test_api_email_visibility.py \
+  apps/profiles/tests/test_api_email_visibility.py -q
+```
+
+[pyproject.toml](../../../pyproject.toml) sets `DJANGO_SETTINGS_MODULE=config.settings.test` and `pythonpath=["."]`. [Test settings](../../../config/settings/test.py) use in-memory SQLite, local-memory email and cache, fast MD5 password hashing, localhost WebAuthn configuration, and a seven-day username cooldown. They inherit base settings and import the project's secrets settings module; never copy configuration values into tests or documentation. Repository-wide setup and validation belong in [backend testing](../../../docs/testing.md) and [project setup](../../../../docs/setup.md).
+
+## Fixtures and authentication
+
+- [UserFactory](../tests/factories.py) defaults to an active, unverified user with an email-shaped username. It does not create a profile. Use [ProfileFactory](../../profiles/tests/factories.py) when the selected endpoint requires one.
+- Set `is_email_verified=True` and explicitly set/save a password when exercising actual token login, as in [registration tests](../tests/test_registration.py).
+- Many permission/privacy tests use `APIClient.force_authenticate`; they exercise view access and serialization, not JWT parsing or verification gates.
+- Use pytest-django's `mailoutbox` for dispatched verification email and `override_settings` for configuration changes. [Username tests](../tests/test_username_change.py) freeze service time with `monkeypatch` rather than waiting through cooldowns.
+
+## Important behavioral coverage
+
+- [Registration](../tests/test_registration.py): required username, invalid formats, case-insensitive collisions, persisted username, and unchanged email/password login.
+- [Email verification](../tests/test_email_verification.py): registration mail, replacement of an unverified account, login rejection before verification, one-use token consumption, expired-token deletion, invalid/reused token errors, and resend replacement/no-op behavior.
+- [Username changes](../tests/test_username_change.py): first change, active and expired cooldowns, configured cooldown length, invalid inputs, duplicate rejection, and unchanged state on rejected changes.
+- [User privacy](../tests/test_api_email_visibility.py) and [profile privacy](../../profiles/tests/test_api_email_visibility.py): owner email visibility, non-owned email omission, and staff access through admin detail.
+- [Historical username backfill](../tests/test_migrations_username_backfill.py): missing/blank values, preservation of existing usernames, and deterministic case-insensitive collision fallback. The transactional fixture migrates historical model states and restores the original leaf migrations. Run this file separately when touching username schema history.
+- [Versioned routing](../tests/test_api_versioning.py) and [schema visibility](../tests/test_api_docs.py): canonical routes, rejected legacy paths, complete internal operation inventory, and authenticated internal documentation access. Registration of a route is not proof of successful authentication behavior.
+
+## Coverage boundaries
+
+The [current test package](../tests/) has passkey factories and route/schema coverage, but no dedicated WebAuthn ceremony or password-reset behavior suite. Do not infer end-to-end passkey, recovery-email, or frontend Auth.js coverage from routing tests. See [architecture](architecture.md) for the actual implementation boundaries.
+
+Reuse the existing [API verification runbook](../../../docs/api/README.md) for schema/deprecation release checks rather than duplicating its commands. The [pre-commit configuration](../../../../.pre-commit-config.yaml) runs repository-wide Ruff, mypy, and pytest; focused commands above are for local iteration.

@@ -1,0 +1,30 @@
+"""URL configuration for the organizations app.
+
+Exported route groups:
+- `api_v1_urlpatterns` for canonical inclusion under `/api/v1/organizations/`
+"""
+
+from django.urls import path
+
+from apps.organizations.apis import (
+    OrganizationCollectionApi,
+    OrganizationCoverApi,
+    OrganizationDetailApi,
+    OrganizationLogoApi,
+)
+
+app_name = "organizations"
+
+api_v1_urlpatterns: list = [
+    path("", OrganizationCollectionApi.as_view(), name="collection"),
+    path("<int:organization_id>/", OrganizationDetailApi.as_view(), name="detail"),
+    path("<int:organization_id>/logo/", OrganizationLogoApi.as_view(), name="logo"),
+    path(
+        "<int:organization_id>/cover/",
+        OrganizationCoverApi.as_view(),
+        name="cover",
+    ),
+]
+
+# Canonical versioned routes for module-level includes.
+urlpatterns = api_v1_urlpatterns

@@ -1,0 +1,66 @@
+# Feature inventory
+
+This describes source in the current checkout, including uncommitted registration
+work. Specifications and design guides are not evidence that a feature is complete.
+
+## Accounts and profiles
+
+- Django implements email/username registration, verification email delivery and
+  verification/resend endpoints, JWT issuance/refresh/verification, logout,
+  password changes/reset, and WebAuthn endpoint families.
+- Account administration includes users, roles, permissions, activation, and
+  deactivation. Username changes and email-visibility controls are implemented.
+- Profiles support self-service updates and avatar management. Other-user profile
+  reads still require authentication; the source name "public" does not mean
+  anonymous access.
+- Age self-declaration and policy checks exist. Document-based age verification
+  statuses are reserved, not an implemented verification workflow.
+
+Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
+[profiles](../backend/apps/profiles/docs/architecture.md), and
+[existing API inventory](../backend/docs/api/endpoints.md).
+
+## Organizations and events
+
+- Authenticated users can list/filter and create organizations, retrieve details,
+  and update organization profiles and branding subject to ownership/admin checks.
+  Organizations may be online-only or have a physical address.
+- Events support creation, detail reads, updates, and cover upload/removal.
+  An event has either a personal owner or an organization organizer, a validated
+  schedule, and a physical or web location.
+- Selected event changes have audit entries. The current event collection view
+  has creation only, not an implemented event-list/calendar API.
+
+Sources and details: [organizations](../backend/apps/organizations/docs/architecture.md) and
+[events](../backend/apps/events/docs/architecture.md).
+
+## Frontend surfaces
+
+- The homepage renders editorial hero and intentional empty-state content, not
+  live organization listings, stories, or an event calendar.
+- Registration and email verification routes use Zod and Next.js server actions
+  to call Django. This is current working-tree implementation, not a verified
+  end-to-end account/session experience.
+- The passkey tab is present, but the current registration form does not perform
+  a WebAuthn credential ceremony. Do not describe it as working passkey signup.
+- Login at `/login` uses Auth.js v5: email and password or a passkey assertion,
+  an encrypted session cookie holding the Django tokens, server-side refresh
+  rotation, and logout that blacklists the refresh token. The proxy redirects
+  signed-out visitors away from `/account`, `/saved`, and `/settings`. Passkey
+  login has no usable accounts until passkey registration is implemented.
+
+Sources: [homepage](../frontend/src/app/page.tsx),
+[registration implementation](../frontend/src/app/registration/docs/implementation.md),
+and [frontend architecture](../frontend/docs/architecture.md).
+
+## Operational surfaces
+
+- Health exposes application-process status only. It does not check the database,
+  cache, broker, email, or other dependencies.
+- Public and session-authenticated internal API documentation are implemented.
+- Compose defines worker, beat, and Flower services; Celery autodiscovers task
+  modules. These are infrastructure, not evidence of scheduled product workloads.
+
+Details: [health](../backend/apps/health/docs/AGENTS.MD),
+[API infrastructure](../backend/docs/architecture.md), and
+[containers](../infra/docs/setup.md).

@@ -1,0 +1,34 @@
+# Registration implementation
+
+## Overview
+
+[The server page](../page.tsx) composes an introduction and [RegistrationForm](../_components/RegistrationForm.tsx) inside the root shell. The form defaults to passkey mode, tracks password/confirmation and accepted terms, validates locally, and calls [registerUser](../actions.ts) through a React transition.
+
+## Key patterns
+
+- [Schemas](../_lib/schemas.ts) trim usernames, lowercase trimmed email, require accepted terms, and check password equality. Password mode requires at least eight characters.
+- The username schema accepts 3-30 ASCII letters, digits, underscores, and dots, requires a letter, and forbids a leading dot. The form hint instead says 3-24 characters and dashes; document the schema as behavior, not the inconsistent hint.
+- The server action validates again, maps `passwordConfirm` to `password_confirm`, and checks the success response with Zod.
+- [parseApiErrors](../_lib/parse-errors.ts) normalizes DRF field keys and maps `detail`/`non_field_errors` to `_form`. The current form displays `_form` through PasskeyTab, not a common error panel for both methods.
+
+### Passkey implementation limit
+
+[PasskeyTab](../_components/PasskeyTab.tsx) is explanatory UI only. Neither it nor RegistrationForm invokes `navigator.credentials.create()`, and no frontend action requests or completes a WebAuthn challenge.
+
+Comments describe a generated server-side password, but `registerUser` actually forwards the submitted password and confirmation unchanged. In passkey mode, password inputs are unmounted; a fresh submission supplies null values from `FormData`, which the server schema rejects as nonstrings. The schema skips the password minimum for passkey mode if strings are supplied, but that does not make the browser flow functional. Do not describe this as working passwordless registration.
+
+## Integration points
+
+- Both server actions read `API_URL` through [getReservedServerConfig](../../../lib/env.ts). It must include Django's `/api/v1` base prefix without a trailing slash.
+- Registration posts JSON to `/auth/register/` and expects `id`, `email`, `profile.display_name`, nullable `profile.avatar_url`, and `created_at`.
+- [Verification content](../email-verification/_components/EmailVerificationContent.tsx), rendered under Suspense, reads the `token` query parameter and calls [verifyEmail](../email-verification/actions.ts). The action posts `{ token }` to `/auth/email-verification/verify/` and accepts `{ status: "ok" }`.
+- Missing tokens show instructions; other states show loading, success, or an error. Verification and registration do not establish sessions.
+- Backend routes, including separate passkey endpoints not used by this frontend, are in [backend/apps/users/urls.py](../../../../../backend/apps/users/urls.py). Consult [API documentation](../../../../../backend/docs/api/endpoints.md) rather than duplicating backend contracts here.
+- Success/error instructions link to `/login` and advertise resend there, but no frontend login or resend implementation exists.
+
+## Common tasks
+
+- Change validation in `_lib/schemas.ts`, keep UI hints aligned, and extend [schema tests](../../../../tests/unit/registration/schemas.test.ts).
+- Change backend response handling in actions and the error parser; add tests invoking those actual functions. Existing action-named tests only check schemas and fabricated result objects.
+- Adjust form presentation through route-local components using the [Auth Page recipe](../../../../../guide/RECIPES.md) and [Auth Form guidance](../../../../../guide/COMPONENT_GUIDE.md).
+- Before enabling passkey claims, implement challenge creation/completion, credential creation, and a valid account-creation strategy; verify against Django rather than relying on current comments or UI assertions.

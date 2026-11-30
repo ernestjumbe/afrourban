@@ -1,0 +1,72 @@
+# Backend testing
+
+## Configuration and scope
+
+[pyproject.toml](../pyproject.toml) configures pytest-django with
+`DJANGO_SETTINGS_MODULE=config.settings.test`, `pythonpath=["."]`, and
+`testpaths=["apps", "tests"]`. Run commands from `backend/` (or use
+`task test:backend` from the repository root). [conftest.py](../conftest.py)
+is currently empty.
+
+[Test settings](../config/settings/test.py) use in-memory SQLite, local-memory cache and
+email, and MD5 password hashing for speed. These are test-only substitutes, not
+PostgreSQL, Redis, SMTP, or production-security validation.
+
+## Commands
+
+Use the smallest affected scope first:
+
+```bash
+poetry run pytest apps/health/tests tests/test_pre_commit_config.py
+poetry run pytest apps/users/tests/test_registration.py -q
+```
+
+Run the backend suite and static gates when appropriate:
+
+```bash
+poetry run ruff check .     # task lint:backend
+poetry run mypy .            # task typecheck:backend
+poetry run pytest            # task test:backend
+poetry run pre-commit run --all-files   # task precommit
+```
+
+[Pre-commit configuration](../../.pre-commit-config.yaml) always runs backend-wide
+Ruff, mypy, then pytest (via `poetry -C backend run ...`) with `pass_filenames: false`; staging fewer files does not
+narrow these gates. Enable it with `poetry run pre-commit install`; the
+[README](../../README.md) documents the shared workflow and retry process.
+
+## Runner notes
+
+The [Taskfile](../../Taskfile.yml) `test:backend` task runs `poetry run pytest` in
+`backend/`, matching the pre-commit gate. Avoid `python manage.py test`; it does not
+collect pytest-style function tests.
+
+The repository also has placeholder `apps/users/tests.py` and `apps/profiles/tests.py`
+alongside the active `tests/` packages. Select current test files explicitly when
+narrowing scope.
+
+## Where tests live
+
+- [apps/users/tests/](../apps/users/tests/): registration, verification, privacy,
+  username migrations/cooldown, API versioning, schema visibility, and deprecations.
+- [apps/profiles/tests/](../apps/profiles/tests/): API visibility, versioning, and schemas.
+- [apps/organizations/tests/](../apps/organizations/tests/) and
+  [apps/events/tests/](../apps/events/tests/): service/selector behavior and API contracts,
+  permissions, assets, and documentation.
+- [apps/health/tests/](../apps/health/tests/): process-only status, failure handling,
+  logging, and public/internal schema inclusion.
+- [tests/](../tests/docs/AGENTS.MD): repository pre-commit configuration and
+  README workflow assertions, not a catch-all domain test directory.
+
+Tests use pytest database marks, DRF `APIClient`, monkeypatching, and app-local
+factory-boy factories. Follow the neighboring test's style and add behavioral
+cases for the contract being changed.
+
+## Boundaries
+
+- Schema/versioning tests live in apps even though shared routing and schema code
+  live in `config/`.
+- Health tests intentionally ignore dependency outages; passing them does not
+  prove service readiness.
+- Frontend Vitest and Playwright checks are separate. See
+  [frontend testing](../../frontend/docs/testing.md).

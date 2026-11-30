@@ -1,0 +1,29 @@
+#!/bin/bash
+
+set -o errexit
+set -o pipefail
+set -o nounset
+
+
+>&2 echo 'Start staging setup'
+
+>&2 echo 'Make migrations'
+poetry run python manage.py makemigrations --settings=config.settings.staging
+>&2 echo 'Migrating databse'
+poetry run python manage.py migrate --settings=config.settings.staging
+>&2 echo 'Collecting static files'
+poetry run python manage.py collectstatic --ignore ts --ignore debug_toolbar --ignore django_extensions --noinput --settings=config.settings.staging
+
+if [ "$DJANGO_SUPERUSER_USERNAME" ]
+then
+    >&2 echo 'Creating superuser'
+    poetry run python manage.py createsuperuser --settings=config.settings.staging \
+        --noinput \
+        --username $DJANGO_SUPERUSER_USERNAME \
+        --email $DJANGO_SUPERUSER_EMAIL
+fi
+
+$@
+
+>&2 echo 'Starting staging server'
+gunicorn config.wsgi:application

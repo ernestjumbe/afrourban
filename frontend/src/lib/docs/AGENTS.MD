@@ -1,0 +1,33 @@
+# Shared library orientation
+
+Shared configuration and logging live here. The adjacent Next.js proxy is documented here because it consumes the same route-prefix configuration.
+
+## Quick reference
+
+- Stack: TypeScript, Zod, structured console logging, Next.js request proxy.
+- Entrypoints: [env.ts](../env.ts), [site-config.ts](../site-config.ts), [logging.ts](../logging.ts), [auth/django.ts](../auth/django.ts), [auth.ts](../../auth.ts), [proxy.ts](../../proxy.ts).
+- Patterns: cached runtime parsing, explicit public UI configuration, request-context annotation.
+
+## Structure
+
+- `env.ts`: validation, cached access, reserved server settings, and test reset.
+- `logging.ts`: JSON runtime-load and validation-failure events.
+- `site-config.ts`: shell defaults, theme classes, navigation, and reserved prefixes.
+- `auth/django.ts`: server-only Django token, passkey, refresh, and logout calls.
+- `../auth.ts`: Auth.js v5 configuration (providers, token refresh, session shape).
+- `../proxy.ts`: pathname headers, session refresh, and the login redirect for reserved prefixes.
+
+## Documentation
+
+- [Architecture](architecture.md)
+- [Frontend setup](../../../docs/setup.md)
+- [Frontend testing](../../../docs/testing.md)
+
+## Key concepts
+
+- Server settings and client-safe site configuration have distinct consumers.
+- The cached runtime object changes only after reset or process restart.
+- Login needs `AUTH_SECRET` and `API_URL`; without the secret the proxy and `/api/auth` degrade to a signed-out public site.
+- Reserved path detection matches whole path segments (`/settings`, `/settings/...`); it checks for a session, not for permissions.
+- Django refresh tokens are single-use. `refreshTokens` shares one in-flight result per token within a process; multiple frontend instances can still race.
+- Category navigation and reserved destination lists do not guarantee route availability.

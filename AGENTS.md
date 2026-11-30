@@ -2,6 +2,20 @@
 
 Auto-generated from all feature plans. Last updated: 2026-04-27
 
+AfroUrban combines a Django API with a Next.js editorial frontend. This file
+preserves project-wide development constraints; component documentation describes
+the current implementation rather than treating feature plans as shipped behavior.
+
+## Quick reference
+
+- **Stack**: Python 3.11+ (Poetry constraint `^3.11`), Django 5.1.2, DRF,
+  PostgreSQL/SQLite; Next.js 16, React 19, TypeScript, Zod.
+- **Entrypoints**: [backend/manage.py](backend/manage.py), [backend routes](backend/config/urls.py),
+  [frontend layout](frontend/src/app/layout.tsx), and
+  [local Compose stack](infra/docker-compose.local.yml).
+- **Patterns**: Django services/selectors, versioned REST API, App Router with
+  server components by default, and server-side frontend API integration.
+
 ## Active Technologies
 - Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework, SimpleJWT, drf-spectacular, structlog (006-add-username-privacy)
 - Django ORM on PostgreSQL (production) / SQLite (dev+test), with new user-field migration (006-add-username-privacy)
@@ -17,13 +31,39 @@ Auto-generated from all feature plans. Last updated: 2026-04-27
 ## Project Structure
 
 ```text
-src/
-tests/
+backend/                     Django project (HackSoft styleguide); run Python commands here
+backend/config/              Settings, URLs, WSGI, Celery, schema, and error handling
+backend/apps/users/          Accounts, authentication, and roles
+backend/apps/profiles/       User profiles and policy checks
+backend/apps/organizations/  Organization profiles and branding
+backend/apps/events/         Events and change auditing
+backend/apps/health/         Application-process health endpoint
+backend/tests/               Repository-level backend workflow tests
+backend/docs/                Backend docs and API contracts (backend/docs/api/)
+frontend/                    Next.js App Router application (source in frontend/src/)
+infra/                       Compose files, Dockerfiles/start scripts, env files (infra/env/)
+docs/                        Cross-component orientation
+guide/                       Frontend design system and recipes
+specs/                       Feature specifications and plans
+Taskfile.yml                 Developer commands (task --list)
 ```
 
 ## Commands
 
-cd src [ONLY COMMANDS FOR ACTIVE TECHNOLOGIES][ONLY COMMANDS FOR ACTIVE TECHNOLOGIES] pytest [ONLY COMMANDS FOR ACTIVE TECHNOLOGIES][ONLY COMMANDS FOR ACTIVE TECHNOLOGIES] ruff check .
+Use the root Taskfile, or run Poetry from `backend/`:
+
+```bash
+task test:backend        # cd backend && poetry run pytest
+task lint:backend        # cd backend && poetry run ruff check .
+task typecheck:backend   # cd backend && poetry run mypy .
+task up                  # docker compose -f infra/docker-compose.local.yml up --build -d
+```
+
+Backend apps follow the HackSoft layout: `apis.py` (`*Api` classes), `services.py`
+(writes), `selectors.py` (reads), `serializers.py`, `models.py`, `urls.py`.
+
+See [backend testing](backend/docs/testing.md) for runner differences and
+[frontend setup](frontend/docs/setup.md) for frontend commands.
 
 ## Code Style
 
@@ -34,6 +74,31 @@ Python 3.11: Follow standard conventions
 - 009-organization-profiles: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0
 - 008-backend-precommit-hooks: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Poetry, pytest, Ruff, mypy, plus new `pre-commit` dev dependency
 
+## Documentation
+
+- [Project documentation](docs/AGENTS.MD): architecture, setup, and feature inventory.
+- [Backend](backend/docs/AGENTS.MD): layout, routing, settings, errors, and tests.
+- Domain ownership: [users](backend/apps/users/docs/AGENTS.MD), [profiles](backend/apps/profiles/docs/AGENTS.MD),
+  [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
+  and [health](backend/apps/health/docs/AGENTS.MD).
+- [Frontend](frontend/docs/AGENTS.MD) and [container setup](infra/docs/AGENTS.MD).
+- [Repository tests](backend/tests/docs/AGENTS.MD) and
+  [existing API reference](backend/docs/api/README.md).
+- Frontend design: [design system](guide/FRONTEND_DESIGN_SYSTEM.md),
+  [component guide](guide/COMPONENT_GUIDE.md), and [recipes](guide/RECIPES.md).
+- [Existing README](README.md) retains pre-commit and local startup guidance;
+  [specs](specs/) retain design history and intended work.
+
+## Key concepts
+
+- Django apps live in `backend/apps/<domain>/` (`AppConfig.name = "apps.<domain>"`,
+  label `<domain>`); `backend/config/` is project configuration only.
+- The frontend homepage is an editorial shell, not a populated directory or event
+  calendar. Registration does not sign the user in; `/login` does.
+- Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
+  cookies and server-side refresh rotation against the Django token endpoints.
+- Health reports application-process availability only, not dependency readiness.
+- Keep backend, frontend, and container implementation details in their local docs.
 
 <!-- MANUAL ADDITIONS START -->
 ## Constitution Overrides

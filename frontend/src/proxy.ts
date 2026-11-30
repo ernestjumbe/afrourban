@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+import { auth, isAuthConfigured } from '@/auth';
 import { siteExtensionPoints } from '@/lib/site-config';
 
 export function isReservedProtectedPath(pathname: string) {
-    return siteExtensionPoints.authRoutePrefixes.some((prefix) => pathname.startsWith(prefix));
+    return siteExtensionPoints.authRoutePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-export function proxy(request: NextRequest) {
+function continueRequest(request: NextRequest) {
     const requestHeaders = new Headers(request.headers);
 
     requestHeaders.set('x-afrourban-pathname', request.nextUrl.pathname);
@@ -23,6 +24,31 @@ export function proxy(request: NextRequest) {
     });
 }
 
+/*
+ * Running Auth.js here is what persists a rotated Django refresh token: the
+ * proxy can write the updated session cookie, server components cannot.
+ */
+const authenticatedProxy = auth((request) => {
+    if (!request.auth && isReservedProtectedPath(request.nextUrl.pathname)) {
+        const loginUrl = new URL('/login', request.nextUrl.origin);
+
+        loginUrl.searchParams.set('callbackUrl', `${request.nextUrl.pathname}${request.nextUrl.search}`);
+
+        return NextResponse.redirect(loginUrl);
+    }
+
+    return continueRequest(request);
+});
+
+export function proxy(request: NextRequest) {
+    // Without AUTH_SECRET the site still serves public pages; login reports a configuration error.
+    if (!isAuthConfigured()) {
+        return continueRequest(request);
+    }
+
+    return authenticatedProxy(request, { params: Promise.resolve({}) });
+}
+
 export const config = {
-    matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+    matcher: ['/((?!api/auth|_next/static|_next/image|favicon.ico).*)'],
 };

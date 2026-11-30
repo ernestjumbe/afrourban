@@ -1,0 +1,132 @@
+version: '3'
+
+# afrourban Taskfile - single entry point for developer commands.
+# Usage: task <name> [ENV=local]
+#
+# Compose files live in infra/ (infra/docker-compose.<ENV>.yml); service env files
+# live in infra/env/. See infra/docs/setup.md.
+
+vars:
+  ENV: '{{.ENV | default "local"}}'
+  COMPOSE: 'docker compose -f infra/docker-compose.{{.ENV}}.yml'
+
+tasks:
+  install:backend:
+    desc: "Install backend dependencies (main + dev) with Poetry"
+    dir: backend
+    cmds:
+      - poetry install --no-root --with=main,dev
+
+  install:frontend:
+    desc: "Install frontend dependencies with npm"
+    dir: frontend
+    cmds:
+      - npm ci
+
+  install:hooks:
+    desc: "Install the repository pre-commit hooks"
+    dir: backend
+    cmds:
+      - poetry run pre-commit install
+
+  up:
+    desc: "Build and start the stack for ENV (default: local)"
+    cmds:
+      - '{{.COMPOSE}} up --build -d'
+
+  down:
+    desc: "Stop and remove the stack for ENV"
+    cmds:
+      - '{{.COMPOSE}} down'
+
+  logs:
+    desc: "Tail logs for all services in ENV"
+    cmds:
+      - '{{.COMPOSE}} logs -f'
+
+  migrate:
+    desc: "Run Django database migrations inside the django container"
+    cmds:
+      - '{{.COMPOSE}} exec django python manage.py migrate'
+
+  makemigrations:
+    desc: "Generate new Django migrations inside the django container"
+    cmds:
+      - '{{.COMPOSE}} exec django python manage.py makemigrations'
+
+  shell:backend:
+    desc: "Open a Django shell inside the django container"
+    cmds:
+      - '{{.COMPOSE}} exec django python manage.py shell'
+
+  test:backend:
+    desc: "Run the backend pytest suite"
+    dir: backend
+    cmds:
+      - poetry run pytest
+
+  test:frontend:
+    desc: "Run frontend unit tests with Vitest"
+    dir: frontend
+    cmds:
+      - npm run test
+
+  test:e2e:
+    desc: "Run frontend end-to-end tests with Playwright"
+    dir: frontend
+    cmds:
+      - npm run test:e2e
+
+  test:
+    desc: "Run backend and frontend unit test suites"
+    cmds:
+      - task: test:backend
+      - task: test:frontend
+
+  lint:backend:
+    desc: "Lint backend code with Ruff"
+    dir: backend
+    cmds:
+      - poetry run ruff check .
+
+  lint:frontend:
+    desc: "Lint frontend code with ESLint"
+    dir: frontend
+    cmds:
+      - npm run lint
+
+  lint:
+    desc: "Lint backend and frontend code"
+    cmds:
+      - task: lint:backend
+      - task: lint:frontend
+
+  typecheck:backend:
+    desc: "Type-check backend code with mypy"
+    dir: backend
+    cmds:
+      - poetry run mypy .
+
+  typecheck:frontend:
+    desc: "Type-check frontend code with tsc"
+    dir: frontend
+    cmds:
+      - npm run typecheck
+
+  typecheck:
+    desc: "Type-check backend and frontend code"
+    cmds:
+      - task: typecheck:backend
+      - task: typecheck:frontend
+
+  build:frontend:
+    desc: "Production build of the Next.js frontend"
+    dir: frontend
+    cmds:
+      - npm run build
+
+  precommit:
+    desc: "Run all pre-commit hooks against the whole repository"
+    dir: backend
+    cmds:
+      - poetry run pre-commit run --all-files

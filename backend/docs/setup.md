@@ -1,0 +1,81 @@
+# Backend setup
+
+## Prerequisites
+
+- Python compatible with `^3.11` and Poetry, as declared in
+  [pyproject.toml](../pyproject.toml). The current local container uses Python 3.12.
+- Run native commands from `backend/`, where [manage.py](../manage.py),
+  `config/`, and `apps/` live. The root [Taskfile.yml](../../Taskfile.yml) wraps the common ones.
+- A configured database, Redis-compatible cache/broker when used, and SMTP service
+  for registration emails. Use [test settings](../config/settings/test.py) for isolated tests.
+
+## Getting started
+
+Install dependencies without trying to package the application:
+
+```bash
+cd backend
+poetry install --no-root --with=main,dev   # or: task install:backend
+poetry run pre-commit install             # or: task install:hooks
+```
+
+Supply local configuration before starting Django. Then:
+
+```bash
+poetry run python manage.py migrate --settings=config.settings.local
+poetry run python manage.py runserver 127.0.0.1:8000 --settings=config.settings.local
+```
+
+`manage.py` already defaults to local settings; the explicit flag makes selection
+visible. Use `/api/v1/health/` for process status and `/api/v1/docs/public/` for
+public API documentation. Internal docs require a logged-in Django session.
+
+## Configuration
+
+[The configuration loader](../config/settings/secrets.py) loads `backend/.env` if present.
+Its `get_secret` helper checks the process environment, then `/run/secrets/<name>`,
+then its caller's default. Do not copy secret values from any of these locations.
+
+| Module | Behavior |
+| --- | --- |
+| [base](../config/settings/base.py) | Common apps, JWT/DRF/schema/logging, SQLite baseline, Redis-compatible cache and Celery configuration. |
+| [local](../config/settings/local.py) | Debug toolbar/extensions, SQLite or PostgreSQL branch, development media, SMTP defaults. |
+| [development](../config/settings/development.py) | Debug tooling and SQL connection fields; not the SQLite branch used by local settings. |
+| [test](../config/settings/test.py) | In-memory SQLite, local-memory cache and email, fast password hasher. |
+| [production](../config/settings/production.py) | Currently empty; not a complete production configuration. |
+
+Important inputs and local behavior:
+
+- The loader exports `SECRET_KEY`, `SQL_ENGINE`, `SQL_DATABASE`, `SQL_USER`,
+  `SQL_PASSWORD`, `SQL_HOST`, and `SQL_PORT`; configure appropriate values privately.
+- For native local development, set `DJANGO_ENV=local`: the loader keeps the
+  configured secret key unchanged for `local`/`dev`/`development`, but otherwise base64-decodes
+  it. This switch is separate from selecting `DJANGO_SETTINGS_MODULE`.
+- Local SQLite uses `SQL_ENGINE=django.db.backends.sqlite3` and resolves a relative
+  `SQL_DATABASE` below the configuration package. `base.BASE_DIR` is `config/`,
+  not the repository root. Local static/media roots are also below that directory.
+- `REDIS_URL` configures cache and Celery. Native processes need a host-reachable
+  address rather than assuming container DNS works on the host.
+- Local SMTP targets the `email` host on port 1025 without TLS. This needs a
+  reachable mail service or an explicit local override; startup does not supply one.
+- Local WebAuthn configuration uses `localhost` and origin `http://localhost:8000`.
+  A browser ceremony on another origin requires deliberate matching configuration.
+- Base settings read `USERS_EMAIL_VERIFICATION_BASE_URL`, but local and development
+  settings currently replace it with `http://localhost:3030`. A frontend-port
+  change alone does not update verification links.
+
+Settings selection is entrypoint-specific:
+
+- [manage.py](../manage.py) and [Celery](../config/celery.py) default to
+  `config.settings.local`.
+- [WSGI](../config/wsgi.py) defaults to `config.settings.<DJANGO_ENV>`, or `base` if
+  `DJANGO_ENV` is absent.
+- An existing `DJANGO_SETTINGS_MODULE` takes precedence over these defaults.
+
+## Development workflow
+
+- Keep model changes in the owning app and generate/review migrations there.
+- Run focused tests and quality gates from [testing](testing.md).
+- Consult [API docs](api/README.md) when changing versioned contracts.
+- Use [Compose instructions](../../infra/docs/setup.md) for container networking,
+  automatic migrations, and startup limitations rather than reusing native assumptions.

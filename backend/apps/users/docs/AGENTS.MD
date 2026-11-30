@@ -1,0 +1,29 @@
+# Users
+
+Backend identity, registration, verification, JWT issuance, passkeys, and staff account administration. Start with the [project orientation](../../../../docs/AGENTS.MD) for system-wide context.
+
+## Quick reference
+
+- Stack: Django custom user model, DRF, SimpleJWT, py_webauthn, Django cache, and structlog.
+- Entrypoints: [routes](../urls.py) expose authentication and staff administration under `/api/v1/`; [services](../services.py) implement account lifecycle operations.
+- Patterns: serializers validate and project responses, selectors query, and services mutate. Permission and transaction boundaries differ by operation.
+
+## Structure
+
+- [models.py](../models.py) and [managers.py](../managers.py): identity, verification tokens, credentials, and low-level account creation.
+- [services.py](../services.py), [selectors.py](../selectors.py), and [claims.py](../claims.py): lifecycle, reads, and JWT claim construction.
+- [apis.py](../apis.py), [serializers.py](../serializers.py), and [permissions.py](../permissions.py): HTTP orchestration and access boundaries.
+- [conf.py](../conf.py), [email templates](../templates/users/emails/), and [tests](../tests/): app settings, verification messages, and regression coverage.
+
+## Documentation
+
+- [Architecture](architecture.md): identity invariants and integration boundaries.
+- [Testing](testing.md): focused commands, fixtures, and behavioral coverage.
+
+## Key concepts
+
+- Email remains the login identifier; username is separate account metadata.
+- Password registration creates a profile and sends verification email without issuing login tokens.
+- Re-registering an unverified email replaces the old account, not just its verification token.
+- JWT claims contain role and policy snapshots, not automatic policy enforcement.
+- Backend passkey endpoints exist; they do not establish a complete frontend authentication flow.

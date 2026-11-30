@@ -9,6 +9,11 @@ vi.mock('next/link', () => ({
     ),
 }));
 
+vi.mock('next-auth/react', () => ({
+    useSession: () => ({ data: null, status: 'unauthenticated' }),
+    signOut: vi.fn(),
+}));
+
 import { PageShell } from '@/components/page-shell';
 
 describe('PageShell', () => {
@@ -22,9 +27,10 @@ describe('PageShell', () => {
         );
 
         const main = screen.getByRole('main');
+        const homeLinks = screen.getAllByRole('link', { name: 'AfroUrban' });
 
-        expect(document.querySelector('.page-shell__trim')).not.toBeNull();
-        expect(screen.getByRole('link', { name: 'AfroUrban' }).getAttribute('href')).toBe('/');
+        expect(screen.getByTestId('page-shell-trim')).not.toBeNull();
+        expect(homeLinks.some((link) => link.getAttribute('href') === '/')).toBe(true);
         expect(within(main).getByRole('heading', { level: 1, name: 'Launch Edition' })).not.toBeNull();
     });
 });

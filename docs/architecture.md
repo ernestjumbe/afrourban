@@ -1,0 +1,53 @@
+# System architecture
+
+## Overview
+
+AfroUrban is one repository with a Django REST backend and a separately built
+Next.js frontend. Django domain apps live in `backend/apps/`, beside [backend/manage.py](../backend/manage.py);
+[backend/config/](../backend/config/) contains shared configuration. The frontend is an
+editorial shell with registration and verification server actions in the current
+checkout, not a complete city-guide application.
+
+## Key design decisions
+
+1. **Separate presentation and domain logic**: Next.js owns rendered pages;
+   Django owns account and domain persistence.
+2. **Server-side frontend integration**: the Next.js server acts as the BFF.
+   Current registration actions call Django from the server, not directly from
+   browser code.
+3. **Domain-oriented backend**: accounts, profiles, organizations, events, and
+   process health have separate apps and local documentation.
+4. **Intent is not implementation**: the root constitution requires Auth.js v5
+   encrypted sessions and refresh rotation, but the
+   [frontend manifest](../frontend/package.json) has no Auth.js dependency.
+
+## Component relationships
+
+```text
+Browser -> Next.js pages and server actions -> Django API
+                                             -> relational database
+                                             -> media storage and email
+Django configuration -> Redis-compatible cache and Celery infrastructure
+```
+
+[Local containers](../infra/docs/setup.md) assemble frontend, Django, Celery
+worker/beat, and Flower. Their presence does not establish any business task
+workloads or prove external services are available.
+
+## Data model
+
+Accounts connect to user profiles and owned organizations. Events belong either
+to a person or an organization and record selected changes in audit entries.
+Django owns these relationships; the frontend does not maintain a separate
+persistent domain model. See [backend relationships](../backend/docs/architecture.md).
+
+## Patterns in use
+
+- [Backend](../backend/docs/AGENTS.MD): DRF `*Api` classes, input/output serializers,
+  read selectors, and write services.
+- [Frontend](../frontend/docs/architecture.md): App Router, server components,
+  Zod validation, and route-local interactive components.
+- [Registration](../frontend/src/app/registration/docs/implementation.md):
+  server-action integration with incomplete passkey orchestration.
+- [Design guidance](../guide/FRONTEND_DESIGN_SYSTEM.md): dark-first editorial UI,
+  with [documented recipes](../guide/RECIPES.md), not dashboard conventions.
