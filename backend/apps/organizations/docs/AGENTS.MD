@@ -1,0 +1,28 @@
+# Organizations
+
+Standalone organization profiles owned by users, with authenticated browsing and controlled metadata/branding mutations. See the [project orientation](../../../../docs/AGENTS.MD).
+
+## Quick reference
+
+- Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
+- Entrypoints: [routes](../urls.py) under `/api/v1/organizations/` for collection, detail, logo, and cover operations.
+- Patterns: [selectors](../selectors.py) implement browsing; [services](../services.py) enforce mutation permissions and domain invariants.
+
+## Structure
+
+- [models.py](../models.py): organization fields, categories, ownership, and name constraint.
+- [services.py](../services.py) and [permissions.py](../permissions.py): validation, owner/admin mutation rules, and asset lifecycle.
+- [apis.py](../apis.py), [serializers.py](../serializers.py), and [selectors.py](../selectors.py): API orchestration, projections, filtering, and pagination.
+- [tests](../tests/): services, selectors, metadata, branding, routes, and schema assertions.
+
+## Documentation
+
+- [Architecture](architecture.md): ownership, address invariants, and media behavior.
+
+## Key concepts
+
+- Organizations are separate from person profiles.
+- Organization names are case-insensitively unique per owner, not globally.
+- Physical organizations require an address; online-only organizations store no address.
+- Any authenticated user can browse; metadata and asset writes require owner or staff/superuser access.
+- Organization-event creation has stricter ownership rules than organization administration.

@@ -6,6 +6,7 @@ export default defineConfig({
     plugins: [tsconfigPaths(), react()],
     test: {
         environment: 'jsdom',
+        setupFiles: ['./tests/vitest.setup.ts'],
         include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],
     },
 });

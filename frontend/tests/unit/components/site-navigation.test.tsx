@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/link', () => ({
     default: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
@@ -9,19 +9,69 @@ vi.mock('next/link', () => ({
     ),
 }));
 
+vi.mock('next/image', () => ({
+    default: ({ alt, priority: _priority, ...props }: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img alt={alt} {...props} />
+    ),
+}));
+
 import { SiteNavigation } from '@/components/site-navigation';
-import { getVisibleNavigationItems, siteShell } from '@/lib/site-config';
+import { getThemeTokens, getVisibleNavigationItems, siteShell } from '@/lib/site-config';
 
 describe('SiteNavigation', () => {
+    afterEach(cleanup);
+
     it('renders only the launch navigation items and exposes a menu trigger', () => {
-        render(<SiteNavigation items={getVisibleNavigationItems()} wordmark={siteShell.wordmark} />);
+        render(
+            <SiteNavigation
+                items={getVisibleNavigationItems()}
+                wordmark={siteShell.wordmark}
+                isDark
+                tokens={getThemeTokens(true)}
+                onToggleTheme={vi.fn()}
+            />,
+        );
 
-        const homeLinks = screen.getAllByRole('link', { name: 'Home' });
+        const brandLink = screen.getByRole('link', { name: 'AfroUrban' });
 
-        expect(homeLinks).toHaveLength(2);
-        expect(homeLinks.every((link) => link.getAttribute('href') === '/')).toBe(true);
-        expect(screen.queryByRole('link', { name: 'Stories' })).toBeNull();
-        expect(screen.queryByRole('link', { name: 'Events' })).toBeNull();
+        expect(brandLink.getAttribute('href')).toBe('/');
+        const businessLinks = screen.getAllByRole('link', { name: /businesses/i });
+        const storyLinks = screen.getAllByRole('link', { name: /stories/i });
+        const eventLinks = screen.getAllByRole('link', { name: /events/i });
+
+        expect(businessLinks).toHaveLength(2);
+        expect(businessLinks.every((link) => link.getAttribute('href') === '/businesses')).toBe(true);
+        expect(storyLinks).toHaveLength(2);
+        expect(eventLinks).toHaveLength(2);
+        expect(screen.getAllByRole('button', { name: 'Switch to light theme' })).toHaveLength(1);
+        expect(screen.getAllByRole('button', { name: 'Open search' })).toHaveLength(2);
+        expect(screen.getAllByRole('link', { name: /login/i })).toHaveLength(2);
         expect(screen.getByRole('button', { name: 'Open navigation menu' })).not.toBeNull();
+    });
+
+    it('replaces the login links with logout buttons for a signed-in visitor', async () => {
+        const onSignOut = vi.fn();
+
+        render(
+            <SiteNavigation
+                items={getVisibleNavigationItems()}
+                wordmark={siteShell.wordmark}
+                isDark
+                tokens={getThemeTokens(true)}
+                onToggleTheme={vi.fn()}
+                isAuthenticated
+                onSignOut={onSignOut}
+            />,
+        );
+
+        const logoutButtons = screen.getAllByRole('button', { name: /logout/i });
+
+        expect(screen.queryAllByRole('link', { name: /login/i })).toHaveLength(0);
+        expect(logoutButtons).toHaveLength(2);
+
+        logoutButtons[0].click();
+
+        expect(onSignOut).toHaveBeenCalledTimes(1);
     });
 });

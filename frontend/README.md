@@ -22,10 +22,10 @@ FRONTEND_PORT=3031 SITE_URL=http://localhost:3031 NODE_ENV=development npm run d
 - `SITE_URL`
 - `FRONTEND_PORT` optional, default `3030`
 
-Reserved variables for future BFF/auth work:
+Variables for the Django BFF calls and login (see `docs/setup.md`):
 
 - `API_URL`
-- `AUTH_SECRET`
+- `AUTH_SECRET` (required for login)
 - `AUTH_TRUST_HOST`
 
 ## Ownership boundaries

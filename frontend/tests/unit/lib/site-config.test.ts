@@ -7,13 +7,15 @@ import {
 } from '@/lib/site-config';
 
 describe('site-config', () => {
-    it('exposes only implemented launch destinations through the visible navigation helper', () => {
+    it('exposes the editorial category destinations through the visible navigation helper', () => {
         expect(getVisibleNavigationItems()).toEqual([
-            {
-                href: '/',
-                isPrimary: true,
-                label: 'Home',
-            },
+            { label: 'Businesses', href: '/businesses' },
+            { label: 'Music', href: '/music' },
+            { label: 'Fashion', href: '/fashion' },
+            { label: 'Art', href: '/art' },
+            { label: 'Stories', href: '/stories' },
+            { label: 'Events', href: '/events' },
+            { label: 'Podcasts', href: '/podcasts' },
         ]);
     });
 

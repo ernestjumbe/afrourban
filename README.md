@@ -7,7 +7,10 @@ run before `git commit` succeeds.
 
 ### Install
 
+The Django project lives in `backend/`; run Poetry from there (or use `task install:backend`).
+
 ```bash
+cd backend
 poetry install
 poetry run pre-commit install
 ```
@@ -15,6 +18,7 @@ poetry run pre-commit install
 ### Verify
 
 ```bash
+cd backend
 poetry run pre-commit run --all-files
 ```
 
@@ -41,8 +45,11 @@ The repository now includes a dedicated Next.js frontend service in the default 
 
 ### Start the full local stack
 
+Common commands are wrapped by the root [Taskfile](Taskfile.yml) (`task --list`); `task up`
+is equivalent to the Compose command below. Compose files live in `infra/`.
+
 ```bash
-docker compose -f docker-compose.local.yml up --build --remove-orphans
+docker compose -f infra/docker-compose.local.yml up --build --remove-orphans
 ```
 
 Expected local URLs:
@@ -55,13 +62,13 @@ Expected local URLs:
 Choose any port from `3030` through `4000`:
 
 ```bash
-FRONTEND_PORT=3031 docker compose -f docker-compose.local.yml up --build --remove-orphans
+FRONTEND_PORT=3031 docker compose -f infra/docker-compose.local.yml up --build --remove-orphans
 ```
 
 When stopping the stack after service-name changes, use:
 
 ```bash
-docker compose -f docker-compose.local.yml down --remove-orphans
+docker compose -f infra/docker-compose.local.yml down --remove-orphans
 ```
 
 ### Run frontend checks directly
@@ -79,4 +86,4 @@ npm run build
 
 - Shared shell primitives live in `frontend/src/components/page-shell.tsx` and `frontend/src/components/site-navigation.tsx`.
 - Route-local homepage copy and composition live in `frontend/src/app/page.tsx`, with presentational homepage modules in `frontend/src/components/home-hero.tsx` and `frontend/src/components/home-empty-state.tsx`.
-- Reserved future extension points for BFF and Auth.js work live in `frontend/src/lib/env.ts`, `frontend/src/lib/site-config.ts`, and `frontend/src/proxy.ts` so contributors do not have to invent their own auth or proxy seams later.
+- Frontend authentication lives in `frontend/src/auth.ts` (Auth.js v5), `frontend/src/lib/auth/django.ts` (server-only Django client), `frontend/src/proxy.ts` (session refresh and protected prefixes), and the `/login` route under `frontend/src/app/login/`.

@@ -1,0 +1,35 @@
+# Frontend orientation
+
+The Next.js workspace owns the public editorial shell and registration UI, with server actions acting as the Django-facing boundary.
+
+## Quick reference
+
+- Stack: Next.js 16 App Router, React 19, strict TypeScript, Zod, Tailwind CSS 4.
+- Entrypoints: [root layout](../src/app/layout.tsx), [homepage](../src/app/page.tsx), [registration](../src/app/registration/page.tsx).
+- Patterns: server-first routes, route-local feature code, shared presentation primitives, server-side API calls.
+
+## Structure
+
+- `src/app/`: route composition, metadata, global styles, and registration.
+- `src/components/`: shared shell/navigation and homepage presentation.
+- `src/lib/`: configuration and logging; adjacent `src/proxy.ts` adds request context.
+- `tests/`: Vitest unit tests and Chromium Playwright checks.
+
+## Documentation
+
+- [Architecture](architecture.md)
+- [Setup](setup.md)
+- [Testing](testing.md)
+- [App routes](../src/app/docs/AGENTS.MD)
+- [Shared libraries](../src/lib/docs/AGENTS.MD)
+- [Components](../src/components/docs/AGENTS.MD)
+- [Workspace README](../README.md)
+- [Design system](../../guide/FRONTEND_DESIGN_SYSTEM.md), [component guide](../../guide/COMPONENT_GUIDE.md), and [page recipes](../../guide/RECIPES.md)
+
+## Key concepts
+
+- App Router is mandatory; keep feature components, logic, and types beside their routes.
+- Client code must not call Django directly; use the Next.js BFF.
+- Auth.js Credentials login, encrypted token storage, and server-side refresh are implemented in `src/auth.ts`; see the [login notes](../src/app/login/docs/implementation.md).
+- Navigation labels are not evidence of implemented destination pages.
+- The homepage intentionally has no populated listings or event directory.

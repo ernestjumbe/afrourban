@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { SessionProvider } from 'next-auth/react';
 
 import { PageShell } from '@/components/page-shell';
 import { getRuntimeConfig } from '@/lib/env';
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: RootLayoutProps) {
     return (
         <html lang="en">
             <body>
-                <PageShell>{children}</PageShell>
+                <SessionProvider>
+                    <PageShell>{children}</PageShell>
+                </SessionProvider>
             </body>
         </html>
     );
