@@ -49,7 +49,9 @@ Run every native command from this `backend/` directory.
 - Domain docs: [users](../apps/users/docs/AGENTS.MD),
   [profiles](../apps/profiles/docs/AGENTS.MD),
   [organizations](../apps/organizations/docs/AGENTS.MD),
-  [events](../apps/events/docs/AGENTS.MD), and [health](../apps/health/docs/AGENTS.MD).
+  [events](../apps/events/docs/AGENTS.MD), [quizzes](../apps/quizzes/docs/AGENTS.MD)
+  (backend-only; [feature design](../../docs/features/quiz-app/design.md)), and
+  [health](../apps/health/docs/AGENTS.MD).
 - [API docs](api/README.md): contracts and deprecation policy.
 
 ## Key concepts
@@ -59,3 +61,6 @@ Run every native command from this `backend/` directory.
 - The health route reports process availability, not dependency health.
 - WSGI and Celery have their own settings-selection defaults.
 - Celery autodiscovery does not imply implemented business tasks.
+- The quizzes app mounts `/api/v1/quizzes/` (users) and `/api/v1/admin/quizzes/`
+  (staff). Its answer timing grace period is the `QUIZZES_ANSWER_GRACE_SECONDS`
+  setting (environment variable of the same name, default `2`).

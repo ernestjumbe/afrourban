@@ -34,6 +34,24 @@ Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
 Sources and details: [organizations](../backend/apps/organizations/docs/architecture.md) and
 [events](../backend/apps/events/docs/architecture.md).
 
+## Quizzes (backend only)
+
+- **There is no quiz frontend.** The quizzes app is implemented only in Django;
+  no page, server action, or BFF integration in `frontend/` uses it.
+- Staff build multiple-choice quizzes from a shared question bank with tags,
+  text or image choices, question activation, and quiz publishing, through
+  `/api/v1/admin/quizzes/` or the Django admin site. Staff access needs
+  `is_staff` plus the Django model permission.
+- Authenticated users browse published quizzes and tags and run attempts through
+  `/api/v1/quizzes/`: start, serve questions one at a time with a server-enforced
+  time limit (plus the `QUIZZES_ANSWER_GRACE_SECONDS` grace, default 2), answer,
+  abandon, and review results. Correct answers and scores are hidden until an
+  attempt is completed, and users only see their own attempts.
+
+Sources and details: [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
+[architecture](../backend/apps/quizzes/docs/architecture.md), and
+[feature design](features/quiz-app/design.md).
+
 ## Frontend surfaces
 
 - The homepage renders editorial hero and intentional empty-state content, not

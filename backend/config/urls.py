@@ -18,11 +18,13 @@ from apps.events.urls import api_v1_urlpatterns as events_api_v1_urlpatterns
 from apps.health.urls import api_v1_urlpatterns as health_api_v1_urlpatterns
 from apps.organizations.urls import api_v1_urlpatterns as organizations_api_v1_urlpatterns
 from apps.profiles.urls import api_v1_urlpatterns as profiles_api_v1_urlpatterns
+from apps.quizzes.urls import api_v1_urlpatterns as quizzes_api_v1_urlpatterns
 from apps.users.urls import api_v1_urlpatterns as users_api_v1_urlpatterns
 
 api_v1_module_urlpatterns = [
     path("", include((health_api_v1_urlpatterns, "health-v1"))),
     path("", include((users_api_v1_urlpatterns, "users-v1"))),
+    path("", include((quizzes_api_v1_urlpatterns, "quizzes-v1"))),
     path("events/", include((events_api_v1_urlpatterns, "events-v1"))),
     path(
         "organizations/",

@@ -1,0 +1,452 @@
+"""Admin registration for quizzes models.
+
+The admin site writes through the ORM. Lifecycle flags (``is_active`` and
+``is_published``) are read-only and change only through admin actions that call
+the same services as the API.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from django import forms
+from django.contrib import admin, messages
+from django.db.models import Count, QuerySet
+from django.forms.models import BaseInlineFormSet
+from django.http import HttpRequest
+from django.utils.text import slugify
+from rest_framework.exceptions import APIException
+
+from apps.quizzes import services
+from apps.quizzes.models import (
+    Choice,
+    Question,
+    Quiz,
+    QuizAttempt,
+    QuizAttemptQuestion,
+    QuizQuestion,
+    Tag,
+)
+
+
+def _flatten_detail(detail: Any) -> list[str]:
+    """Flatten a DRF error detail (string, list or dict) into messages."""
+
+    if isinstance(detail, dict):
+        return [
+            message for value in detail.values() for message in _flatten_detail(value)
+        ]
+    if isinstance(detail, (list, tuple)):
+        return [message for value in detail for message in _flatten_detail(value)]
+    return [str(detail)]
+
+
+def _error_text(error: APIException) -> str:
+    """Return a readable one-line message for a DRF service rejection."""
+
+    return " ".join(_flatten_detail(error.detail))
+
+
+class TagAdminForm(forms.ModelForm):
+    """Tag form that validates the generated slug before saving."""
+
+    class Meta:
+        model = Tag
+        fields = ("name",)
+
+    def clean_name(self) -> str:
+        """Reject blank names and names whose slug is empty or already taken."""
+
+        name = (self.cleaned_data.get("name") or "").strip()
+        slug = slugify(name)[: Tag.SLUG_MAX_LENGTH]
+        if not slug:
+            raise forms.ValidationError("Tag name must contain letters or digits.")
+        duplicates = Tag.objects.filter(slug=slug)
+        if self.instance.pk:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise forms.ValidationError("A tag with this slug already exists.")
+        return name
+
+
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
+    """Admin interface for tags."""
+
+    form = TagAdminForm
+    list_display = ("name", "slug", "created_at")
+    search_fields = ("name", "slug")
+    ordering = ("name", "id")
+    readonly_fields = ("slug", "created_at", "updated_at")
+    fields = ("name", "slug", "created_at", "updated_at")
+
+    def save_model(
+        self, request: HttpRequest, obj: Tag, form: Any, change: bool
+    ) -> None:
+        """Generate the slug here, in step with the services' slugify rule."""
+
+        obj.slug = slugify(obj.name)[: Tag.SLUG_MAX_LENGTH]
+        super().save_model(request, obj, form, change)
+
+
+class ChoiceInlineFormSet(BaseInlineFormSet):
+    """Formset that enforces the choice rules of FR-8."""
+
+    def clean(self) -> None:
+        """Require 2+ choices and one correct choice when the question is active."""
+
+        super().clean()
+        if any(self.errors):
+            return
+
+        total = 0
+        correct = 0
+        for form in self.forms:
+            data = getattr(form, "cleaned_data", None)
+            if not data or data.get("DELETE"):
+                continue
+            if not form.has_changed() and form.instance.pk is None:
+                continue
+            total += 1
+            if data.get("is_correct"):
+                correct += 1
+
+        # The database allows one correct choice per question at all times.
+        if correct > 1:
+            raise forms.ValidationError("A question can have only one correct choice.")
+
+        question = self.instance
+        if question.pk and question.is_active:
+            if total < 2:
+                raise forms.ValidationError(
+                    "An active question needs at least two choices."
+                )
+            if correct != 1:
+                raise forms.ValidationError(
+                    "An active question needs exactly one correct choice."
+                )
+
+    def save(self, commit: bool = True) -> list[Choice]:
+        """Unset a demoted correct choice first so the unique constraint holds."""
+
+        if commit:
+            for form in self.initial_forms:
+                data = getattr(form, "cleaned_data", {})
+                if (
+                    "is_correct" in form.changed_data
+                    and not data.get("is_correct")
+                    and not data.get("DELETE")
+                ):
+                    Choice.objects.filter(pk=form.instance.pk).update(is_correct=False)
+        return super().save(commit=commit)
+
+
+class ChoiceInline(admin.TabularInline):
+    """Choices edited on the question page."""
+
+    model = Choice
+    formset = ChoiceInlineFormSet
+    extra = 2
+    fields = ("text", "image", "is_correct", "position")
+    ordering = ("position", "id")
+
+
+def _run_action(
+    modeladmin: admin.ModelAdmin,
+    request: HttpRequest,
+    queryset: QuerySet[Any],
+    service: Callable[..., Any],
+    argument: str,
+    done: str,
+) -> None:
+    """Call ``service`` per object, reporting failures and a success count."""
+
+    succeeded = 0
+    for obj in queryset:
+        try:
+            service(**{argument: obj})
+        except APIException as error:
+            modeladmin.message_user(
+                request,
+                f"{obj}: {_error_text(error)}",
+                level=messages.ERROR,
+            )
+        else:
+            succeeded += 1
+
+    if succeeded:
+        modeladmin.message_user(
+            request,
+            f"{succeeded} {done}.",
+            level=messages.SUCCESS,
+        )
+
+
+@admin.register(Question)
+class QuestionAdmin(admin.ModelAdmin):
+    """Admin interface for questions with inline choices."""
+
+    inlines = (ChoiceInline,)
+    list_display = (
+        "text",
+        "time_limit_seconds",
+        "is_active",
+        "choice_count",
+        "created_by",
+        "created_at",
+    )
+    list_filter = ("is_active", "tags", "created_at")
+    search_fields = ("text",)
+    ordering = ("-created_at", "-id")
+    list_select_related = ("created_by",)
+    filter_horizontal = ("tags",)
+    readonly_fields = ("is_active", "created_by", "created_at", "updated_at")
+    fields = (
+        "text",
+        "time_limit_seconds",
+        "is_active",
+        "tags",
+        "created_by",
+        "created_at",
+        "updated_at",
+    )
+    actions = ("activate_questions", "deactivate_questions")
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Question]:
+        """Annotate the choice count shown in the list."""
+
+        return super().get_queryset(request).annotate(_choice_count=Count("choices"))
+
+    @admin.display(description="Choices", ordering="_choice_count")
+    def choice_count(self, obj: Question) -> int:
+        """Return the number of choices of the question."""
+
+        return int(getattr(obj, "_choice_count", 0))
+
+    def save_model(
+        self, request: HttpRequest, obj: Question, form: Any, change: bool
+    ) -> None:
+        """Record the creating staff user."""
+
+        if not change:
+            obj.created_by = request.user  # type: ignore[assignment]
+        super().save_model(request, obj, form, change)
+
+    @admin.action(
+        description="Activate selected questions",
+        permissions=["change"],
+    )
+    def activate_questions(
+        self, request: HttpRequest, queryset: QuerySet[Question]
+    ) -> None:
+        """Activate each selected question through the service."""
+
+        _run_action(
+            self,
+            request,
+            queryset,
+            services.question_activate,
+            "question",
+            "question(s) activated",
+        )
+
+    @admin.action(
+        description="Deactivate selected questions",
+        permissions=["change"],
+    )
+    def deactivate_questions(
+        self, request: HttpRequest, queryset: QuerySet[Question]
+    ) -> None:
+        """Deactivate each selected question through the service."""
+
+        _run_action(
+            self,
+            request,
+            queryset,
+            services.question_deactivate,
+            "question",
+            "question(s) deactivated",
+        )
+
+
+class QuizQuestionInline(admin.TabularInline):
+    """Question pool of a quiz; locked while the quiz is published."""
+
+    model = QuizQuestion
+    extra = 0
+    autocomplete_fields = ("question",)
+
+    def has_add_permission(self, request: HttpRequest, obj: Quiz | None) -> bool:
+        """Block additions while the parent quiz is published."""
+
+        if obj is not None and obj.is_published:
+            return False
+        return super().has_add_permission(request, obj)
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: Quiz | None = None
+    ) -> bool:
+        """Block changes while the parent quiz is published."""
+
+        if obj is not None and obj.is_published:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Quiz | None = None
+    ) -> bool:
+        """Block removals while the parent quiz is published."""
+
+        if obj is not None and obj.is_published:
+            return False
+        return super().has_delete_permission(request, obj)
+
+
+@admin.register(Quiz)
+class QuizAdmin(admin.ModelAdmin):
+    """Admin interface for quizzes with an attached-questions inline."""
+
+    inlines = (QuizQuestionInline,)
+    list_display = (
+        "title",
+        "difficulty",
+        "question_count",
+        "is_published",
+        "created_by",
+        "created_at",
+    )
+    list_filter = ("is_published", "difficulty", "tags", "created_at")
+    search_fields = ("title",)
+    ordering = ("-created_at", "-id")
+    list_select_related = ("created_by",)
+    filter_horizontal = ("tags",)
+    fields = (
+        "title",
+        "difficulty",
+        "question_count",
+        "is_published",
+        "tags",
+        "created_by",
+        "created_at",
+        "updated_at",
+    )
+    actions = ("publish_quizzes", "unpublish_quizzes")
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Quiz | None = None
+    ) -> tuple[str, ...]:
+        """Lock ``question_count`` while the quiz is published."""
+
+        readonly = ("is_published", "created_by", "created_at", "updated_at")
+        if obj is not None and obj.is_published:
+            return ("question_count", *readonly)
+        return readonly
+
+    def save_model(
+        self, request: HttpRequest, obj: Quiz, form: Any, change: bool
+    ) -> None:
+        """Record the creating staff user."""
+
+        if not change:
+            obj.created_by = request.user  # type: ignore[assignment]
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description="Publish selected quizzes", permissions=["change"])
+    def publish_quizzes(self, request: HttpRequest, queryset: QuerySet[Quiz]) -> None:
+        """Publish each selected quiz through the service."""
+
+        _run_action(
+            self,
+            request,
+            queryset,
+            services.quiz_publish,
+            "quiz",
+            "quiz(zes) published",
+        )
+
+    @admin.action(description="Unpublish selected quizzes", permissions=["change"])
+    def unpublish_quizzes(self, request: HttpRequest, queryset: QuerySet[Quiz]) -> None:
+        """Unpublish each selected quiz through the service."""
+
+        _run_action(
+            self,
+            request,
+            queryset,
+            services.quiz_unpublish,
+            "quiz",
+            "quiz(zes) unpublished",
+        )
+
+
+class QuizAttemptQuestionInline(admin.TabularInline):
+    """Read-only questions of an attempt."""
+
+    model = QuizAttemptQuestion
+    extra = 0
+    can_delete = False
+    fields = (
+        "position",
+        "question",
+        "outcome",
+        "selected_choice",
+        "served_at",
+        "deadline_at",
+        "answered_at",
+    )
+    readonly_fields = fields
+
+    def has_add_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Attempt questions are never added by hand."""
+
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Attempt questions are never changed by hand."""
+
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Attempt questions are never deleted by hand."""
+
+        return False
+
+
+@admin.register(QuizAttempt)
+class QuizAttemptAdmin(admin.ModelAdmin):
+    """Read-only admin interface for quiz attempts."""
+
+    inlines = (QuizAttemptQuestionInline,)
+    list_display = (
+        "id",
+        "quiz",
+        "user",
+        "status",
+        "correct_count",
+        "total_questions",
+        "started_at",
+        "ended_at",
+    )
+    list_filter = ("status", "started_at")
+    search_fields = ("quiz__title", "user__email")
+    ordering = ("-started_at", "-id")
+    list_select_related = ("quiz", "user")
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[QuizAttempt]:
+        """Load the related objects shown on the change page."""
+
+        return super().get_queryset(request).select_related("quiz", "user")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Attempts are created only by users taking quizzes."""
+
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Attempts are immutable in the admin site."""
+
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Attempts are kept as a record."""
+
+        return False

@@ -15,8 +15,9 @@ checkout, not a complete city-guide application.
 2. **Server-side frontend integration**: the Next.js server acts as the BFF.
    Current registration actions call Django from the server, not directly from
    browser code.
-3. **Domain-oriented backend**: accounts, profiles, organizations, events, and
-   process health have separate apps and local documentation.
+3. **Domain-oriented backend**: accounts, profiles, organizations, events,
+   quizzes, and process health have separate apps and local documentation.
+   Quizzes are backend-only: there is no quiz frontend.
 4. **Intent is not implementation**: the root constitution requires Auth.js v5
    encrypted sessions and refresh rotation, but the
    [frontend manifest](../frontend/package.json) has no Auth.js dependency.
@@ -39,7 +40,11 @@ workloads or prove external services are available.
 Accounts connect to user profiles and owned organizations. Events belong either
 to a person or an organization and record selected changes in audit entries.
 Django owns these relationships; the frontend does not maintain a separate
-persistent domain model. See [backend relationships](../backend/docs/architecture.md).
+persistent domain model. Quizzes use a shared question bank (tags, questions,
+choices) attached to quizzes, plus per-user attempts that snapshot the served
+questions, timing, and outcomes; no frontend consumes them yet. See
+[backend relationships](../backend/docs/architecture.md) and the
+[quizzes architecture](../backend/apps/quizzes/docs/architecture.md).
 
 ## Patterns in use
 

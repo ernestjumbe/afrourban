@@ -430,6 +430,58 @@ paths:
       x-access-scope: public
 components:
   schemas:
+    AdminChoice:
+      type: object
+      description: Staff output serializer for choices. It includes ``is_correct``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        question_id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+          nullable: true
+        image_url:
+          type: string
+          nullable: true
+          description: Return the absolute image URL when the choice has an image.
+          readOnly: true
+        is_correct:
+          type: boolean
+          readOnly: true
+        position:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - image_url
+      - is_correct
+      - position
+      - question_id
+      - text
+    AdminChoiceCreateInput:
+      type: object
+      description: Input serializer for choice creation (JSON or multipart).
+      properties:
+        text:
+          type: string
+          description: Choice text. Send exactly one of text and image.
+          maxLength: 255
+        image:
+          type: string
+          format: uri
+          description: Choice image (JPEG, PNG or WebP, max 5MB). Send exactly one
+            of text and image.
+        is_correct:
+          type: boolean
+          default: false
+        position:
+          type: integer
+          minimum: 0
+          default: 0
     AdminProfile:
       type: object
       description: Serializer for profile data in admin user detail.
@@ -463,6 +515,271 @@ components:
       - bio
       - display_name
       - phone_number
+    AdminQuestion:
+      type: object
+      description: Staff output serializer for questions.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        time_limit_seconds:
+          type: integer
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTag'
+          readOnly: true
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminChoice'
+          readOnly: true
+        quiz_ids:
+          type: array
+          items:
+            type: integer
+          description: Return the IDs of the quizzes the question is attached to.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - choices
+      - created_at
+      - id
+      - is_active
+      - quiz_ids
+      - tags
+      - text
+      - time_limit_seconds
+      - updated_at
+    AdminQuestionCreateInput:
+      type: object
+      description: Input serializer for question creation.
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+        time_limit_seconds:
+          type: integer
+          maximum: 3600
+          minimum: 5
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: IDs of the tags to set. On update the list replaces the whole
+            set.
+      required:
+      - text
+      - time_limit_seconds
+    AdminQuestionListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminQuestion'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    AdminQuiz:
+      type: object
+      description: Staff output serializer for quizzes.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        difficulty:
+          type: string
+          readOnly: true
+        question_count:
+          type: integer
+          readOnly: true
+        is_published:
+          type: boolean
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTag'
+          readOnly: true
+        question_ids:
+          type: array
+          items:
+            type: integer
+          description: Return the IDs of every attached question, active or not.
+          readOnly: true
+        active_question_count:
+          type: integer
+          description: |-
+            Return the size of the active pool.
+
+            Uses the selector annotation when present, otherwise counts it.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - active_question_count
+      - created_at
+      - difficulty
+      - id
+      - is_published
+      - question_count
+      - question_ids
+      - tags
+      - title
+      - updated_at
+    AdminQuizCreateInput:
+      type: object
+      description: Input serializer for quiz creation.
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        difficulty:
+          $ref: '#/components/schemas/DifficultyEnum'
+        question_count:
+          type: integer
+          minimum: 2
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: IDs of the tags to set. On update the list replaces the whole
+            set.
+      required:
+      - difficulty
+      - question_count
+      - title
+    AdminQuizListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminQuiz'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    AdminQuizQuestionsAttachInput:
+      type: object
+      description: Input serializer for attaching questions to a quiz.
+      properties:
+        question_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: IDs of the questions to attach.
+      required:
+      - question_ids
+    AdminTag:
+      type: object
+      description: Staff output serializer for tags.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+      - updated_at
+    AdminTagInput:
+      type: object
+      description: Input serializer for tag create and update.
+      properties:
+        name:
+          type: string
+          description: Tag name (1 to 50 characters). The slug is generated from it.
+          maxLength: 50
+      required:
+      - name
+    AdminTagListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTag'
+      required:
+      - count
+      - next
+      - previous
+      - results
     AdminUserDetail:
       type: object
       description: |-
@@ -579,6 +896,302 @@ components:
       - is_staff
       - last_login
       - roles
+    AnswerInput:
+      type: object
+      description: Input serializer for answering the current question.
+      properties:
+        question_id:
+          type: integer
+          minimum: 1
+        choice_id:
+          type: integer
+          minimum: 1
+      required:
+      - choice_id
+      - question_id
+    AttemptAnswerResult:
+      type: object
+      description: Response of ``answers``. It never says whether the answer was correct.
+      properties:
+        attempt_id:
+          type: integer
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        position:
+          type: integer
+          readOnly: true
+        result:
+          allOf:
+          - $ref: '#/components/schemas/ResultEnum'
+          readOnly: true
+        resolved_count:
+          type: integer
+          readOnly: true
+        total_questions:
+          type: integer
+          readOnly: true
+      required:
+      - attempt_id
+      - position
+      - resolved_count
+      - result
+      - status
+      - total_questions
+    AttemptDetail:
+      type: object
+      description: |-
+        User output serializer for one attempt.
+
+        ``correct_count``, ``score_percent`` and ``questions`` are only filled for
+        completed attempts (FR-39, FR-40).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/QuizSummary'
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        total_questions:
+          type: integer
+          readOnly: true
+        resolved_count:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        correct_count:
+          type: integer
+          nullable: true
+          description: Return the correct count for completed attempts, otherwise
+            ``None``.
+          readOnly: true
+        score_percent:
+          type: integer
+          nullable: true
+          description: Return the whole-number score for completed attempts.
+          readOnly: true
+        questions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          nullable: true
+          description: Return the review for completed attempts, otherwise ``None``.
+          readOnly: true
+      required:
+      - correct_count
+      - ended_at
+      - id
+      - questions
+      - quiz
+      - resolved_count
+      - score_percent
+      - started_at
+      - status
+      - total_questions
+    AttemptListItem:
+      type: object
+      description: User output serializer for an attempt in a list. No questions.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/QuizSummary'
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        total_questions:
+          type: integer
+          readOnly: true
+        resolved_count:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        correct_count:
+          type: integer
+          nullable: true
+          description: Return the correct count for completed attempts, otherwise
+            ``None``.
+          readOnly: true
+        score_percent:
+          type: integer
+          nullable: true
+          description: Return the whole-number score for completed attempts.
+          readOnly: true
+      required:
+      - correct_count
+      - ended_at
+      - id
+      - quiz
+      - resolved_count
+      - score_percent
+      - started_at
+      - status
+      - total_questions
+    AttemptListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttemptListItem'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    AttemptQuestionServed:
+      type: object
+      description: |-
+        Response of ``next-question``.
+
+        Expects a dict with ``attempt``, ``attempt_question`` (or ``None``) and
+        ``seconds_remaining``.
+      properties:
+        attempt_id:
+          type: integer
+          description: Return the attempt ID.
+          readOnly: true
+        status:
+          type: string
+          description: Return the attempt status.
+          readOnly: true
+        position:
+          type: integer
+          nullable: true
+          description: Return the 1-based position, or ``None`` when no question is
+            left.
+          readOnly: true
+        total_questions:
+          type: integer
+          description: Return the number of questions in the attempt.
+          readOnly: true
+        question:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: Return the served question without any answer information.
+          readOnly: true
+        served_at:
+          description: Return when the question was first served.
+          readOnly: true
+        deadline_at:
+          description: Return the server-side deadline.
+          readOnly: true
+        seconds_remaining:
+          type: integer
+          nullable: true
+          description: Return the seconds left to answer.
+          readOnly: true
+      required:
+      - attempt_id
+      - deadline_at
+      - position
+      - question
+      - seconds_remaining
+      - served_at
+      - status
+      - total_questions
+    AttemptStart:
+      type: object
+      description: 'Response of starting an attempt: the detail plus the abandoned
+        attempt ID.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/QuizSummary'
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        total_questions:
+          type: integer
+          readOnly: true
+        resolved_count:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        correct_count:
+          type: integer
+          nullable: true
+          description: Return the correct count for completed attempts, otherwise
+            ``None``.
+          readOnly: true
+        score_percent:
+          type: integer
+          nullable: true
+          description: Return the whole-number score for completed attempts.
+          readOnly: true
+        questions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          nullable: true
+          description: Return the review for completed attempts, otherwise ``None``.
+          readOnly: true
+        abandoned_attempt_id:
+          type: integer
+          nullable: true
+          description: Return the ID of the attempt abandoned by this start, if any.
+          readOnly: true
+      required:
+      - abandoned_attempt_id
+      - correct_count
+      - ended_at
+      - id
+      - questions
+      - quiz
+      - resolved_count
+      - score_percent
+      - started_at
+      - status
+      - total_questions
     AvatarUpload:
       type: object
       description: |-
@@ -631,6 +1244,16 @@ components:
       required:
       - email
       - password
+    DifficultyEnum:
+      enum:
+      - easy
+      - intermediate
+      - difficult
+      type: string
+      description: |-
+        * `easy` - Easy
+        * `intermediate` - Intermediate
+        * `difficult` - Difficult
     EventCoverOutput:
       type: object
       description: Output serializer for successful event cover mutations.
@@ -1229,6 +1852,68 @@ components:
           description: Email address for the account to reset password
       required:
       - email
+    PatchedAdminChoiceUpdateInput:
+      type: object
+      description: Input serializer for partial choice updates (JSON or multipart).
+      properties:
+        text:
+          type: string
+          description: New text. Removes the image. Never send together with image.
+          maxLength: 255
+        image:
+          type: string
+          format: uri
+          description: New image. Removes the text. Never send together with text.
+        is_correct:
+          type: boolean
+        position:
+          type: integer
+          minimum: 0
+    PatchedAdminQuestionUpdateInput:
+      type: object
+      description: Input serializer for partial question updates.
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+        time_limit_seconds:
+          type: integer
+          maximum: 3600
+          minimum: 5
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: IDs of the tags to set. On update the list replaces the whole
+            set.
+    PatchedAdminQuizUpdateInput:
+      type: object
+      description: Input serializer for partial quiz updates.
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        difficulty:
+          $ref: '#/components/schemas/DifficultyEnum'
+        question_count:
+          type: integer
+          minimum: 2
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: IDs of the tags to set. On update the list replaces the whole
+            set.
+    PatchedAdminTagInput:
+      type: object
+      description: Input serializer for tag create and update.
+      properties:
+        name:
+          type: string
+          description: Tag name (1 to 50 characters). The slug is generated from it.
+          maxLength: 50
     PatchedAdminUserDetail:
       type: object
       description: |-
@@ -1675,6 +2360,78 @@ components:
       - display_name
       - email
       - user_id
+    QuizListItem:
+      type: object
+      description: User output serializer for a published quiz. No question data.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        difficulty:
+          type: string
+          readOnly: true
+        question_count:
+          type: integer
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagSummary'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - difficulty
+      - id
+      - question_count
+      - tags
+      - title
+      - updated_at
+    QuizListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizListItem'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    QuizSummary:
+      type: object
+      description: Quiz reference embedded in attempts.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - title
     RegisterInput:
       type: object
       description: |-
@@ -1721,6 +2478,14 @@ components:
           format: email
       required:
       - email
+    ResultEnum:
+      enum:
+      - recorded
+      - timed_out
+      type: string
+      description: |-
+        * `recorded` - recorded
+        * `timed_out` - timed_out
     RoleDetail:
       type: object
       description: |-
@@ -1784,6 +2549,45 @@ components:
       description: |-
         * `healthy` - healthy
         * `unhealthy` - unhealthy
+    TagListResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagSummary'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    TagSummary:
+      type: object
+      description: User output serializer for a tag.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+      - slug
     TokenRefresh:
       type: object
       properties:

@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.profiles",
     "apps.organizations",
     "apps.events",
+    "apps.quizzes",
 ]
 
 MIDDLEWARE = [
@@ -182,6 +183,10 @@ USERS_EMAIL_VERIFICATION_BASE_URL = os.environ.get(
     "USERS_EMAIL_VERIFICATION_BASE_URL", ""
 )
 
+# Quizzes app: extra seconds allowed after a question deadline before an answer
+# is recorded as timed out (absorbs network latency).
+QUIZZES_ANSWER_GRACE_SECONDS = int(os.environ.get("QUIZZES_ANSWER_GRACE_SECONDS", "2"))
+
 # Structlog Configuration
 _debug = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")
 
@@ -248,6 +253,11 @@ LOGGING = {
             "propagate": False,
         },
         "apps.events": {
+            "handlers": ["console"],
+            "level": "DEBUG",
+            "propagate": False,
+        },
+        "apps.quizzes": {
             "handlers": ["console"],
             "level": "DEBUG",
             "propagate": False,

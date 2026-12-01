@@ -25,6 +25,8 @@ the current implementation rather than treating feature plans as shipped behavio
 - Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0 (009-organization-profiles)
 - Django ORM on PostgreSQL (production) / SQLite (dev+test), with one new `organizations_organization` table and media file references for logo/cover assets (009-organization-profiles)
 - Django ORM on PostgreSQL (production) / SQLite (dev+test), with new `events_event` and `events_eventauditentry` tables plus media file references for optional cover images (010-add-events-app)
+- Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0 (quiz-app)
+- Django ORM on PostgreSQL (production) / SQLite (dev+test), with new `quizzes_*` tables (tags, questions, choices, quizzes, quiz questions, attempts, attempt questions) and media file references for optional choice images (quiz-app)
 
 - Python 3.11 + Django 5.1.2, Django REST Framework, SimpleJWT, drf-spectacular, structlog (005-api-url-versioning-docs)
 
@@ -37,6 +39,7 @@ backend/apps/users/          Accounts, authentication, and roles
 backend/apps/profiles/       User profiles and policy checks
 backend/apps/organizations/  Organization profiles and branding
 backend/apps/events/         Events and change auditing
+backend/apps/quizzes/        Quizzes, question bank, and attempts (backend only)
 backend/apps/health/         Application-process health endpoint
 backend/tests/               Repository-level backend workflow tests
 backend/docs/                Backend docs and API contracts (backend/docs/api/)
@@ -70,6 +73,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.11: Follow standard conventions
 
 ## Recent Changes
+- quiz-app: Added the backend-only `apps/quizzes` app (staff authoring API at `/api/v1/admin/quizzes/`, user quiz and attempt API at `/api/v1/quizzes/`, Django admin, `QUIZZES_ANSWER_GRACE_SECONDS` setting); no quiz frontend
 - 010-add-events-app: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0
 - 009-organization-profiles: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0
 - 008-backend-precommit-hooks: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Poetry, pytest, Ruff, mypy, plus new `pre-commit` dev dependency
@@ -80,6 +84,7 @@ Python 3.11: Follow standard conventions
 - [Backend](backend/docs/AGENTS.MD): layout, routing, settings, errors, and tests.
 - Domain ownership: [users](backend/apps/users/docs/AGENTS.MD), [profiles](backend/apps/profiles/docs/AGENTS.MD),
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
+  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) (backend only; [design](docs/features/quiz-app/design.md)),
   and [health](backend/apps/health/docs/AGENTS.MD).
 - [Frontend](frontend/docs/AGENTS.MD) and [container setup](infra/docs/AGENTS.MD).
 - [Repository tests](backend/tests/docs/AGENTS.MD) and

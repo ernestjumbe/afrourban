@@ -11,7 +11,11 @@ Shared framework behavior lives in `config/`; domain rules stay in their owning 
 
 1. **Explicit versioning**: app `api_v1_urlpatterns` are included centrally.
    Health and auth mount directly under the version prefix; profiles,
-   organizations, and events have domain prefixes. `/admin/` is separate.
+   organizations, and events have domain prefixes. Quizzes are included under
+   the `quizzes-v1` namespace and carry their own prefixes: `/api/v1/quizzes/`
+   (authenticated users) and `/api/v1/admin/quizzes/` (staff with Django model
+   permissions). The Django admin site at `/admin/` is separate and also
+   registers the quiz models.
 2. **Default authenticated API**: [base settings](../config/settings/base.py) select
    JWT authentication and `IsAuthenticated`. Public views explicitly opt out.
    SimpleJWT rotates refresh tokens and blacklists replaced tokens; this backend
@@ -51,6 +55,11 @@ Base settings share a Redis-compatible URL for cache, broker, and result backend
 - [Event](../apps/events/models.py) belongs to exactly one user or organization.
   Database constraints also enforce end after start; `EventAuditEntry` stores
   selected changes.
+- [Quizzes](../apps/quizzes/models.py): `Tag` and `Question` (with `Choice`) form a
+  shared bank; `Quiz` links to questions through `QuizQuestion`. A user's
+  `QuizAttempt` of a quiz holds `QuizAttemptQuestion` rows that snapshot order,
+  timing, selected choice, and outcome. See the
+  [quizzes architecture](../apps/quizzes/docs/architecture.md).
 - [Health](../apps/health/models.py) has no database-backed model.
 
 The `config` package itself defines no domain models. Follow each app's documentation for
