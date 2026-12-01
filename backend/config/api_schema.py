@@ -43,7 +43,7 @@ _AUTHENTICATED_AUTH_PREFIXES = (
     "/api/v1/auth/passkey/",
 )
 _HEALTH_PREFIX = "/api/v1/health/"
-_STAFF_PREFIX = "/api/v1/admin/users/"
+_STAFF_PREFIXES = ("/api/v1/admin/users/", "/api/v1/admin/quizzes/")
 _PROFILES_PREFIX = "/api/v1/profiles/"
 
 
@@ -62,7 +62,7 @@ def classify_endpoint_scope(path: str) -> str | None:
     if path.startswith(_HEALTH_PREFIX):
         return PUBLIC_SCOPE
 
-    if path.startswith(_STAFF_PREFIX):
+    if path.startswith(_STAFF_PREFIXES):
         return STAFF_SCOPE
 
     if path.startswith(_PROFILES_PREFIX):

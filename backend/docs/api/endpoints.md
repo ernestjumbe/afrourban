@@ -50,6 +50,38 @@ their documentation visibility.
 | GET | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
 | PATCH | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
 | DELETE | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
+| GET | `/api/v1/quizzes/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/tags/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/{quiz_id}/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/{quiz_id}/attempts/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/attempts/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/attempts/{attempt_id}/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/attempts/{attempt_id}/next-question/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/attempts/{attempt_id}/answers/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/attempts/{attempt_id}/abandon/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/admin/quizzes/tags/` | staff | staff user + `quizzes.view_tag` | no | yes |
+| POST | `/api/v1/admin/quizzes/tags/` | staff | staff user + `quizzes.add_tag` | no | yes |
+| PATCH | `/api/v1/admin/quizzes/tags/{tag_id}/` | staff | staff user + `quizzes.change_tag` | no | yes |
+| DELETE | `/api/v1/admin/quizzes/tags/{tag_id}/` | staff | staff user + `quizzes.delete_tag` | no | yes |
+| GET | `/api/v1/admin/quizzes/questions/` | staff | staff user + `quizzes.view_question` | no | yes |
+| POST | `/api/v1/admin/quizzes/questions/` | staff | staff user + `quizzes.add_question` | no | yes |
+| GET | `/api/v1/admin/quizzes/questions/{question_id}/` | staff | staff user + `quizzes.view_question` | no | yes |
+| PATCH | `/api/v1/admin/quizzes/questions/{question_id}/` | staff | staff user + `quizzes.change_question` | no | yes |
+| DELETE | `/api/v1/admin/quizzes/questions/{question_id}/` | staff | staff user + `quizzes.delete_question` | no | yes |
+| POST | `/api/v1/admin/quizzes/questions/{question_id}/activate/` | staff | staff user + `quizzes.change_question` | no | yes |
+| POST | `/api/v1/admin/quizzes/questions/{question_id}/deactivate/` | staff | staff user + `quizzes.change_question` | no | yes |
+| POST | `/api/v1/admin/quizzes/questions/{question_id}/choices/` | staff | staff user + `quizzes.add_choice` | no | yes |
+| PATCH | `/api/v1/admin/quizzes/questions/{question_id}/choices/{choice_id}/` | staff | staff user + `quizzes.change_choice` | no | yes |
+| DELETE | `/api/v1/admin/quizzes/questions/{question_id}/choices/{choice_id}/` | staff | staff user + `quizzes.delete_choice` | no | yes |
+| GET | `/api/v1/admin/quizzes/` | staff | staff user + `quizzes.view_quiz` | no | yes |
+| POST | `/api/v1/admin/quizzes/` | staff | staff user + `quizzes.add_quiz` | no | yes |
+| GET | `/api/v1/admin/quizzes/{quiz_id}/` | staff | staff user + `quizzes.view_quiz` | no | yes |
+| PATCH | `/api/v1/admin/quizzes/{quiz_id}/` | staff | staff user + `quizzes.change_quiz` | no | yes |
+| DELETE | `/api/v1/admin/quizzes/{quiz_id}/` | staff | staff user + `quizzes.delete_quiz` | no | yes |
+| POST | `/api/v1/admin/quizzes/{quiz_id}/publish/` | staff | staff user + `quizzes.change_quiz` | no | yes |
+| POST | `/api/v1/admin/quizzes/{quiz_id}/unpublish/` | staff | staff user + `quizzes.change_quiz` | no | yes |
+| POST | `/api/v1/admin/quizzes/{quiz_id}/questions/` | staff | staff user + `quizzes.change_quiz` | no | yes |
+| DELETE | `/api/v1/admin/quizzes/{quiz_id}/questions/{question_id}/` | staff | staff user + `quizzes.change_quiz` | no | yes |
 
 ## Documentation Endpoints
 
@@ -172,3 +204,17 @@ their documentation visibility.
   same write-permission rules as metadata updates
 - Events endpoints appear in the internal schema only and remain absent from
   the public schema because all reads and writes require authentication
+
+## Quiz App Notes
+
+- User routes under `/api/v1/quizzes/` require any authenticated user; attempt
+  routes only resolve the caller's own attempts (other users' attempts return
+  `404`). Staff routes under `/api/v1/admin/quizzes/` require `is_staff` plus the
+  Django model permission listed per method.
+- Quiz, question, and attempt endpoints appear in the internal schema only and
+  remain absent from the public schema.
+- Coded errors return a top-level `code` in the Problem Details body. Authoring
+  codes: `400` `question_not_ready` and `quiz_pool_too_small`; `409`
+  `quiz_structure_frozen`, `question_in_published_quiz` and `in_use`. Attempt `409`
+  codes: `quiz_unavailable`, `not_current_question`, `no_question_served`,
+  `attempt_not_in_progress`.

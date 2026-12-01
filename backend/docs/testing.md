@@ -53,6 +53,13 @@ narrowing scope.
 - [apps/organizations/tests/](../apps/organizations/tests/) and
   [apps/events/tests/](../apps/events/tests/): service/selector behavior and API contracts,
   permissions, assets, and documentation.
+- [apps/quizzes/tests/](../apps/quizzes/tests/): models and constraints, permission
+  helper, authoring and attempt services and selectors, question selection, the
+  Django admin site, and the staff (`test_api_admin_*.py`, including a permission
+  matrix for all 23 operations) and user (`test_api_browse.py`,
+  `test_api_attempt_flow.py`, `test_api_attempt_rules.py`) API contracts,
+  `test_api_versioning.py` and `test_api_docs.py` (all 32 operations, internal
+  schema only), plus shared `factories.py`. Timing is tested by moving `deadline_at`, not by sleeping.
 - [apps/health/tests/](../apps/health/tests/): process-only status, failure handling,
   logging, and public/internal schema inclusion.
 - [tests/](../tests/docs/AGENTS.MD): repository pre-commit configuration and

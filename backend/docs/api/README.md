@@ -236,3 +236,38 @@ Current verification focus:
 - immutable audit retention for `title`, `start_at`, `end_at`, and `location`
 - organizer-context immutability after creation
 - `/api/v1/events/` route registration and internal schema-only coverage
+
+## 10. Quiz App
+
+The quiz app adds staff quiz authoring under `/api/v1/admin/quizzes/` (23
+operations) and authenticated quiz taking under `/api/v1/quizzes/` (9
+operations), 32 operations in total.
+
+Current phase-specific test targets:
+
+```bash
+poetry run pytest \
+  apps/quizzes/tests/test_services_authoring.py \
+  apps/quizzes/tests/test_services_attempts.py \
+  apps/quizzes/tests/test_selectors_authoring.py \
+  apps/quizzes/tests/test_selectors_attempts.py \
+  apps/quizzes/tests/test_admin_site.py \
+  apps/quizzes/tests/test_api_admin_tags.py \
+  apps/quizzes/tests/test_api_admin_questions.py \
+  apps/quizzes/tests/test_api_admin_quizzes.py \
+  apps/quizzes/tests/test_api_admin_permissions.py \
+  apps/quizzes/tests/test_api_browse.py \
+  apps/quizzes/tests/test_api_attempt_flow.py \
+  apps/quizzes/tests/test_api_attempt_rules.py \
+  apps/quizzes/tests/test_api_versioning.py \
+  apps/quizzes/tests/test_api_docs.py -q
+```
+
+Current verification focus:
+
+- staff-only authoring, with `is_staff` plus the Django model permission for each method
+- authenticated-only quiz browsing and taking; users only reach their own attempts
+- correct answers and results hidden until the attempt is completed
+- server-enforced question timing with the `QUIZZES_ANSWER_GRACE_SECONDS` grace period
+- restart after abandon reuses the question set in a different order; restart after completion draws a fresh set
+- `/api/v1/quizzes/` and `/api/v1/admin/quizzes/` route registration and internal schema-only coverage

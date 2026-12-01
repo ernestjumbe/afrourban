@@ -1,0 +1,37 @@
+# Quizzes
+
+Backend-only quiz app: staff author quizzes from a shared question bank, and authenticated users take them. See the [project orientation](../../../../docs/AGENTS.MD) and the [feature design](../../../../docs/features/quiz-app/design.md).
+
+## Quick reference
+
+- Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
+- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse published quizzes and tags, start, resume, answer and abandon attempts, review results). Both are authenticated; there is no quiz frontend.
+- Patterns: HackSoft layout (`apis.py`, `services.py`, `selectors.py`, `serializers.py`) as in the [events app](../../events/docs/AGENTS.MD).
+
+## Structure
+
+- [models.py](../models.py): `Tag`, `Question`, `Choice`, `Quiz`, `QuizQuestion`, `QuizAttempt`, `QuizAttemptQuestion` and their choice enums.
+- [services.py](../services.py): tag, question, choice and quiz writes, image validation, outcome logging, and the attempt services (`attempt_start`, `attempt_serve_next_question`, `attempt_answer`, `attempt_abandon`).
+- [selectors.py](../selectors.py): filtered, prefetched reads for tags, questions, quizzes and attempts.
+- [serializers.py](../serializers.py), [apis.py](../apis.py), [urls.py](../urls.py): the staff API (`Admin*Api` views, `Admin*` serializers) and the user API (`Quiz*Api` and `Attempt*Api` views).
+- [admin.py](../admin.py): Django admin site for every model.
+- [exceptions.py](../exceptions.py): `Conflict`, the `409` API exception.
+- [permissions.py](../permissions.py): `StaffModelPermissionMixin` and `STAFF_PERMISSION_CLASSES`.
+- [migrations](../migrations/): `0001_initial.py`.
+- [tests](../tests/): factories, model, permission-helper, service, selector, admin-site, question-selection, attempt service and selector, staff API, and user API (browse, attempt flow, attempt rules) tests.
+
+## Documentation
+
+- [Architecture](architecture.md): data model, authoring rules, permissions, Django admin behavior, and the attempt lifecycle, selection, timing and result visibility.
+
+## Key concepts
+
+- A question belongs to a shared bank and can be attached to many quizzes.
+- A choice is text or an image, never both and never neither.
+- A question has at most one correct choice. It starts inactive and can only be activated with at least two choices and exactly one correct.
+- A quiz presents `question_count` questions drawn at random from its larger pool. Publishing needs more active questions than `question_count`.
+- While a quiz is published, its `question_count` and question pool are frozen.
+- A user has at most one in-progress attempt per quiz. Starting again abandons the old one; the new attempt uses the same question set in a different order. A new attempt after completion draws a fresh random set.
+- Questions are served one at a time with a server-enforced time limit. Correct answers and scores are hidden until the attempt is completed.
+- Users only ever see their own attempts; another user's attempt is a `404`.
+- Staff access needs `is_staff` plus the Django model permission for the method. An HTTP method without a mapped permission is denied.

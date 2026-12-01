@@ -1,0 +1,134 @@
+"""URL configuration for the quizzes app.
+
+Exported route groups:
+- `api_v1_urlpatterns` for canonical inclusion under `/api/v1/`
+"""
+
+from django.urls import include, path
+
+from apps.quizzes.apis import (
+    AttemptAbandonApi,
+    AttemptAnswerApi,
+    AttemptCollectionApi,
+    AttemptDetailApi,
+    AttemptNextQuestionApi,
+    QuizAttemptStartApi,
+    QuizCollectionApi,
+    QuizDetailApi,
+    QuizTagCollectionApi,
+    AdminChoiceCollectionApi,
+    AdminChoiceDetailApi,
+    AdminQuestionActivateApi,
+    AdminQuestionCollectionApi,
+    AdminQuestionDeactivateApi,
+    AdminQuestionDetailApi,
+    AdminQuizCollectionApi,
+    AdminQuizDetailApi,
+    AdminQuizPublishApi,
+    AdminQuizQuestionCollectionApi,
+    AdminQuizQuestionDetailApi,
+    AdminQuizUnpublishApi,
+    AdminTagCollectionApi,
+    AdminTagDetailApi,
+)
+
+app_name = "quizzes"
+
+# User-facing quiz URLs (mounted at /api/v1/quizzes/)
+user_urlpatterns: list = [
+    path("", QuizCollectionApi.as_view(), name="quiz-list"),
+    path("tags/", QuizTagCollectionApi.as_view(), name="tag-list"),
+    path("attempts/", AttemptCollectionApi.as_view(), name="attempt-list"),
+    path(
+        "attempts/<int:attempt_id>/",
+        AttemptDetailApi.as_view(),
+        name="attempt-detail",
+    ),
+    path(
+        "attempts/<int:attempt_id>/next-question/",
+        AttemptNextQuestionApi.as_view(),
+        name="attempt-next-question",
+    ),
+    path(
+        "attempts/<int:attempt_id>/answers/",
+        AttemptAnswerApi.as_view(),
+        name="attempt-answer",
+    ),
+    path(
+        "attempts/<int:attempt_id>/abandon/",
+        AttemptAbandonApi.as_view(),
+        name="attempt-abandon",
+    ),
+    path("<int:quiz_id>/", QuizDetailApi.as_view(), name="quiz-detail"),
+    path(
+        "<int:quiz_id>/attempts/",
+        QuizAttemptStartApi.as_view(),
+        name="quiz-attempt-start",
+    ),
+]
+
+# Staff quiz authoring URLs (mounted at /api/v1/admin/quizzes/)
+admin_urlpatterns: list = [
+    path("tags/", AdminTagCollectionApi.as_view(), name="admin-tag-list"),
+    path("tags/<int:tag_id>/", AdminTagDetailApi.as_view(), name="admin-tag-detail"),
+    path(
+        "questions/",
+        AdminQuestionCollectionApi.as_view(),
+        name="admin-question-list",
+    ),
+    path(
+        "questions/<int:question_id>/",
+        AdminQuestionDetailApi.as_view(),
+        name="admin-question-detail",
+    ),
+    path(
+        "questions/<int:question_id>/activate/",
+        AdminQuestionActivateApi.as_view(),
+        name="admin-question-activate",
+    ),
+    path(
+        "questions/<int:question_id>/deactivate/",
+        AdminQuestionDeactivateApi.as_view(),
+        name="admin-question-deactivate",
+    ),
+    path(
+        "questions/<int:question_id>/choices/",
+        AdminChoiceCollectionApi.as_view(),
+        name="admin-choice-list",
+    ),
+    path(
+        "questions/<int:question_id>/choices/<int:choice_id>/",
+        AdminChoiceDetailApi.as_view(),
+        name="admin-choice-detail",
+    ),
+    path("", AdminQuizCollectionApi.as_view(), name="admin-quiz-list"),
+    path("<int:quiz_id>/", AdminQuizDetailApi.as_view(), name="admin-quiz-detail"),
+    path(
+        "<int:quiz_id>/publish/",
+        AdminQuizPublishApi.as_view(),
+        name="admin-quiz-publish",
+    ),
+    path(
+        "<int:quiz_id>/unpublish/",
+        AdminQuizUnpublishApi.as_view(),
+        name="admin-quiz-unpublish",
+    ),
+    path(
+        "<int:quiz_id>/questions/",
+        AdminQuizQuestionCollectionApi.as_view(),
+        name="admin-quiz-question-list",
+    ),
+    path(
+        "<int:quiz_id>/questions/<int:question_id>/",
+        AdminQuizQuestionDetailApi.as_view(),
+        name="admin-quiz-question-detail",
+    ),
+]
+
+api_v1_urlpatterns: list = [
+    path("quizzes/", include((user_urlpatterns, "quizzes"))),
+    path("admin/quizzes/", include((admin_urlpatterns, "admin-quizzes"))),
+]
+
+# Canonical versioned routes for module-level includes.
+urlpatterns = api_v1_urlpatterns
