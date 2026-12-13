@@ -72,6 +72,24 @@ class WebAuthnCredentialFactory(factory.django.DjangoModelFactory):
     is_enabled = True
 
 
+class AccountDeletionRequestFactory(factory.django.DjangoModelFactory):
+    """Factory for creating pending AccountDeletionRequest instances in tests."""
+
+    class Meta:
+        model = "users.AccountDeletionRequest"
+
+    user = factory.SubFactory(UserFactory, is_active=False)
+    requested_by = factory.SelfAttribute("user")
+    initiator = "self"
+    status = "pending"
+    requested_at = factory.LazyFunction(timezone.now)
+    scheduled_purge_at = factory.LazyAttribute(
+        lambda obj: obj.requested_at + timedelta(days=30)
+    )
+    cancel_token = factory.LazyFunction(lambda: secrets.token_urlsafe(48)[:64])
+    user_id_snapshot = factory.LazyAttribute(lambda obj: obj.user.pk)
+
+
 def registration_payload(
     *,
     email: str = "candidate@example.com",

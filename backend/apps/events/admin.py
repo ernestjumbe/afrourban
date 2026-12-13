@@ -91,7 +91,7 @@ class EventAuditEntryAdmin(admin.ModelAdmin):
     list_display = (
         "event",
         "field_name",
-        "actor",
+        "actor_display",
         "changed_at",
     )
     list_filter = ("field_name", "changed_at")
@@ -111,3 +111,9 @@ class EventAuditEntryAdmin(admin.ModelAdmin):
         "actor",
         "changed_at",
     )
+
+    @admin.display(description="actor", ordering="actor__email")
+    def actor_display(self, obj: EventAuditEntry) -> str:
+        """Show the actor, or "Deleted user" when the account was purged."""
+
+        return str(obj.actor) if obj.actor is not None else "Deleted user"

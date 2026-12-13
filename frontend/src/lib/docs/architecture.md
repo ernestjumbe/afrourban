@@ -15,6 +15,7 @@
 
 - [Root layout](../../app/layout.tsx) and [homepage](../../app/page.tsx) consume runtime configuration.
 - [Registration](../../app/registration/actions.ts) and [verification](../../app/registration/email-verification/actions.ts) actions consume the server API base URL.
+- [Account settings](../../app/settings/account/actions.ts) and the [cancel action](../../app/account-deletion/cancel/actions.ts) call the deletion functions in `auth/django.ts`. Those return `DjangoApiResult<T>`: data, `unauthorized` (a `401`), `rejected` with the Problem Details body, or `unavailable` / `configuration` / `rate_limited`. Callers that need the signed-in user's token get it from `getDjangoAccessToken()` in `auth/session-token.ts`. When the token is near expiry, it reuses the proxy's cached refresh result.
 - [PageShell](../../components/page-shell.tsx) obtains navigation and theme tokens; navigation receives those values as props.
 - The proxy reads reserved prefixes and sets `x-afrourban-pathname`. For `/account`, `/saved`, or `/settings` (and their sub-paths), it sets `x-afrourban-auth-mode: reserved` on the forwarded request and, when there is no session, redirects to `/login?callbackUrl=<path>`.
 

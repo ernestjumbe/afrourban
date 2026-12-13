@@ -3,7 +3,11 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from apps.users.models import CustomUser, WebAuthnCredential
+from apps.users.models import (
+    AccountDeletionRequest,
+    CustomUser,
+    WebAuthnCredential,
+)
 
 
 @admin.register(CustomUser)
@@ -79,3 +83,45 @@ class WebAuthnCredentialAdmin(admin.ModelAdmin):
         "created_at",
     )
     raw_id_fields = ("user",)
+
+
+@admin.register(AccountDeletionRequest)
+class AccountDeletionRequestAdmin(admin.ModelAdmin):
+    """Read-only admin view of account deletion requests.
+
+    Requests are created and changed only through the users services, so
+    the admin cannot add, edit or delete them. The cancel token is never shown.
+    """
+
+    list_display = (
+        "user_id_snapshot",
+        "status",
+        "initiator",
+        "requested_at",
+        "scheduled_purge_at",
+    )
+    list_filter = ("status", "initiator")
+    search_fields = ("user_id_snapshot",)
+    ordering = ("-requested_at", "-id")
+    exclude = ("cancel_token",)
+    readonly_fields = (
+        "user",
+        "requested_by",
+        "initiator",
+        "status",
+        "requested_at",
+        "scheduled_purge_at",
+        "cancelled_at",
+        "purged_at",
+        "failure_reason",
+        "user_id_snapshot",
+    )
+
+    def has_add_permission(self, request):  # type: ignore[no-untyped-def]
+        return False
+
+    def has_change_permission(self, request, obj=None):  # type: ignore[no-untyped-def]
+        return False
+
+    def has_delete_permission(self, request, obj=None):  # type: ignore[no-untyped-def]
+        return False

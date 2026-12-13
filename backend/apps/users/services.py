@@ -17,13 +17,18 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
+from django.core.files.storage import default_storage
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 
 from apps.profiles.models import Profile
 from apps.users.conf import app_settings
@@ -31,7 +36,12 @@ from apps.users.conf import app_settings
 if TYPE_CHECKING:
     from django.contrib.auth.models import Group
 
-    from apps.users.models import CustomUser, EmailVerificationToken, WebAuthnCredential
+    from apps.users.models import (
+        AccountDeletionRequest,
+        CustomUser,
+        EmailVerificationToken,
+        WebAuthnCredential,
+    )
 
 User = get_user_model()
 logger = structlog.get_logger(__name__)
@@ -269,6 +279,16 @@ def user_create(
         IntegrityError: If a *verified* email already exists.
     """
     normalized_username = validate_username_format(username=username)
+
+    # An account waiting to be purged keeps its email until the purge runs,
+    # even when it was never verified. Never replace it by re-registering.
+    from apps.users.models import AccountDeletionStatus
+
+    if User.objects.filter(
+        email__iexact=email,
+        deletion_request__status=AccountDeletionStatus.PENDING,
+    ).exists():
+        raise ValidationError({"email": ["This email is already in use."]})
 
     # Supersede any existing unverified account (CASCADE deletes token)
     existing_unverified = User.objects.filter(
@@ -1399,3 +1419,462 @@ def passkey_credential_remove(
         user_id=user.pk,
         credential_id=credential_pk,
     )
+
+
+# =============================================================================
+# Account Deletion Services
+# =============================================================================
+
+ACCOUNT_DELETION_ADMIN_MANAGED_ERROR = (
+    "Staff accounts are removed by a site administrator."
+)
+ACCOUNT_DELETION_SUPERUSER_REQUIRED_ERROR = (
+    "Only a superuser can delete another account."
+)
+ACCOUNT_DELETION_PASSWORD_ERROR = "Incorrect password."
+ACCOUNT_DELETION_BLOCKED_ERROR = (
+    "This account cannot be deleted yet. Resolve the listed blockers first."
+)
+ACCOUNT_DELETION_PENDING_ERROR = "This account is already scheduled for deletion."
+ACCOUNT_DELETION_NOT_PENDING_ERROR = "This account has no pending deletion request."
+ACCOUNT_DELETION_LINK_INVALID_ERROR = "Invalid or expired link."
+
+
+def log_account_deletion_outcome(
+    *,
+    outcome: str,
+    user_id: int | None,
+    actor_user_id: int | None = None,
+    **extra: object,
+) -> None:
+    """Log an account deletion lifecycle outcome.
+
+    Only ids are logged, never email addresses or other personal data.
+    """
+    logger.info(
+        "account_deletion_outcome",
+        outcome=outcome,
+        user_id=user_id,
+        actor_user_id=actor_user_id,
+        **extra,
+    )
+
+
+def account_deletion_requested_email_send(
+    *,
+    user: "CustomUser",
+    request_obj: "AccountDeletionRequest",
+) -> None:
+    """Email the account holder the purge date and a cancel link."""
+    base_url = app_settings.EMAIL_VERIFICATION_BASE_URL
+    site_name = app_settings.EMAIL_VERIFICATION_SITE_NAME
+    context = {
+        "user": user,
+        "site_name": site_name,
+        "base_url": base_url,
+        "cancel_url": (
+            f"{base_url}/account-deletion/cancel?token={request_obj.cancel_token}"
+        ),
+        "scheduled_purge_at": request_obj.scheduled_purge_at,
+        "grace_days": app_settings.ACCOUNT_DELETION_GRACE_DAYS,
+    }
+    send_mail(
+        subject=f"Your account is scheduled for deletion \u2013 {site_name}",
+        message=render_to_string("users/emails/account_deletion_requested.txt", context),
+        from_email=app_settings.EMAIL_VERIFICATION_FROM_EMAIL,
+        recipient_list=[user.email],
+        html_message=render_to_string(
+            "users/emails/account_deletion_requested.html", context
+        ),
+    )
+
+
+def account_deletion_cancelled_email_send(*, user: "CustomUser") -> None:
+    """Email the account holder that the deletion was cancelled."""
+    base_url = app_settings.EMAIL_VERIFICATION_BASE_URL
+    site_name = app_settings.EMAIL_VERIFICATION_SITE_NAME
+    context = {
+        "user": user,
+        "site_name": site_name,
+        "base_url": base_url,
+        "login_url": f"{base_url}/login",
+    }
+    send_mail(
+        subject=f"Your account is staying \u2013 {site_name}",
+        message=render_to_string("users/emails/account_deletion_cancelled.txt", context),
+        from_email=app_settings.EMAIL_VERIFICATION_FROM_EMAIL,
+        recipient_list=[user.email],
+        html_message=render_to_string(
+            "users/emails/account_deletion_cancelled.html", context
+        ),
+    )
+
+
+def _blacklist_user_refresh_tokens(*, user: "CustomUser") -> int:
+    """Blacklist every outstanding refresh token for the user.
+
+    Returns the number of tokens newly blacklisted. Access tokens stop
+    working because the account is inactive.
+    """
+    blacklisted = 0
+    for outstanding in OutstandingToken.objects.filter(user=user):
+        _, created = BlacklistedToken.objects.get_or_create(token=outstanding)
+        if created:
+            blacklisted += 1
+    return blacklisted
+
+
+def _account_deletion_cancel_token() -> str:
+    """Generate a one-time cancel token that fits the model column."""
+    from apps.users.models import AccountDeletionRequest
+
+    return secrets.token_urlsafe(48)[: AccountDeletionRequest.CANCEL_TOKEN_MAX_LENGTH]
+
+
+def _delete_files_after_commit(*, paths: list[str]) -> None:
+    """Delete stored files once the surrounding transaction commits."""
+    if not paths:
+        return
+
+    def _delete() -> None:
+        for path in paths:
+            try:
+                default_storage.delete(path)
+            except OSError as exc:
+                logger.warning("account_file_delete_failed", path=path, error=str(exc))
+
+    transaction.on_commit(_delete)
+
+
+@transaction.atomic
+def account_deletion_request(
+    *,
+    user: "CustomUser",
+    requested_by: "CustomUser",
+    password: str | None,
+) -> "AccountDeletionRequest":
+    """Schedule an account for deletion after the grace period.
+
+    Self-service (``requested_by`` is ``user``) is for members only and needs
+    the current password. Any other requester must be an active superuser.
+    Checks run in this order: permission, password, already pending, blockers.
+
+    On success the account is deactivated at once, every refresh token is
+    blacklisted, and an email with a cancel link is sent after commit.
+
+    Raises:
+        PermissionDenied: staff self-service, or a non-superuser requester.
+        ValidationError: wrong password (field ``password``), or the codes
+            ``deletion_already_pending`` / ``deletion_blocked``.
+    """
+    from apps.users.models import (
+        AccountDeletionInitiator,
+        AccountDeletionRequest,
+        AccountDeletionStatus,
+    )
+    from apps.users.selectors import account_deletion_blockers
+
+    is_self_service = requested_by.pk == user.pk
+
+    if is_self_service:
+        if user.is_staff or user.is_superuser:
+            log_account_deletion_outcome(
+                outcome="request_permission_denied",
+                user_id=user.pk,
+                actor_user_id=requested_by.pk,
+                reason="admin_managed",
+            )
+            raise PermissionDenied(ACCOUNT_DELETION_ADMIN_MANAGED_ERROR)
+        if not password or not user.check_password(password):
+            log_account_deletion_outcome(
+                outcome="request_validation_failed",
+                user_id=user.pk,
+                actor_user_id=requested_by.pk,
+                reason="incorrect_password",
+            )
+            raise ValidationError({"password": [ACCOUNT_DELETION_PASSWORD_ERROR]})
+    elif not (requested_by.is_active and requested_by.is_superuser):
+        log_account_deletion_outcome(
+            outcome="request_permission_denied",
+            user_id=user.pk,
+            actor_user_id=requested_by.pk,
+            reason="superuser_required",
+        )
+        raise PermissionDenied(ACCOUNT_DELETION_SUPERUSER_REQUIRED_ERROR)
+
+    existing = (
+        AccountDeletionRequest.objects.select_for_update().filter(user=user).first()
+    )
+    if existing is not None and existing.status == AccountDeletionStatus.PENDING:
+        raise ValidationError(
+            ACCOUNT_DELETION_PENDING_ERROR, code="deletion_already_pending"
+        )
+
+    blockers = account_deletion_blockers(user=user)
+    if blockers:
+        log_account_deletion_outcome(
+            outcome="request_blocked",
+            user_id=user.pk,
+            actor_user_id=requested_by.pk,
+            blockers=[blocker["code"] for blocker in blockers],
+        )
+        raise ValidationError(ACCOUNT_DELETION_BLOCKED_ERROR, code="deletion_blocked")
+
+    now = timezone.now()
+    values = {
+        "requested_by": requested_by,
+        "initiator": (
+            AccountDeletionInitiator.SELF
+            if is_self_service
+            else AccountDeletionInitiator.ADMIN
+        ),
+        "status": AccountDeletionStatus.PENDING,
+        "requested_at": now,
+        "scheduled_purge_at": now
+        + timedelta(days=app_settings.ACCOUNT_DELETION_GRACE_DAYS),
+        "cancelled_at": None,
+        "purged_at": None,
+        "cancel_token": _account_deletion_cancel_token(),
+        "failure_reason": "",
+        "user_id_snapshot": user.pk,
+    }
+
+    if existing is not None:
+        for field_name, value in values.items():
+            setattr(existing, field_name, value)
+        existing.save()
+        request_obj = existing
+    else:
+        try:
+            with transaction.atomic():
+                request_obj = AccountDeletionRequest.objects.create(user=user, **values)
+        except IntegrityError as exc:
+            # A concurrent request for the same user won the race.
+            raise ValidationError(
+                ACCOUNT_DELETION_PENDING_ERROR, code="deletion_already_pending"
+            ) from exc
+
+    user_deactivate(user=user)
+    revoked = _blacklist_user_refresh_tokens(user=user)
+
+    transaction.on_commit(
+        lambda: account_deletion_requested_email_send(
+            user=user, request_obj=request_obj
+        ),
+        robust=True,
+    )
+
+    log_account_deletion_outcome(
+        outcome="request_success",
+        user_id=user.pk,
+        actor_user_id=requested_by.pk,
+        initiator=request_obj.initiator,
+        scheduled_purge_at=request_obj.scheduled_purge_at.isoformat(),
+        revoked_refresh_tokens=revoked,
+    )
+    return request_obj
+
+
+def _account_deletion_mark_cancelled(
+    *,
+    request_obj: "AccountDeletionRequest",
+    actor_user_id: int | None,
+) -> "CustomUser":
+    """Cancel a locked pending request and reactivate its user."""
+    from apps.users.models import AccountDeletionStatus
+
+    user = request_obj.user
+    assert user is not None  # Callers only pass requests with a live user.
+
+    request_obj.status = AccountDeletionStatus.CANCELLED
+    request_obj.cancelled_at = timezone.now()
+    request_obj.cancel_token = None
+    request_obj.save(update_fields=["status", "cancelled_at", "cancel_token"])
+
+    user_activate(user=user)
+    transaction.on_commit(
+        lambda: account_deletion_cancelled_email_send(user=user),
+        robust=True,
+    )
+    log_account_deletion_outcome(
+        outcome="cancel_success",
+        user_id=user.pk,
+        actor_user_id=actor_user_id,
+    )
+    return user
+
+
+@transaction.atomic
+def account_deletion_cancel(*, token: str) -> "CustomUser":
+    """Cancel a pending deletion with the emailed one-time token.
+
+    Unknown, used and expired tokens all get the same generic error, so the
+    response never reveals whether a token or account exists.
+    """
+    from apps.users.models import AccountDeletionRequest, AccountDeletionStatus
+
+    invalid = ValidationError(
+        ACCOUNT_DELETION_LINK_INVALID_ERROR, code="deletion_link_invalid"
+    )
+    if not token:
+        raise invalid
+
+    request_obj = (
+        AccountDeletionRequest.objects.select_for_update()
+        .select_related("user")
+        .filter(cancel_token=token)
+        .first()
+    )
+    if (
+        request_obj is None
+        or request_obj.status != AccountDeletionStatus.PENDING
+        or request_obj.user is None
+        or request_obj.scheduled_purge_at <= timezone.now()
+    ):
+        log_account_deletion_outcome(
+            outcome="cancel_link_invalid",
+            user_id=getattr(request_obj, "user_id_snapshot", None),
+        )
+        raise invalid
+
+    return _account_deletion_mark_cancelled(
+        request_obj=request_obj, actor_user_id=request_obj.user_id_snapshot
+    )
+
+
+@transaction.atomic
+def account_deletion_admin_cancel(
+    *,
+    user: "CustomUser",
+    cancelled_by: "CustomUser",
+) -> "AccountDeletionRequest":
+    """Cancel a user's pending deletion as a superuser (no token needed)."""
+    from apps.users.models import AccountDeletionRequest, AccountDeletionStatus
+
+    if not (cancelled_by.is_active and cancelled_by.is_superuser):
+        raise PermissionDenied(ACCOUNT_DELETION_SUPERUSER_REQUIRED_ERROR)
+
+    request_obj = (
+        AccountDeletionRequest.objects.select_for_update()
+        .select_related("user")
+        .filter(user=user, status=AccountDeletionStatus.PENDING)
+        .first()
+    )
+    if request_obj is None:
+        raise ValidationError(
+            ACCOUNT_DELETION_NOT_PENDING_ERROR, code="deletion_not_pending"
+        )
+
+    _account_deletion_mark_cancelled(
+        request_obj=request_obj, actor_user_id=cancelled_by.pk
+    )
+    return request_obj
+
+
+def account_deletion_purge(
+    *,
+    request_id: int,
+    now: datetime | None = None,
+) -> str | None:
+    """Permanently delete one due account.
+
+    Returns the new status (``purged`` or ``failed``), or None when the
+    request is missing, no longer pending, or not yet due. The request row
+    is locked, so a cancel that races the purge is never lost. Files are
+    deleted only after the transaction commits.
+    """
+    from apps.users.models import AccountDeletionRequest, AccountDeletionStatus
+    from apps.users.selectors import account_deletion_blockers
+
+    now = now or timezone.now()
+
+    with transaction.atomic():
+        request_obj = (
+            AccountDeletionRequest.objects.select_for_update()
+            .filter(pk=request_id)
+            .first()
+        )
+        if (
+            request_obj is None
+            or request_obj.status != AccountDeletionStatus.PENDING
+            or request_obj.scheduled_purge_at > now
+        ):
+            return None
+
+        user = request_obj.user
+        if user is not None:
+            blockers = account_deletion_blockers(user=user)
+            if blockers:
+                codes = [str(blocker["code"]) for blocker in blockers]
+                request_obj.status = AccountDeletionStatus.FAILED
+                request_obj.failure_reason = ",".join(codes)
+                request_obj.save(update_fields=["status", "failure_reason"])
+                log_account_deletion_outcome(
+                    outcome="purge_failed",
+                    user_id=request_obj.user_id_snapshot,
+                    blockers=codes,
+                )
+                return str(request_obj.status)
+
+            file_paths: list[str] = []
+            profile = Profile.objects.filter(user=user).first()
+            if profile is not None and profile.avatar:
+                file_paths.append(profile.avatar.name)
+            file_paths.extend(
+                path
+                for path in user.personal_events.values_list("cover_image", flat=True)
+                if path
+            )
+
+            user.delete()
+            _delete_files_after_commit(paths=file_paths)
+
+        request_obj.user = None
+        request_obj.status = AccountDeletionStatus.PURGED
+        request_obj.purged_at = now
+        request_obj.cancel_token = None
+        # Never save requested_by here: for self-service it pointed at the
+        # user just deleted and the database has already set it to null.
+        request_obj.save(update_fields=["user", "status", "purged_at", "cancel_token"])
+
+    log_account_deletion_outcome(
+        outcome="purge_success",
+        user_id=request_obj.user_id_snapshot,
+    )
+    return str(request_obj.status)
+
+
+def account_deletion_purge_due(
+    *,
+    now: datetime | None = None,
+    dry_run: bool = False,
+) -> int:
+    """Purge every pending request whose grace period has ended.
+
+    Each request is purged in its own transaction, so one failure does not
+    stop the batch. Returns how many accounts were purged (or, with
+    ``dry_run``, how many would be).
+    """
+    from apps.users.models import AccountDeletionStatus
+    from apps.users.selectors import account_deletion_requests_due
+
+    now = now or timezone.now()
+    request_ids = list(
+        account_deletion_requests_due(now=now).values_list("pk", flat=True)
+    )
+    if dry_run:
+        return len(request_ids)
+
+    purged = 0
+    for request_id in request_ids:
+        try:
+            result = account_deletion_purge(request_id=request_id, now=now)
+        except Exception:  # noqa: BLE001 - keep purging the rest of the batch.
+            logger.exception("account_deletion_purge_error", request_id=request_id)
+            continue
+        if result == AccountDeletionStatus.PURGED:
+            purged += 1
+
+    logger.info("account_deletion_purge_batch", due=len(request_ids), purged=purged)
+    return purged
+

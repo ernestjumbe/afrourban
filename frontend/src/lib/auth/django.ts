@@ -108,7 +108,12 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
     };
 }
 
-async function postJson(path: string, body: unknown, accessToken?: string): Promise<Response | DjangoAuthFailureCode> {
+async function requestJson(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    body?: unknown,
+    accessToken?: string,
+): Promise<Response | 'unavailable' | 'configuration'> {
     const apiUrl = getReservedServerConfig().apiUrl;
 
     if (!apiUrl) {
@@ -117,18 +122,22 @@ async function postJson(path: string, body: unknown, accessToken?: string): Prom
 
     try {
         return await fetch(`${apiUrl}${path}`, {
-            method: 'POST',
+            method,
             headers: {
-                'Content-Type': 'application/json',
+                ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
                 ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
             },
-            body: JSON.stringify(body),
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
             cache: 'no-store',
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
     } catch {
         return 'unavailable';
     }
+}
+
+async function postJson(path: string, body: unknown, accessToken?: string): Promise<Response | DjangoAuthFailureCode> {
+    return requestJson('POST', path, body, accessToken);
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -277,6 +286,136 @@ export async function logout(accessToken: string, refreshToken: string): Promise
             response = await postJson('/auth/logout/', { refresh: refreshed.tokens.refreshToken }, refreshed.tokens.accessToken);
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Account and organization deletion
+// ---------------------------------------------------------------------------
+
+/** A Django RFC 9457 problem body, reduced to the parts the UI maps onto forms. */
+export type DjangoProblem = {
+    code?: string;
+    detail?: string;
+    errors?: Record<string, unknown>;
+};
+
+export type DjangoApiFailure =
+    /** The access token was rejected (expired session or deactivated account). */
+    | { ok: false; code: 'unauthorized' }
+    /** Django refused the request; `problem` carries its field errors or code. */
+    | { ok: false; code: 'rejected'; status: number; problem: DjangoProblem }
+    | { ok: false; code: 'unavailable' | 'configuration' | 'rate_limited' };
+
+export type DjangoApiResult<T> = { ok: true; data: T } | DjangoApiFailure;
+
+const problemBodySchema = z
+    .object({
+        code: z.string().optional(),
+        detail: z.string().optional(),
+        errors: z.record(z.unknown()).optional(),
+    })
+    .passthrough();
+
+const organizationBlockerSchema = z.object({
+    id: z.number().int(),
+    name: z.string(),
+    event_count: z.number().int(),
+    upcoming_event_count: z.number().int(),
+});
+
+export const accountDeletionStatusSchema = z.object({
+    can_delete: z.boolean(),
+    blockers: z.array(
+        z.object({
+            code: z.string(),
+            organizations: z.array(organizationBlockerSchema).optional(),
+        }),
+    ),
+    grace_days: z.number().int(),
+    status: z.string().nullable(),
+    scheduled_purge_at: z.string().nullable(),
+});
+
+export type AccountDeletionStatus = z.infer<typeof accountDeletionStatusSchema>;
+
+const accountDeletionScheduledSchema = z.object({
+    status: z.string(),
+    scheduled_purge_at: z.string(),
+});
+
+async function apiResult<T>(
+    response: Response | 'unavailable' | 'configuration',
+    parse: (body: unknown) => T | null,
+): Promise<DjangoApiResult<T>> {
+    if (typeof response === 'string') {
+        return { ok: false, code: response };
+    }
+
+    if (response.status === 401) {
+        return { ok: false, code: 'unauthorized' };
+    }
+
+    if (response.status === 429) {
+        return { ok: false, code: 'rate_limited' };
+    }
+
+    if (response.status >= 500) {
+        return { ok: false, code: 'unavailable' };
+    }
+
+    if (!response.ok) {
+        const problem = problemBodySchema.safeParse(await readJson(response));
+
+        return { ok: false, code: 'rejected', status: response.status, problem: problem.success ? problem.data : {} };
+    }
+
+    const data = parse(response.status === 204 ? null : await readJson(response));
+
+    return data === null ? { ok: false, code: 'unavailable' } : { ok: true, data };
+}
+
+function parseWith<T>(schema: z.ZodType<T>): (body: unknown) => T | null {
+    return (body) => {
+        const parsed = schema.safeParse(body);
+
+        return parsed.success ? parsed.data : null;
+    };
+}
+
+/** Whether the signed-in user can delete their account, and what blocks it. */
+export async function fetchAccountDeletionStatus(accessToken: string): Promise<DjangoApiResult<AccountDeletionStatus>> {
+    return apiResult(
+        await requestJson('GET', '/auth/account/deletion/', undefined, accessToken),
+        parseWith(accountDeletionStatusSchema),
+    );
+}
+
+/** Schedule deletion of the signed-in account. Django deactivates it at once. */
+export async function requestAccountDeletion(
+    accessToken: string,
+    input: { password: string; confirm: string },
+): Promise<DjangoApiResult<{ scheduledPurgeAt: string }>> {
+    return apiResult(await requestJson('POST', '/auth/account/deletion/', input, accessToken), (body) => {
+        const parsed = accountDeletionScheduledSchema.safeParse(body);
+
+        return parsed.success ? { scheduledPurgeAt: parsed.data.scheduled_purge_at } : null;
+    });
+}
+
+/** Cancel a scheduled deletion with the emailed one-time token. Public: no session. */
+export async function cancelAccountDeletion(token: string): Promise<DjangoApiResult<true>> {
+    return apiResult(await requestJson('POST', '/auth/account/deletion/cancel/', { token }), () => true);
+}
+
+/** Permanently delete an organization the signed-in user owns. */
+export async function deleteOrganization(
+    accessToken: string,
+    input: { organizationId: number; confirmName: string },
+): Promise<DjangoApiResult<true>> {
+    return apiResult(
+        await requestJson('DELETE', `/organizations/${input.organizationId}/`, { confirm_name: input.confirmName }, accessToken),
+        () => true,
+    );
 }
 
 export function resetRefreshCacheForTests(): void {

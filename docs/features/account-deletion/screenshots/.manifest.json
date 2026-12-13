@@ -1,0 +1,102 @@
+[
+  {
+    "name": "m01-owner-blocked-mobile",
+    "note": "Owner with one organization, blocked (mobile)",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "m02-org-confirm-ready-mobile",
+    "note": "Organization confirmation with matching name typed (mobile)",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "m03-account-form-mobile",
+    "note": "Member can delete: account form, empty (mobile)",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "m04-cancel-no-token-mobile",
+    "note": "Cancel page opened without a token (mobile)",
+    "url": "http://localhost:3031/account-deletion/cancel"
+  },
+  {
+    "name": "d01-owner-blocked",
+    "note": "Owner with two organizations, blocked",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d02-org-confirm-open",
+    "note": "Organization confirmation opened, name empty, button disabled",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d03-org-confirm-partial",
+    "note": "Partial name typed, button still disabled",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d04-org-confirm-ready",
+    "note": "Matching name typed (any case), button enabled",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d05-after-first-org-deleted",
+    "note": "After deleting one organization, one blocker left",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d06-account-form-empty",
+    "note": "No blockers left: account form, button disabled",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d07-account-form-ready",
+    "note": "Password and DELETE filled, button enabled",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d08-wrong-password",
+    "note": "Wrong password returned from Django onto the field",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d09-homepage-notice",
+    "note": "Signed out to the homepage with the scheduled notice",
+    "url": "http://localhost:3031/?notice=account-deletion-scheduled"
+  },
+  {
+    "name": "d10-login-while-pending",
+    "note": "Login attempt while deletion is pending",
+    "url": "http://localhost:3031/login"
+  },
+  {
+    "name": "d11-cancel-page",
+    "note": "Cancel page opened from the emailed link",
+    "url": "http://localhost:3031/account-deletion/cancel?token=…"
+  },
+  {
+    "name": "d12-cancel-success",
+    "note": "Deletion cancelled",
+    "url": "http://localhost:3031/account-deletion/cancel?token=…"
+  },
+  {
+    "name": "d13-cancel-link-used",
+    "note": "Same link used again: generic invalid message",
+    "url": "http://localhost:3031/account-deletion/cancel?token=…"
+  },
+  {
+    "name": "d14-cancel-no-token",
+    "note": "Cancel page opened without a token",
+    "url": "http://localhost:3031/account-deletion/cancel"
+  },
+  {
+    "name": "d15-staff-admin-managed",
+    "note": "Staff account: admin-managed blocker",
+    "url": "http://localhost:3031/settings/account"
+  },
+  {
+    "name": "d16-superuser-blockers",
+    "note": "Only superuser: admin-managed and last-superuser blockers",
+    "url": "http://localhost:3031/settings/account"
+  }
+]

@@ -1,0 +1,19 @@
+{{ site_name }}
+================
+
+Hi {{ user.username }},
+
+We received a request to delete your {{ site_name }} account. You have
+been signed out everywhere, and the account can no longer be used.
+
+On {{ scheduled_purge_at|date:"j F Y" }} your account and its personal
+data will be permanently deleted. Until then you can keep your account
+by visiting this link:
+
+{{ cancel_url }}
+
+If you did not ask to delete your account, use the link above straight
+away and then change your password.
+
+--
+{{ site_name }}

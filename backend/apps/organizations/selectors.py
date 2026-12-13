@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from django.db.models import Q, QuerySet
+from django.db.models import Count, Q, QuerySet
+from django.utils import timezone
 
 from apps.organizations.models import Organization
 
@@ -60,3 +61,20 @@ def organization_list(
         ordering = "-created_at"
 
     return queryset.order_by(ordering, "pk")
+
+
+def organization_deletion_summary(*, organization: Organization) -> dict[str, int]:
+    """Count what deleting the organization would remove.
+
+    Returns the number of events owned by the organization and how many of
+    them start in the future, so callers can warn before an irreversible delete.
+    """
+
+    counts = organization.events.aggregate(
+        event_count=Count("pk"),
+        upcoming_event_count=Count("pk", filter=Q(start_at__gt=timezone.now())),
+    )
+    return {
+        "event_count": counts["event_count"] or 0,
+        "upcoming_event_count": counts["upcoming_event_count"] or 0,
+    }

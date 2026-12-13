@@ -75,8 +75,28 @@ describe('LoginForm', () => {
         await user.click(screen.getByRole('button', { name: 'Log in' }));
 
         expect(await screen.findByRole('alert')).toHaveTextContent('do not match an active account');
+        // Shown for every invalid-credentials failure, so it reveals nothing about the account.
+        expect(screen.getByRole('alert')).toHaveTextContent('The link in your deletion email restores it.');
         expect(assign).not.toHaveBeenCalled();
         expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+    });
+
+    it('shows no deletion hint for other failures', async () => {
+        const user = userEvent.setup();
+
+        actions.loginWithPassword.mockResolvedValue({
+            success: false,
+            code: 'rate_limited',
+            error: 'Too many attempts. Please wait a moment and try again.',
+        });
+        render(<LoginForm callbackUrl="/" />);
+
+        await user.type(screen.getByLabelText('Email'), 'kwame@example.com');
+        await user.type(screen.getByLabelText('Password'), 'wrong-pass');
+        await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts');
+        expect(screen.getByRole('alert')).not.toHaveTextContent('deletion email');
     });
 
     it('toggles password visibility', async () => {

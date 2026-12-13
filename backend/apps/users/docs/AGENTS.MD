@@ -27,3 +27,5 @@ Backend identity, registration, verification, JWT issuance, passkeys, and staff 
 - Re-registering an unverified email replaces the old account, not just its verification token.
 - JWT claims contain role and policy snapshots, not automatic policy enforcement.
 - Backend passkey endpoints exist; they do not establish a complete frontend authentication flow.
+- Account deletion is staged: a request deactivates the account and revokes its refresh tokens at once, and a daily purge deletes it after the grace period (30 days by default). The emailed link cancels it until then.
+- Staff and superuser accounts cannot delete themselves; only another superuser can schedule them, and the last active superuser can never be deleted. Owning an organization blocks deletion until each one is deleted.

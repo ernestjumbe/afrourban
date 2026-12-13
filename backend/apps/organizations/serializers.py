@@ -219,3 +219,20 @@ def _validate_branding_image(value: Any) -> Any:
             raise serializers.ValidationError([str(messages)]) from exc
 
         raise serializers.ValidationError([str(detail)]) from exc
+
+
+class OrganizationDeleteInputSerializer(serializers.Serializer):
+    """Validate the typed confirmation for deleting an organization."""
+
+    confirm_name = serializers.CharField(
+        max_length=255,
+        trim_whitespace=True,
+        help_text="The organization name, typed to confirm deletion.",
+    )
+
+
+class OrganizationDeletionSummarySerializer(serializers.Serializer):
+    """What deleting the organization would remove."""
+
+    event_count = serializers.IntegerField(min_value=0)
+    upcoming_event_count = serializers.IntegerField(min_value=0)

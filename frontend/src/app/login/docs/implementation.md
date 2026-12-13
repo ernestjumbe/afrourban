@@ -13,6 +13,12 @@
 
 Passkey login adds a browser step: `getPasskeyLoginOptions` fetches a challenge, [webauthn.ts](../_lib/webauthn.ts) runs `navigator.credentials.get()`, and `loginWithPasskey` sends the assertion to the `passkey` provider.
 
+## Error hints
+
+`loginFailureHint` in `_lib/messages.ts` can add a second line under an error. For `invalid_credentials` it says "Asked to delete your account? The link in your deletion email restores it."
+
+Django returns the same error for a wrong password and for an account switched off while its deletion is pending. So the hint is shown for every invalid-credentials failure, and it must never depend on knowing which one it was.
+
 ## Django endpoints used
 
 | Step | Endpoint |

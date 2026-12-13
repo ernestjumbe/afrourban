@@ -5,6 +5,7 @@ import { type FormEvent, useState, useTransition } from 'react';
 import { AuthMethodTabs, type AuthMethod } from '@/components/auth/auth-method-tabs';
 
 import { getPasskeyLoginOptions, loginWithPasskey, loginWithPassword } from '../actions';
+import { loginFailureHint } from '../_lib/messages';
 import { LoginInputSchema, toFieldErrors } from '../_lib/schemas';
 import type { LoginResult } from '../_lib/types';
 import { getPasskeyAssertion, isWebAuthnSupported, type PasskeyRequestOptionsJSON } from '../_lib/webauthn';
@@ -28,6 +29,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
     const [formError, setFormError] = useState<string | null>(null);
+    const [formHint, setFormHint] = useState<string | null>(null);
     const [isRedirecting, setIsRedirecting] = useState(false);
     const [isPending, startTransition] = useTransition();
     const isBusy = isPending || isRedirecting;
@@ -46,6 +48,12 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
         }
 
         setFormError(result.error);
+        setFormHint(loginFailureHint(result.code));
+    }
+
+    function clearFormError() {
+        setFormError(null);
+        setFormHint(null);
     }
 
     function clearFieldError(field: string) {
@@ -64,7 +72,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
     function changeMethod(method: AuthMethod) {
         setAuthMethod(method);
         setFieldErrors({});
-        setFormError(null);
+        clearFormError();
     }
 
     function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
@@ -76,7 +84,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
             password: formData.get('password'),
         });
 
-        setFormError(null);
+        clearFormError();
 
         if (!parsed.success) {
             setFieldErrors(toFieldErrors(parsed.error));
@@ -90,7 +98,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
     }
 
     function handlePasskeyLogin() {
-        setFormError(null);
+        clearFormError();
 
         if (!isWebAuthnSupported()) {
             setFormError('This browser does not support passkeys. Log in with your password instead.');
@@ -199,7 +207,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
                         </label>
                     </div>
 
-                    <FormError message={formError} />
+                    <FormError message={formError} hint={formHint} />
 
                     <button type="submit" disabled={isBusy} className="registration-submit">
                         {isBusy ? 'Logging in…' : 'Log in'}
@@ -216,7 +224,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
                         </div>
                     </div>
 
-                    <FormError message={formError} />
+                    <FormError message={formError} hint={formHint} />
 
                     <button type="button" disabled={isBusy} onClick={handlePasskeyLogin} className="registration-submit">
                         {isBusy ? 'Waiting for your passkey…' : 'Log in with a passkey'}
@@ -227,7 +235,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
     );
 }
 
-function FormError({ message }: { message: string | null }) {
+function FormError({ message, hint }: { message: string | null; hint: string | null }) {
     if (!message) {
         return null;
     }
@@ -235,6 +243,7 @@ function FormError({ message }: { message: string | null }) {
     return (
         <div className="registration-error-box" role="alert">
             <p>{message}</p>
+            {hint && <p className="registration-error-box__hint">{hint}</p>}
         </div>
     );
 }

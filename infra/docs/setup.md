@@ -77,7 +77,9 @@ port 3030. Adjusting the Compose frontend port does not change that backend sett
   volume at `/app/node_modules`. The frontend runs `next dev`, not a standalone
   production build.
 - Celery worker/beat depend on service startup, not Django's health status.
-  Beat launches its scheduler; no business schedule/workload is established here.
+  Beat runs `CELERY_BEAT_SCHEDULE` from Django settings. Its only entry purges
+  accounts whose deletion grace period has ended, daily at 03:00 UTC; the worker
+  must be running for it to execute.
 - Django health checks only process status, and frontend health checks request `/`.
   Neither proves database, broker, or mail readiness.
 
