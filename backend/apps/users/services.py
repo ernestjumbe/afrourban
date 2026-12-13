@@ -1720,7 +1720,10 @@ def account_deletion_cancel(*, token: str) -> "CustomUser":
         raise invalid
 
     request_obj = (
-        AccountDeletionRequest.objects.select_for_update()
+        # Lock only the request row: ``user`` is nullable (it is cleared on
+        # purge), so the join is an outer join, and PostgreSQL refuses
+        # FOR UPDATE on the nullable side of one.
+        AccountDeletionRequest.objects.select_for_update(of=("self",))
         .select_related("user")
         .filter(cancel_token=token)
         .first()
@@ -1755,7 +1758,10 @@ def account_deletion_admin_cancel(
         raise PermissionDenied(ACCOUNT_DELETION_SUPERUSER_REQUIRED_ERROR)
 
     request_obj = (
-        AccountDeletionRequest.objects.select_for_update()
+        # Lock only the request row: ``user`` is nullable (it is cleared on
+        # purge), so the join is an outer join, and PostgreSQL refuses
+        # FOR UPDATE on the nullable side of one.
+        AccountDeletionRequest.objects.select_for_update(of=("self",))
         .select_related("user")
         .filter(user=user, status=AccountDeletionStatus.PENDING)
         .first()
