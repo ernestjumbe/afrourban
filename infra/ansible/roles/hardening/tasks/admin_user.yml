@@ -1,0 +1,28 @@
+---
+# Created before SSH is reconfigured: sshd's AllowUsers only lists this account (and root if allowed).
+- name: Create the admin user
+  ansible.builtin.user:
+    name: "{{ hardening_admin_user }}"
+    shell: "{{ hardening_admin_shell }}"
+    groups: "{{ hardening_admin_groups }}"
+    append: true
+    create_home: true
+    state: present
+
+- name: Install the admin SSH public keys
+  ansible.posix.authorized_key:
+    user: "{{ hardening_admin_user }}"
+    key: "{{ item }}"
+    state: present
+  loop: "{{ hardening_admin_authorized_keys }}"
+
+- name: Configure sudo for the admin user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/90-{{ hardening_admin_user }}"
+    content: |
+      # Managed by Ansible (hardening role)
+      {{ hardening_admin_user }} ALL=(ALL) {{ 'NOPASSWD: ' if hardening_admin_passwordless_sudo | bool else '' }}ALL
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"

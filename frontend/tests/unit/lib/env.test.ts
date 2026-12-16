@@ -65,6 +65,46 @@ describe('getRuntimeConfig', () => {
         ]);
     });
 
+    it('accepts the container port and a portless public SITE_URL in production', async () => {
+        process.env = { ...process.env, NODE_ENV: 'production', FRONTEND_PORT: '3000', SITE_URL: 'https://afrourban.co' };
+
+        const { getRuntimeConfig } = await import('@/lib/env');
+        const runtimeConfig = getRuntimeConfig();
+
+        expect(runtimeConfig.port).toBe(3000);
+        expect(runtimeConfig.nodeEnv).toBe('production');
+        expect(runtimeConfig.siteUrl).toBe('https://afrourban.co');
+        expect(logStartupFailure).not.toHaveBeenCalled();
+    });
+
+    it('rejects the production port and SITE_URL in development', async () => {
+        process.env.FRONTEND_PORT = '3000';
+        process.env.SITE_URL = 'https://afrourban.co';
+
+        const { getRuntimeConfig } = await import('@/lib/env');
+
+        expect(() => getRuntimeConfig()).toThrow('Invalid frontend runtime configuration.');
+        expect(logStartupFailure).toHaveBeenCalledWith([expect.objectContaining({ path: 'FRONTEND_PORT' })]);
+    });
+
+    it('still enforces the SITE_URL port match in development', async () => {
+        process.env.FRONTEND_PORT = '3030';
+        process.env.SITE_URL = 'http://localhost:3031';
+
+        const { getRuntimeConfig } = await import('@/lib/env');
+
+        expect(() => getRuntimeConfig()).toThrow('Invalid frontend runtime configuration.');
+        expect(logStartupFailure).toHaveBeenCalledWith([expect.objectContaining({ path: 'SITE_URL' })]);
+    });
+
+    it('rejects a port that is not a valid TCP port even in production', async () => {
+        process.env = { ...process.env, NODE_ENV: 'production', FRONTEND_PORT: '70000', SITE_URL: 'https://afrourban.co' };
+
+        const { getRuntimeConfig } = await import('@/lib/env');
+
+        expect(() => getRuntimeConfig()).toThrow('Invalid frontend runtime configuration.');
+    });
+
     it('keeps reserved runtime fields optional until BFF or auth features use them', async () => {
         process.env.FRONTEND_PORT = '3030';
         delete process.env.API_URL;

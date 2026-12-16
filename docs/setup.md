@@ -3,9 +3,9 @@
 ## Prerequisites
 
 - Git and access to this repository.
-- Native development: Python compatible with `^3.11`, Poetry, Node.js 20.9+,
-  and npm.
-- Container development: Docker Engine/Desktop and Docker Compose.
+- Native development: Python 3.13, Poetry, Node.js 24 LTS and npm.
+- Container development: Docker Engine/Desktop with Compose v2, and Task. The
+  Compose stack includes PostgreSQL, Valkey and Mailpit, so nothing else is needed.
 - Appropriate local configuration and access to required external services.
   Do not commit credentials or copy secret values into documentation.
 
@@ -15,8 +15,8 @@ Choose a workflow rather than starting duplicate servers on the same ports:
 
 1. **Native**: follow [backend setup](../backend/docs/setup.md), then
    [frontend setup](../frontend/docs/setup.md).
-2. **Containers**: follow [Compose setup](../infra/docs/setup.md), including
-   its external-service prerequisites and startup caveats.
+2. **Containers**: `cp infra/env/.env.local.example infra/env/.env.local`, then
+   `task up`. Details in [Compose setup](../infra/docs/setup.md).
 3. Visit the frontend at `http://localhost:3030` and backend at
    `http://localhost:8000` with the default local ports.
 

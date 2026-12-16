@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the ClamAV scan {{ hardening_clamav_scan_schedule }}
+
+[Timer]
+OnCalendar={{ hardening_clamav_scan_schedule }}
+RandomizedDelaySec={{ hardening_clamav_scan_random_delay }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

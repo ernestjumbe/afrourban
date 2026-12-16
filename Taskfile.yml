@@ -3,12 +3,13 @@ version: '3'
 # afrourban Taskfile - single entry point for developer commands.
 # Usage: task <name> [ENV=local]
 #
-# Compose files live in infra/ (infra/docker-compose.<ENV>.yml); service env files
-# live in infra/env/. See infra/docs/setup.md.
+# Compose: infra/docker-compose.yml plus the override infra/docker-compose.<ENV>.yml
+# (ENV=local by default; ENV=production smoke-tests the prod images). Env files:
+# infra/env/.env.<ENV>, copied from the matching *.example. See infra/docs/setup.md.
 
 vars:
   ENV: '{{.ENV | default "local"}}'
-  COMPOSE: 'docker compose -f infra/docker-compose.{{.ENV}}.yml'
+  COMPOSE: 'docker compose -f infra/docker-compose.yml -f infra/docker-compose.{{.ENV}}.yml --env-file infra/env/.env.{{.ENV}}'
 
 tasks:
   install:backend:
@@ -32,7 +33,7 @@ tasks:
   up:
     desc: "Build and start the stack for ENV (default: local)"
     cmds:
-      - '{{.COMPOSE}} up --build -d'
+      - '{{.COMPOSE}} up --build -d --renew-anon-volumes'
 
   down:
     desc: "Stop and remove the stack for ENV"
@@ -45,19 +46,19 @@ tasks:
       - '{{.COMPOSE}} logs -f'
 
   migrate:
-    desc: "Run Django database migrations inside the django container"
+    desc: "Run Django database migrations inside the backend container"
     cmds:
-      - '{{.COMPOSE}} exec django python manage.py migrate'
+      - '{{.COMPOSE}} exec backend python manage.py migrate'
 
   makemigrations:
-    desc: "Generate new Django migrations inside the django container"
+    desc: "Generate new Django migrations inside the backend container"
     cmds:
-      - '{{.COMPOSE}} exec django python manage.py makemigrations'
+      - '{{.COMPOSE}} exec backend python manage.py makemigrations'
 
   shell:backend:
-    desc: "Open a Django shell inside the django container"
+    desc: "Open a Django shell inside the backend container"
     cmds:
-      - '{{.COMPOSE}} exec django python manage.py shell'
+      - '{{.COMPOSE}} exec backend python manage.py shell'
 
   test:backend:
     desc: "Run the backend pytest suite"
@@ -118,6 +119,21 @@ tasks:
     cmds:
       - task: typecheck:backend
       - task: typecheck:frontend
+
+  test:infra:
+    desc: "Run the infrastructure tests (stack configs, gateway, deploy script)"
+    cmds:
+      - poetry -P backend run pytest infra/tests
+
+  infra:validate:
+    desc: "Validate Terraform, shell scripts and infra tests"
+    cmds:
+      - terraform -chdir=infra/terraform fmt -check -recursive
+      - terraform -chdir=infra/terraform init -backend=false -input=false
+      - terraform -chdir=infra/terraform validate
+      - terraform -chdir=infra/terraform test
+      - shellcheck infra/swarm/*.sh infra/terraform/scripts/*.sh backend/docker/*
+      - task: test:infra
 
   build:frontend:
     desc: "Production build of the Next.js frontend"

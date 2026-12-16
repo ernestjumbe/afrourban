@@ -1,0 +1,51 @@
+---
+- name: Exclude volatile paths from AIDE
+  ansible.builtin.copy:
+    dest: /etc/aide/aide.conf.d/99_local_excludes
+    content: |
+      # Managed by Ansible (hardening role)
+      {% for path in hardening_aide_excludes %}
+      !{{ path }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install AIDE units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - aide-init.service
+    - aide-check.service
+    - aide-check.timer
+  notify: Reload systemd
+
+- name: Reload systemd now so the units can be enabled
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+# A baseline taken while building an image would not match any droplet created from it,
+# so the image builds it on first boot instead.
+- name: Enable first-boot AIDE baseline (image build)
+  ansible.builtin.systemd:
+    name: aide-init.service
+    enabled: true
+  when: hardening_image_build | bool
+
+- name: Build the AIDE baseline now (live host)
+  ansible.builtin.shell: aideinit --yes --force && cp -p /var/lib/aide/aide.db.new /var/lib/aide/aide.db
+  args:
+    creates: /var/lib/aide/aide.db
+  async: 3600
+  poll: 20
+  when: not hardening_image_build | bool
+
+- name: Enable daily AIDE check
+  ansible.builtin.systemd:
+    name: aide-check.timer
+    enabled: true
+    state: "{{ 'stopped' if hardening_image_build | bool else 'started' }}"

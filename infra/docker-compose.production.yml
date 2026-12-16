@@ -1,0 +1,53 @@
+# Production-image smoke test. Use with docker-compose.yml:
+#
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.production.yml \
+#     --env-file infra/env/.env.production up --build -d
+#
+# Runs the prod targets against the local db, Valkey and Mailpit. It is NOT how
+# production runs (that is Docker Swarm, infra/swarm/) and it does not exercise
+# Spaces media uploads, Cloudflare or the admin Access check. Migrations are a
+# separate step here, as in a real deploy:
+#
+#   docker compose ... run --rm backend python manage.py migrate
+
+x-backend-prod: &backend-prod
+  build:
+    context: ../backend
+    target: prod
+    args:
+      RELEASE_ID: ${RELEASE_ID:-local}
+  image: afrourban-backend:local
+  env_file: env/.env.production
+  environment:
+    DJANGO_ENV: production
+    DJANGO_SETTINGS_MODULE: config.settings.production
+
+services:
+  backend:
+    <<: *backend-prod
+    ports:
+      - '${BACKEND_HOST_PORT:-8000}:8000'
+
+  celery-worker:
+    <<: *backend-prod
+
+  celery-beat:
+    <<: *backend-prod
+
+  mailpit:
+    ports:
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+
+  frontend:
+    build:
+      context: ../frontend
+      target: prod
+      args:
+        RELEASE_ID: ${RELEASE_ID:-local}
+    image: afrourban-frontend:local
+    env_file: env/.env.production
+    environment:
+      NODE_ENV: production
+      FRONTEND_PORT: 3000
+    ports:
+      - '${FRONTEND_HOST_PORT:-3030}:3000'

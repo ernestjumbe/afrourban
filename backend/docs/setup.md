@@ -2,8 +2,9 @@
 
 ## Prerequisites
 
-- Python compatible with `^3.11` and Poetry, as declared in
-  [pyproject.toml](../pyproject.toml). The current local container uses Python 3.12.
+- Python 3.13 (`^3.13` in [pyproject.toml](../pyproject.toml)) and Poetry. With
+  pyenv: `poetry env use $(pyenv prefix 3.13)/bin/python`, then `poetry install`.
+  The local container image moves to 3.13 in the infrastructure Phase 3.
 - Run native commands from `backend/`, where [manage.py](../manage.py),
   `config/`, and `apps/` live. The root [Taskfile.yml](../../Taskfile.yml) wraps the common ones.
 - A configured database, Redis-compatible cache/broker when used, and SMTP service
@@ -42,7 +43,7 @@ then its caller's default. Do not copy secret values from any of these locations
 | [local](../config/settings/local.py) | Debug toolbar/extensions, SQLite or PostgreSQL branch, development media, SMTP defaults. |
 | [development](../config/settings/development.py) | Debug tooling and SQL connection fields; not the SQLite branch used by local settings. |
 | [test](../config/settings/test.py) | In-memory SQLite, local-memory cache and email, fast password hasher. |
-| [production](../config/settings/production.py) | Currently empty; not a complete production configuration. |
+| [production](../config/settings/production.py) | Behind Cloudflare: PostgreSQL over TLS, Valkey, WhiteNoise, Spaces media, Resend SMTP, admin access check, optional Sentry. See [config docs](../config/docs/AGENTS.MD#production-settings-settingsproductionpy). |
 
 Important inputs and local behavior:
 
@@ -56,14 +57,13 @@ Important inputs and local behavior:
   not the repository root. Local static/media roots are also below that directory.
 - `REDIS_URL` configures cache and Celery. Native processes need a host-reachable
   address rather than assuming container DNS works on the host.
-- Local SMTP targets the `email` host on port 1025 without TLS. This needs a
-  reachable mail service or an explicit local override; startup does not supply one.
+- Local SMTP targets `EMAIL_HOST` (default `mailpit`) on `EMAIL_PORT` (default 1025)
+  without TLS. The Compose stack provides Mailpit; natively, run one or override.
 - Local WebAuthn configuration uses `localhost` and origin `http://localhost:8000`.
   A browser ceremony on another origin requires deliberate matching configuration.
-- Base settings read `USERS_EMAIL_VERIFICATION_BASE_URL`, but local and development
-  settings currently replace it with `http://localhost:3030`. A frontend-port
-  change alone does not update verification links. Account deletion cancel links
-  use the same base URL.
+- `USERS_EMAIL_VERIFICATION_BASE_URL` sets the frontend origin in emailed links
+  (local default `http://localhost:3030`; development settings still hard-code it).
+  Account deletion cancel links use the same base URL.
 - `USERS_ACCOUNT_DELETION_GRACE_DAYS` (default 30) sets how long a scheduled
   account deletion waits. Celery beat purges due accounts daily; without beat,
   run the purge by hand:
@@ -72,6 +72,15 @@ Important inputs and local behavior:
   poetry run python manage.py purge_account_deletions --dry-run
   poetry run python manage.py purge_account_deletions
   ```
+
+Production dependencies (main group): `whitenoise`, `django-storages[s3]`,
+`boto3`, `sentry-sdk[django,celery]`, `cryptography` and `pyjwt[crypto]`.
+`gunicorn` is in the `prd` group.
+
+Production reads every value with `get_secret`. The full list of keys, with the
+required ones marked, is `infra/swarm/env/backend.keys` (added in the
+infrastructure Phase 6); the settings groups are described in the
+[config docs](../config/docs/AGENTS.MD). Never put real values in the repository.
 
 Settings selection is entrypoint-specific:
 
@@ -84,7 +93,34 @@ Settings selection is entrypoint-specific:
 ## Development workflow
 
 - Keep model changes in the owning app and generate/review migrations there.
+- **Expand/contract migrations.** Production deploys blue/green: the old and new
+  releases run at the same time against one database, and migrations run before
+  traffic moves. Every migration must therefore work with the release before it:
+  - add columns nullable or with a database default;
+  - rename in two releases (add the new column and write both; then switch reads
+    and stop writing the old one);
+  - drop a column or table only after no running release reads it;
+  - backfill large tables in a task, not inside the migration.
 - Run focused tests and quality gates from [testing](testing.md).
 - Consult [API docs](api/README.md) when changing versioned contracts.
 - Use [Compose instructions](../../infra/docs/setup.md) for container networking,
   automatic migrations, and startup limitations rather than reusing native assumptions.
+
+## Container image
+
+[backend/Dockerfile](../Dockerfile) (build context `backend/`) has two targets:
+
+- `dev`: dependencies including the dev group, `runserver_plus`, bind-mounted by
+  the local Compose stack.
+- `prod`: main + `prd` dependencies only, no compilers, curl or Poetry, static files
+  collected at build time into `/app/staticfiles`, runs gunicorn as user
+  `afrourban` (uid 1000). `RELEASE_ID` is a build argument (also used as
+  `SENTRY_RELEASE`).
+
+Start scripts are in [backend/docker/](../docker/): `entrypoint` (waits for
+PostgreSQL when `SQL_HOST` is set), `start` (local server), `start-celerybeat`,
+`start-flower`.
+
+```bash
+docker build --target prod --build-arg RELEASE_ID=sha-local -t afrourban-backend:local backend
+```

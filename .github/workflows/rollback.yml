@@ -1,0 +1,123 @@
+# Rollback, two ways:
+#
+#   swap     Instant. Moves traffic back to the standby colour, which still runs the
+#            previous release until the next deploy replaces it. Seconds, no image pull.
+#   version  Redeploys an earlier release (a v* tag such as v0.1.0) through the normal
+#            blue/green path, with the same health and smoke checks as a deploy. Uses the
+#            images CD built for that tag's commit; nothing is rebuilt.
+#
+# HOW TO RUN: Actions → Rollback → Run workflow. Under "Use workflow from" pick a v* TAG
+# (for example the release that is live now), not a branch. Production admits only v*
+# tags (design decision 2), so a run from main would never get the environment's secrets;
+# the Check job stops it with a clear message instead.
+#
+# Neither mode reverses database migrations. Migrations must be backward compatible
+# (expand/contract, infra/docs/deployment.md), so older code runs on the newer schema.
+# Rollbacks queue with deploys on the same "deploy-production" group (deploy.yml).
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "swap = back to the standby colour (instant); version = redeploy an earlier release"
+        required: true
+        type: choice
+        default: swap
+        options: [swap, version]
+      version:
+        description: "mode=version only: the release tag to go back to, e.g. v0.1.0"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Check and resolve release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      backend_image: ${{ steps.images.outputs.backend_image }}
+      frontend_image: ${{ steps.images.outputs.frontend_image }}
+      release_id: ${{ steps.images.outputs.release_id }}
+    steps:
+      - name: Require a v* tag as the workflow ref
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$REF_TYPE" != tag || "$REF_NAME" != v* ]]; then
+            echo "::error::run Rollback from a v* tag (\"Use workflow from\" → Tags), not $REF_TYPE '$REF_NAME': production admits only v* tags"
+            exit 1
+          fi
+
+      - name: Swap needs no images
+        if: inputs.mode == 'swap'
+        run: echo "Swap mode moves traffic to the standby colour as it is."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.mode == 'version'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: inputs.mode == 'version'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Find the release's images
+        id: images
+        if: inputs.mode == 'version'
+        env:
+          VERSION: ${{ inputs.version }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9A-Za-z.+-]+$ ]]; then
+            echo "::error::version must be a release tag like v0.1.0 (got '$VERSION')"
+            exit 1
+          fi
+          git rev-parse --verify --quiet "refs/tags/$VERSION" >/dev/null ||
+            { echo "::error::tag $VERSION does not exist"; exit 1; }
+          sha=$(git rev-parse "refs/tags/$VERSION^{commit}")
+
+          registry="ghcr.io/${OWNER,,}"
+          backend="$registry/afrourban-backend:sha-$sha"
+          frontend="$registry/afrourban-frontend:sha-$sha"
+          missing=0
+          for image in "$backend" "$frontend"; do
+            if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+              echo "found $image"
+            else
+              echo "::error::$image does not exist (was $VERSION ever built by CD?)"
+              missing=1
+            fi
+          done
+          ((missing == 0)) || exit 1
+          {
+            echo "backend_image=$backend"
+            echo "frontend_image=$frontend"
+            echo "release_id=$VERSION (rollback)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  rollback:
+    name: Rollback
+    needs: resolve
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      mode: ${{ inputs.mode == 'swap' && 'swap' || 'deploy' }}
+      backend_image: ${{ needs.resolve.outputs.backend_image }}
+      frontend_image: ${{ needs.resolve.outputs.frontend_image }}
+      release_id: ${{ needs.resolve.outputs.release_id }}
+    secrets: inherit

@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 5
+backend = systemd
+usedns = warn
+ignoreip = {{ hardening_fail2ban_ignoreip }}
+# Ban only; the default mail actions need an MTA.
+action = %(action_)s
+
+[sshd]
+enabled = true
+port = ssh
+mode = aggressive
+maxretry = {{ hardening_fail2ban_sshd_maxretry }}
+bantime = {{ hardening_fail2ban_sshd_bantime }}
+findtime = {{ hardening_fail2ban_sshd_findtime }}
+{% if hardening_fail2ban_portscan_jail | bool %}
+
+# Bans addresses that keep hitting closed ports (needs UFW logging).
+[port-scan]
+enabled = true
+filter = port-scan
+backend = auto
+logpath = /var/log/ufw.log
+maxretry = {{ hardening_fail2ban_portscan_maxretry }}
+bantime = {{ hardening_fail2ban_portscan_bantime }}
+findtime = 1d
+{% endif %}

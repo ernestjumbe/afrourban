@@ -1,7 +1,8 @@
 # Repository workflow tests
 
-This directory tests backend contributor-workflow configuration, not application
-features. Domain tests live with their Django apps.
+This directory tests backend contributor-workflow configuration and the
+project-level `config/` package, not application features. Domain tests live with
+their Django apps.
 
 ## Quick reference
 
@@ -13,6 +14,13 @@ features. Domain tests live with their Django apps.
 
 - [test_pre_commit_config.py](../test_pre_commit_config.py) checks hook IDs,
   order, stages, repository-scoped Poetry commands, and README instructions.
+- [test_liveness.py](../test_liveness.py): `GET /livez` in `config/wsgi.py` answers
+  without Django; every other path is delegated.
+- [test_admin_access.py](../test_admin_access.py): `AdminAccessMiddleware` with
+  signed test JWTs (a locally generated RSA key replaces Cloudflare's certs).
+- [test_production_settings.py](../test_production_settings.py): imports
+  `config.settings.production` fresh from a dummy environment and checks each
+  settings group; restores the original modules afterwards.
 - [__init__.py](../__init__.py) marks the test package.
 
 ## Documentation

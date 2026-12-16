@@ -1,0 +1,48 @@
+---
+- name: Remove the legacy drop-in (it sorted after cloud-init's and lost to it)
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/99-hardening.conf
+    state: absent
+
+# sshd uses the first value it finds for each keyword and reads drop-ins alphabetically.
+# cloud-init's 50-cloud-init.conf sets "PasswordAuthentication yes" on some images, so the
+# hardening drop-in must sort before it.
+- name: Install sshd hardening drop-in
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart sshd
+
+- name: Install SSH login banner
+  ansible.builtin.copy:
+    dest: /etc/issue.net
+    content: "{{ hardening_ssh_banner }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Validate sshd configuration
+  ansible.builtin.command: sshd -t
+  changed_when: false
+
+# Keeps cloud-init from re-enabling passwords or keeping host keys baked into the image.
+- name: Check for cloud-init configuration directory
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: hardening_cloud_cfg_dir
+
+- name: Configure cloud-init for hardened SSH
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud.cfg.d/99-hardening.cfg
+    content: |
+      # Managed by Ansible (hardening role)
+      ssh_pwauth: false
+      ssh_deletekeys: true
+      ssh_genkeytypes: [ed25519, ecdsa, rsa]
+    owner: root
+    group: root
+    mode: "0644"
+  when: hardening_cloud_cfg_dir.stat.exists

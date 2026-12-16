@@ -8,8 +8,8 @@ the current implementation rather than treating feature plans as shipped behavio
 
 ## Quick reference
 
-- **Stack**: Python 3.11+ (Poetry constraint `^3.11`), Django 5.1.2, DRF,
-  PostgreSQL/SQLite; Next.js 16, React 19, TypeScript, Zod.
+- **Stack**: Python 3.13 (Poetry constraint `^3.13`), Django 5.1 (`~5.1.3`), DRF,
+  PostgreSQL/SQLite; Node 24 LTS, Next.js 16, React 19, TypeScript, Zod.
 - **Entrypoints**: [backend/manage.py](backend/manage.py), [backend routes](backend/config/urls.py),
   [frontend layout](frontend/src/app/layout.tsx), and
   [local Compose stack](infra/docker-compose.local.yml).
@@ -70,7 +70,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 
 ## Code Style
 
-Python 3.11: Follow standard conventions
+Python 3.13: Follow standard conventions
 
 ## Recent Changes
 - account-deletion: Added staged account deletion (`AccountDeletionRequest`, 30-day `USERS_ACCOUNT_DELETION_GRACE_DAYS`, emailed cancel link, daily Celery beat purge plus `purge_account_deletions` command, superuser admin endpoint), immediate organization deletion by owner or superuser, nullable `EventAuditEntry.actor`, and the frontend `/settings/account` and `/account-deletion/cancel` pages

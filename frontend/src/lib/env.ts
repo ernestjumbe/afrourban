@@ -2,9 +2,17 @@ import { z } from 'zod';
 
 import { logRuntimeConfigLoaded, logStartupFailure } from './logging';
 
+const DEV_PORT_MIN = 3030;
+const DEV_PORT_MAX = 4000;
+
+/*
+ * Any valid TCP port parses here; the 3030-4000 range is enforced below for
+ * development and test only. In production the container listens on 3000 behind
+ * the gateway, and the public SITE_URL (https, no port) never matches it.
+ */
 const portSchema = z.preprocess(
-    (value) => (value === undefined || value === '' ? 3030 : value),
-    z.coerce.number().int().min(3030).max(4000),
+    (value) => (value === undefined || value === '' ? DEV_PORT_MIN : value),
+    z.coerce.number().int().min(1).max(65535),
 );
 
 const booleanSchema = z.preprocess((value) => {
@@ -25,6 +33,20 @@ const runtimeConfigSchema = z
         AUTH_TRUST_HOST: booleanSchema.optional(),
     })
     .superRefine((env, context) => {
+        if (env.NODE_ENV === 'production') {
+            return;
+        }
+
+        if (env.FRONTEND_PORT < DEV_PORT_MIN || env.FRONTEND_PORT > DEV_PORT_MAX) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `FRONTEND_PORT must be between ${DEV_PORT_MIN} and ${DEV_PORT_MAX} outside production.`,
+                path: ['FRONTEND_PORT'],
+            });
+
+            return;
+        }
+
         const parsedSiteUrl = new URL(env.SITE_URL);
         const sitePort = parsedSiteUrl.port === '' ? 80 : Number(parsedSiteUrl.port);
 

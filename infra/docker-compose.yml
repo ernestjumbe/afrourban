@@ -1,0 +1,94 @@
+# AfroUrban Compose base. Never used alone: combine it with one override.
+#
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.local.yml \
+#     --env-file infra/env/.env.local up --build -d          (or: task up)
+#
+# The override picks the image target (dev/prod), the env file, mounts and ports.
+# Production runs on Docker Swarm (infra/swarm/), not Compose; the production
+# override exists only to smoke-test the prod images locally.
+
+name: afrourban
+
+x-backend: &backend
+  build:
+    context: ../backend
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-afrourban}
+      POSTGRES_USER: ${POSTGRES_USER:-afrourban}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8.1-alpine
+    restart: unless-stopped
+    command: ['valkey-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+
+  backend:
+    <<: *backend
+    healthcheck:
+      # The prod image has no curl. /livez is answered before Django (config/wsgi.py).
+      test: ['CMD', 'python', '-c', "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/livez', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  celery-worker:
+    <<: *backend
+    command: ['celery', '-A', 'config.celery', 'worker', '-l', 'INFO']
+    healthcheck:
+      disable: true
+
+  celery-beat:
+    <<: *backend
+    command: ['start-celerybeat']
+    healthcheck:
+      disable: true
+
+  frontend:
+    build:
+      context: ../frontend
+    restart: unless-stopped
+    environment:
+      API_URL: http://backend:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:'+(process.env.FRONTEND_PORT||3000)+'/api/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+volumes:
+  postgres_data:
+  valkey_data:

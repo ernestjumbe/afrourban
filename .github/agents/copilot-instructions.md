@@ -44,10 +44,10 @@ Python ^3.11: Follow standard conventions
 <!-- MANUAL ADDITIONS START -->
 ## Local Compose Workflow
 
-- Local services run from the repository root via `docker-compose.local.yml`.
-- The `frontend` service builds from `frontend/Dockerfile.local`, runs `npm run dev`, bind-mounts `./frontend` to `/app`, and uses the named volume `frontend_node_modules:/app/node_modules`.
-- The `django` service exposes port `8000`; the `frontend` service exposes `${FRONTEND_PORT:-3030}` and depends on `django`.
-- If frontend dependencies change and the running compose stack still reports missing Node modules, rebuild the `frontend` service and refresh the `frontend_node_modules` volume if needed so the container install state matches `frontend/package.json` and `frontend/package-lock.json`.
+- The stack is `infra/docker-compose.yml` plus `infra/docker-compose.local.yml`, started with `task up` (env file `infra/env/.env.local`, copied from `infra/env/.env.local.example`).
+- Images: `backend/Dockerfile` and `frontend/Dockerfile`, `dev` targets locally. Services: `db`, `valkey`, `mailpit`, `backend`, `celery-worker`, `celery-beat`, `flower`, `frontend`.
+- The frontend's `node_modules` is an anonymous volume refreshed by `task up` (`--renew-anon-volumes`); rerun `task up` after dependency changes.
+- See `infra/docs/setup.md`.
 
 ## Constitution Overrides
 

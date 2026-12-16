@@ -1,0 +1,79 @@
+---
+# The do-agent apt source, written exactly as DigitalOcean's own installer writes it.
+#
+# DigitalOcean runs that installer on first boot of any droplet created with monitoring
+# enabled (Terraform: monitoring = true), and it writes digitalocean-agent.list with its own
+# keyring. Any other source for the same repository with a different Signed-By makes apt
+# refuse to read every source ("Conflicting values set for option Signed-By"), which breaks
+# every later apt task and unattended upgrades. Using the installer's file name, keyring
+# path and line means it only ever rewrites the same content.
+#
+# These tasks run before anything else that uses apt (site.yml, swarm.yml), so they also
+# repair a host that already has the conflict.
+
+- name: Find do-agent apt sources other than the installer's
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns: ["*.list", "*.sources"]
+    contains: "repos\\.insights\\.digitalocean\\.com"
+    # Line by line, find anchors the pattern at the start of each line (re.match), which
+    # never matches "URIs: https://repos..." or "deb [...] https://repos...".
+    read_whole_file: true
+  register: do_agent_other_sources
+
+- name: Remove them (including the deb822 source earlier versions of this role wrote)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ do_agent_other_sources.files | rejectattr('path', 'equalto', do_agent_list_path) | list }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Remove the keyring earlier versions of this role used
+  ansible.builtin.file:
+    path: /etc/apt/keyrings/digitalocean-agent.asc
+    state: absent
+
+- name: Download DigitalOcean's agent signing key
+  ansible.builtin.get_url:
+    url: "{{ do_agent_apt_key_url }}"
+    dest: /usr/share/keyrings/digitalocean-agent-keyring.asc
+    owner: root
+    group: root
+    mode: "0644"
+  register: do_agent_key
+
+- name: Check for the dearmored keyring
+  ansible.builtin.stat:
+    path: "{{ do_agent_keyring_path }}"
+  register: do_agent_keyring
+
+# The installer stores the key dearmored at this exact path; Signed-By must match it.
+- name: Install the key where DigitalOcean's installer puts it
+  ansible.builtin.command:
+    cmd: >-
+      gpg --batch --yes --dearmor
+      --output {{ do_agent_keyring_path }}
+      /usr/share/keyrings/digitalocean-agent-keyring.asc
+  when: do_agent_key is changed or not do_agent_keyring.stat.exists
+  changed_when: true
+
+- name: Write the do-agent source the installer's way
+  ansible.builtin.copy:
+    dest: "{{ do_agent_list_path }}"
+    content: "deb [signed-by={{ do_agent_keyring_path }}] {{ do_agent_apt_repo_url }} main main\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install do-agent
+  ansible.builtin.apt:
+    name: do-agent
+    state: present
+    update_cache: true
+
+- name: Enable and start do-agent
+  ansible.builtin.systemd:
+    name: do-agent
+    state: started
+    enabled: true

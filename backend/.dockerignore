@@ -1,0 +1,18 @@
+# Build context: backend/. Keep secrets, local state and caches out of images.
+.env
+.env.*
+.venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+media/
+static/
+staticfiles/
+config/media/
+config/static/
+*.sqlite3
+db.sqlite3
+Dockerfile
+.dockerignore

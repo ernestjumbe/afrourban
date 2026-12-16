@@ -1,0 +1,12 @@
+---
+# Ubuntu 24.04 hardening only. Thin wrapper around roles/hardening.
+#   ansible-playbook hardening.yml -i inventory/production.ini
+#   ansible-playbook hardening.yml -i inventory/production.ini --tags hardening_ssh,hardening_ufw
+- name: Harden Ubuntu host
+  hosts: "{{ hardening_hosts | default('afrourban') }}"
+  become: true
+  gather_facts: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  roles:
+    - role: hardening

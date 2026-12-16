@@ -1,0 +1,39 @@
+---
+- name: Locate SCAP Security Guide content
+  ansible.builtin.find:
+    paths: /usr/share/xml/scap/ssg/content
+    patterns: "ssg-ubuntu*-ds.xml"
+  register: hardening_ssg_content
+
+- name: Install OpenSCAP scan script, service and timer
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: openscap-scan.sh.j2, dest: /usr/local/bin/openscap-scan.sh, mode: "0755" }
+    - { src: openscap-scan.service.j2, dest: /etc/systemd/system/openscap-scan.service, mode: "0644" }
+    - { src: openscap-scan.timer.j2, dest: /etc/systemd/system/openscap-scan.timer, mode: "0644" }
+  vars:
+    hardening_openscap_content: "{{ (hardening_ssg_content.files | map(attribute='path') | sort | last) | default('') }}"
+  when: hardening_ssg_content.files | length > 0
+  notify: Reload systemd
+
+- name: Reload systemd now so the timer can be enabled
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: hardening_ssg_content.files | length > 0
+
+- name: Enable scheduled OpenSCAP scan
+  ansible.builtin.systemd:
+    name: openscap-scan.timer
+    enabled: true
+    state: started
+  when: hardening_ssg_content.files | length > 0
+
+- name: Warn when no SCAP content is available
+  ansible.builtin.debug:
+    msg: "No ssg-ubuntu*-ds.xml found; scheduled OpenSCAP scans were not configured."
+  when: hardening_ssg_content.files | length == 0

@@ -6,15 +6,17 @@ Celery. Domain apps live in [apps/](../../apps/), not here. Backend-wide docs ar
 
 ## Structure
 
-- [settings/](../settings/): `base`, `local`, `development`, `staging`, `production`,
-  `test`, and the `secrets` loader. `staging.py` does not exist yet, and
-  `production.py` is currently empty.
+- [settings/](../settings/): `base`, `local`, `development`, `production`, `test`,
+  and the `secrets` loader. `staging.py` does not exist (there is no staging).
 - [urls.py](../urls.py): root URLconf; mounts each app's `api_v1_urlpatterns` under `/api/v1/`.
 - [api_schema.py](../api_schema.py): scoped schemas and documentation views.
 - [api_governance.py](../api_governance.py): validates `docs/api/deprecations.yaml`.
 - [exceptions.py](../exceptions.py): Problem Details conversion for DRF errors.
 - [wsgi.py](../wsgi.py) and [celery.py](../celery.py): process entrypoints
-  (`gunicorn config.wsgi:application`, `celery -A config.celery ...`).
+  (`gunicorn config.wsgi:application`, `celery -A config.celery ...`). `wsgi.py`
+  answers `GET /livez` itself (see below).
+- [admin_access.py](../admin_access.py): `AdminAccessMiddleware`, which verifies the
+  Cloudflare Access JWT for `/admin/` (production only).
 
 ## Key concepts
 
@@ -28,5 +30,52 @@ Celery. Domain apps live in [apps/](../../apps/), not here. Backend-wide docs ar
 - `api_schema.py` classifies `/api/v1/auth/` paths as authenticated unless they
   are listed in `_AUTH_PUBLIC_ENDPOINT_PREFIXES` (for example the account
   deletion cancel link).
+- Celery uses `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` when set, otherwise
+  `REDIS_URL`. Production puts the cache on Valkey database 0 and Celery on
+  database 5. Connection URLs are never logged (they carry passwords).
+- `get_secret` strips surrounding whitespace from `/run/secrets/<NAME>` files.
+
+## Production settings (`settings/production.py`)
+
+Selected by `DJANGO_ENV=production`. Every value comes from `get_secret`; the full
+key list is `infra/swarm/env/backend.keys` (design:
+[infrastructure](../../../docs/features/infrastructure/design.md), FR-6/FR-7).
+
+| Group | Settings | Env keys |
+| --- | --- | --- |
+| Core | `DEBUG=False`, hosts and CSRF origins (comma-separated) | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` |
+| Secret key | base64-decoded by `secrets.decode_key` (any `DJANGO_ENV` other than local/dev/development) | `SECRET_KEY` (base64) |
+| Proxy and cookies | trusts `X-Forwarded-Proto`; no HTTPS redirect (Cloudflare does it); secure cookies; HSTS 3600 s | none |
+| Database | PostgreSQL, `sslmode=require`, `connect_timeout` (default 5), `CONN_MAX_AGE=60`, health checks | `SQL_HOST`, `SQL_PORT`, `SQL_DATABASE`, `SQL_USER`, `SQL_PASSWORD`, `SQL_CONNECT_TIMEOUT` |
+| Cache and Celery | 2 s Valkey socket timeouts | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` |
+| Static | WhiteNoise right after `SecurityMiddleware`; `STATIC_ROOT=backend/staticfiles` (`BASE_DIR` here is the `secrets` one, `backend/`, because `secrets` is star-imported after `base`) | none |
+| Media | DigitalOcean Spaces via django-storages: `media/` prefix, `public-read`, no signed URLs, no overwrite | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_CUSTOM_DOMAIN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| Email | Resend over SMTP (`smtp.resend.com:587`, TLS, user `resend`) | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
+| Admin access | `AdminAccessMiddleware` right after `AuthenticationMiddleware`; start-up fails if the hostname is set without team domain and audience | `ADMIN_HOSTNAME`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_ADMIN_AUD` |
+| Sentry | only when a DSN is set; no user identity or request bodies | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE` |
+
+`SILENCED_SYSTEM_CHECKS` hides three deliberate `check --deploy` warnings (W005,
+W008, W021); the comment above it says why.
+
+## Liveness (`GET /livez`)
+
+`wsgi.application` returns `200 ok` for exactly `/livez` without calling Django, so
+the container healthcheck proves gunicorn is serving even when the database is
+down. Dependency state belongs to `/api/v1/health/ready/`, never to liveness.
+
+## Admin access (`admin_access.py`)
+
+Ported from lostapp. Only `/admin/` paths are checked, and only when
+`ADMIN_HOSTNAME` is set (it is empty in local and test settings):
+
+- on `ADMIN_HOSTNAME`: a valid `Cf-Access-Jwt-Assertion` is required (RS256,
+  audience `CF_ACCESS_ADMIN_AUD`, issuer `https://<CF_ACCESS_TEAM_DOMAIN>`, keys from
+  `/cdn-cgi/access/certs`, cached for an hour), otherwise 403;
+- on `localhost` / `127.0.0.1` / `[::1]`: allowed (SSH-tunnel fallback);
+- on any other host: 404.
+
+Tests: `tests/test_admin_access.py`, `tests/test_liveness.py`,
+`tests/test_production_settings.py`.
+
 - See [architecture](../../docs/architecture.md), [setup](../../docs/setup.md), and
   [testing](../../docs/testing.md).

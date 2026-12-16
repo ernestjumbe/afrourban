@@ -60,14 +60,17 @@ USERS_WEBAUTHN_MAX_CREDENTIALS_PER_USER = 5
 
 # Email verification base URL (feature 012).
 # Points to the Next.js frontend dev server.
-USERS_EMAIL_VERIFICATION_BASE_URL = "http://localhost:3030"
+USERS_EMAIL_VERIFICATION_BASE_URL = get_secret(
+    "USERS_EMAIL_VERIFICATION_BASE_URL", "http://localhost:3030"
+)
 
 HTML_MINIFY = False
 
-EMAIL_HOST = "email"
+# Mailpit in the Compose stack (infra/docker-compose.local.yml).
+EMAIL_HOST = get_secret("EMAIL_HOST", "mailpit")
 EMAIL_HOST_USER = ""
 EMAIL_HOST_PASSWORD = ""
-EMAIL_PORT = 1025
+EMAIL_PORT = int(get_secret("EMAIL_PORT", "1025"))
 EMAIL_USE_TLS = False
 
 
