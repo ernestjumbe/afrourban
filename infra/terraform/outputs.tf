@@ -105,3 +105,16 @@ output "site_access_enabled" {
   description = "Whether the public site is still behind Cloudflare Access (pre-launch)."
   value       = var.site_access_enabled
 }
+
+# The deploy service token, for checking the site by hand while it is behind Access
+# (infra/docs/deployment.md, "Check production"). The secret prints only with -raw.
+output "deploy_access_client_id" {
+  description = "Client ID of the deploy service token (CF-Access-Client-Id header)."
+  value       = cloudflare_zero_trust_access_service_token.deploy.client_id
+}
+
+output "deploy_access_client_secret" {
+  description = "Client secret of the deploy service token (CF-Access-Client-Secret header)."
+  value       = cloudflare_zero_trust_access_service_token.deploy.client_secret
+  sensitive   = true
+}

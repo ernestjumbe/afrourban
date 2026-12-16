@@ -145,7 +145,6 @@ bucket `afrourban-terraform-state` (create it once by hand, versioning on):
 ```bash
 cd infra/terraform
 cp backend.hcl.example backend.hcl     # git-ignored
-# in versions.tf, uncomment:  backend "s3" {}
 terraform init -backend-config=backend.hcl
 ```
 
@@ -218,7 +217,8 @@ droplet is lost; everything else lives in managed services).
 
 While `site_access_enabled = true` only `site_access_emails` (and the deploy token) get
 through Cloudflare Access. To launch, set `site_access_enabled = false` in
-`production.tfvars`, plan and apply. The admin host stays behind Access.
+`production.tfvars`, plan and apply. The admin host stays behind Access. The full
+steps and checks are in [deployment, Launch](deployment.md#launch).
 
 ### How the outputs reach the app
 
@@ -235,6 +235,7 @@ under the repository's Settings → Environments → production. Useful outputs:
 | `deploy_ssh_public_key` | `AFROURBAN_DEPLOY_SSH_PUBLIC_KEY` for `swarm.yml` |
 | `admin_access_aud` | the backend's `CF_ACCESS_ADMIN_AUD` (already in GitHub) |
 | `media_base_url` | where uploaded files are served from |
+| `deploy_access_client_id`, `deploy_access_client_secret` | the deploy service token, for checking the site by hand while it is behind Access (the secret prints only with `-raw`) |
 
 ## 3. Re-apply hardening to the live droplet
 

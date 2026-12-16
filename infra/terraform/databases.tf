@@ -16,6 +16,12 @@ resource "digitalocean_database_cluster" "postgres" {
     day  = "sunday"
     hour = "03:00:00"
   }
+
+  # Holds every account and event. Neither `terraform destroy` nor a change that forces a
+  # new cluster may delete it (infra/docs/rebuild-production.md, "Tearing down").
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "digitalocean_database_db" "app" {

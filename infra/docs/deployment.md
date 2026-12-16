@@ -5,10 +5,11 @@ roll back. For why it is built this way and how requests are routed, read
 [architecture](architecture.md). Building the host and running Terraform are in
 [DigitalOcean](digitalocean.md).
 
-> **Status (2026-12-16).** The Swarm stacks, `deploy.sh` (Phase 6) and the GitHub Actions
-> workflows (Phase 7) exist. Production has not been provisioned yet: the first real
-> deploy is Phase 8. Until Terraform has run, CD does nothing (it waits for the
-> `PRODUCTION_ENABLED` repository variable).
+> **Status (2026-12-16).** Everything in this document exists in the repository, but
+> production has not been provisioned yet. Follow
+> [One-time manual set-up](#one-time-manual-set-up-first-deploy) to create it. Until
+> Terraform has run, CD does nothing (it waits for the `PRODUCTION_ENABLED` repository
+> variable).
 
 ## Overview
 
@@ -286,6 +287,309 @@ deploy. `switch blue` or `switch green` names the colour instead of taking the o
 
 In GitHub Actions the script writes collapsible log groups, error annotations, a step
 summary and the outputs `target_color` and `previous_color`.
+
+## One-time manual set-up (first deploy)
+
+Do this once, in order, to go from nothing to a running production. Every step uses
+**AfroUrban's own** accounts and tokens. GitHub and the DigitalOcean team are shared
+with another project, so create **new** tokens named for AfroUrban, and never export
+the other project's tokens in the same shell. Run the commands from the repository
+root unless a step says otherwise. Never paste a token into chat, a commit or an issue.
+
+The detail behind each step (what Packer installs, how DNS adoption works) is in
+[DigitalOcean](digitalocean.md).
+
+### 1. Accounts, tokens and keys
+
+Create these in the dashboards:
+
+| What | Where | Scopes or settings |
+| --- | --- | --- |
+| DigitalOcean API token | Shared team → API → Tokens, name it `afrourban-terraform` | Full access |
+| Spaces access key | Shared team → API → Spaces Keys, name it `afrourban-terraform` | Full access (Terraform manages the media bucket and its own scoped key) |
+| Firewall token | Shared team → API → Tokens → Custom scopes, name it `afrourban-deploy-firewall` | `firewall`: read and update, nothing else. Used only by the deploy workflow. |
+| GitHub fine-grained token | github.com → Settings → Developer settings → Fine-grained tokens | Repository access: only `ernestjumbe/afrourban`. Repository permissions: Administration, Environments, Secrets and Variables, each read and write. |
+| Cloudflare API token | AfroUrban's Cloudflare account → My Profile → API Tokens → Custom token | Account: Cloudflare Tunnel Edit; Access: Apps and Policies Edit; Access: Service Tokens Edit; Access: Organizations, Identity Providers, and Groups Read. Zone `afrourban.co` only: DNS Edit, Zone Settings Edit. |
+| Cloudflare Zero Trust | Zero Trust dashboard | Pick the team domain (`<team>.cloudflareaccess.com`). Settings → Authentication: add **One-time PIN**, then note its ID. Note the account ID too. |
+| Resend | AfroUrban's Resend account | Add the domain `mail.afrourban.co` in region `eu-west-1`, and copy the DKIM `p=` value. Create a **Sending access** API key restricted to that domain. |
+| Sentry (optional) | AfroUrban's Sentry org | Create the projects `afrourban-backend` and `afrourban-frontend`, and copy both DSNs. |
+| Admin SSH key | your machine | `ssh-keygen -t ed25519 -f ~/.ssh/afrourban_admin -C afrourban-admin` (skip it if the key exists) |
+
+Store each token in the macOS keychain. The `-w` flag at the end makes `security`
+**prompt** for the value, so it never appears in your shell history. Run each line and
+paste the matching token at the prompt:
+
+```bash
+security add-generic-password -U -a "$USER" -s AFROURBAN_DIGITALOCEAN_TOKEN -w
+```
+
+```bash
+security add-generic-password -U -a "$USER" -s AFROURBAN_SPACES_ACCESS_KEY_ID -w
+```
+
+```bash
+security add-generic-password -U -a "$USER" -s AFROURBAN_SPACES_SECRET_ACCESS_KEY -w
+```
+
+```bash
+security add-generic-password -U -a "$USER" -s AFROURBAN_GITHUB_TOKEN -w
+```
+
+```bash
+security add-generic-password -U -a "$USER" -s AFROURBAN_CLOUDFLARE_API_TOKEN -w
+```
+
+The firewall token, the Resend key and the Sentry DSNs go straight into
+`production.secrets.tfvars` in step 5. To check that an entry is stored without
+printing it, count its characters:
+
+```bash
+security find-generic-password -a "$USER" -s AFROURBAN_DIGITALOCEAN_TOKEN -w | tr -d '\n' | wc -c
+```
+
+### 2. Load the credentials into your shell
+
+Do this in every new terminal you use for steps 3 to 8:
+
+```bash
+k() { security find-generic-password -a "$USER" -s "$1" -w; }
+export DIGITALOCEAN_TOKEN="$(k AFROURBAN_DIGITALOCEAN_TOKEN)"
+export SPACES_ACCESS_KEY_ID="$(k AFROURBAN_SPACES_ACCESS_KEY_ID)"
+export SPACES_SECRET_ACCESS_KEY="$(k AFROURBAN_SPACES_SECRET_ACCESS_KEY)"
+export AWS_ACCESS_KEY_ID="$SPACES_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$SPACES_SECRET_ACCESS_KEY"
+export GITHUB_TOKEN="$(k AFROURBAN_GITHUB_TOKEN)"
+export TF_VAR_cloudflare_api_token="$(k AFROURBAN_CLOUDFLARE_API_TOKEN)"
+export AFROURBAN_CLOUDFLARE_API_TOKEN="$TF_VAR_cloudflare_api_token"
+```
+
+`AWS_*` is what Terraform's state backend and the `aws` CLI read; they hold the
+Spaces key, not an AWS account.
+
+### 3. The Terraform state bucket
+
+Terraform's state holds passwords and keys, so it lives in a private, versioned Spaces
+bucket, created once by hand:
+
+```bash
+aws s3api create-bucket --bucket afrourban-terraform-state --endpoint-url https://ams3.digitaloceanspaces.com
+```
+
+```bash
+aws s3api put-bucket-versioning --bucket afrourban-terraform-state --versioning-configuration Status=Enabled --endpoint-url https://ams3.digitaloceanspaces.com
+```
+
+Check it says `"Status": "Enabled"`:
+
+```bash
+aws s3api get-bucket-versioning --bucket afrourban-terraform-state --endpoint-url https://ams3.digitaloceanspaces.com
+```
+
+New buckets are private by default; don't change that in the dashboard.
+
+### 4. Build the host image
+
+```bash
+ansible-galaxy collection install -r infra/ansible/requirements.yml
+```
+
+```bash
+cd infra/packer && packer init droplet.pkr.hcl && packer build droplet.pkr.hcl
+```
+
+This takes about 15–25 minutes and leaves a snapshot named `afrourban-hardened-<time>`
+in the shared team. The temporary build droplet is deleted at the end.
+
+### 5. Terraform: first apply
+
+```bash
+cd infra/terraform
+cp backend.hcl.example backend.hcl
+cp production.tfvars.example production.tfvars
+cp secrets.tfvars.example production.secrets.tfvars
+```
+
+All three copies are git-ignored. Fill in every `<...>` placeholder:
+
+- **`production.tfvars`:**
+  - The Cloudflare account ID, team domain and One-time PIN ID.
+  - The Resend DKIM value.
+  - `trusted_ssh_cidrs`: your public IP as `<ip>/32`. Find it with `curl -4 https://ifconfig.me`.
+  - `admin_access_emails` and `site_access_emails`: the maintainer's own email.
+- **`production.secrets.tfvars`:**
+  - The Resend key.
+  - The firewall token.
+  - The Sentry DSNs, or `""` to leave Sentry off.
+
+List the DNS records `afrourban.co` already has:
+
+```bash
+scripts/list-dns-records.sh afrourban.co
+```
+
+- Copy the apex mail records (MX, SPF, DMARC, verification TXT) into `dns_records`.
+  Each entry needs its `id`, so Terraform adopts it rather than creating a copy.
+- Put the IDs of the three Resend records into `email_dns_record_ids`.
+- If `afrourban.co`, `www` or `admin` already have an A or CNAME record, delete it in
+  the Cloudflare dashboard first.
+
+```bash
+terraform init -backend-config=backend.hcl
+```
+
+```bash
+terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -out=tfplan
+```
+
+**Read the plan before applying.** Existing DNS records must say `will be imported`,
+with at most a comment or TTL change, and **never** `will be destroyed`. Everything
+else is a create. If anything is unexpected, stop and ask. Otherwise:
+
+```bash
+terraform apply tfplan
+```
+
+This creates the droplet, the database, Spaces, the tunnel, DNS, Access and the GitHub
+`production` environment with every secret and variable. It also sets the
+`PRODUCTION_ENABLED` repository variable, which switches CD on.
+
+### 6. Pin the droplet's host key
+
+From your trusted network, read the droplet's SSH host key:
+
+```bash
+ssh-keyscan -t ed25519 "$(terraform output -raw droplet_ip)"
+```
+
+Copy the line that starts with the IP into `production.tfvars` as
+`ssh_known_hosts = "<that line>"`, then apply again:
+
+```bash
+terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -out=tfplan && terraform apply tfplan
+```
+
+The deploy workflow refuses to connect until this is done.
+
+### 7. Prepare the droplet (Ansible)
+
+```bash
+cd ../ansible
+terraform -chdir=../terraform output -raw ansible_inventory > inventory/production.ini
+```
+
+Write your trusted IP into fail2ban's never-ban list, so a typo can't lock you out:
+
+```bash
+ansible-playbook hardening.yml --tags hardening_fail2ban
+```
+
+Set up Swarm and the restricted `deploy` user:
+
+```bash
+export AFROURBAN_DEPLOY_SSH_PUBLIC_KEY="$(terraform -chdir=../terraform output -raw deploy_ssh_public_key)"
+ansible-playbook swarm.yml
+```
+
+### 8. Prepare the database
+
+Give the app's database user its schema rights. This needs doing once; the script is
+safe to run again:
+
+```bash
+cd ../terraform && scripts/init-database.sh
+```
+
+### 9. First deploy
+
+1. Merge the infrastructure pull request into `main` once its CI is green.
+2. Make CI a required check on `main`: Settings → Rules → Rulesets → New branch ruleset,
+   target `main`, **Require status checks to pass**, add every CI job (see
+   [why](#why-a-commit-on-main-is-not-tested-again)).
+3. Tag the merge commit and push the tag:
+
+   ```bash
+   git switch main && git pull
+   ```
+
+   ```bash
+   git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
+   ```
+
+4. Watch **Actions → CD**. The first deploy builds both images, migrates the database
+   and makes **blue** live.
+
+### 10. Create the admin user
+
+SSH to the droplet as the admin user:
+
+```bash
+ssh -i ~/.ssh/afrourban_admin afrourban@"$(terraform -chdir=infra/terraform output -raw droplet_ip)"
+```
+
+On the droplet, create the superuser inside a backend container of the live colour
+(blue after the first deploy). `load-env.sh` loads the production settings first:
+
+```bash
+docker exec -it "$(docker ps -qf name=afrourban-blue_backend | head -1)" /bin/sh /etc/afrourban/load-env.sh python manage.py createsuperuser
+```
+
+### 11. Check production
+
+- [ ] From the repository root, `deploy.sh status` shows **blue** live. Docker's SSH
+      connection uses your SSH agent, so add the admin key to it first:
+
+      ```bash
+      ssh-add ~/.ssh/afrourban_admin
+      ```
+
+      ```bash
+      DOCKER_HOST="ssh://afrourban@$(terraform -chdir=infra/terraform output -raw droplet_ip)" infra/swarm/deploy.sh status
+      ```
+- [ ] `https://afrourban.co` shows the Cloudflare Access login, and after the one-time
+      PIN the site loads. The footer shows `v0.1.0`.
+- [ ] `https://afrourban.co/admin/` returns 404 (Django isn't reachable on the public
+      host). `https://admin.afrourban.co/admin/` reaches the Django login after the PIN.
+- [ ] Registering an account sends a verification email from `noreply@mail.afrourban.co`.
+- [ ] An uploaded organization logo loads from the Spaces URL.
+- [ ] Blue/green works: run the loop below in one terminal, tag and push `v0.1.1` on
+      the same commit, and watch the colour change from blue to green with no `000` or
+      `5xx` codes.
+
+      First read the deploy service token from Terraform into this shell only (run
+      from `infra/terraform`, with the credentials of step 2 loaded):
+
+      ```bash
+      ID="$(terraform output -raw deploy_access_client_id)" SECRET="$(terraform output -raw deploy_access_client_secret)"
+      ```
+
+      ```bash
+      while true; do curl -s -o /dev/null -w '%{http_code} %header{x-afrourban-color}\n' -H "CF-Access-Client-Id: $ID" -H "CF-Access-Client-Secret: $SECRET" https://afrourban.co/api/live; sleep 0.5; done
+      ```
+
+      Stop the loop with Ctrl-C, then `unset ID SECRET`.
+- [ ] Rollback works: **Actions → Rollback → Run workflow**, from tag `v0.1.1`, mode
+      `swap`. The loop goes back to blue.
+
+The site stays behind Cloudflare Access until [launch](#launch).
+
+## Launch
+
+Until launch, only `site_access_emails` (and the deploy token) get through Cloudflare
+Access. To open the site to everyone:
+
+1. In `infra/terraform/production.tfvars`, set `site_access_enabled = false`.
+2. Load the credentials (step 2 above), then plan and apply:
+
+   ```bash
+   cd infra/terraform && terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -out=tfplan && terraform apply tfplan
+   ```
+
+   The plan should only destroy the pre-launch Access application and its policies.
+3. In a private browser window, `https://afrourban.co` loads with no login.
+4. `https://afrourban.co/admin/` still returns 404, and `https://admin.afrourban.co`
+   still asks for the one-time PIN. The admin host stays behind Access.
+
+Deploys keep working: the deploy service token simply isn't needed for the public check
+any more.
 
 ## Checks
 

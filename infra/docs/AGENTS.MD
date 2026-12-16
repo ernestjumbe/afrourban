@@ -1,8 +1,8 @@
 # Infrastructure (`infra/`)
 
 Everything that runs AfroUrban outside a developer's native processes: the local
-Compose stack, and (as the infrastructure feature lands) the production host
-image, Terraform, the Swarm stacks and the deploy script. Drive it through the root
+Compose stack, the production host image (Packer, Ansible), Terraform, the Swarm
+stacks and the deploy script. Drive it through the root
 [Taskfile](../../Taskfile.yml): `task up`, `task down`, `task logs`, `task migrate`
 (`ENV` defaults to `local`).
 
@@ -38,7 +38,7 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
   never edit here), `docker`, `do_agent`, `swarm_host`; playbooks `site.yml`,
   `hardening.yml`, `swarm.yml`, `security_audit.yml`; AfroUrban values in
   `group_vars/all.yml`; `inventory/production.ini.example` (the real `.ini` is
-  git-ignored).
+  git-ignored, and `ansible.cfg` loads only `inventory/production.ini`).
 - `terraform/`: DigitalOcean (VPC, firewalls, droplet, PostgreSQL, Spaces),
   Cloudflare (tunnel, DNS adoption, Access for admin and the pre-launch site, Resend
   records) and the GitHub `production` environment, one file per concern;
@@ -55,7 +55,6 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
 - The GitHub Actions workflows that drive this folder live in
   [`.github/workflows/`](../../.github/workflows/): `ci.yml` (pull requests),
   `cd.yml` (`v*` tags), `deploy.yml` (reusable deploy job), `rollback.yml` (manual).
-- Added by later phases: `docs/rebuild-production.md` (Phase 8).
 
 ## Documentation
 
@@ -66,9 +65,14 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
   releasing, settings allow-lists, rolling back, `deploy.sh` reference.
 - [Architecture](architecture.md): why Swarm blue/green, stacks and networks, routing
   table, capacity, settings flow.
+- [Deployment, one-time set-up](deployment.md#one-time-manual-set-up-first-deploy):
+  the ordered checklist from accounts to the first deploy, checks, and
+  [launch](deployment.md#launch).
 - [DigitalOcean](digitalocean.md): what gets created, building the host image,
   Terraform (credentials, remote state, adopting DNS records, launch switch),
   re-applying hardening, preparing Swarm.
+- [Rebuilding production](rebuild-production.md): where the data lives, replacing the
+  droplet, restoring the database, tearing down.
 - [Backend setup](../../backend/docs/setup.md) and
   [frontend setup](../../frontend/docs/setup.md).
 - [Project setup](../../docs/setup.md): native or container workflow.
@@ -101,3 +105,6 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
   are tagged `sha-<commit>`, built once and reused by re-runs and rollbacks.
 - CI does not run again for a tagged commit already on `main`: it ran on the pull
   request. That relies on CI being a required check on `main`.
+- The droplet holds no irreplaceable data: PostgreSQL and media are managed services
+  protected by `prevent_destroy`, so a broken droplet is replaced, not repaired
+  ([rebuild](rebuild-production.md)).

@@ -942,14 +942,14 @@ Needs Phases 1–3 and 6.
 
 ### Phase 8: Provisioning, first deploy and closeout
 
-**Status**: Not Started
-**Progress**: 0/9 tasks complete (0%)
-**Phase Started**: TBD
+**Status**: In Progress (waiting on maintainer steps 8.2–8.6)
+**Progress**: 3/9 tasks complete (33%)
+**Phase Started**: 2026-12-16 23:40:15 UTC+1
 **Phase Completed**: TBD
 
 Needs Phases 1–7. This phase is sequential with no parallel groups: each step needs the one before. Steps marked **(user)** use the maintainer's accounts and tokens. An agent writes the exact commands into `infra/docs/deployment.md` and waits.
 
-- [ ] 8.0 Provision production, deploy `v0.1.0`, and close out the documentation
+- [>] 8.0 Provision production, deploy `v0.1.0`, and close out the documentation
   - **Relevant Documentation:**
     - `infra/docs/deployment.md` - One-time setup and first deploy
     - `infra/docs/digitalocean.md` - Packer, Terraform and Ansible steps
@@ -958,12 +958,13 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
     - `docs/AGENTS.MD` - Project orientation
     - `docs/architecture.md` - System-wide architecture
     - `AGENTS.md` - Recent Changes and Documentation sections to update
-  - [ ] 8.1 Write the one-time setup checklist (owns `infra/docs/deployment.md` "One-time manual set-up")
+  - [x] 8.1 Write the one-time setup checklist (owns `infra/docs/deployment.md` "One-time manual set-up")
     - Write one numbered list in this order: accounts and tokens (8.2), state bucket, Packer, Terraform, host key pin, Ansible, database init, first deploy, admin user, launch.
     - Every command must be copy-pasteable, and every token scope written out (see 8.2).
-    - **Started**: TBD
-    - **Completed**: TBD
-    - **Duration**: TBD
+    - **Started**: 2026-12-16 23:40:15 UTC+1
+    - **Completed**: 2026-12-16 23:43:10 UTC+1
+    - **Duration**: 2m 55s
+    - **Implementation notes**: Added "One-time manual set-up (first deploy)" to `infra/docs/deployment.md`: 11 numbered steps (accounts and scopes, keychain storage with prompting `-w`, loading credentials, state bucket with the `aws` CLI against Spaces, Packer, Terraform, host key pin, Ansible, database init, first deploy, admin user) and a checklist for 8.6. Fixes found while checking each command: `backend "s3" {}` is now enabled in `versions.tf` (no hand edit; checks use `init -backend=false`); `ansible.cfg` loads only `inventory/production.ini` (loading the folder let `production.ini.example`'s `<droplet_ip>` override the real host, verified with `ansible-inventory`); new outputs `deploy_access_client_id` and `deploy_access_client_secret` (sensitive) for the curl check. Local preflight: Packer 1.16.3, Terraform 1.17.3, Ansible core 2.22.1, the collections and `~/.ssh/afrourban_admin` exist; of the keychain entries, only the Cloudflare token is stored.
   - [ ] 8.2 **(user)** Create AfroUrban's own accounts, tokens and keys
     - **Cloudflare (AfroUrban account):**
       - Turn on Zero Trust, pick the team domain, and enable the One-time PIN login method (note its ID).
@@ -979,6 +980,7 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
     - **GitHub:** a fine-grained PAT for `ernestjumbe/afrourban` only, with Administration, Environments, Secrets and Variables set to read and write.
     - **SSH:** run `ssh-keygen -t ed25519 -f ~/.ssh/afrourban_admin`.
     - **Shell:** keep the tokens in your shell or a password manager: `AFROURBAN_DIGITALOCEAN_TOKEN`, `AFROURBAN_CLOUDFLARE_API_TOKEN`, the Spaces keys and `GITHUB_TOKEN`. **Never commit them.**
+    - **Waiting on**: the maintainer (follow `infra/docs/deployment.md`, One-time manual set-up).
     - **Started**: TBD
     - **Completed**: TBD
     - **Duration**: TBD
@@ -989,6 +991,7 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
     - `export DIGITALOCEAN_TOKEN="$AFROURBAN_DIGITALOCEAN_TOKEN" TF_VAR_cloudflare_api_token="$AFROURBAN_CLOUDFLARE_API_TOKEN"` (plus the Spaces keys and `GITHUB_TOKEN`).
     - `terraform init -backend-config=backend.hcl`, then `terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -out=tfplan`. **Review it:** the existing records must show only `will be imported` plus comment or TTL changes. Then `terraform apply tfplan`.
     - Pin the host key: put the output of `ssh-keyscan -t ed25519 "$(terraform output -raw droplet_ip)"` into `ssh_known_hosts` and apply again.
+    - **Waiting on**: the maintainer (follow `infra/docs/deployment.md`, One-time manual set-up).
     - **Started**: TBD
     - **Completed**: TBD
     - **Duration**: TBD
@@ -997,6 +1000,7 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
     - `ansible-playbook hardening.yml -i inventory/production.ini --tags hardening_fail2ban`.
     - `export AFROURBAN_DEPLOY_SSH_PUBLIC_KEY="$(terraform -chdir=../terraform output -raw deploy_ssh_public_key)"`, then `ansible-playbook swarm.yml -i inventory/production.ini`.
     - `cd ../terraform && scripts/init-database.sh`.
+    - **Waiting on**: the maintainer (follow `infra/docs/deployment.md`, One-time manual set-up).
     - **Started**: TBD
     - **Completed**: TBD
     - **Duration**: TBD
@@ -1009,6 +1013,7 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
       ```
 
       Use the live colour shown by `deploy.sh status`.
+    - **Waiting on**: the maintainer (follow `infra/docs/deployment.md`, One-time manual set-up).
     - **Started**: TBD
     - **Completed**: TBD
     - **Duration**: TBD
@@ -1019,10 +1024,11 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
     - `https://afrourban.co/admin/` returns 404 behind Access. `https://admin.afrourban.co/admin/` reaches the Django login after the PIN.
     - A registration sends a verification email from `noreply@mail.afrourban.co`. An uploaded organization logo loads from the Spaces URL.
     - Push `v0.1.1` (an empty change): the deploy switches to green with no failed requests (run a `curl` loop during it). Then Rollback `swap` returns to blue.
+    - **Waiting on**: the maintainer (follow `infra/docs/deployment.md`, One-time manual set-up).
     - **Started**: TBD
     - **Completed**: TBD
     - **Duration**: TBD
-  - [ ] 8.7 Create/update component and project documentation
+  - [x] 8.7 Create/update component and project documentation
     - Create `infra/docs/rebuild-production.md`: teardown and rebuild, step by step (droplet replacement versus full rebuild; data lives in managed PostgreSQL and Spaces).
     - `infra/docs/AGENTS.MD`: final structure and links to every infra doc.
     - Root `AGENTS.md`:
@@ -1032,16 +1038,19 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
       - fix "Python 3.11+" in the Quick reference
     - `docs/architecture.md`: production topology (Cloudflare → tunnel → gateway → colours) and the BFF boundary at the edge.
     - Add a "Launch" section to `infra/docs/deployment.md`: set `site_access_enabled = false`, `terraform apply`, check the site is public, and check that `/admin/` is still only on the admin host.
-    - **Started**: TBD
-    - **Completed**: TBD
-    - **Duration**: TBD
-  - [ ] 8.8 Update the design document
+    - **Started**: 2026-12-16 23:43:10 UTC+1
+    - **Completed**: 2026-12-16 23:45:00 UTC+1
+    - **Duration**: 1m 50s
+    - **Implementation notes**: New `infra/docs/rebuild-production.md` (where the data lives, replace the droplet, restore the database, tear down). Added `prevent_destroy` to the PostgreSQL cluster (it had none, unlike the media bucket) and fixed the reserved-IP comment (the host key does not survive a rebuild). Added the "Launch" section to `deployment.md`. Updated `infra/docs/AGENTS.MD`, `infra/docs/digitalocean.md`, root `AGENTS.md` (Recent Changes, Active Technologies, structure, commands, docs, key concept), `docs/architecture.md` (Production section: Cloudflare → tunnel → gateway → colours, BFF boundary) and `docs/AGENTS.MD`. Root Quick reference already said Python 3.13 (Phase 1). `task infra:validate`: Terraform 6 passed, infra tests 40 passed.
+  - [x] 8.8 Update the design document
     - Add "Last Updated" notes to `docs/features/infrastructure/design.md` for every decision changed during implementation.
-    - **Started**: TBD
-    - **Completed**: TBD
-    - **Duration**: TBD
-  - [ ] 8.9 Create phase completion summary
+    - **Started**: 2026-12-16 23:45:00 UTC+1
+    - **Completed**: 2026-12-16 23:45:30 UTC+1
+    - **Duration**: 30s
+    - **Implementation notes**: `design.md`: status and Last Updated bumped; new §10 "Decisions changed during implementation" (18 rows across phases 1–8, each with the reason and phase).
+  - [>] 8.9 Create phase completion summary
     - Create `docs/tasks/TASK-8.0-INFRA-PROVISION-AND-CLOSEOUT-COMPLETION-SUMMARY.md`: what was provisioned (names, not secrets), verification results, and follow-ups such as staging or launch.
-    - **Started**: TBD
+    - **Started**: 2026-12-16 23:45:30 UTC+1
     - **Completed**: TBD
     - **Duration**: TBD
+    - **Implementation notes**: Summary written with the agent work and an empty "Provisioned" section; finish it with names and verification results after 8.6.

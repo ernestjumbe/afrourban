@@ -28,7 +28,8 @@ terraform {
 
   # State holds database passwords, Spaces keys and the deploy key. Keep it out of git and
   # in the private, versioned Spaces bucket afrourban-terraform-state: copy
-  # backend.hcl.example to backend.hcl, uncomment the block below and run
-  # `terraform init -backend-config=backend.hcl` (infra/docs/digitalocean.md, Remote state).
-  # backend "s3" {}
+  # backend.hcl.example to backend.hcl and run `terraform init -backend-config=backend.hcl`
+  # (infra/docs/digitalocean.md, Remote state). Checks that need no state (CI,
+  # `task infra:validate`) run `terraform init -backend=false`.
+  backend "s3" {}
 }

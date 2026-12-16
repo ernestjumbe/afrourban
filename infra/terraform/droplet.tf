@@ -42,7 +42,8 @@ resource "digitalocean_droplet" "app" {
   }
 }
 
-# Stable public address: SSH allow-lists and known_hosts survive a droplet rebuild.
+# Stable public address: it survives a droplet rebuild, so nothing that points at it changes.
+# The SSH host key does not survive: re-pin ssh_known_hosts after a rebuild.
 resource "digitalocean_reserved_ip" "app" {
   region     = var.region
   droplet_id = digitalocean_droplet.app.id

@@ -1,6 +1,6 @@
 # Design: Production infrastructure for AfroUrban
 
-**Status:** Approved · **Last Updated:** 2026-12-15 (account boundaries added; open questions resolved)
+**Status:** Implemented (production not yet provisioned) · **Last Updated:** 2026-12-16 (§10: decisions changed during implementation)
 **Reference implementation:** `lostapp/infra` (Veyndra): Packer, Ansible, Terraform, Docker Swarm blue/green, Cloudflare Tunnel, GitHub Actions
 
 ## Context
@@ -386,6 +386,33 @@ These were the open questions. The user answered them on 2026-12-15.
 | 8 | Runtimes | Upgrade both: Python 3.13 and Node 24 LTS. |
 
 ---
+
+## 10. Decisions changed during implementation (Last Updated: 2026-12-16)
+
+The design above was implemented in phases 1–7 of the [task list](tasks.md). Where the
+implementation differs from the text above, this table wins. Each row links to the
+phase summary that explains it.
+
+| Area | Design said or implied | Implemented | Why | Phase |
+| --- | --- | --- | --- | --- |
+| Backend versions (§4.1) | Python 3.13 only | Also Django `~5.1.3` and psycopg2-binary `^2.9.10` | The pinned versions had no Python 3.13 support or wheels | [1](../../tasks/TASK-1.0-INFRA-BACKEND-READINESS-COMPLETION-SUMMARY.md) |
+| Sentry (§4.2) | `send_default_pii=False` | `data_collection` with no user info and no request bodies | sentry-sdk 3 removed `send_default_pii` | 1 |
+| Admin access (§4.2) | JWT check on the admin host | Only `/admin/` is checked; other paths on the admin host return 404; loopback passes | Same behaviour as the proven lostapp middleware | 1 |
+| `poetry.lock` | Regenerated | Now committed (it was git-ignored) | Images must install pinned versions | 1 |
+| Frontend Sentry (§4.4) | Optional Sentry | Server-side only, no `withSentryConfig` | No client bundle or build-time upload needed | [2](../../tasks/TASK-2.0-INFRA-FRONTEND-READINESS-COMPLETION-SUMMARY.md) |
+| Database TLS (§4.2) | `sslmode=require` | `SQL_SSLMODE` setting, default `require` | The local PostgreSQL has no TLS, for the prod-image smoke test | [3](../../tasks/TASK-3.0-INFRA-IMAGES-AND-COMPOSE-COMPLETION-SUMMARY.md) |
+| Swarm backend command (§4.5) | Image's `CMD` | Command written out in `app.stack.yml` | Setting `entrypoint` (for `load-env.sh`) drops the image's `CMD` | [6](../../tasks/TASK-6.0-INFRA-SWARM-RUNTIME-COMPLETION-SUMMARY.md) |
+| Gateway (§4.5) | Unknown hosts fall through | Own `default_server` returning 444 | Never serve the app for a hostname that isn't ours | 6 |
+| Rollback (§4.6) | `switch` | Also `deploy.sh swap` (= `switch` with no colour) | Clearer name for the Rollback workflow's instant mode | 6 |
+| CD (§4.6) | Manual run with a `ref` input | No input: the run's own ref must be a `v*` tag | Production admits only `v*` tags anyway; an input could deploy a different commit than the ref | [7](../../tasks/TASK-7.0-INFRA-GITHUB-ACTIONS-COMPLETION-SUMMARY.md) |
+| CD (§4.6) | Lostapp's candidate → scan → promote | Build waits for CI; no image scan | Simpler with one environment; a `sha-` image still means CI passed. A scan can be added later. | 7 |
+| CI (§4.6) | Ruff | `ruff check` only, not `ruff format --check` | ~50 existing files are unformatted | 7 |
+| CI runners | `ubuntu-latest` | Playwright job pinned to `ubuntu-24.04` | Playwright 1.59 can't install Chromium on Ubuntu 26.04 | 7 |
+| Test settings | Key from the environment | Fixed test-only `SECRET_KEY` in `config.settings.test` | CI has no `backend/.env` | 7 |
+| Terraform state (§4.7) | Uncomment `backend "s3" {}` by hand | Enabled in `versions.tf`; checks use `init -backend=false` | No uncommitted edit left on the maintainer's machine | 8 |
+| Database (§4.7) | No protection mentioned | `prevent_destroy` on the PostgreSQL cluster, like the media bucket | `terraform destroy` or a forced replacement must never delete production data | 8 |
+| Ansible inventory (§4.8) | `inventory/` folder | `ansible.cfg` loads only `inventory/production.ini` | Loading the folder also read `production.ini.example`, whose placeholder `<droplet_ip>` overrode the real address | 8 |
+| Terraform outputs (§4.7) | — | `deploy_access_client_id` and `deploy_access_client_secret` (sensitive) | Lets the maintainer check the site by hand while it is behind Access | 8 |
 
 ## Verification (once implemented)
 
