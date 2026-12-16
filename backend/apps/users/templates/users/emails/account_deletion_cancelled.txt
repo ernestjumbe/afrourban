@@ -1,0 +1,15 @@
+{{ site_name }}
+================
+
+Hi {{ user.username }},
+
+The deletion of your {{ site_name }} account has been cancelled. Your
+account is active again and you can sign in as usual:
+
+{{ login_url }}
+
+If you did not cancel this deletion yourself, please change your
+password after signing in.
+
+--
+{{ site_name }}

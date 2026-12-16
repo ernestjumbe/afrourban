@@ -18,6 +18,8 @@ from apps.organizations.serializers import (
     OrganizationBrandingOutputSerializer,
     OrganizationCoverUploadSerializer,
     OrganizationCreateInputSerializer,
+    OrganizationDeleteInputSerializer,
+    OrganizationDeletionSummarySerializer,
     OrganizationDetailSerializer,
     OrganizationListQuerySerializer,
     OrganizationListResponseSerializer,
@@ -25,11 +27,17 @@ from apps.organizations.serializers import (
     OrganizationSummarySerializer,
     OrganizationUpdateInputSerializer,
 )
-from apps.organizations.selectors import organization_get_by_id, organization_list
+from apps.organizations.permissions import IsOrganizationOwnerOrSuperuser
+from apps.organizations.selectors import (
+    organization_deletion_summary,
+    organization_get_by_id,
+    organization_list,
+)
 from apps.organizations.services import (
     organization_branding_delete,
     organization_branding_upload,
     organization_create,
+    organization_delete,
     organization_update,
 )
 
@@ -253,6 +261,78 @@ class OrganizationDetailApi(APIView):
             context={"request": request},
         )
         return Response(output_serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        request=OrganizationDeleteInputSerializer,
+        responses={status.HTTP_204_NO_CONTENT: None},
+        description=(
+            "Permanently delete the organization, its events and their files. "
+            "Only the owner or a superuser may delete. `confirm_name` must match "
+            "the organization name (case-insensitive). There is no undo."
+        ),
+    )
+    def delete(self, request: Request, organization_id: int) -> Response:
+        """Delete the organization after a typed-name confirmation."""
+
+        input_serializer = OrganizationDeleteInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+
+        organization = get_organization_or_404(organization_id=organization_id)
+        organization_name = organization.name
+
+        try:
+            organization_delete(
+                organization=organization,
+                actor=request.user,
+                confirm_name=input_serializer.validated_data["confirm_name"],
+            )
+        except PermissionDenied:
+            log_organization_api_outcome(
+                request=request,
+                outcome="delete_permission_denied",
+                organization_name=organization_name,
+                organization_id=organization_id,
+                reason="not_owner_or_superuser",
+            )
+            raise
+        except ValidationError:
+            log_organization_api_outcome(
+                request=request,
+                outcome="delete_validation_failed",
+                organization_name=organization_name,
+                organization_id=organization_id,
+                reason="validation_error",
+            )
+            raise
+
+        log_organization_api_outcome(
+            request=request,
+            outcome="delete_success",
+            organization_name=organization_name,
+            organization_id=organization_id,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OrganizationDeletionSummaryApi(APIView):
+    """Report what deleting an organization would remove."""
+
+    permission_classes = [IsOrganizationOwnerOrSuperuser]
+    serializer_class = OrganizationDeletionSummarySerializer
+
+    @extend_schema(
+        responses={status.HTTP_200_OK: OrganizationDeletionSummarySerializer},
+    )
+    def get(self, request: Request, organization_id: int) -> Response:
+        """Return event counts for the owner or a superuser."""
+
+        organization = get_organization_or_404(organization_id=organization_id)
+        self.check_object_permissions(request, organization)
+        summary = organization_deletion_summary(organization=organization)
+        return Response(
+            OrganizationDeletionSummarySerializer(summary).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class OrganizationLogoApi(APIView):

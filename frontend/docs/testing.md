@@ -38,6 +38,8 @@ npm run test:watch
 - With `PLAYWRIGHT_BASE_URL`, no server is managed; the caller must supply a reachable configured instance.
 - [Homepage](../tests/e2e/homepage.spec.ts) and [startup](../tests/e2e/local-startup.spec.ts) checks cover rendering, mobile overflow, and an API-blocked homepage.
 - [Registration browser checks](../tests/e2e/registration.spec.ts) cover shell/form rendering, default passkey selection, empty-submit behavior, and error-free page loads. They do not complete registration, email delivery, or WebAuthn.
+- [Account deletion browser checks](../tests/e2e/account-deletion.spec.ts) cover the signed-out redirect from `/settings/account`, both cancel-page states, and the homepage notice. Signed-in flows call Django from the server and are not covered here.
+- Account deletion unit tests: [actions, schemas and error mapping](../tests/unit/settings/account-deletion.test.ts), [form behavior](../tests/unit/settings/delete-forms.test.tsx), and [the Django client calls](../tests/unit/lib/auth/account-deletion-client.test.ts).
 
 If Chromium is missing, install the configured browser with `npx playwright install chromium` before rerunning. Select a single file with `npm run test:e2e -- tests/e2e/registration.spec.ts`.
 

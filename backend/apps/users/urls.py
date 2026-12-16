@@ -7,10 +7,13 @@ Exported route groups:
 from django.urls import include, path
 
 from apps.users.apis import (
+    AccountDeletionApi,
+    AccountDeletionCancelApi,
     AdminRoleDetailApi,
     AdminRoleListApi,
     AdminUserActivateApi,
     AdminUserDeactivateApi,
+    AdminUserDeletionApi,
     AdminUserDetailApi,
     AdminUserListApi,
     AdminUserPermissionsApi,
@@ -87,6 +90,12 @@ public_auth_urlpatterns: list = [
         PasskeyAuthenticateCompleteApi.as_view(),
         name="passkey_authenticate_complete",
     ),
+    # Account deletion cancel link (from email)
+    path(
+        "account/deletion/cancel/",
+        AccountDeletionCancelApi.as_view(),
+        name="account_deletion_cancel",
+    ),
 ]
 
 # Authenticated authentication URLs (mounted at /api/v1/auth/)
@@ -94,6 +103,7 @@ authenticated_auth_urlpatterns: list = [
     path("logout/", LogoutApi.as_view(), name="logout"),
     path("password/change/", PasswordChangeApi.as_view(), name="password_change"),
     path("username/", UsernameChangeApi.as_view(), name="username_change"),
+    path("account/deletion/", AccountDeletionApi.as_view(), name="account_deletion"),
     # Passkey add to existing account
     path(
         "passkey/add/options/",
@@ -140,6 +150,11 @@ admin_urlpatterns: list = [
         "<int:user_id>/deactivate/",
         AdminUserDeactivateApi.as_view(),
         name="admin-user-deactivate",
+    ),
+    path(
+        "<int:user_id>/deletion/",
+        AdminUserDeletionApi.as_view(),
+        name="admin-user-deletion",
     ),
     path(
         "<int:user_id>/permissions/",

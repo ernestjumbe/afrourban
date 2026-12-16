@@ -8,12 +8,18 @@ from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.organizations.models import Organization
-from apps.organizations.permissions import IsOrganizationOwnerOrAdmin, is_organization_owner
+from apps.organizations.permissions import (
+    IsOrganizationOwnerOrAdmin,
+    IsOrganizationOwnerOrSuperuser,
+    can_delete_organization,
+    is_organization_owner,
+)
 
 if TYPE_CHECKING:
     from apps.users.models import CustomUser
@@ -392,6 +398,69 @@ def organization_branding_delete(
     )
 
 
+CONFIRM_NAME_MISMATCH_ERROR = "Type the organization name exactly to confirm."
+
+
+@transaction.atomic
+def organization_delete(
+    *,
+    organization: Organization,
+    actor: "CustomUser",
+    confirm_name: str,
+) -> None:
+    """Permanently delete an organization, its events and their files.
+
+    Only the owner or a superuser may delete. The caller must type the
+    organization name (case and surrounding whitespace are ignored). Events
+    and their audit entries are removed by the database cascade. Media files
+    are removed only after the transaction commits, so a rollback never
+    deletes files that are still referenced.
+    """
+
+    _ensure_organization_delete_access(actor=actor, organization=organization)
+
+    typed_name = normalize_organization_name(name=confirm_name or "")
+    if typed_name.casefold() != organization.name.casefold():
+        log_organization_outcome(
+            outcome="delete_validation_failed",
+            owner_id=organization.owner_id,
+            actor_user_id=getattr(actor, "pk", None),
+            organization_name=organization.name,
+            organization_id=organization.pk,
+            reason="confirm_name_mismatch",
+        )
+        raise ValidationError({"confirm_name": [CONFIRM_NAME_MISMATCH_ERROR]})
+
+    file_paths = [
+        field_file.name
+        for field_file in (organization.logo, organization.cover_image)
+        if field_file
+    ]
+    event_cover_paths = [
+        path
+        for path in organization.events.values_list("cover_image", flat=True)
+        if path
+    ]
+    file_paths.extend(event_cover_paths)
+    deleted_event_count = organization.events.count()
+
+    organization_id = organization.pk
+    owner_id = organization.owner_id
+    organization_name = organization.name
+
+    organization.delete()
+    _delete_files_after_commit(paths=file_paths)
+
+    log_organization_outcome(
+        outcome="delete_success",
+        owner_id=owner_id,
+        actor_user_id=getattr(actor, "pk", None),
+        organization_name=organization_name,
+        organization_id=organization_id,
+        details={"deleted_event_count": deleted_event_count},
+    )
+
+
 def log_organization_outcome(
     *,
     outcome: str,
@@ -487,6 +556,47 @@ def _ensure_organization_write_access(
         )
 
     raise PermissionDenied(IsOrganizationOwnerOrAdmin.message)
+
+
+def _ensure_organization_delete_access(
+    *,
+    actor: "CustomUser",
+    organization: Organization,
+) -> None:
+    """Raise unless the actor is the owner or a superuser."""
+
+    if can_delete_organization(user=actor, organization=organization):
+        return
+
+    log_organization_outcome(
+        outcome="delete_permission_denied",
+        owner_id=organization.owner_id,
+        actor_user_id=getattr(actor, "pk", None),
+        organization_name=organization.name,
+        organization_id=organization.pk,
+        reason="not_owner_or_superuser",
+    )
+    raise PermissionDenied(IsOrganizationOwnerOrSuperuser.message)
+
+
+def _delete_files_after_commit(*, paths: list[str]) -> None:
+    """Delete stored files once the surrounding transaction commits."""
+
+    if not paths:
+        return
+
+    def _delete() -> None:
+        for path in paths:
+            try:
+                default_storage.delete(path)
+            except OSError as exc:
+                logger.warning(
+                    "organization_file_delete_failed",
+                    path=path,
+                    error=str(exc),
+                )
+
+    transaction.on_commit(_delete)
 
 
 def _generate_organization_asset_filename(

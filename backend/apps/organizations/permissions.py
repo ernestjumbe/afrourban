@@ -22,6 +22,22 @@ def is_organization_owner(*, user: Any, organization: "Organization") -> bool:
     )
 
 
+def can_delete_organization(*, user: Any, organization: "Organization") -> bool:
+    """Return True when the user may delete the organization.
+
+    Only the owner or a superuser may delete. Plain staff may edit an
+    organization but never delete it.
+    """
+
+    if is_organization_owner(user=user, organization=organization):
+        return True
+    return bool(
+        user
+        and getattr(user, "is_authenticated", False)
+        and getattr(user, "is_superuser", False)
+    )
+
+
 class IsOrganizationOwnerOrAdmin(BasePermission):
     """Allow organization writes only to the owner or staff/superuser."""
 
@@ -44,3 +60,24 @@ class IsOrganizationOwnerOrAdmin(BasePermission):
             return True
 
         return is_organization_owner(user=request.user, organization=obj)
+
+
+class IsOrganizationOwnerOrSuperuser(BasePermission):
+    """Allow destructive organization operations to the owner or a superuser."""
+
+    message = "Only the organization owner can delete this organization."
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        """Require authentication before object-level checks."""
+
+        return bool(request.user and request.user.is_authenticated)
+
+    def has_object_permission(
+        self,
+        request: Request,
+        view: APIView,
+        obj: Any,
+    ) -> bool:
+        """Allow the organization owner or a superuser."""
+
+        return can_delete_organization(user=request.user, organization=obj)

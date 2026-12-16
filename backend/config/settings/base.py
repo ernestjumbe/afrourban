@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import structlog
+from celery.schedules import crontab
 
 from .secrets import get_secret
 
@@ -176,6 +177,12 @@ USERS_USERNAME_CHANGE_COOLDOWN_DAYS = int(
     os.environ.get("USERS_USERNAME_CHANGE_COOLDOWN_DAYS", "7")
 )
 
+# Users app account deletion grace period in days (account-deletion feature).
+# A deletion request is purged once this many days have passed.
+USERS_ACCOUNT_DELETION_GRACE_DAYS = int(
+    os.environ.get("USERS_ACCOUNT_DELETION_GRACE_DAYS", "30")
+)
+
 # Users app email verification base URL (feature 012).
 # This is the frontend base URL used to construct verification links in emails.
 # Override via environment variable USERS_EMAIL_VERIFICATION_BASE_URL.
@@ -310,3 +317,12 @@ CELERY_TIMEZONE = "UTC"
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes
 CELERY_RESULT_EXPIRES = 3600  # 1 hour
+
+# Periodic tasks run by the `beat` service.
+CELERY_BEAT_SCHEDULE = {
+    # Account deletion: purge accounts whose grace period has ended.
+    "users-purge-due-account-deletions": {
+        "task": "users.purge_due_account_deletions",
+        "schedule": crontab(hour=3, minute=0),
+    },
+}

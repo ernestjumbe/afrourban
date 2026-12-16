@@ -21,3 +21,16 @@ export function toLoginFailureCode(code: unknown): LoginFailureCode {
 export function loginFailureMessage(code: LoginFailureCode): string {
     return MESSAGES[code];
 }
+
+/*
+ * A follow-up line for some failures. Django gives an inactive account the same
+ * generic error as a wrong password, so this hint must not depend on knowing
+ * which it was: it is shown for every invalid-credentials failure.
+ */
+const HINTS: Partial<Record<LoginFailureCode, string>> = {
+    invalid_credentials: 'Asked to delete your account? The link in your deletion email restores it.',
+};
+
+export function loginFailureHint(code: LoginFailureCode): string | null {
+    return HINTS[code] ?? null;
+}

@@ -62,7 +62,16 @@ Important inputs and local behavior:
   A browser ceremony on another origin requires deliberate matching configuration.
 - Base settings read `USERS_EMAIL_VERIFICATION_BASE_URL`, but local and development
   settings currently replace it with `http://localhost:3030`. A frontend-port
-  change alone does not update verification links.
+  change alone does not update verification links. Account deletion cancel links
+  use the same base URL.
+- `USERS_ACCOUNT_DELETION_GRACE_DAYS` (default 30) sets how long a scheduled
+  account deletion waits. Celery beat purges due accounts daily; without beat,
+  run the purge by hand:
+
+  ```bash
+  poetry run python manage.py purge_account_deletions --dry-run
+  poetry run python manage.py purge_account_deletions
+  ```
 
 Settings selection is entrypoint-specific:
 
