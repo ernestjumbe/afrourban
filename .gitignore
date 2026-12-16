@@ -113,6 +113,8 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+# Not a virtualenv: the Swarm settings allow-lists (names only, no values).
+!infra/swarm/env/
 
 # Spyder project settings
 .spyderproject

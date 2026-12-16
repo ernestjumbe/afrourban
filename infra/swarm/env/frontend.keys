@@ -1,0 +1,10 @@
+# Settings the Next.js BFF receives (Swarm secret frontend_env). Same format as
+# backend.keys. Keep this list short: the frontend must never see database, storage,
+# email or Django secrets (infra/tests/test_keys.py enforces it).
+# NODE_ENV, FRONTEND_PORT, API_URL and RELEASE_ID are set by app.stack.yml.
+SITE_URL
+AUTH_SECRET
+AUTH_URL
+AUTH_TRUST_HOST
+SENTRY_FRONTEND_DSN?
+SENTRY_ENVIRONMENT?
