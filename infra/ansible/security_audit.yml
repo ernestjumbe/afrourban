@@ -1,0 +1,202 @@
+---
+# Ubuntu 24.04 LTS Security Audit and Reporting Playbook
+# This playbook performs post-hardening security audits and generates compliance reports
+# Run independently or as part of the master hardening workflow
+
+- name: Security Audit and Compliance Reporting
+  hosts: "{{ audit_hosts | default('afrourban') }}"
+  become: yes
+  gather_facts: yes
+  vars:
+    LOG_DIR: /var/log/security-hardening
+    AUDIT_DIR: "{{ LOG_DIR }}/initial-audit"
+    REPORT_FILE: "{{ LOG_DIR }}/hardening-report.txt"
+    JSON_REPORT_FILE: "{{ LOG_DIR }}/compliance-report.json"
+    SCRIPT_VERSION: "2.0.0-ansible"
+
+  tasks:
+    # ==================== PERFORM SECURITY AUDIT ====================
+    - name: Create audit directory
+      ansible.builtin.file:
+        path: "{{ AUDIT_DIR }}"
+        state: directory
+        mode: "0700"
+
+    - name: Check if Lynis is available
+      ansible.builtin.command: command -v lynis
+      register: lynis_check
+      failed_when: false
+      changed_when: false
+
+    - name: Run Lynis security audit
+      ansible.builtin.command: lynis audit system --quick --quiet --report-file "{{ AUDIT_DIR }}/lynis-report.txt"
+      when: lynis_check.rc == 0
+      failed_when: false
+      changed_when: false
+
+    - name: Check if rkhunter is available
+      ansible.builtin.command: command -v rkhunter
+      register: rkhunter_check
+      failed_when: false
+      changed_when: false
+
+    - name: Update rkhunter database
+      ansible.builtin.command: rkhunter --update
+      when: rkhunter_check.rc == 0
+      failed_when: false
+      changed_when: false
+
+    - name: Run rkhunter check
+      ansible.builtin.command: rkhunter --check --skip-keypress --report-warnings-only
+      when: rkhunter_check.rc == 0
+      register: rkhunter_output
+      failed_when: false
+      changed_when: false
+
+    - name: Save rkhunter report
+      ansible.builtin.copy:
+        content: "{{ rkhunter_output.stdout }}"
+        dest: "{{ AUDIT_DIR }}/rkhunter-report.txt"
+        mode: "0600"
+      when: rkhunter_check.rc == 0 and rkhunter_output.stdout is defined
+
+    - name: Capture listening services
+      ansible.builtin.shell: ss -tulpn > "{{ AUDIT_DIR }}/listening-services.txt" 2>&1
+      changed_when: false
+
+    - name: Capture running processes
+      ansible.builtin.shell: ps auxf > "{{ AUDIT_DIR }}/running-processes.txt" 2>&1
+      changed_when: false
+
+    - name: Capture system users (UID >= 1000)
+      ansible.builtin.shell: "awk -F: '$3 >= 1000 {print $1}' /etc/passwd > {{ AUDIT_DIR }}/system-users.txt"
+      changed_when: false
+
+    - name: Set permissions on audit files
+      ansible.builtin.file:
+        path: "{{ AUDIT_DIR }}"
+        state: directory
+        mode: "0700"
+        recurse: yes
+
+    # ==================== GENERATE COMPLIANCE JSON ====================
+    - name: Check service statuses for compliance
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+      register: service_status
+      failed_when: false
+      changed_when: false
+      loop:
+        - unattended-upgrades
+        - auditd
+        - aide-check.timer
+        - clamav-daemon
+        - clamav-freshclam
+        - fail2ban
+
+    - name: Check UFW status
+      ansible.builtin.command: ufw status
+      register: ufw_status
+      changed_when: false
+      failed_when: false
+
+    - name: Check AppArmor profiles
+      ansible.builtin.command: aa-status
+      register: apparmor_status
+      changed_when: false
+      failed_when: false
+
+    - name: Get kernel lockdown mode
+      ansible.builtin.slurp:
+        src: /sys/kernel/security/lockdown
+      register: lockdown_mode
+      failed_when: false
+
+    - name: Generate compliance JSON report
+      ansible.builtin.template:
+        src: templates/compliance-report.json.j2
+        dest: "{{ JSON_REPORT_FILE }}"
+        mode: "0600"
+
+    # ==================== GENERATE COMPREHENSIVE REPORT ====================
+    - name: Generate comprehensive hardening report
+      ansible.builtin.template:
+        src: templates/hardening-report.txt.j2
+        dest: "{{ REPORT_FILE }}"
+        mode: "0600"
+
+    # ==================== FINAL SYSTEM CHECKS ====================
+    - name: Check critical services status
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+      register: critical_services
+      failed_when: false
+      changed_when: false
+      loop:
+        - auditd
+        - apparmor
+        - clamav-daemon
+        - clamav-freshclam
+        - ufw
+        - fail2ban
+        - unattended-upgrades
+        - systemd-resolved
+
+    - name: Display service status summary
+      ansible.builtin.debug:
+        msg: "{{ item.name }}: {{ 'RUNNING ✓' if item.status.ActiveState == 'active' else 'NOT RUNNING ⚠' }}"
+      loop: "{{ critical_services.results }}"
+      when: item.status is defined
+
+    - name: Verify UFW is active
+      ansible.builtin.command: ufw status
+      register: final_ufw_check
+      changed_when: false
+
+    - name: Display UFW status
+      ansible.builtin.debug:
+        msg: "UFW Firewall: {{ 'ACTIVE ✓' if 'Status: active' in final_ufw_check.stdout else 'INACTIVE ✗' }}"
+
+    - name: Check for available updates
+      ansible.builtin.shell: apt-get -s upgrade | grep "^Inst" | wc -l
+      register: pending_updates
+      changed_when: false
+
+    - name: Display update status
+      ansible.builtin.debug:
+        msg: "System Updates: {{ 'FULLY UPDATED ✓' if pending_updates.stdout|int == 0 else pending_updates.stdout + ' updates available ⚠' }}"
+
+    # ==================== FETCH REPORTS TO CONTROL MACHINE ====================
+    - name: Fetch compliance JSON report to control machine
+      ansible.builtin.fetch:
+        src: "{{ JSON_REPORT_FILE }}"
+        dest: "./reports/{{ inventory_hostname }}-compliance-report.json"
+        flat: yes
+
+    - name: Fetch comprehensive report to control machine
+      ansible.builtin.fetch:
+        src: "{{ REPORT_FILE }}"
+        dest: "./reports/{{ inventory_hostname }}-hardening-report.txt"
+        flat: yes
+
+    - name: Fetch Lynis report if available
+      ansible.builtin.fetch:
+        src: "{{ AUDIT_DIR }}/lynis-report.txt"
+        dest: "./reports/{{ inventory_hostname }}-lynis-report.txt"
+        flat: yes
+      when: lynis_check.rc == 0
+      failed_when: false
+
+    - name: Display report locations
+      ansible.builtin.debug:
+        msg:
+          - "========================================="
+          - "Security Audit and Compliance Reports Generated"
+          - "========================================="
+          - "Remote locations:"
+          - "  - Compliance JSON: {{ JSON_REPORT_FILE }}"
+          - "  - Hardening Report: {{ REPORT_FILE }}"
+          - "  - Audit Directory: {{ AUDIT_DIR }}"
+          - ""
+          - "Local copies saved to: ./reports/"
+          - "========================================="

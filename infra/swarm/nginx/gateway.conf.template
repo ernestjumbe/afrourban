@@ -1,0 +1,129 @@
+# AfroUrban gateway (Swarm). Rendered by the nginx image's envsubst at start-up; only
+# ${ACTIVE_COLOR}, ${ADMIN_HOSTNAME}, ${APP_HOSTNAMES}, ${PRIMARY_HOSTNAME} and
+# ${REDIRECT_HOSTNAMES} are substituted (NGINX_ENVSUBST_FILTER in edge.stack.yml).
+#
+# Routing (docs/features/infrastructure/design.md, FR-18):
+#   APP_HOSTNAMES       every path -> frontend-<ACTIVE_COLOR>:3000 (the Next.js BFF)
+#   REDIRECT_HOSTNAMES  301 -> https://PRIMARY_HOSTNAME
+#   ADMIN_HOSTNAME      /admin/ and /static/ -> backend-<ACTIVE_COLOR>:8000, only with
+#                       Cloudflare Access's assertion header; everything else 404
+#   anything else       444 (connection closed, no response)
+# Tested by infra/tests/test_gateway.py.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+# Cloudflare Access adds a signed Cf-Access-Jwt-Assertion header to every request it lets
+# through. A request without one never came through Access.
+map $http_cf_access_jwt_assertion $admin_ok {
+    default 1;
+    '' 0;
+}
+
+# Requests arrive from cloudflared inside the overlay network; Cloudflare puts the
+# visitor's address in CF-Connecting-IP.
+set_real_ip_from 10.0.0.0/8;
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 192.168.0.0/16;
+real_ip_header CF-Connecting-IP;
+
+log_format afrourban '$remote_addr $host "$request_method $uri" $status $body_bytes_sent '
+                     '$request_time color=${ACTIVE_COLOR} cf_ray=$http_cf_ray';
+
+# Internal liveness endpoint for the Swarm healthcheck; not reachable through the tunnel
+# (the tunnel only sends traffic to port 80).
+server {
+    listen 8080;
+    access_log off;
+    location = /healthz {
+        return 200 "ok ${ACTIVE_COLOR}\n";
+    }
+}
+
+# Unknown hostnames: close the connection without answering.
+server {
+    listen 80 default_server;
+    server_name _;
+    server_tokens off;
+    access_log /var/log/nginx/access.log afrourban;
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${REDIRECT_HOSTNAMES};
+    server_tokens off;
+    add_header X-Afrourban-Color ${ACTIVE_COLOR} always;
+    return 301 https://${PRIMARY_HOSTNAME}$request_uri;
+}
+
+# The public site. Only the frontend is reachable: the browser never calls Django
+# directly (BFF rule, AGENTS.md), so no path here proxies to the backend.
+server {
+    listen 80;
+    server_name ${APP_HOSTNAMES};
+    server_tokens off;
+    # Organization logos and covers are uploaded through the BFF.
+    client_max_body_size 11m;
+    access_log /var/log/nginx/access.log afrourban;
+
+    # Docker DNS is resolved per request, so a colour that is redeployed (new task IPs) is
+    # picked up within 10 seconds and nginx starts even when a colour does not exist yet.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $frontend http://frontend-${ACTIVE_COLOR}:3000;
+
+    add_header X-Afrourban-Color ${ACTIVE_COLOR} always;
+
+    location / {
+        proxy_pass $frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        # The public origin is HTTPS; TLS terminates at Cloudflare.
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+    }
+}
+
+# Staff admin: Django admin on its own hostname, behind Cloudflare Access
+# (infra/terraform/admin_access.tf). The backend verifies the assertion's signature
+# (config/admin_access.py), which is the real boundary; this check stops anything that
+# did not come through Access before it reaches Django.
+server {
+    listen 80;
+    server_name ${ADMIN_HOSTNAME};
+    server_tokens off;
+    client_max_body_size 11m;
+    access_log /var/log/nginx/access.log afrourban;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $backend http://backend-${ACTIVE_COLOR}:8000;
+
+    add_header X-Afrourban-Color ${ACTIVE_COLOR} always;
+
+    if ($admin_ok = 0) {
+        return 403;
+    }
+
+    location = / {
+        return 302 /admin/;
+    }
+
+    # Django admin, and /static/ for its CSS and JavaScript (served by WhiteNoise).
+    location ~ ^/(admin|static)/ {
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # The app and the API are never served on the admin hostname.
+    location / {
+        return 404;
+    }
+}

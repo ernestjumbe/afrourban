@@ -1,0 +1,7 @@
+{{ ({
+  "log-driver": "json-file",
+  "log-opts": {"max-size": docker_log_max_size | string, "max-file": docker_log_max_file | string},
+  "live-restore": docker_live_restore | bool,
+  "no-new-privileges": docker_no_new_privileges | bool,
+  "userland-proxy": docker_userland_proxy | bool
+} | combine(docker_daemon_extra)) | to_nice_json }}

@@ -181,3 +181,95 @@ class WebAuthnCredential(models.Model):
     def __str__(self) -> str:
         label = self.device_label or "unnamed"
         return f"WebAuthnCredential({label}, user={self.user_id})"
+
+
+class AccountDeletionInitiator(models.TextChoices):
+    """Who started an account deletion request."""
+
+    SELF = "self", "Self-service"
+    ADMIN = "admin", "Administrator"
+
+
+class AccountDeletionStatus(models.TextChoices):
+    """Lifecycle states of an account deletion request."""
+
+    PENDING = "pending", "Pending"
+    CANCELLED = "cancelled", "Cancelled"
+    PURGED = "purged", "Purged"
+    FAILED = "failed", "Failed"
+
+
+class AccountDeletionRequest(models.Model):
+    """A scheduled deletion of one user account.
+
+    The account is deactivated when the request is made and permanently
+    purged once ``scheduled_purge_at`` has passed, unless the request is
+    cancelled first. Each user has at most one request row; a new request
+    after a cancellation or failure reuses and resets that row. After the
+    purge ``user`` is null and ``user_id_snapshot`` keeps the old id for audit.
+    """
+
+    CANCEL_TOKEN_MAX_LENGTH = 64
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="deletion_request",
+        help_text="Account scheduled for deletion; null once purged.",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="User who made the request (the account holder or a superuser).",
+    )
+    initiator = models.CharField(
+        max_length=16,
+        choices=AccountDeletionInitiator.choices,
+        help_text="Whether the request was self-service or made by an administrator.",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=AccountDeletionStatus.choices,
+        default=AccountDeletionStatus.PENDING,
+        help_text="Current lifecycle state of the request.",
+    )
+    requested_at = models.DateTimeField(default=timezone.now)
+    scheduled_purge_at = models.DateTimeField(
+        help_text="When the account becomes eligible for permanent deletion.",
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    purged_at = models.DateTimeField(null=True, blank=True)
+    cancel_token = models.CharField(
+        max_length=CANCEL_TOKEN_MAX_LENGTH,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="One-time token for the emailed cancel link; null once used.",
+    )
+    failure_reason = models.TextField(
+        blank=True,
+        default="",
+        help_text="Why the most recent purge attempt did not delete the account.",
+    )
+    user_id_snapshot = models.PositiveBigIntegerField(
+        help_text="Id of the account, kept after the purge for audit.",
+    )
+
+    class Meta:
+        verbose_name = "account deletion request"
+        verbose_name_plural = "account deletion requests"
+        ordering = ["-requested_at", "-id"]
+        indexes = [
+            models.Index(fields=["status", "scheduled_purge_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"AccountDeletionRequest(user={self.user_id_snapshot}, "
+            f"status={self.status})"
+        )

@@ -8,8 +8,8 @@ the current implementation rather than treating feature plans as shipped behavio
 
 ## Quick reference
 
-- **Stack**: Python 3.11+ (Poetry constraint `^3.11`), Django 5.1.2, DRF,
-  PostgreSQL/SQLite; Next.js 16, React 19, TypeScript, Zod.
+- **Stack**: Python 3.13 (Poetry constraint `^3.13`), Django 5.1 (`~5.1.3`), DRF,
+  PostgreSQL/SQLite; Node 24 LTS, Next.js 16, React 19, TypeScript, Zod.
 - **Entrypoints**: [backend/manage.py](backend/manage.py), [backend routes](backend/config/urls.py),
   [frontend layout](frontend/src/app/layout.tsx), and
   [local Compose stack](infra/docker-compose.local.yml).
@@ -30,6 +30,9 @@ the current implementation rather than treating feature plans as shipped behavio
 
 - Python 3.11 + Django 5.1.2, Django REST Framework, SimpleJWT, drf-spectacular, structlog (005-api-url-versioning-docs)
 
+- Python 3.13 (`^3.13`) + Django 5.1 (`~5.1.3`), Node 24 LTS + Next.js 16; Docker (per-app `backend/Dockerfile`, `frontend/Dockerfile`), Docker Swarm, nginx 1.28, cloudflared; Terraform ≥ 1.17 (DigitalOcean, Cloudflare, GitHub providers), Packer, Ansible; GitHub Actions (infrastructure)
+- Managed PostgreSQL 17 and Valkey 8 in production; DigitalOcean Spaces for media via django-storages; Resend SMTP for email (infrastructure)
+
 ## Project Structure
 
 ```text
@@ -44,7 +47,9 @@ backend/apps/health/         Application-process health endpoint
 backend/tests/               Repository-level backend workflow tests
 backend/docs/                Backend docs and API contracts (backend/docs/api/)
 frontend/                    Next.js App Router application (source in frontend/src/)
-infra/                       Compose files, Dockerfiles/start scripts, env files (infra/env/)
+infra/                       Compose files, env templates (infra/env/), Packer, Ansible, Terraform,
+                             Swarm stacks and deploy.sh (infra/swarm/), infra tests
+.github/workflows/          CI (pull requests), CD (v* tags), reusable deploy, Rollback
 docs/                        Cross-component orientation
 guide/                       Frontend design system and recipes
 specs/                       Feature specifications and plans
@@ -59,7 +64,8 @@ Use the root Taskfile, or run Poetry from `backend/`:
 task test:backend        # cd backend && poetry run pytest
 task lint:backend        # cd backend && poetry run ruff check .
 task typecheck:backend   # cd backend && poetry run mypy .
-task up                  # docker compose -f infra/docker-compose.local.yml up --build -d
+task up                  # docker compose (base + local override) up --build -d
+task infra:validate      # terraform checks, shellcheck, infra tests
 ```
 
 Backend apps follow the HackSoft layout: `apis.py` (`*Api` classes), `services.py`
@@ -70,10 +76,12 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 
 ## Code Style
 
-Python 3.11: Follow standard conventions
+Python 3.13: Follow standard conventions
 
 ## Recent Changes
 - profile-editing: Added the signed-in `/account` frontend (profile, organizations, settings) via server actions, a `username` JWT claim, a same-origin `/media/` proxy, and the DEBUG-only `create_test_user` command for Django-backed Playwright specs
+- infrastructure: Added production infrastructure (DigitalOcean droplet built by Packer and Ansible, Terraform for DigitalOcean, Cloudflare and the GitHub `production` environment, blue/green Docker Swarm behind a Cloudflare Tunnel, `infra/swarm/deploy.sh`), backend liveness `/livez` and readiness `/api/v1/health/ready/`, frontend `/api/live` and `/api/health`, per-app Dockerfiles, and GitHub Actions CI (pull requests), CD (`v*` tags) and Rollback; Python 3.13 and Node 24
+- account-deletion: Added staged account deletion (`AccountDeletionRequest`, 30-day `USERS_ACCOUNT_DELETION_GRACE_DAYS`, emailed cancel link, daily Celery beat purge plus `purge_account_deletions` command, superuser admin endpoint), immediate organization deletion by owner or superuser, nullable `EventAuditEntry.actor`, and the frontend `/settings/account` and `/account-deletion/cancel` pages
 - quiz-app: Added the backend-only `apps/quizzes` app (staff authoring API at `/api/v1/admin/quizzes/`, user quiz and attempt API at `/api/v1/quizzes/`, Django admin, `QUIZZES_ANSWER_GRACE_SECONDS` setting); no quiz frontend
 - 010-add-events-app: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0
 - 009-organization-profiles: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0
@@ -87,7 +95,10 @@ Python 3.11: Follow standard conventions
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) (backend only; [design](docs/features/quiz-app/design.md)),
   and [health](backend/apps/health/docs/AGENTS.MD).
-- [Frontend](frontend/docs/AGENTS.MD) and [container setup](infra/docs/AGENTS.MD).
+- [Frontend](frontend/docs/AGENTS.MD) and [infrastructure](infra/docs/AGENTS.MD): local
+  containers, [deployment and releases](infra/docs/deployment.md),
+  [DigitalOcean provisioning](infra/docs/digitalocean.md) and
+  [rebuilding production](infra/docs/rebuild-production.md).
 - [Repository tests](backend/tests/docs/AGENTS.MD) and
   [existing API reference](backend/docs/api/README.md).
 - Frontend design: [design system](guide/FRONTEND_DESIGN_SYSTEM.md),
@@ -105,6 +116,8 @@ Python 3.11: Follow standard conventions
   cookies and server-side refresh rotation against the Django token endpoints.
 - Health reports application-process availability only, not dependency readiness.
 - Keep backend, frontend, and container implementation details in their local docs.
+- Production releases come only from `v*` tags (blue/green on Docker Swarm). Database
+  migrations must be backward compatible with the previous release (expand/contract).
 
 <!-- MANUAL ADDITIONS START -->
 ## Constitution Overrides

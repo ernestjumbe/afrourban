@@ -5,6 +5,7 @@ Following HackSoftware Django Styleguide: selectors handle read operations.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth import get_user_model
@@ -12,7 +13,12 @@ from django.contrib.auth.models import Permission
 from django.db.models import Q, QuerySet
 
 if TYPE_CHECKING:
-    from apps.users.models import CustomUser, EmailVerificationToken, WebAuthnCredential
+    from apps.users.models import (
+        AccountDeletionRequest,
+        CustomUser,
+        EmailVerificationToken,
+        WebAuthnCredential,
+    )
 
 User = get_user_model()
 
@@ -340,3 +346,72 @@ def passkey_credentials_list(
     from apps.users.models import WebAuthnCredential
 
     return WebAuthnCredential.objects.filter(user=user).order_by("created_at")
+
+
+# =============================================================================
+# Account Deletion Selectors
+# =============================================================================
+
+
+def account_deletion_blockers(*, user: "CustomUser") -> list[dict[str, Any]]:
+    """Return the conditions that stop this account from being deleted.
+
+    An empty list means nothing blocks deletion. Possible blockers:
+
+    - ``owns_organizations``: the user owns organizations, listed by name with
+      their event counts. Each must be deleted first.
+    - ``last_superuser``: the user is the only active superuser.
+
+    Whether the *requester* may delete the account (self-service versus a
+    superuser) is a permission question handled by the services, not a blocker.
+    """
+    from apps.organizations.models import Organization
+    from apps.organizations.selectors import organization_deletion_summary
+
+    blockers: list[dict[str, Any]] = []
+
+    organizations = Organization.objects.filter(owner=user).order_by("name", "pk")
+    owned = [
+        {
+            "id": organization.pk,
+            "name": organization.name,
+            **organization_deletion_summary(organization=organization),
+        }
+        for organization in organizations
+    ]
+    if owned:
+        blockers.append({"code": "owns_organizations", "organizations": owned})
+
+    if user.is_superuser and user.is_active:
+        other_active_superusers = (
+            User.objects.filter(is_superuser=True, is_active=True)
+            .exclude(pk=user.pk)
+            .exists()
+        )
+        if not other_active_superusers:
+            blockers.append({"code": "last_superuser"})
+
+    return blockers
+
+
+def account_deletion_request_get_pending(
+    *, user: "CustomUser"
+) -> "AccountDeletionRequest | None":
+    """Return the user's pending deletion request, or None."""
+    from apps.users.models import AccountDeletionRequest, AccountDeletionStatus
+
+    return AccountDeletionRequest.objects.filter(
+        user=user, status=AccountDeletionStatus.PENDING
+    ).first()
+
+
+def account_deletion_requests_due(
+    *, now: datetime
+) -> "QuerySet[AccountDeletionRequest]":
+    """Return pending deletion requests whose grace period has ended."""
+    from apps.users.models import AccountDeletionRequest, AccountDeletionStatus
+
+    return AccountDeletionRequest.objects.filter(
+        status=AccountDeletionStatus.PENDING,
+        scheduled_purge_at__lte=now,
+    ).order_by("scheduled_purge_at", "pk")

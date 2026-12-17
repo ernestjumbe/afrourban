@@ -1,0 +1,16 @@
+# Copy to production.ini (git-ignored), or write it from Terraform (Phase 5):
+#   terraform -chdir=../terraform output -raw ansible_inventory > inventory/production.ini
+# (the output already includes the connection settings below). Placeholders only.
+[afrourban]
+afrourban-production-app ansible_host=<droplet_ip>
+
+[production:children]
+afrourban
+
+[afrourban:vars]
+# After hardening only the admin user can log in; root login is disabled.
+ansible_user=afrourban
+ansible_ssh_private_key_file=~/.ssh/afrourban_admin
+# Never banned by fail2ban; keep in step with trusted_ssh_cidrs in production.tfvars.
+# Space-separated CIDRs, e.g. your home or office address as /32.
+afrourban_trusted_ssh_cidrs=<trusted cidrs>

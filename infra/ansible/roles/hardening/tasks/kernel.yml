@@ -1,0 +1,109 @@
+---
+- name: Install sysctl hardening
+  ansible.builtin.template:
+    src: sysctl-hardening.conf.j2
+    dest: /etc/sysctl.d/99-security-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl
+
+# ------------------------------------------------------------------ limits
+- name: Remove limits written to limits.conf by earlier versions of this playbook
+  ansible.builtin.blockinfile:
+    path: /etc/security/limits.conf
+    marker: "# {mark} ANSIBLE MANAGED SECURITY LIMITS"
+    state: absent
+
+- name: Configure PAM resource limits
+  ansible.builtin.template:
+    src: limits-hardening.conf.j2
+    dest: /etc/security/limits.d/99-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create systemd drop-in directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/systemd/system.conf.d
+    - /etc/default/grub.d
+
+- name: Configure systemd default limits
+  ansible.builtin.template:
+    src: systemd-limits.conf.j2
+    dest: /etc/systemd/system.conf.d/99-limits.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+# ---------------------------------------------------------- kernel lockdown
+- name: Enable kernel lockdown through a GRUB drop-in
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/99-hardening.cfg
+    content: |
+      # Managed by Ansible (hardening role)
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT lockdown={{ hardening_kernel_lockdown }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: hardening_kernel_lockdown | length > 0
+  notify: Update GRUB
+
+- name: Remove kernel lockdown GRUB drop-in
+  ansible.builtin.file:
+    path: /etc/default/grub.d/99-hardening.cfg
+    state: absent
+  when: hardening_kernel_lockdown | length == 0
+  notify: Update GRUB
+
+# ----------------------------------------------------------------- faillock
+- name: Configure account lockout thresholds
+  ansible.builtin.blockinfile:
+    path: /etc/security/faillock.conf
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+    marker: "# {mark} ANSIBLE MANAGED FAILLOCK CONFIG"
+    block: |
+      deny = {{ hardening_faillock_deny }}
+      unlock_time = {{ hardening_faillock_unlock_time }}
+      fail_interval = {{ hardening_faillock_fail_interval }}
+  when: hardening_faillock_enabled | bool
+
+# Ubuntu manages /etc/pam.d/common-* with pam-auth-update; editing them by hand gets
+# overwritten, so faillock is registered as PAM profiles instead.
+- name: Install faillock PAM profiles
+  ansible.builtin.copy:
+    src: "pam-configs/{{ item }}"
+    dest: "/usr/share/pam-configs/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - faillock
+    - faillock_notify
+  when: hardening_faillock_enabled | bool
+
+- name: Check whether faillock is active in the PAM stack
+  ansible.builtin.command: grep -q pam_faillock.so /etc/pam.d/common-auth
+  register: hardening_faillock_active
+  changed_when: false
+  failed_when: false
+  when: hardening_faillock_enabled | bool
+
+- name: Enable faillock in the PAM stack
+  ansible.builtin.command: pam-auth-update --enable faillock faillock_notify
+  changed_when: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when:
+    - hardening_faillock_enabled | bool
+    - hardening_faillock_active.rc != 0

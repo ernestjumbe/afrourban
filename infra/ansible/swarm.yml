@@ -1,0 +1,28 @@
+---
+# Turns a provisioned droplet into the single-node Swarm the deploy workflow targets.
+# Run once per environment after `terraform apply`, and again whenever the deploy key
+# changes (see infra/docs/deployment.md):
+#
+#   export AFROURBAN_DEPLOY_SSH_PUBLIC_KEY="$(terraform -chdir=../terraform output -raw deploy_ssh_public_key)"
+#   ansible-playbook swarm.yml -i inventory/production.ini
+#
+# Restarts Docker if daemon.json changes (live-restore off): run it before the first deploy,
+# not while the app is serving.
+- name: Docker Swarm host for blue/green deployments
+  hosts: afrourban
+  become: true
+  gather_facts: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  roles:
+    # Before anything that uses apt: DigitalOcean's monitoring installer adds its own
+    # do-agent source on first boot, and do_agent keeps the two identical (see its tasks).
+    - role: do_agent
+    - role: docker
+    - role: swarm_host
+  tasks:
+    # AllowUsers in the sshd drop-in must list the deploy user (group_vars/all.yml).
+    - name: Re-render the hardened sshd configuration
+      ansible.builtin.include_role:
+        name: hardening
+        tasks_from: ssh.yml

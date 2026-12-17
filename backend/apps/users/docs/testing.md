@@ -26,6 +26,8 @@ poetry run pytest \
 - [UserFactory](../tests/factories.py) defaults to an active, unverified user with an email-shaped username. It does not create a profile. Use [ProfileFactory](../../profiles/tests/factories.py) when the selected endpoint requires one.
 - Set `is_email_verified=True` and explicitly set/save a password when exercising actual token login, as in [registration tests](../tests/test_registration.py).
 - Many permission/privacy tests use `APIClient.force_authenticate`; they exercise view access and serialization, not JWT parsing or verification gates.
+- `UserFactory` sets the password after creating the row without saving it. Call `user.save()` before any `refresh_from_db()` in tests that later check the password, as the account deletion tests do.
+- Account deletion emails and file removal run in `transaction.on_commit` callbacks. Wrap the service call in `django_capture_on_commit_callbacks(execute=True)` to run them; without it, nothing is sent or deleted because the test transaction never commits.
 - Use pytest-django's `mailoutbox` for dispatched verification email and `override_settings` for configuration changes. [Username tests](../tests/test_username_change.py) freeze service time with `monkeypatch` rather than waiting through cooldowns.
 
 ## Important behavioral coverage
@@ -34,6 +36,11 @@ poetry run pytest \
 - [Email verification](../tests/test_email_verification.py): registration mail, replacement of an unverified account, login rejection before verification, one-use token consumption, expired-token deletion, invalid/reused token errors, and resend replacement/no-op behavior.
 - [Username changes](../tests/test_username_change.py): first change, active and expired cooldowns, configured cooldown length, invalid inputs, duplicate rejection, and unchanged state on rejected changes.
 - [User privacy](../tests/test_api_email_visibility.py) and [profile privacy](../../profiles/tests/test_api_email_visibility.py): owner email visibility, non-owned email omission, and staff access through admin detail.
+- Account deletion:
+  - [Model rules](../tests/test_account_deletion_models.py) cover one request per user, the row surviving the user, and nullable cancel tokens.
+  - [Request and cancel](../tests/test_account_deletion_request.py) covers each account type, every blocker, the password check, double requests, token revocation, the confirmation email, valid/used/unknown/expired cancel tokens, admin cancel, and reuse of the row.
+  - [Purge](../tests/test_account_deletion_purge.py) covers due versus not-due versus cancelled requests, the cascade of personal data, quizzes and other people's audit entries being kept, file removal after commit, blockers found at purge time, batch failure isolation, and dry runs.
+  - [Guards](../tests/test_account_deletion_guards.py) cover re-registration of a pending email, the generic login error, and email template rendering.
 - [Historical username backfill](../tests/test_migrations_username_backfill.py): missing/blank values, preservation of existing usernames, and deterministic case-insensitive collision fallback. The transactional fixture migrates historical model states and restores the original leaf migrations. Run this file separately when touching username schema history.
 - [Versioned routing](../tests/test_api_versioning.py) and [schema visibility](../tests/test_api_docs.py): canonical routes, rejected legacy paths, complete internal operation inventory, and authenticated internal documentation access. Registration of a route is not proof of successful authentication behavior.
 

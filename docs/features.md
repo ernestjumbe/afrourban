@@ -15,6 +15,16 @@ work. Specifications and design guides are not evidence that a feature is comple
   anonymous access.
 - Age self-declaration and policy checks exist. Document-based age verification
   statuses are reserved, not an implemented verification workflow.
+- Account deletion is staged. A member confirms with their password and `DELETE`.
+  The account is switched off at once, every refresh token is revoked, and an
+  email with a one-time cancel link is sent. A daily Celery beat task (or
+  `manage.py purge_account_deletions`) then deletes the account for good after
+  `USERS_ACCOUNT_DELETION_GRACE_DAYS` (default 30).
+- Owners of organizations are blocked from deleting their account until those
+  organizations are gone, and so is the last active superuser. Staff and
+  superusers cannot delete themselves; a superuser schedules or cancels it
+  through `/api/v1/admin/users/{id}/deletion/`. Authored quizzes and other
+  people's event audit entries are kept without the user.
 
 Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
 [profiles](../backend/apps/profiles/docs/architecture.md), and
@@ -30,8 +40,12 @@ Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
   schedule, and a physical or web location.
 - Selected event changes have audit entries. The current event collection view
   has creation only, not an implemented event-list/calendar API.
+- The owner or a superuser can delete an organization at once by typing its name.
+  Its events, their audit entries and its media files go with it. Plain staff
+  cannot.
 
-Sources and details: [organizations](../backend/apps/organizations/docs/architecture.md) and
+Sources and details: [account deletion design](features/account-deletion/design.md),
+[organizations](../backend/apps/organizations/docs/architecture.md) and
 [events](../backend/apps/events/docs/architecture.md).
 
 ## Quizzes (backend only)
@@ -71,8 +85,12 @@ Sources and details: [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
   only, even for staff), and the username and password. All Django calls run
   on the Next.js server; Django media is served through a same-origin
   `/media/` proxy. See the [account notes](../frontend/src/app/account/docs/AGENTS.MD).
+- `/settings/account` lists what blocks account deletion and lets an owner delete
+  each organization inline, then offers the account deletion form. The public
+  `/account-deletion/cancel` page is the target of the emailed cancel link.
 
 Sources: [homepage](../frontend/src/app/page.tsx),
+[account settings](../frontend/src/app/settings/account/docs/implementation.md),
 [registration implementation](../frontend/src/app/registration/docs/implementation.md),
 and [frontend architecture](../frontend/docs/architecture.md).
 
@@ -82,7 +100,8 @@ and [frontend architecture](../frontend/docs/architecture.md).
   cache, broker, email, or other dependencies.
 - Public and session-authenticated internal API documentation are implemented.
 - Compose defines worker, beat, and Flower services; Celery autodiscovers task
-  modules. These are infrastructure, not evidence of scheduled product workloads.
+  modules. Beat's only scheduled workload is the daily account deletion purge
+  (03:00 UTC).
 
 Details: [health](../backend/apps/health/docs/AGENTS.MD),
 [API infrastructure](../backend/docs/architecture.md), and

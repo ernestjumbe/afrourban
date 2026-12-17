@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: hardening
+  namespace: local
+  author: veyndra
+  description: Harden an Ubuntu 24.04 VPS (SSH, UFW, fail2ban, auditd, AIDE, ClamAV, kernel) and optionally prepare it as a reusable image.
+  license: proprietary
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

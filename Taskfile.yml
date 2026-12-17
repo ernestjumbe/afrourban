@@ -3,12 +3,15 @@ version: '3'
 # afrourban Taskfile - single entry point for developer commands.
 # Usage: task <name> [ENV=local]
 #
-# Compose files live in infra/ (infra/docker-compose.<ENV>.yml); service env files
-# live in infra/env/. See infra/docs/setup.md.
+# Compose: infra/docker-compose.yml plus the override infra/docker-compose.<ENV>.yml
+# (ENV=local by default; ENV=production smoke-tests the prod images). Env files:
+# infra/env/.env.<ENV>, copied from the matching *.example. See infra/docs/setup.md.
 
 vars:
   ENV: '{{.ENV | default "local"}}'
-  COMPOSE: 'docker compose -f infra/docker-compose.{{.ENV}}.yml'
+  COMPOSE: 'docker compose -f infra/docker-compose.yml -f infra/docker-compose.{{.ENV}}.yml --env-file infra/env/.env.{{.ENV}}'
+  # Local stack behind the nginx HTTPS gateway (infra/docker-compose.https.yml).
+  COMPOSE_HTTPS: 'FRONTEND_PORT=3443 docker compose -f infra/docker-compose.yml -f infra/docker-compose.local.yml -f infra/docker-compose.https.yml --env-file infra/env/.env.local'
 
 tasks:
   install:backend:
@@ -32,12 +35,33 @@ tasks:
   up:
     desc: "Build and start the stack for ENV (default: local)"
     cmds:
-      - '{{.COMPOSE}} up --build -d'
+      - '{{.COMPOSE}} up --build -d --renew-anon-volumes'
 
   down:
     desc: "Stop and remove the stack for ENV"
     cmds:
       - '{{.COMPOSE}} down'
+
+  certs:local:
+    desc: "Create the local HTTPS certificate (mkcert if installed, else self-signed)"
+    cmds:
+      - infra/nginx/local/make-certs.sh {{.CLI_ARGS}}
+
+  up:https:
+    desc: "Build and start the local stack behind the HTTPS gateway (https://localhost:3443)"
+    cmds:
+      - task: certs:local
+      - '{{.COMPOSE_HTTPS}} up --build -d --renew-anon-volumes'
+
+  down:https:
+    desc: "Stop and remove the local HTTPS stack"
+    cmds:
+      - '{{.COMPOSE_HTTPS}} down'
+
+  logs:https:
+    desc: "Tail logs for the local HTTPS stack, gateway included"
+    cmds:
+      - '{{.COMPOSE_HTTPS}} logs -f'
 
   logs:
     desc: "Tail logs for all services in ENV"
@@ -45,19 +69,19 @@ tasks:
       - '{{.COMPOSE}} logs -f'
 
   migrate:
-    desc: "Run Django database migrations inside the django container"
+    desc: "Run Django database migrations inside the backend container"
     cmds:
-      - '{{.COMPOSE}} exec django python manage.py migrate'
+      - '{{.COMPOSE}} exec backend python manage.py migrate'
 
   makemigrations:
-    desc: "Generate new Django migrations inside the django container"
+    desc: "Generate new Django migrations inside the backend container"
     cmds:
-      - '{{.COMPOSE}} exec django python manage.py makemigrations'
+      - '{{.COMPOSE}} exec backend python manage.py makemigrations'
 
   shell:backend:
-    desc: "Open a Django shell inside the django container"
+    desc: "Open a Django shell inside the backend container"
     cmds:
-      - '{{.COMPOSE}} exec django python manage.py shell'
+      - '{{.COMPOSE}} exec backend python manage.py shell'
 
   test:backend:
     desc: "Run the backend pytest suite"
@@ -118,6 +142,21 @@ tasks:
     cmds:
       - task: typecheck:backend
       - task: typecheck:frontend
+
+  test:infra:
+    desc: "Run the infrastructure tests (stack configs, gateway, deploy script)"
+    cmds:
+      - poetry -P backend run pytest infra/tests
+
+  infra:validate:
+    desc: "Validate Terraform, shell scripts and infra tests"
+    cmds:
+      - terraform -chdir=infra/terraform fmt -check -recursive
+      - terraform -chdir=infra/terraform init -backend=false -input=false
+      - terraform -chdir=infra/terraform validate
+      - terraform -chdir=infra/terraform test
+      - shellcheck infra/swarm/*.sh infra/terraform/scripts/*.sh backend/docker/*
+      - task: test:infra
 
   build:frontend:
     desc: "Production build of the Next.js frontend"

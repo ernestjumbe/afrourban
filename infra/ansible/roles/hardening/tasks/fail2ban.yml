@@ -1,0 +1,35 @@
+---
+- name: Install fail2ban jail configuration
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Install port-scan filter
+  ansible.builtin.copy:
+    src: fail2ban-port-scan.conf
+    dest: /etc/fail2ban/filter.d/port-scan.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+# fail2ban refuses to start a jail whose log file does not exist yet.
+- name: Ensure the UFW log exists for the port-scan jail
+  ansible.builtin.file:
+    path: /var/log/ufw.log
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    owner: syslog
+    group: adm
+    mode: "0640"
+  when: hardening_fail2ban_portscan_jail | bool
+
+- name: Enable fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true

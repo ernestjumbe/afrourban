@@ -265,9 +265,11 @@ class EventAuditEntry(models.Model):
     )
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="event_audit_entries",
-        help_text="User who made the tracked event change.",
+        help_text="User who made the tracked event change; null once deleted.",
     )
     changed_at = models.DateTimeField(auto_now_add=True)
 

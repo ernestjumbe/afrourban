@@ -1,0 +1,166 @@
+---
+# Ubuntu 24.04 VPS hardening role - every tunable lives here.
+# Override from group_vars, host_vars or -e; see ../../README.md.
+
+# ---------------------------------------------------------------- run mode
+# true  = building a reusable image (Packer snapshot): defers the sshd restart and the
+#         AIDE baseline to first boot, and scrubs build-time state at the end.
+# false = hardening a live host.
+hardening_image_build: false
+hardening_supported_versions: ["24.04"]
+hardening_min_memory_mb: 900
+hardening_min_disk_mb: 2048
+hardening_allow_container: false
+hardening_upgrade_packages: true
+
+# ------------------------------------------------------------- admin user
+# The only account (besides root, if allowed) that can log in over SSH.
+hardening_admin_user: deploy
+hardening_admin_groups: [sudo]
+hardening_admin_shell: /bin/bash
+hardening_admin_passwordless_sudo: true
+# Public keys installed for the admin user. At least one is mandatory, otherwise
+# the role aborts before touching SSH (lock-out protection).
+hardening_admin_ssh_public_keys: []
+# Public key files read on the Ansible controller (e.g. ["~/.ssh/hardened.pub"]).
+hardening_admin_ssh_public_key_files: []
+
+# -------------------------------------------------------------------- SSH
+hardening_ssh_permit_root_login: "no" # "no" | "prohibit-password"
+hardening_ssh_extra_allow_users: []
+hardening_ssh_max_auth_tries: 3
+hardening_ssh_allow_tcp_forwarding: false
+hardening_ssh_allow_agent_forwarding: false
+hardening_ssh_banner: |
+  ********************************************************************************
+  *                            AUTHORIZED ACCESS ONLY                            *
+  * Unauthorized access to this system is forbidden and will be prosecuted by    *
+  * law. By accessing this system, you consent to monitoring and recording.      *
+  ********************************************************************************
+
+# --------------------------------------------------------------- features
+hardening_ufw_enabled: true
+hardening_fail2ban_enabled: true
+hardening_auditd_enabled: true
+hardening_aide_enabled: true
+hardening_clamav_enabled: true
+hardening_openscap_enabled: true
+hardening_faillock_enabled: true
+hardening_unattended_upgrades_enabled: true
+
+# --------------------------------------------------------------------- UFW
+hardening_ufw_allowed_tcp_ports: [80, 443] # SSH (22) is always allowed
+hardening_ufw_allowed_udp_ports: [68] # DHCP client
+hardening_ufw_default_routed: deny
+# Wipe existing rules before applying the list above. Always on for image builds; off by
+# default on live hosts so re-runs are idempotent and never drop the firewall.
+hardening_ufw_reset: "{{ hardening_image_build }}"
+
+# ---------------------------------------------------------------- fail2ban
+hardening_fail2ban_ignoreip: "127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
+hardening_fail2ban_sshd_maxretry: 3
+hardening_fail2ban_sshd_bantime: 2h
+hardening_fail2ban_sshd_findtime: 20m
+hardening_fail2ban_portscan_jail: true
+hardening_fail2ban_portscan_maxretry: 5
+hardening_fail2ban_portscan_bantime: 1d
+
+# ------------------------------------------------------------------ auditd
+hardening_auditd_max_log_file_mb: 10
+hardening_auditd_num_logs: 5
+hardening_auditd_immutable: true # "-e 2": rules can only change after a reboot
+hardening_auditd_lotl_rules: true # watches on commonly abused binaries
+
+# -------------------------------------------------------------------- AIDE
+hardening_aide_excludes:
+  - /snap
+  - /var/snap
+  - /var/lib/snapd
+  - /var/lib/docker
+  - /var/lib/containerd
+  - /var/lib/lxc
+  - /var/lib/lxd
+  - /var/lib/clamav
+  - /var/log
+
+# ------------------------------------------------------------------ ClamAV
+hardening_clamav_scan_schedule: daily
+hardening_clamav_scan_random_delay: 4h
+hardening_clamav_exclude_paths:
+  - ^/sys
+  - ^/proc
+  - ^/dev
+  - ^/run
+  - ^/snap
+  - ^/var/lib/docker
+  - ^/var/lib/containerd
+  - ^/var/lib/clamav
+hardening_clamav_options:
+  MaxThreads: 4
+  MaxDirectoryRecursion: 20
+  FollowDirectorySymlinks: "false"
+  FollowFileSymlinks: "false"
+  CrossFilesystems: "false"
+  MaxScanTime: 300000
+  MaxScanSize: 400M
+  MaxFileSize: 100M
+  MaxRecursion: 16
+  MaxFiles: 10000
+hardening_clamav_freshclam_checks: 24
+
+# --------------------------------------------------------------- OpenSCAP
+hardening_openscap_schedule: weekly
+hardening_openscap_profile: xccdf_org.ssgproject.content_profile_cis_level1_server
+hardening_openscap_report_retention_days: 90
+
+# ---------------------------------------------------- updates / needrestart
+hardening_auto_reboot: false
+hardening_auto_reboot_time: "02:00"
+hardening_needrestart_mode: a # a=automatic restarts, l=list only
+# Services never auto-restarted by needrestart (regexes). Restarting docker kills containers.
+hardening_needrestart_skip: ["^docker", "^containerd"]
+
+# ----------------------------------------------------------------- kernel
+# Appended to the kernel command line ("integrity", "confidentiality" or "" to skip).
+hardening_kernel_lockdown: integrity
+hardening_limits_nofile_soft: 1024
+hardening_limits_nofile_hard: 65536
+hardening_limits_nproc_soft: 4096
+hardening_limits_nproc_hard: 16384
+hardening_faillock_deny: 5
+hardening_faillock_unlock_time: 900
+hardening_faillock_fail_interval: 300
+
+# ---------------------------------------------------------------- systemd
+# DoT needs outbound TCP/853; leave "no" behind restrictive egress firewalls.
+hardening_resolved_dns_over_tls: "no"
+hardening_resolved_dnssec: allow-downgrade
+
+# --------------------------------------------------------------- packages
+hardening_packages_base:
+  - apparmor
+  - apparmor-utils
+  - apparmor-profiles
+  - apt-listchanges
+  - chkrootkit
+  - debsecan
+  - debsums
+  - libpam-apparmor
+  - libpam-cap
+  - libpam-pwquality
+  - lynis
+  - needrestart
+  - net-tools
+  - rkhunter
+  - rsyslog
+  - sysstat
+  - systemd-oomd
+  - update-notifier-common
+hardening_packages_unattended_upgrades: [unattended-upgrades]
+hardening_packages_ufw: [ufw]
+hardening_packages_fail2ban: [fail2ban]
+hardening_packages_auditd: [auditd, audispd-plugins]
+hardening_packages_aide: [aide, aide-common]
+hardening_packages_clamav: [clamav, clamav-daemon, clamav-freshclam]
+hardening_packages_openscap: [openscap-scanner, openscap-utils, ssg-base, ssg-debderived]
+hardening_extra_packages: []

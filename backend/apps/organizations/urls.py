@@ -9,6 +9,7 @@ from django.urls import path
 from apps.organizations.apis import (
     OrganizationCollectionApi,
     OrganizationCoverApi,
+    OrganizationDeletionSummaryApi,
     OrganizationDetailApi,
     OrganizationLogoApi,
 )
@@ -18,6 +19,11 @@ app_name = "organizations"
 api_v1_urlpatterns: list = [
     path("", OrganizationCollectionApi.as_view(), name="collection"),
     path("<int:organization_id>/", OrganizationDetailApi.as_view(), name="detail"),
+    path(
+        "<int:organization_id>/deletion-summary/",
+        OrganizationDeletionSummaryApi.as_view(),
+        name="deletion-summary",
+    ),
     path("<int:organization_id>/logo/", OrganizationLogoApi.as_view(), name="logo"),
     path(
         "<int:organization_id>/cover/",

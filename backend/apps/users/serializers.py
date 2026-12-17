@@ -8,6 +8,7 @@ import structlog
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -480,6 +481,35 @@ class AdminUserDetailSerializer(EmailVisibilitySerializerMixin, serializers.Seri
         """Get policies (placeholder for Phase 7)."""
         return []
 
+    deletion_status = serializers.SerializerMethodField()
+    scheduled_purge_at = serializers.SerializerMethodField()
+
+    def _pending_deletion(self, obj: Any) -> Any:
+        from apps.users.selectors import account_deletion_request_get_pending
+
+        cache_attr = "_pending_deletion_request"
+        if not hasattr(obj, cache_attr):
+            setattr(obj, cache_attr, account_deletion_request_get_pending(user=obj))
+        return getattr(obj, cache_attr)
+
+    @extend_schema_field(
+        serializers.ChoiceField(choices=["pending"], allow_null=True)
+    )
+    def get_deletion_status(self, obj: Any) -> str | None:
+        """Return "pending" when the account is scheduled for deletion."""
+        request_obj = self._pending_deletion(obj)
+        return str(request_obj.status) if request_obj is not None else None
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_scheduled_purge_at(self, obj: Any) -> str | None:
+        """Return when a pending deletion will be purged."""
+        request_obj = self._pending_deletion(obj)
+        if request_obj is None:
+            return None
+        return serializers.DateTimeField().to_representation(
+            request_obj.scheduled_purge_at
+        )
+
 
 class AdminUserUpdateInputSerializer(serializers.Serializer):
     """Input serializer for updating user via admin."""
@@ -857,3 +887,78 @@ class PasskeyCredentialListOutputSerializer(serializers.Serializer):
     device_label = serializers.CharField(read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
     is_enabled = serializers.BooleanField(read_only=True)
+
+
+# =============================================================================
+# Account Deletion Serializers
+# =============================================================================
+
+
+class AccountDeletionOrganizationBlockerSerializer(serializers.Serializer):
+    """An organization that must be deleted before the account can be."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    event_count = serializers.IntegerField(min_value=0)
+    upcoming_event_count = serializers.IntegerField(min_value=0)
+
+
+class AccountDeletionBlockerSerializer(serializers.Serializer):
+    """One reason the account cannot be deleted yet.
+
+    ``code`` is ``owns_organizations`` (with ``organizations``),
+    ``last_superuser`` or ``admin_managed``.
+    """
+
+    code = serializers.ChoiceField(
+        choices=["owns_organizations", "last_superuser", "admin_managed"]
+    )
+    organizations = AccountDeletionOrganizationBlockerSerializer(
+        many=True, required=False
+    )
+
+
+class AccountDeletionStatusOutputSerializer(serializers.Serializer):
+    """Whether the signed-in account can be deleted, and what blocks it."""
+
+    can_delete = serializers.BooleanField()
+    blockers = AccountDeletionBlockerSerializer(many=True)
+    grace_days = serializers.IntegerField(min_value=0)
+    status = serializers.ChoiceField(choices=["pending"], allow_null=True)
+    scheduled_purge_at = serializers.DateTimeField(allow_null=True)
+
+
+class AccountDeletionRequestInputSerializer(serializers.Serializer):
+    """Re-authentication and typed confirmation for self-service deletion."""
+
+    password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+    confirm = serializers.CharField(
+        help_text='Must be exactly "DELETE".', trim_whitespace=False
+    )
+
+    def validate_confirm(self, value: str) -> str:
+        """Require the literal word DELETE."""
+        if value != "DELETE":
+            raise serializers.ValidationError('Type "DELETE" to confirm.')
+        return value
+
+
+class AccountDeletionRequestOutputSerializer(serializers.Serializer):
+    """A scheduled deletion."""
+
+    status = serializers.ChoiceField(choices=["pending"])
+    scheduled_purge_at = serializers.DateTimeField()
+
+
+class AccountDeletionCancelInputSerializer(serializers.Serializer):
+    """The one-time token from the emailed cancel link."""
+
+    token = serializers.CharField(max_length=64)
+
+
+class AccountDeletionCancelOutputSerializer(serializers.Serializer):
+    """Confirmation that the deletion was cancelled."""
+
+    status = serializers.ChoiceField(choices=["cancelled"])

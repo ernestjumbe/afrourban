@@ -1,0 +1,71 @@
+---
+- name: Pre-flight checks
+  ansible.builtin.import_tasks: preflight.yml
+  tags: [hardening_preflight]
+
+- name: Packages
+  ansible.builtin.import_tasks: packages.yml
+  tags: [hardening_packages]
+
+- name: Admin user
+  ansible.builtin.import_tasks: admin_user.yml
+  tags: [hardening_admin_user, hardening_ssh]
+
+- name: Firewall
+  ansible.builtin.import_tasks: ufw.yml
+  when: hardening_ufw_enabled | bool
+  tags: [hardening_ufw]
+
+- name: Intrusion prevention
+  ansible.builtin.import_tasks: fail2ban.yml
+  when: hardening_fail2ban_enabled | bool
+  tags: [hardening_fail2ban]
+
+- name: Auditing
+  ansible.builtin.import_tasks: auditd.yml
+  when: hardening_auditd_enabled | bool
+  tags: [hardening_auditd]
+
+- name: File integrity monitoring
+  ansible.builtin.import_tasks: aide.yml
+  when: hardening_aide_enabled | bool
+  tags: [hardening_aide]
+
+- name: Antivirus
+  ansible.builtin.import_tasks: clamav.yml
+  when: hardening_clamav_enabled | bool
+  tags: [hardening_clamav]
+
+- name: Automatic updates
+  ansible.builtin.import_tasks: updates.yml
+  tags: [hardening_updates]
+
+- name: Kernel, limits and PAM
+  ansible.builtin.import_tasks: kernel.yml
+  tags: [hardening_kernel]
+
+- name: Systemd, DNS and AppArmor
+  ansible.builtin.import_tasks: system.yml
+  tags: [hardening_system]
+
+- name: Compliance scanning
+  ansible.builtin.import_tasks: openscap.yml
+  when: hardening_openscap_enabled | bool
+  tags: [hardening_openscap]
+
+# SSH goes last so that every earlier step has succeeded before sshd is reconfigured.
+- name: SSH
+  ansible.builtin.import_tasks: ssh.yml
+  tags: [hardening_ssh]
+
+- name: Apply pending handlers before verification and image cleanup
+  ansible.builtin.meta: flush_handlers
+
+- name: Post-hardening verification
+  ansible.builtin.import_tasks: verify.yml
+  tags: [hardening_verify]
+
+- name: Image cleanup
+  ansible.builtin.import_tasks: image_cleanup.yml
+  when: hardening_image_build | bool
+  tags: [hardening_image_cleanup]

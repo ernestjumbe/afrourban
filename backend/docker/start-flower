@@ -1,0 +1,10 @@
+#!/bin/sh
+# Flower (local only): wait for a worker, then serve the dashboard on 5555.
+set -eu
+
+until celery -A config.celery inspect ping >/dev/null 2>&1; do
+    echo "Waiting for a Celery worker..." >&2
+    sleep 2
+done
+
+exec celery -A config.celery flower --port=5555

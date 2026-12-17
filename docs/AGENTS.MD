@@ -24,6 +24,8 @@ details and existing API/design references for their established contracts.
 - [Setup](setup.md): choose native or container development.
 - [Features](features.md): current behavior and explicit implementation gaps.
 - [API reference](../backend/docs/api/README.md): existing API documentation.
+- [Infrastructure](../infra/docs/AGENTS.MD): local containers, production on DigitalOcean
+  and Cloudflare, [deployment and releases](../infra/docs/deployment.md).
 - [Root instructions](../AGENTS.md): project-wide constraints.
 - [Design guides](../guide/README.md): existing visual language and recipes.
 

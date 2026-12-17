@@ -1,0 +1,81 @@
+---
+# Options are set in place (not appended) because clamd refuses duplicated parameters.
+- name: Tune clamd
+  ansible.builtin.lineinfile:
+    path: /etc/clamav/clamd.conf
+    regexp: "^{{ item.key }}\\s"
+    line: "{{ item.key }} {{ item.value }}"
+  loop: "{{ hardening_clamav_options | dict2items }}"
+  notify: Restart clamav-daemon
+
+- name: Exclude paths from clamd scans
+  ansible.builtin.blockinfile:
+    path: /etc/clamav/clamd.conf
+    marker: "# {mark} ANSIBLE MANAGED EXCLUDES"
+    block: |
+      {% for path in hardening_clamav_exclude_paths %}
+      ExcludePath {{ path }}
+      {% endfor %}
+  notify: Restart clamav-daemon
+
+- name: Configure freshclam update frequency
+  ansible.builtin.lineinfile:
+    path: /etc/clamav/freshclam.conf
+    regexp: "^Checks\\s"
+    line: "Checks {{ hardening_clamav_freshclam_checks }}"
+  notify: Restart clamav-freshclam
+
+# clamd cannot start without a signature database, and freshclam cannot run while the
+# freshclam daemon holds its lock.
+- name: Look for an existing signature database
+  ansible.builtin.find:
+    paths: /var/lib/clamav
+    patterns: ["main.cvd", "main.cld"]
+  register: hardening_clamav_db
+
+- name: Stop freshclam daemon
+  ansible.builtin.systemd:
+    name: clamav-freshclam
+    state: stopped
+  when: hardening_clamav_db.files | length == 0
+
+- name: Download the initial ClamAV signature database
+  ansible.builtin.command: freshclam
+  register: hardening_freshclam
+  changed_when: true
+  retries: 3
+  delay: 20
+  until: hardening_freshclam is succeeded
+  when: hardening_clamav_db.files | length == 0
+
+- name: Enable and start ClamAV services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - clamav-freshclam
+    - clamav-daemon
+
+- name: Install scheduled scan script and units
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: clamav-scan.sh.j2, dest: /usr/local/bin/clamav-scan.sh, mode: "0755" }
+    - { src: clamav-scan.service.j2, dest: /etc/systemd/system/clamav-scan.service, mode: "0644" }
+    - { src: clamav-scan.timer.j2, dest: /etc/systemd/system/clamav-scan.timer, mode: "0644" }
+  notify: Reload systemd
+
+- name: Reload systemd now so the timer can be enabled
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Enable scheduled ClamAV scan
+  ansible.builtin.systemd:
+    name: clamav-scan.timer
+    enabled: true
+    state: started

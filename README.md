@@ -45,30 +45,28 @@ The repository now includes a dedicated Next.js frontend service in the default 
 
 ### Start the full local stack
 
-Common commands are wrapped by the root [Taskfile](Taskfile.yml) (`task --list`); `task up`
-is equivalent to the Compose command below. Compose files live in `infra/`.
+Common commands are wrapped by the root [Taskfile](Taskfile.yml) (`task --list`). The
+stack includes PostgreSQL, Valkey and Mailpit; see [infra/docs/setup.md](infra/docs/setup.md).
 
 ```bash
-docker compose -f infra/docker-compose.local.yml up --build --remove-orphans
+cp infra/env/.env.local.example infra/env/.env.local   # once
+task up        # docker compose -f infra/docker-compose.yml -f infra/docker-compose.local.yml --env-file infra/env/.env.local up --build -d --renew-anon-volumes
+task down
 ```
 
 Expected local URLs:
 
 - Django API: `http://localhost:8000`
 - Frontend: `http://localhost:3030`
+- Mailpit (outgoing email): `http://localhost:8025`
 
 ### Override the frontend port
 
-Choose any port from `3030` through `4000`:
+Choose any port from `3030` through `4000`, and update `SITE_URL` and
+`USERS_EMAIL_VERIFICATION_BASE_URL` in `infra/env/.env.local` to match:
 
 ```bash
-FRONTEND_PORT=3031 docker compose -f infra/docker-compose.local.yml up --build --remove-orphans
-```
-
-When stopping the stack after service-name changes, use:
-
-```bash
-docker compose -f infra/docker-compose.local.yml down --remove-orphans
+FRONTEND_PORT=3031 FRONTEND_HOST_PORT=3031 task up
 ```
 
 ### Run frontend checks directly

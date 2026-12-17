@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: docker
+  namespace: local
+  author: afrourban
+  description: Install Docker Engine and the Compose v2 plugin from Docker's apt repository, with a hardened daemon.json.
+  license: proprietary
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

@@ -1,0 +1,76 @@
+---
+- name: Check the deploy key
+  ansible.builtin.assert:
+    that:
+      - swarm_deploy_ssh_public_key is match('^ssh-ed25519 ')
+    fail_msg: >-
+      Set AFROURBAN_DEPLOY_SSH_PUBLIC_KEY to the output of
+      `terraform -chdir=infra/terraform output -raw deploy_ssh_public_key`.
+
+# Swarm refuses to start while live-restore is on; the docker role renders daemon.json from
+# docker_live_restore (false in group_vars/all.yml) before this role runs.
+- name: Read the Docker daemon settings
+  ansible.builtin.command: docker info --format '{{ "{{" }}.LiveRestoreEnabled{{ "}}" }}'
+  register: swarm_live_restore
+  changed_when: false
+
+- name: Check live-restore is off
+  ansible.builtin.assert:
+    that: swarm_live_restore.stdout | trim == 'false'
+    fail_msg: "live-restore is incompatible with Swarm: set docker_live_restore: false."
+
+- name: Create the deploy user
+  ansible.builtin.user:
+    name: "{{ swarm_deploy_user }}"
+    # A real shell is needed to run the forced command; the key cannot open a session.
+    shell: /bin/sh
+    groups: docker
+    append: true
+    password: "!"
+    create_home: true
+    state: present
+
+- name: Allow the deploy key to reach the Docker API only
+  ansible.posix.authorized_key:
+    user: "{{ swarm_deploy_user }}"
+    key: "{{ swarm_deploy_ssh_public_key }}"
+    key_options: 'restrict,command="docker system dial-stdio"'
+    exclusive: true
+    state: present
+
+- name: Read the Swarm state
+  ansible.builtin.command: docker info --format '{{ "{{" }}.Swarm.LocalNodeState{{ "}}" }}'
+  register: swarm_state
+  changed_when: false
+
+- name: Initialise the single-node Swarm
+  ansible.builtin.command: >-
+    docker swarm init
+    --advertise-addr {{ swarm_advertise_addr }}
+    --listen-addr {{ swarm_advertise_addr }}:2377
+    --default-addr-pool {{ swarm_default_addr_pool }}
+    --default-addr-pool-mask-length {{ swarm_default_addr_pool_mask_length }}
+    --task-history-limit {{ swarm_task_history_limit }}
+  when: swarm_state.stdout | trim == 'inactive'
+  changed_when: true
+
+- name: Install the image clean-up service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - docker-image-prune.service
+    - docker-image-prune.timer
+  notify: Reload systemd
+
+- name: Flush handlers before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the image clean-up timer
+  ansible.builtin.systemd:
+    name: docker-image-prune.timer
+    enabled: true
+    state: started

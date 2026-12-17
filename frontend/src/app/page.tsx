@@ -1,6 +1,7 @@
 import { getRuntimeConfig } from '@/lib/env';
 import { HomeEmptyState } from '@/components/home-empty-state';
 import { HomeHero } from '@/components/home-hero';
+import { HomeNotice } from '@/components/home-notice';
 
 const homeHeroContent = {
     eyebrow: 'City Notes',
@@ -18,11 +19,23 @@ const homeEmptyStateContent = {
         'Published stories, event calendars, and trusted directories will appear here once they are ready to earn the space.',
 };
 
-export default function HomePage() {
+const NOTICES: Record<string, string> = {
+    'account-deletion-scheduled':
+        'Your account is scheduled for deletion and you have been signed out. Check your email for a link to cancel it.',
+};
+
+type HomePageProps = {
+    searchParams: Promise<{ notice?: string | string[] }>;
+};
+
+export default async function HomePage({ searchParams }: HomePageProps) {
     const runtimeConfig = getRuntimeConfig();
+    const { notice } = await searchParams;
+    const noticeText = typeof notice === 'string' ? NOTICES[notice] : undefined;
 
     return (
         <div className="homepage">
+            {noticeText && <HomeNotice message={noticeText} />}
             <HomeHero content={homeHeroContent} />
             <HomeEmptyState content={homeEmptyStateContent} />
             <p className="homepage__meta">Serving from {runtimeConfig.siteUrl} on port {runtimeConfig.port}</p>

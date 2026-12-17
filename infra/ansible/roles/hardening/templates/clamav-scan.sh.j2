@@ -1,0 +1,20 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Scans the whole filesystem through clamd, so the signature database is loaded only once.
+# Exclusions are defined in /etc/clamav/clamd.conf (ExcludePath). Nothing is moved or deleted.
+LOG_DIR=/var/log/clamav
+LOG_FILE="$LOG_DIR/scan-$(date +%Y%m%d-%H%M%S).log"
+
+nice -n 19 ionice -c 3 clamdscan --multiscan --fdpass --infected --log="$LOG_FILE" /
+status=$?
+
+if [ "$status" -eq 1 ]; then
+    echo "ClamAV: infections detected on $(hostname), see $LOG_FILE" | systemd-cat -t clamav -p err
+    if command -v mail >/dev/null 2>&1; then
+        mail -s "ClamAV: infections detected on $(hostname)" root < "$LOG_FILE"
+    fi
+fi
+
+find "$LOG_DIR" -name 'scan-*.log' -mtime +30 -delete
+# 1 (infections found) is reported above and must not mark the unit as failed.
+[ "$status" -le 1 ]

@@ -1,0 +1,11 @@
+[Unit]
+Description=ClamAV filesystem scan
+After=clamav-daemon.service
+Requires=clamav-daemon.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/clamav-scan.sh
+Nice=19
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

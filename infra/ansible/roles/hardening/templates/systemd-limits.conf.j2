@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+[Manager]
+DefaultLimitCORE=0
+DefaultLimitNOFILE={{ hardening_limits_nofile_soft }}:{{ hardening_limits_nofile_hard }}

@@ -1,0 +1,27 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# OpenSCAP compliance scan. Override the profile with OSCAP_PROFILE.
+# Other profiles: ..._profile_cis_level2_server, ..._profile_stig, ..._profile_standard
+REPORT_DIR=/var/log/openscap
+PROFILE="${OSCAP_PROFILE:-{{ hardening_openscap_profile }}}"
+STAMP=$(date +%Y%m%d-%H%M%S)
+
+mkdir -p "$REPORT_DIR"
+
+oscap xccdf eval \
+    --profile "$PROFILE" \
+    --report "$REPORT_DIR/report_${STAMP}.html" \
+    --results "$REPORT_DIR/results_${STAMP}.xml" \
+    --oval-results \
+    "{{ hardening_openscap_content }}" 2>&1 | tee "$REPORT_DIR/scan_${STAMP}.log"
+status=${PIPESTATUS[0]}
+
+oscap xccdf generate fix \
+    --profile "$PROFILE" \
+    --output "$REPORT_DIR/remediation_${STAMP}.sh" \
+    "$REPORT_DIR/results_${STAMP}.xml" 2>/dev/null
+
+find "$REPORT_DIR" -type f -mtime +{{ hardening_openscap_report_retention_days }} -delete
+
+# oscap exits 2 when rules fail; that is a finding, not a scan failure.
+[ "$status" -eq 0 ] || [ "$status" -eq 2 ]
