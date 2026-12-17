@@ -1047,6 +1047,50 @@ paths:
                 $ref: '#/components/schemas/UserActivationOutput'
           description: ''
       x-access-scope: staff
+  /api/v1/admin/users/{user_id}/deletion/:
+    post:
+      operationId: admin_users_deletion_create
+      description: Schedule any other account (member, staff or superuser) for deletion.
+        Your own account returns 403; blockers return 400 `deletion_blocked`.
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequestOutput'
+          description: ''
+      x-access-scope: staff
+    delete:
+      operationId: admin_users_deletion_destroy
+      description: Cancel a pending deletion. Nothing pending returns 400 `deletion_not_pending`.
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionCancelOutput'
+          description: ''
+      x-access-scope: staff
   /api/v1/admin/users/{user_id}/permissions/:
     get:
       operationId: admin_users_permissions_retrieve
@@ -1265,6 +1309,80 @@ paths:
         '204':
           description: No response body
       x-access-scope: staff
+  /api/v1/auth/account/deletion/:
+    get:
+      operationId: auth_account_deletion_retrieve
+      description: Report whether the signed-in account can be deleted.
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionStatusOutput'
+          description: ''
+      x-access-scope: authenticated
+    post:
+      operationId: auth_account_deletion_create
+      description: Deactivate the account now, revoke its refresh tokens, and purge
+        it after the grace period. Members only; staff accounts get 403. Errors use
+        the codes `deletion_blocked` and `deletion_already_pending`.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequestOutput'
+          description: ''
+      x-access-scope: authenticated
+  /api/v1/auth/account/deletion/cancel/:
+    post:
+      operationId: auth_account_deletion_cancel_create
+      description: Reactivate an account scheduled for deletion. Unknown, used and
+        expired tokens all return 400 with code `deletion_link_invalid`.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionCancelInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionCancelInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionCancelInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionCancelOutput'
+          description: ''
+      x-access-scope: public
   /api/v1/auth/email-verification/resend/:
     post:
       operationId: auth_email_verification_resend_create
@@ -2018,6 +2136,31 @@ paths:
                 $ref: '#/components/schemas/HealthStatus'
           description: ''
       x-access-scope: public
+  /api/v1/health/ready/:
+    get:
+      operationId: health_ready_retrieve
+      description: Anonymous readiness endpoint for the deploy pipeline. Probes the
+        database and cache and reports each as ok or not. Errors are reported by exception
+        class name only.
+      summary: Dependency readiness check
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReady'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReady'
+          description: ''
+      x-access-scope: public
   /api/v1/organizations/:
     get:
       operationId: organizations_retrieve
@@ -2192,6 +2335,25 @@ paths:
                 $ref: '#/components/schemas/OrganizationDetail'
           description: ''
       x-access-scope: authenticated
+    delete:
+      operationId: organizations_destroy
+      description: Permanently delete the organization, its events and their files.
+        Only the owner or a superuser may delete. `confirm_name` must match the organization
+        name (case-insensitive). There is no undo.
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - organizations
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+      x-access-scope: authenticated
   /api/v1/organizations/{organization_id}/cover/:
     post:
       operationId: organizations_cover_create
@@ -2236,6 +2398,28 @@ paths:
       responses:
         '204':
           description: No response body
+      x-access-scope: authenticated
+  /api/v1/organizations/{organization_id}/deletion-summary/:
+    get:
+      operationId: organizations_deletion_summary_retrieve
+      description: Return event counts for the owner or a superuser.
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - organizations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDeletionSummary'
+          description: ''
       x-access-scope: authenticated
   /api/v1/organizations/{organization_id}/logo/:
     post:
@@ -2806,6 +2990,116 @@ paths:
       x-access-scope: authenticated
 components:
   schemas:
+    AccountDeletionBlocker:
+      type: object
+      description: |-
+        One reason the account cannot be deleted yet.
+
+        ``code`` is ``owns_organizations`` (with ``organizations``),
+        ``last_superuser`` or ``admin_managed``.
+      properties:
+        code:
+          $ref: '#/components/schemas/CodeEnum'
+        organizations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountDeletionOrganizationBlocker'
+      required:
+      - code
+    AccountDeletionCancelInput:
+      type: object
+      description: The one-time token from the emailed cancel link.
+      properties:
+        token:
+          type: string
+          maxLength: 64
+      required:
+      - token
+    AccountDeletionCancelOutput:
+      type: object
+      description: Confirmation that the deletion was cancelled.
+      properties:
+        status:
+          $ref: '#/components/schemas/AccountDeletionCancelOutputStatusEnum'
+      required:
+      - status
+    AccountDeletionCancelOutputStatusEnum:
+      enum:
+      - cancelled
+      type: string
+      description: '* `cancelled` - cancelled'
+    AccountDeletionOrganizationBlocker:
+      type: object
+      description: An organization that must be deleted before the account can be.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        event_count:
+          type: integer
+          minimum: 0
+        upcoming_event_count:
+          type: integer
+          minimum: 0
+      required:
+      - event_count
+      - id
+      - name
+      - upcoming_event_count
+    AccountDeletionRequestInput:
+      type: object
+      description: Re-authentication and typed confirmation for self-service deletion.
+      properties:
+        password:
+          type: string
+          writeOnly: true
+        confirm:
+          type: string
+          description: Must be exactly "DELETE".
+      required:
+      - confirm
+      - password
+    AccountDeletionRequestOutput:
+      type: object
+      description: A scheduled deletion.
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusA44Enum'
+        scheduled_purge_at:
+          type: string
+          format: date-time
+      required:
+      - scheduled_purge_at
+      - status
+    AccountDeletionStatusOutput:
+      type: object
+      description: Whether the signed-in account can be deleted, and what blocks it.
+      properties:
+        can_delete:
+          type: boolean
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountDeletionBlocker'
+        grace_days:
+          type: integer
+          minimum: 0
+        status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/StatusA44Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        scheduled_purge_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - blockers
+      - can_delete
+      - grace_days
+      - scheduled_purge_at
+      - status
     AdminChoice:
       type: object
       description: Staff output serializer for choices. It includes ``is_correct``.
@@ -3212,8 +3506,20 @@ components:
             additionalProperties: {}
           description: Get policies (placeholder for Phase 7).
           readOnly: true
+        deletion_status:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DeletionStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        scheduled_purge_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
       required:
       - date_joined
+      - deletion_status
       - email
       - id
       - is_active
@@ -3224,6 +3530,7 @@ components:
       - policies
       - profile
       - roles
+      - scheduled_purge_at
     AdminUserList:
       type: object
       description: |-
@@ -3601,6 +3908,16 @@ components:
         * `business_networking` - Business & Networking
         * `education_workshop` - Education & Workshop
         * `other` - Other
+    CodeEnum:
+      enum:
+      - owns_organizations
+      - last_superuser
+      - admin_managed
+      type: string
+      description: |-
+        * `owns_organizations` - owns_organizations
+        * `last_superuser` - last_superuser
+        * `admin_managed` - admin_managed
     CustomTokenObtainPair:
       type: object
       description: |-
@@ -3620,6 +3937,25 @@ components:
       required:
       - email
       - password
+    DeletionStatusEnum:
+      enum:
+      - pending
+      type: string
+      description: '* `pending` - pending'
+    DependencyCheck:
+      type: object
+      description: 'One dependency probe: ok, plus an exception class name when it
+        failed.'
+      properties:
+        ok:
+          type: boolean
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+      required:
+      - error
+      - ok
     DifficultyEnum:
       enum:
       - easy
@@ -3819,16 +4155,48 @@ components:
           description: Postcode or zipcode for physical event locations.
       required:
       - type
+    HealthReady:
+      type: object
+      description: Serializer for the readiness endpoint response contract.
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/HealthReadyStatusEnum'
+          readOnly: true
+        checks:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DependencyCheck'
+          readOnly: true
+      required:
+      - checks
+      - status
+    HealthReadyStatusEnum:
+      enum:
+      - ok
+      - unavailable
+      type: string
+      description: |-
+        * `ok` - ok
+        * `unavailable` - unavailable
     HealthStatus:
       type: object
       description: Serializer for the health endpoint response contract.
       properties:
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusEnum'
+          - $ref: '#/components/schemas/HealthStatusStatusEnum'
           readOnly: true
       required:
       - status
+    HealthStatusStatusEnum:
+      enum:
+      - healthy
+      - unhealthy
+      type: string
+      description: |-
+        * `healthy` - healthy
+        * `unhealthy` - unhealthy
     Logout:
       type: object
       description: Serializer for logout endpoint.
@@ -3838,6 +4206,9 @@ components:
           description: The refresh token to blacklist
       required:
       - refresh
+    NullEnum:
+      enum:
+      - null
     OrganizationBrandingOutput:
       type: object
       description: Output serializer for branding upload responses.
@@ -3901,6 +4272,19 @@ components:
       - is_online_only
       - name
       - organization_type
+    OrganizationDeletionSummary:
+      type: object
+      description: What deleting the organization would remove.
+      properties:
+        event_count:
+          type: integer
+          minimum: 0
+        upcoming_event_count:
+          type: integer
+          minimum: 0
+      required:
+      - event_count
+      - upcoming_event_count
     OrganizationDetail:
       type: object
       description: Output serializer for organization detail and mutation responses.
@@ -4345,6 +4729,17 @@ components:
             type: object
             additionalProperties: {}
           description: Get policies (placeholder for Phase 7).
+          readOnly: true
+        deletion_status:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DeletionStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        scheduled_purge_at:
+          type: string
+          format: date-time
+          nullable: true
           readOnly: true
     PatchedEventUpdateInput:
       type: object
@@ -4917,14 +5312,11 @@ components:
       - name
       - permission_count
       - user_count
-    StatusEnum:
+    StatusA44Enum:
       enum:
-      - healthy
-      - unhealthy
+      - pending
       type: string
-      description: |-
-        * `healthy` - healthy
-        * `unhealthy` - unhealthy
+      description: '* `pending` - pending'
     TagListResponse:
       type: object
       properties:

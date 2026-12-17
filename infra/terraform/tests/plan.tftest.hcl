@@ -1,0 +1,178 @@
+# Offline checks of the configuration's logic: no account, token or network needed.
+#   terraform -chdir=infra/terraform init -backend=false && terraform -chdir=infra/terraform test
+# Cloud providers are mocked; random and tls run for real (they are local).
+
+mock_provider "digitalocean" {
+  mock_data "digitalocean_droplet_snapshot" {
+    defaults = { id = "123456" }
+  }
+  mock_resource "digitalocean_database_cluster" {
+    defaults = { port = 25060, private_host = "private-db.example.test" }
+  }
+  mock_resource "digitalocean_spaces_bucket" {
+    defaults = {
+      endpoint           = "ams3.digitaloceanspaces.com"
+      bucket_domain_name = "afrourban-production-media.ams3.digitaloceanspaces.com"
+    }
+  }
+  # Mocked ids are random strings; the reserved IP needs a numeric droplet id.
+  mock_resource "digitalocean_droplet" {
+    defaults = { id = "424242" }
+  }
+  mock_resource "digitalocean_reserved_ip" {
+    defaults = { ip_address = "203.0.113.20" }
+  }
+}
+
+mock_provider "cloudflare" {
+  mock_data "cloudflare_zone" {
+    defaults = { zone_id = "0123456789abcdef0123456789abcdef" }
+  }
+}
+
+mock_provider "github" {}
+
+variables {
+  cloudflare_api_token          = "test-token"
+  cloudflare_account_id         = "test-account"
+  cloudflare_access_team_domain = "test.cloudflareaccess.com"
+  vpc_ip_range                  = "10.120.32.0/20"
+  trusted_ssh_cidrs             = ["203.0.113.10/32"]
+  admin_access_emails           = ["staff@example.test"]
+  site_access_emails            = ["tester@example.test"]
+  deploy_firewall_token         = "test-firewall-token"
+  app_secrets                   = { RESEND_API_KEY = "re_test", SENTRY_DSN = "", SENTRY_FRONTEND_DSN = "" }
+  resend                        = { domain = "mail.afrourban.co", dkim_public_key = "MIGfTEST" }
+}
+
+# apply is safe here: every cloud provider is mocked, so nothing is created.
+run "defaults" {
+  command = apply
+
+  assert {
+    condition     = digitalocean_droplet.app.name == "afrourban-production-app" && digitalocean_tag.app.name == "afrourban-production-app"
+    error_message = "Droplet and tag must use the afrourban-production prefix."
+  }
+
+  assert {
+    condition     = digitalocean_spaces_bucket.media.name == "afrourban-production-media" && digitalocean_spaces_bucket.media.acl == "private"
+    error_message = "Media bucket must be afrourban-production-media and not listable."
+  }
+
+  assert {
+    condition     = length([for r in digitalocean_firewall.app.inbound_rule : r if contains(["80", "443"], r.port_range)]) == 0
+    error_message = "The cloud firewall must not open 80/443 (traffic arrives through the tunnel)."
+  }
+
+  assert {
+    condition     = toset(keys(cloudflare_dns_record.app)) == toset(["afrourban.co", "www.afrourban.co", "admin.afrourban.co"])
+    error_message = "Tunnel records must cover the apex, www and admin."
+  }
+
+  assert {
+    condition     = length(cloudflare_zero_trust_access_application.site) == 1
+    error_message = "The site must be behind Access before launch."
+  }
+
+  assert {
+    condition = local.secret_names == toset([
+      "SECRET_KEY", "AUTH_SECRET", "SQL_PASSWORD", "VALKEY_PASSWORD", "REDIS_URL",
+      "CELERY_BROKER_URL", "CELERY_RESULT_BACKEND", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+      "CF_ACCESS_ADMIN_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
+      "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET", "RESEND_API_KEY",
+    ])
+    error_message = "Secret names must match Shared contracts (blank Sentry DSNs are skipped)."
+  }
+
+  assert {
+    condition     = endswith(local.generated_secrets.REDIS_URL, "@valkey:6379/0") && endswith(local.generated_secrets.CELERY_BROKER_URL, "@valkey:6379/5")
+    error_message = "Cache must use Valkey db 0 and Celery db 5."
+  }
+
+  assert {
+    condition     = length(base64decode(local.generated_secrets.SECRET_KEY)) == 64
+    error_message = "SECRET_KEY must be the base64 of a 64-character key."
+  }
+
+  assert {
+    condition     = local.settings.DJANGO_CSRF_TRUSTED_ORIGINS == "https://admin.afrourban.co" && local.settings.DEFAULT_FROM_EMAIL == "Afrourban <noreply@mail.afrourban.co>"
+    error_message = "Admin CSRF origin and sender address are wrong."
+  }
+
+  assert {
+    condition     = local.settings.SITE_URL == "https://afrourban.co" && local.settings.USERS_EMAIL_VERIFICATION_BASE_URL == "https://afrourban.co"
+    error_message = "Site and email-link URLs must be the canonical apex."
+  }
+
+  assert {
+    condition     = toset(keys(cloudflare_dns_record.email)) == toset(["resend_dkim", "resend_spf", "resend_mx"])
+    error_message = "Resend records: DKIM, SPF and bounce MX (no rsend CNAME unless return_path)."
+  }
+
+  assert {
+    condition     = strcontains(output.ansible_inventory, "ansible_user=afrourban") && strcontains(output.ansible_inventory, "afrourban_trusted_ssh_cidrs=203.0.113.10/32")
+    error_message = "Inventory must match infra/ansible/group_vars/all.yml."
+  }
+
+  assert {
+    condition     = toset(keys(github_repository_environment_deployment_policy.tag)) == toset(["v*"]) && length(github_repository_environment_deployment_policy.branch) == 0
+    error_message = "Production must accept v* tags and no branches."
+  }
+}
+
+run "launched" {
+  command = plan
+
+  variables {
+    site_access_enabled = false
+    site_access_emails  = []
+  }
+
+  assert {
+    condition     = length(cloudflare_zero_trust_access_application.site) == 0 && length(cloudflare_zero_trust_access_policy.site_testers) == 0
+    error_message = "Launch must remove the site Access application."
+  }
+}
+
+run "sentry_dsn_written_when_set" {
+  command = plan
+
+  variables {
+    app_secrets = { RESEND_API_KEY = "re_test", SENTRY_DSN = "https://key@example.test/1" }
+  }
+
+  assert {
+    condition     = contains(local.secret_names, "SENTRY_DSN") && !contains(local.secret_names, "SENTRY_FRONTEND_DSN")
+    error_message = "Only non-blank Sentry DSNs become secrets."
+  }
+}
+
+run "rejects_other_environments" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  expect_failures = [var.environment]
+}
+
+run "requires_resend_key" {
+  command = plan
+
+  variables {
+    app_secrets = { SENTRY_DSN = "" }
+  }
+
+  expect_failures = [var.app_secrets]
+}
+
+run "requires_testers_before_launch" {
+  command = plan
+
+  variables {
+    site_access_emails = []
+  }
+
+  expect_failures = [var.site_access_emails]
+}

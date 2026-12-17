@@ -1,0 +1,38 @@
+---
+# AfroUrban settings for the roles in ./roles. Every hardening option is documented in
+# roles/hardening/defaults/main.yml; override per environment in group_vars/<env>.yml.
+
+# The only account that can log in over SSH after hardening. It runs Compose, so it is also
+# in the docker group (created by the docker role, which runs first).
+hardening_admin_user: afrourban
+hardening_admin_groups: [sudo, docker]
+# Public key(s) read on the Ansible controller. Keep the private half out of this repo.
+hardening_admin_ssh_public_key_files:
+  - "{{ lookup('ansible.builtin.env', 'AFROURBAN_ADMIN_SSH_PUBLIC_KEY') | default('~/.ssh/afrourban_admin.pub', true) }}"
+
+# DigitalOcean injects account keys into root; with "no" they cannot be used to log in.
+hardening_ssh_permit_root_login: "no"
+# The GitHub Actions deploy account (roles/swarm_host). Its key only runs
+# `docker system dial-stdio`; listing it here just lets sshd consider it.
+hardening_ssh_extra_allow_users: [deploy]
+
+# Docker publishes no host ports in production (Cloudflare Tunnel) and the DigitalOcean cloud
+# firewall filters 80/443 in front of UFW. Docker's own iptables rules bypass UFW for any
+# published container port, so keep ports unpublished unless the cloud firewall covers them.
+hardening_ufw_allowed_tcp_ports: [80, 443]
+
+# fail2ban never bans the addresses the cloud firewall lets reach SSH (Terraform's
+# trusted_ssh_cidrs, written into the inventory by `terraform output ansible_inventory` as
+# a space-separated string). Nobody else can get to sshd, so banning them only locks the
+# operators out, e.g. after a run with the wrong ansible_user. No default here: this file
+# outranks the inventory's [afrourban:vars], so a default would hide the inventory's value.
+hardening_fail2ban_ignoreip: >-
+  127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 {{ afrourban_trusted_ssh_cidrs | default('') }}
+
+# The cloud firewall only opens 53/udp+tcp outbound, not DNS-over-TLS (853).
+hardening_resolved_dns_over_tls: "no"
+
+docker_users: ["{{ hardening_admin_user }}"]
+# Hosts run a single-node Docker Swarm (swarm.yml, infra/swarm/), which refuses to start
+# with live-restore on. Swarm restarts the services itself after a daemon restart.
+docker_live_restore: false

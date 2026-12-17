@@ -1,0 +1,27 @@
+---
+# Users added to the docker group (root-equivalent: only trusted admin accounts).
+docker_users: []
+
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# Recent Compose v2 for operators who run infra/docker-compose*.yml on the host.
+docker_compose_min_version: "2.33.1"
+
+docker_apt_key_url: https://download.docker.com/linux/ubuntu/gpg
+docker_apt_repo_url: https://download.docker.com/linux/ubuntu
+
+# /etc/docker/daemon.json
+docker_log_max_size: 10m
+docker_log_max_file: 5
+# Containers keep running while dockerd restarts (unattended upgrades of docker-ce).
+docker_live_restore: true
+# Containers cannot gain privileges via setuid binaries (no image here relies on it).
+docker_no_new_privileges: true
+# Published ports are handled by iptables instead of a userland proxy process.
+docker_userland_proxy: false
+docker_daemon_extra: {}

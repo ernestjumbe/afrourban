@@ -1,0 +1,242 @@
+# Reusable: blue/green deploy to the Docker Swarm on the production droplet.
+# Called by cd.yml (a new release) and rollback.yml (swap colours, or redeploy an older
+# release). All the logic is in infra/swarm/deploy.sh, so it can also be run by hand
+# (infra/docs/deployment.md, "Rolling back by hand").
+#
+# Everything comes from the GitHub `production` environment, which Terraform fills
+# (infra/terraform/github.tf): vars.* for non-secret settings, secrets.* for the rest.
+# GitHub hands the job those secrets only if the run's ref passes the environment's
+# deployment policy: v* tags only, no reviewers (design decision 2).
+#
+# SSH to the droplet is closed to everyone. This job opens port 22 to the runner's own
+# address on the deploy firewall, and always closes it again at the end.
+name: Deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: "deploy (new images to the idle colour, then switch) or swap (move traffic back to the standby colour)"
+        required: false
+        type: string
+        default: deploy
+      backend_image:
+        description: "mode=deploy: backend image reference"
+        required: false
+        type: string
+        default: ""
+      frontend_image:
+        description: "mode=deploy: frontend image reference"
+        required: false
+        type: string
+        default: ""
+      release_id:
+        description: Release label recorded on the services (the v* tag)
+        required: false
+        type: string
+        default: ""
+    outputs:
+      color:
+        description: Colour serving traffic after the run
+        value: ${{ jobs.deploy.outputs.color }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.mode }} → production
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    # Deploys and rollbacks queue behind each other and are never cancelled half-way
+    # through a traffic switch.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    outputs:
+      color: ${{ steps.run.outputs.target_color }}
+    env:
+      DROPLET_IP: ${{ vars.DROPLET_IP }}
+      DEPLOY_FIREWALL_ID: ${{ vars.DEPLOY_FIREWALL_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the inputs and that production is provisioned
+        env:
+          MODE: ${{ inputs.mode }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+          HAS_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+          HAS_FIREWALL_TOKEN: ${{ secrets.DEPLOY_FIREWALL_TOKEN != '' }}
+        run: |
+          case "$MODE" in
+            deploy)
+              if [[ -z "$BACKEND_IMAGE" || -z "$FRONTEND_IMAGE" ]]; then
+                echo "::error::mode=deploy needs backend_image and frontend_image"
+                exit 1
+              fi ;;
+            swap) ;;
+            *) echo "::error::mode must be deploy or swap, not '$MODE'"; exit 1 ;;
+          esac
+          missing=()
+          for name in DROPLET_IP DEPLOY_FIREWALL_ID; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          [[ "$HAS_SSH_KEY" == true ]] || missing+=(DEPLOY_SSH_KEY)
+          [[ "$HAS_FIREWALL_TOKEN" == true ]] || missing+=(DEPLOY_FIREWALL_TOKEN)
+          # Until the host key is pinned, Terraform writes a comment here instead.
+          [[ "$SSH_KNOWN_HOSTS" == *ssh-ed25519* ]] || missing+=(SSH_KNOWN_HOSTS)
+          if ((${#missing[@]})); then
+            echo "::error::production is not fully provisioned (run terraform apply); missing: ${missing[*]}"
+            exit 1
+          fi
+
+      # The runner's registry login goes to Swarm with --with-registry-auth, so the droplet
+      # never stores a registry token. Pulled images stay on the node after it expires.
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Open SSH to this runner only
+        id: firewall
+        env:
+          DO_TOKEN: ${{ secrets.DEPLOY_FIREWALL_TOKEN }}
+        run: |
+          ip=$(curl -fsS --max-time 10 https://api.ipify.org)
+          [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::could not read the runner's IPv4 address"; exit 1; }
+          echo "ip=$ip" >>"$GITHUB_OUTPUT"
+          api="https://api.digitalocean.com/v2/firewalls/$DEPLOY_FIREWALL_ID"
+
+          # Remove port-22 rules left behind by runs that were killed before their clean-up.
+          # The deploy firewall has no other port-22 rules (infra/terraform/deploy.tf).
+          stale=$(curl -fsS -H "Authorization: Bearer $DO_TOKEN" "$api" |
+            jq -c '[.firewall.inbound_rules[] | select(.ports == "22")]')
+          if [[ "$stale" != "[]" ]]; then
+            echo "removing stale rules: $stale"
+            curl -fsS -X DELETE -H "Authorization: Bearer $DO_TOKEN" -H 'Content-Type: application/json' \
+              -d "{\"inbound_rules\": $stale}" "$api/rules"
+          fi
+
+          curl -fsS -X POST -H "Authorization: Bearer $DO_TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"inbound_rules\":[{\"protocol\":\"tcp\",\"ports\":\"22\",\"sources\":{\"addresses\":[\"$ip/32\"]}}]}" \
+            "$api/rules"
+          echo "SSH open to $ip/32 on firewall $DEPLOY_FIREWALL_ID"
+
+      - name: Configure SSH and Docker
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" >~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          # The droplet's host key is pinned by Terraform: no trust-on-first-use.
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >~/.ssh/known_hosts
+          cat >~/.ssh/config <<EOF
+          Host $DROPLET_IP
+            User deploy
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 15
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+            # One TCP connection for the many docker calls of a deploy.
+            ControlMaster auto
+            ControlPath ~/.ssh/cm-%C
+            ControlPersist 10m
+          EOF
+          chmod 600 ~/.ssh/config
+          echo "DOCKER_HOST=ssh://deploy@$DROPLET_IP" >>"$GITHUB_ENV"
+
+      - name: Wait for the Docker API
+        run: |
+          # Firewall changes take a few seconds to reach the droplet: poll, don't sleep.
+          for _ in $(seq 1 24); do
+            if timeout 20 docker version --format 'Docker {{.Server.Version}} on the droplet' 2>"$RUNNER_TEMP/docker-err"; then
+              state=$(docker info --format '{{.Swarm.LocalNodeState}}')
+              [[ "$state" == active ]] ||
+                { echo "::error::Swarm is not initialised (state: $state): run infra/ansible/swarm.yml"; exit 1; }
+              exit 0
+            fi
+            # A wrong host key never fixes itself, and every retry is a failed login: three
+            # of them get this runner banned by the droplet's fail2ban. Stop at once.
+            if grep -qiE 'host key verification failed|remote host identification has changed' "$RUNNER_TEMP/docker-err"; then
+              cat "$RUNNER_TEMP/docker-err"
+              echo "::error::The droplet's SSH host key does not match SSH_KNOWN_HOSTS (was the droplet replaced?). From a trusted network run: ssh-keyscan -t ed25519 $DROPLET_IP, put the line in ssh_known_hosts in production.tfvars, run terraform apply, then re-run this job."
+              exit 1
+            fi
+            sleep 5
+          done
+          cat "$RUNNER_TEMP/docker-err"
+          ssh -v -o BatchMode=yes "deploy@$DROPLET_IP" true 2>&1 | tail -n 25 || true
+          echo "::error::could not reach the Docker API over SSH"
+          exit 1
+
+      # Only the names in infra/swarm/env/*.keys reach the containers.
+      - name: Render application settings
+        if: inputs.mode == 'deploy'
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: |
+          dir="$RUNNER_TEMP/afrourban-env"
+          install -d -m 700 "$dir"
+          infra/swarm/deploy.sh render-env infra/swarm/env/backend.keys "$dir/backend.env"
+          infra/swarm/deploy.sh render-env infra/swarm/env/frontend.keys "$dir/frontend.env"
+          {
+            echo "BACKEND_ENV_FILE=$dir/backend.env"
+            echo "FRONTEND_ENV_FILE=$dir/frontend.env"
+          } >>"$GITHUB_ENV"
+
+      - name: ${{ inputs.mode == 'deploy' && 'Blue/green deploy' || 'Swap colours' }}
+        id: run
+        env:
+          MODE: ${{ inputs.mode }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          RELEASE_ID: ${{ inputs.release_id || github.ref_name }}
+          TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
+          VALKEY_PASSWORD: ${{ secrets.VALKEY_PASSWORD }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          APP_HOSTNAMES: ${{ vars.APP_HOSTNAMES }}
+          PRIMARY_HOSTNAME: ${{ vars.PRIMARY_HOSTNAME }}
+          REDIRECT_HOSTNAMES: ${{ vars.REDIRECT_HOSTNAMES }}
+          ADMIN_HOSTNAME: ${{ vars.ADMIN_HOSTNAME }}
+          BACKEND_REPLICAS: ${{ vars.BACKEND_REPLICAS }}
+          FRONTEND_REPLICAS: ${{ vars.FRONTEND_REPLICAS }}
+          WORKER_REPLICAS: ${{ vars.WORKER_REPLICAS }}
+          STANDBY: ${{ vars.STANDBY }}
+        run: infra/swarm/deploy.sh "$MODE"
+
+      - name: Status
+        if: always() && steps.firewall.outcome == 'success'
+        run: infra/swarm/deploy.sh status || true
+
+      - name: Close SSH again
+        if: always() && steps.firewall.outputs.ip != ''
+        env:
+          DO_TOKEN: ${{ secrets.DEPLOY_FIREWALL_TOKEN }}
+          RUNNER_IP: ${{ steps.firewall.outputs.ip }}
+        run: |
+          ssh -O exit "$DROPLET_IP" 2>/dev/null || true
+          curl -fsS -X DELETE -H "Authorization: Bearer $DO_TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"inbound_rules\":[{\"protocol\":\"tcp\",\"ports\":\"22\",\"sources\":{\"addresses\":[\"$RUNNER_IP/32\"]}}]}" \
+            "https://api.digitalocean.com/v2/firewalls/$DEPLOY_FIREWALL_ID/rules"
+          echo "SSH closed to $RUNNER_IP/32"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -rf ~/.ssh "$RUNNER_TEMP/afrourban-env" "$RUNNER_TEMP/docker-err"

@@ -1,0 +1,65 @@
+{
+  "compliance_report": {
+    "timestamp": "{{ ansible_date_time.iso8601 }}",
+    "hostname": "{{ ansible_hostname }}",
+    "os_version": "{{ ansible_distribution }} {{ ansible_distribution_version }}",
+    "kernel": "{{ ansible_kernel }}",
+    "script_version": "{{ SCRIPT_VERSION }}",
+    "hardening_profile": "CIS Level 1 + Custom",
+    "controls_applied": {
+      "system_updates": {
+        "status": "applied",
+        "unattended_upgrades": "{% if service_status.results | selectattr('name', 'equalto', 'unattended-upgrades') | map(attribute='status.UnitFileState') | first == 'enabled' %}enabled{% else %}disabled{% endif %}"
+      },
+      "firewall": {
+        "status": "applied",
+        "ufw_enabled": {% if 'Status: active' in ufw_status.stdout %}true{% else %}false{% endif %},
+        "default_policy": "deny incoming"
+      },
+      "ssh_hardening": {
+        "status": "applied",
+        "root_login": "disabled",
+        "password_auth": "disabled",
+        "fido2_support": "enabled"
+      },
+      "audit_logging": {
+        "status": "applied",
+        "auditd_enabled": {% if service_status.results | selectattr('name', 'equalto', 'auditd') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %},
+        "lotl_detection": "enabled"
+      },
+      "file_integrity": {
+        "aide_enabled": {% if service_status.results | selectattr('name', 'equalto', 'aide-check.timer') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %}
+      },
+      "malware_protection": {
+        "clamav_enabled": {% if service_status.results | selectattr('name', 'equalto', 'clamav-daemon') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %},
+        "freshclam_enabled": {% if service_status.results | selectattr('name', 'equalto', 'clamav-freshclam') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %}
+      },
+      "intrusion_prevention": {
+        "fail2ban_enabled": {% if service_status.results | selectattr('name', 'equalto', 'fail2ban') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %}
+      },
+      "apparmor": {
+        "status": "applied",
+        "enforced_profiles": "{{ apparmor_status.stdout_lines | select('search', 'enforce') | list | length | default(0) }}"
+      },
+      "kernel_hardening": {
+        "sysctl_applied": true,
+        "lockdown_mode": "{% if lockdown_mode.content is defined %}{{ lockdown_mode.content | b64decode | regex_replace('.*\\[(.*)\\].*', '\\1') }}{% else %}none{% endif %}"
+      },
+      "cloud_security": {
+        "metadata_protection": "enabled",
+        "imds_hardening": "applied"
+      },
+      "systemd_sandboxing": {
+        "ssh_hardened": true,
+        "fail2ban_hardened": true,
+        "clamav_hardened": true
+      }
+    },
+    "compliance_frameworks": [
+      "CIS Ubuntu Linux 24.04 LTS Benchmark",
+      "NIST SP 800-53",
+      "PCI-DSS (partial)"
+    ],
+    "next_scan": "Run: /usr/local/bin/openscap-scan.sh"
+  }
+}

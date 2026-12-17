@@ -13,6 +13,8 @@ The Next.js workspace owns the public editorial shell and registration UI, with 
 - `src/app/`: route composition, metadata, global styles, and registration.
 - `src/components/`: shared shell/navigation and homepage presentation.
 - `src/lib/`: configuration and logging; adjacent `src/proxy.ts` adds request context.
+- `src/app/api/live` and `src/app/api/health`: liveness and readiness routes.
+- `src/instrumentation.ts`: optional server-side Sentry.
 - `tests/`: Vitest unit tests and Chromium Playwright checks.
 
 ## Documentation
@@ -31,5 +33,7 @@ The Next.js workspace owns the public editorial shell and registration UI, with 
 - App Router is mandatory; keep feature components, logic, and types beside their routes.
 - Client code must not call Django directly; use the Next.js BFF.
 - Auth.js Credentials login, encrypted token storage, and server-side refresh are implemented in `src/auth.ts`; see the [login notes](../src/app/login/docs/implementation.md).
+- Node 24 LTS (`.nvmrc`). Production config rules differ from development: see [setup](setup.md#configuration).
+- Container healthchecks use `/api/live`; only the deploy smoke test uses `/api/health` ([why](architecture.md#health-routes)).
 - Navigation labels are not evidence of implemented destination pages.
 - The homepage intentionally has no populated listings or event directory.

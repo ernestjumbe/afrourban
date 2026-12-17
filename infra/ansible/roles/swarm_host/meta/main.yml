@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: swarm_host
+  namespace: local
+  author: afrourban
+  description: Single-node Docker Swarm manager with a Docker-API-only deploy user for GitHub Actions.
+  license: proprietary
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+dependencies: []

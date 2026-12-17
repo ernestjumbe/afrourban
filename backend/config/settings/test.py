@@ -9,6 +9,10 @@ Inherits from base settings with overrides suitable for the test runner:
 from .base import *  # noqa: F401,F403
 from .secrets import *  # noqa: F401,F403
 
+# Fixed so the tests never depend on the environment or a backend/.env file (CI has
+# neither). Test-only: it signs nothing outside the test run.
+SECRET_KEY = "test-only-secret-key-not-used-outside-the-test-suite"
+
 DEBUG = False
 
 DATABASES = {

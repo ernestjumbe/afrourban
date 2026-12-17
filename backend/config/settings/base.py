@@ -11,7 +11,6 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 import os
-import logging
 from datetime import timedelta
 from pathlib import Path
 
@@ -281,12 +280,10 @@ LOGGING = {
 # CACHE CONFIGURATION (Redis)
 # ==============================================================================
 
-logger = logging.getLogger(__name__)
-
 # Valkey (Redis-compatible) configuration
 # Migration: 001-replace-redis-valkey
+# The URL can carry a password in production, so it is never logged.
 redis_url = get_secret("REDIS_URL", "redis://redis:6379/0")
-logger.info(f"Initializing cache connection to: {redis_url}")
 
 CACHES = {
     "default": {
@@ -306,10 +303,10 @@ CACHES = {
 
 # Valkey (Redis-compatible) configuration for Celery
 # Migration: 001-replace-redis-valkey
-logger.info(f"Initializing Celery broker and result backend to: {redis_url}")
-
-CELERY_BROKER_URL = redis_url
-CELERY_RESULT_BACKEND = redis_url
+# Production points the broker at its own Valkey database (see
+# infra/swarm/env/backend.keys); without these variables Celery shares REDIS_URL.
+CELERY_BROKER_URL = get_secret("CELERY_BROKER_URL", redis_url)
+CELERY_RESULT_BACKEND = get_secret("CELERY_RESULT_BACKEND", redis_url)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"

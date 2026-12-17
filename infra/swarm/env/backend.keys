@@ -1,0 +1,56 @@
+# Settings the backend, Celery worker and beat receive (Swarm secret backend_env).
+#
+# deploy.sh render-env reads each name from the GitHub `production` environment: secrets
+# first, then variables. Terraform writes both (infra/terraform/github.tf).
+#   NAME    required: the deploy stops if it is missing or empty
+#   NAME?   optional: left out when missing
+# Anything not listed here never reaches the backend.
+# app.stack.yml sets DJANGO_SETTINGS_MODULE and SENTRY_RELEASE, and pins DJANGO_ENV=production.
+
+# --- Django
+DJANGO_ENV
+SECRET_KEY
+DJANGO_ALLOWED_HOSTS
+DJANGO_CSRF_TRUSTED_ORIGINS
+# Staff admin behind Cloudflare Access (config/admin_access.py; infra/terraform/admin_access.tf)
+ADMIN_HOSTNAME
+CF_ACCESS_TEAM_DOMAIN
+CF_ACCESS_ADMIN_AUD
+
+# --- PostgreSQL (managed, private VPC host)
+SQL_HOST
+SQL_PORT
+SQL_DATABASE
+SQL_USER
+SQL_PASSWORD
+SQL_CONNECT_TIMEOUT?
+SQL_SSLMODE?
+
+# --- Valkey (in the swarm: infra/swarm/data.stack.yml). Cache on db 0, Celery on db 5.
+REDIS_URL
+CELERY_BROKER_URL
+CELERY_RESULT_BACKEND
+
+# --- Media (DigitalOcean Spaces through django-storages)
+MEDIA_S3_BUCKET
+MEDIA_S3_REGION
+MEDIA_S3_ENDPOINT_URL
+MEDIA_S3_CUSTOM_DOMAIN?
+AWS_ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY
+
+# --- Email (Resend SMTP) and links in emails
+RESEND_API_KEY
+DEFAULT_FROM_EMAIL
+USERS_EMAIL_VERIFICATION_BASE_URL
+
+# --- Tuning (defaults live in config/settings/base.py and backend/Dockerfile)
+USERS_USERNAME_CHANGE_COOLDOWN_DAYS?
+USERS_ACCOUNT_DELETION_GRACE_DAYS?
+QUIZZES_ANSWER_GRACE_SECONDS?
+GUNICORN_WORKERS?
+
+# --- Sentry (optional: blank or missing SENTRY_DSN turns it off)
+SENTRY_DSN?
+SENTRY_ENVIRONMENT?
+SENTRY_TRACES_SAMPLE_RATE?

@@ -1,94 +1,70 @@
+# Local development override. Use with docker-compose.yml; `task up` does this.
+# Source is bind-mounted, so code changes reload without rebuilding.
+
+x-backend-local: &backend-local
+  build:
+    context: ../backend
+    target: dev
+  image: afrourban-backend:dev
+  env_file: env/.env.local
+  environment:
+    DJANGO_ENV: local
+    DJANGO_SETTINGS_MODULE: config.settings.local
+  volumes:
+    - ../backend:/app
+
 services:
-  frontend:
-    env_file: env/.env.docker
+  db:
+    ports:
+      - '${DB_HOST_PORT:-5432}:5432'
+
+  valkey:
+    ports:
+      - '${VALKEY_HOST_PORT:-6379}:6379'
+
+  mailpit:
+    ports:
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
+
+  backend:
+    <<: *backend-local
+    command: ['start']
+    ports:
+      - '${BACKEND_HOST_PORT:-8000}:8000'
+
+  celery-worker:
+    <<: *backend-local
+
+  celery-beat:
+    <<: *backend-local
+
+  flower:
+    <<: *backend-local
+    command: ['start-flower']
     restart: unless-stopped
+    depends_on:
+      - celery-worker
+    ports:
+      - '${FLOWER_HOST_PORT:-5557}:5555'
+
+  frontend:
     build:
       context: ../frontend
-      dockerfile: ./Dockerfile.local
-    command: sh -lc 'npm run dev -- --hostname 0.0.0.0 --port ${FRONTEND_PORT:-3030}'
-    volumes:
-      - ../frontend:/app
-      - frontend_node_modules:/app/node_modules
-    ports:
-      - '${FRONTEND_PORT:-3030}:${FRONTEND_PORT:-3030}'
+      target: dev
+    image: afrourban-frontend:dev
+    env_file: env/.env.local
     environment:
       NODE_ENV: development
       FRONTEND_PORT: ${FRONTEND_PORT:-3030}
       SITE_URL: http://localhost:${FRONTEND_PORT:-3030}
-      API_URL: ${API_URL:-http://django:8000/api/v1}
-      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-false}
-    healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- "http://127.0.0.1:${FRONTEND_PORT:-3030}/" >/dev/null 2>&1 || exit 1']
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-    depends_on:
-      django:
-        condition: service_started
-
-  django:
-    env_file: env/.env.docker
-    restart: unless-stopped
-    build:
-      context: ..
-      # target: runtime
-      dockerfile: infra/docker/local/django/Dockerfile
-    command: /start
+    volumes:
+      - ../frontend:/app
+      # Anonymous volumes keep the image's node_modules and the build cache out
+      # of the bind mount. `task up` passes --renew-anon-volumes, so they are
+      # refreshed from the image whenever it is rebuilt (no stale dependencies).
+      - /app/node_modules
+      - /app/.next
     ports:
-      - '8000:8000'
-    volumes:
-      - ../backend:/app
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-  celery_worker:
-    env_file: env/.env.docker
-    build:
-      context: ..
-      target: runtime
-      dockerfile: infra/docker/local/django/Dockerfile
-    command: celery -A config.celery:app worker -l INFO
-    volumes:
-      - ../backend:/app
-    depends_on:
-      - django
+      - '${FRONTEND_HOST_PORT:-3030}:${FRONTEND_PORT:-3030}'
 
-  celery_beat:
-    build:
-      context: ..
-      dockerfile: infra/docker/local/django/Dockerfile
-    image: afrourban_celery_beat
-    command: /start-celerybeat
-    volumes:
-      - ../backend:/app
-    env_file:
-      - env/.env.docker
-    environment:
-      - DJANGO_SETTINGS_MODULE=config.settings.local
-    depends_on:
-      - django
-      - celery_worker
-
-  flower:
-    restart: unless-stopped
-    env_file: env/.env.docker
-    environment:
-      - DJANGO_SETTINGS_MODULE=config.settings.local
-    build:
-      context: ..
-      dockerfile: infra/docker/local/django/Dockerfile
-    image: afrourban_celery_flower
-    command: /start-flower
-    volumes:
-      - ../backend:/app
-    ports:
-      - 5557:5555
-    depends_on:
-      - celery_worker
-
-volumes:
-  frontend_node_modules:

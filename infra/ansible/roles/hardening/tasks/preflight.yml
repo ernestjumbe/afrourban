@@ -1,0 +1,53 @@
+---
+- name: Verify supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == "Ubuntu"
+      - ansible_facts['distribution_version'] in hardening_supported_versions
+    fail_msg: "Unsupported OS. Supported Ubuntu versions: {{ hardening_supported_versions | join(', ') }}"
+
+- name: Verify memory requirement
+  ansible.builtin.assert:
+    that: ansible_facts['memtotal_mb'] | int >= hardening_min_memory_mb | int
+    fail_msg: "At least {{ hardening_min_memory_mb }} MB RAM is required."
+
+- name: Verify free disk space on /
+  ansible.builtin.assert:
+    that: >-
+      (ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first
+       | default(hardening_min_disk_mb | int * 1048576)) | int >= hardening_min_disk_mb | int * 1048576
+    fail_msg: "At least {{ hardening_min_disk_mb }} MB free disk space is required."
+
+- name: Refuse to run inside a container
+  ansible.builtin.assert:
+    that: ansible_facts['virtualization_type'] | default('') not in ['docker', 'podman', 'lxc']
+    fail_msg: "Hardening a container is not supported (set hardening_allow_container=true to override)."
+  when: not hardening_allow_container | bool
+
+- name: Collect admin public keys from the controller
+  ansible.builtin.set_fact:
+    hardening_admin_authorized_keys: >-
+      {{ (hardening_admin_ssh_public_keys
+          + (lookup('ansible.builtin.file', *hardening_admin_ssh_public_key_files, wantlist=True)
+             if hardening_admin_ssh_public_key_files | length > 0 else []))
+         | map('trim') | reject('equalto', '') | unique | list }}
+
+- name: Refuse to continue without an admin SSH key (would lock everyone out)
+  ansible.builtin.assert:
+    that: hardening_admin_authorized_keys | length > 0
+    fail_msg: >-
+      Set hardening_admin_ssh_public_keys or hardening_admin_ssh_public_key_files.
+      Password logins are disabled, so a host without an admin key becomes unreachable.
+
+- name: Build the list of packages to install
+  ansible.builtin.set_fact:
+    hardening_all_packages: >-
+      {{ hardening_packages_base
+         + (hardening_packages_unattended_upgrades if hardening_unattended_upgrades_enabled | bool else [])
+         + (hardening_packages_ufw if hardening_ufw_enabled | bool else [])
+         + (hardening_packages_fail2ban if hardening_fail2ban_enabled | bool else [])
+         + (hardening_packages_auditd if hardening_auditd_enabled | bool else [])
+         + (hardening_packages_aide if hardening_aide_enabled | bool else [])
+         + (hardening_packages_clamav if hardening_clamav_enabled | bool else [])
+         + (hardening_packages_openscap if hardening_openscap_enabled | bool else [])
+         + hardening_extra_packages }}

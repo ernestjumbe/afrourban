@@ -1,0 +1,20 @@
+---
+- name: Wait for cloud-init to finish (it may hold the apt lock on a fresh droplet)
+  ansible.builtin.command: cloud-init status --wait
+  changed_when: false
+  failed_when: false
+
+- name: Update and upgrade apt packages
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+    lock_timeout: 300
+    dpkg_options: "force-confold,force-confdef"
+  when: hardening_upgrade_packages | bool
+
+- name: Install hardening packages
+  ansible.builtin.apt:
+    name: "{{ hardening_all_packages }}"
+    state: present
+    update_cache: true
+    lock_timeout: 300

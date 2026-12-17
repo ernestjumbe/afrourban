@@ -1,0 +1,45 @@
+---
+# Fails the run (and therefore the image build) if the admin account cannot log in.
+- name: Read the effective sshd configuration for the admin user
+  ansible.builtin.command: "sshd -T -C user={{ hardening_admin_user }},host=localhost,addr=127.0.0.1"
+  register: hardening_effective_sshd
+  changed_when: false
+
+- name: Verify effective SSH settings
+  ansible.builtin.assert:
+    that:
+      - "'passwordauthentication no' in hardening_effective_sshd.stdout_lines"
+      - "'pubkeyauthentication yes' in hardening_effective_sshd.stdout_lines"
+      - "('permitrootlogin ' ~ expected_root_login) in hardening_effective_sshd.stdout_lines"
+      - hardening_effective_sshd.stdout_lines | select('match', '^allowusers (.* )?' ~ hardening_admin_user ~ '( .*)?$') | list | length == 1
+    fail_msg: "sshd does not allow {{ hardening_admin_user }} with public keys; refusing to leave the host in this state."
+  vars:
+    # sshd -T prints "prohibit-password" as "without-password"
+    expected_root_login: "{{ 'without-password' if hardening_ssh_permit_root_login == 'prohibit-password' else hardening_ssh_permit_root_login }}"
+
+- name: Read the admin user's authorized_keys
+  ansible.builtin.slurp:
+    src: "/home/{{ hardening_admin_user }}/.ssh/authorized_keys"
+  register: hardening_admin_authorized_keys_file
+
+- name: Verify every admin key is installed
+  ansible.builtin.assert:
+    that: >-
+      (hardening_admin_authorized_keys_file.content | b64decode) is search(item.split(' ')[1] | regex_escape)
+    fail_msg: "Admin key {{ item.split(' ')[-1] }} is missing from authorized_keys."
+  loop: "{{ hardening_admin_authorized_keys }}"
+  loop_control:
+    label: "{{ item.split(' ')[-1] }}"
+
+- name: Read UFW status
+  ansible.builtin.command: ufw status
+  register: hardening_ufw_status
+  changed_when: false
+  when: hardening_ufw_enabled | bool
+
+- name: Verify UFW is active and allows SSH
+  ansible.builtin.assert:
+    that:
+      - "'Status: active' in hardening_ufw_status.stdout"
+      - hardening_ufw_status.stdout is regex('(?m)^22/tcp\\s+ALLOW')
+  when: hardening_ufw_enabled | bool

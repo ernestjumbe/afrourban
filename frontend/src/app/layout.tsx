@@ -22,12 +22,14 @@ type RootLayoutProps = Readonly<{
 
 export default function RootLayout({ children }: RootLayoutProps) {
     getRuntimeConfig();
+    // Not secret: the image tag (sha-<commit>) set by the deploy stack.
+    const releaseId = process.env.RELEASE_ID || 'dev';
 
     return (
         <html lang="en">
             <body>
                 <SessionProvider>
-                    <PageShell>{children}</PageShell>
+                    <PageShell releaseId={releaseId}>{children}</PageShell>
                 </SessionProvider>
             </body>
         </html>

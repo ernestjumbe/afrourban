@@ -1,0 +1,50 @@
+# {{ ansible_managed }}
+# Named 00- on purpose: sshd keeps the first value it reads, so this must sort before
+# cloud-init's 50-cloud-init.conf.
+
+# Authentication
+PermitRootLogin {{ hardening_ssh_permit_root_login }}
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+KerberosAuthentication no
+GSSAPIAuthentication no
+UsePAM yes
+AuthenticationMethods publickey
+MaxAuthTries {{ hardening_ssh_max_auth_tries }}
+MaxSessions 10
+LoginGraceTime 30
+MaxStartups 10:30:60
+
+# Only these accounts may log in
+AllowUsers {{ ([hardening_admin_user] + (['root'] if hardening_ssh_permit_root_login != 'no' else []) + hardening_ssh_extra_allow_users) | unique | join(' ') }}
+
+# Restrictions
+StrictModes yes
+IgnoreRhosts yes
+HostbasedAuthentication no
+IgnoreUserKnownHosts yes
+AllowAgentForwarding {{ 'yes' if hardening_ssh_allow_agent_forwarding | bool else 'no' }}
+AllowTcpForwarding {{ 'yes' if hardening_ssh_allow_tcp_forwarding | bool else 'no' }}
+X11Forwarding no
+PermitTunnel no
+PermitUserRC no
+PermitUserEnvironment no
+GatewayPorts no
+
+# Logging and session hygiene
+LogLevel VERBOSE
+ClientAliveInterval 300
+ClientAliveCountMax 2
+Compression no
+UseDNS no
+DebianBanner no
+Banner /etc/issue.net
+
+# Cryptography. Public-key types: ed25519, RSA (SHA-2), ECDSA and FIDO2 security keys.
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com
+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
+KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+HostKeyAlgorithms ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256
+PubkeyAcceptedAlgorithms ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ecdsa-sha2-nistp256@openssh.com

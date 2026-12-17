@@ -1,0 +1,108 @@
+# The long-lived front of the AfroUrban deployment, shared by both colours:
+#
+#   Cloudflare edge ──tunnel──► cloudflared ──► gateway (nginx) ──► frontend-/backend-<ACTIVE_COLOR>
+#
+# The public hostnames reach only the frontend (the Next.js BFF). ADMIN_HOSTNAME (behind
+# Cloudflare Access) reaches only the backend's /admin/ and /static/.
+#
+# The droplet publishes no ports: cloudflared dials out to Cloudflare, so the cloud
+# firewall keeps 80/443 closed. ACTIVE_COLOR is the blue/green switch. infra/swarm/deploy.sh
+# changes it with a start-first rolling update of the gateway, so a healthy gateway is
+# always serving while the switch happens.
+
+services:
+  gateway:
+    image: nginx:1.28-alpine
+    environment:
+      ACTIVE_COLOR: ${ACTIVE_COLOR:?ACTIVE_COLOR is required}
+      # Staff admin hostname behind Cloudflare Access; admin.invalid matches nothing.
+      ADMIN_HOSTNAME: ${ADMIN_HOSTNAME:-admin.invalid}
+      APP_HOSTNAMES: ${APP_HOSTNAMES:?APP_HOSTNAMES is required}
+      PRIMARY_HOSTNAME: ${PRIMARY_HOSTNAME:?PRIMARY_HOSTNAME is required}
+      REDIRECT_HOSTNAMES: ${REDIRECT_HOSTNAMES:-redirect.invalid}
+      # Substitute only these, so nginx's own $variables stay untouched.
+      NGINX_ENVSUBST_FILTER: "^(ACTIVE_COLOR|ADMIN_HOSTNAME|APP_HOSTNAMES|PRIMARY_HOSTNAME|REDIRECT_HOSTNAMES)$$"
+    configs:
+      - source: gateway_template
+        target: /etc/nginx/templates/default.conf.template
+    networks:
+      - edge
+      - blue
+      - green
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    # nginx finishes in-flight requests on SIGQUIT.
+    stop_signal: SIGQUIT
+    stop_grace_period: 30s
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 15s
+        delay: 5s
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 3s
+      resources:
+        limits:
+          memory: 128M
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --metrics
+      - 0.0.0.0:2000
+      - run
+      - --token-file
+      - /run/secrets/tunnel_token
+    secrets:
+      - tunnel_token
+    networks:
+      - edge
+    # Two connectors: a rolling update or a crash of one never takes the site offline.
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        delay: 10s
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          memory: 128M
+
+networks:
+  # The tunnel's ingress points at http://gateway:80 (infra/terraform/cloudflare.tf).
+  edge:
+    driver: overlay
+  blue:
+    external: true
+    name: afrourban-blue
+  green:
+    external: true
+    name: afrourban-green
+
+configs:
+  gateway_template:
+    # Content-addressed by deploy.sh: Swarm configs are immutable.
+    name: ${GATEWAY_CONFIG:?GATEWAY_CONFIG is required}
+    file: ./nginx/gateway.conf.template
+
+secrets:
+  tunnel_token:
+    external: true
+    name: ${TUNNEL_TOKEN_SECRET:?TUNNEL_TOKEN_SECRET is required}

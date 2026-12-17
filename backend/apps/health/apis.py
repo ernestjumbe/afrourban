@@ -6,11 +6,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.health.serializers import HealthStatusSerializer
+from apps.health.selectors import health_dependency_report
+from apps.health.serializers import HealthReadySerializer, HealthStatusSerializer
 from apps.health.services import (
     HealthCheckResult,
     evaluate_application_health,
     log_health_check_evaluated,
+    log_readiness_evaluated,
 )
 
 
@@ -50,3 +52,44 @@ class HealthApi(APIView):
         )
         serializer = HealthStatusSerializer({"status": result.status})
         return Response(serializer.data, status=result.http_status)
+
+
+class HealthReadyApi(APIView):
+    """Public API view for dependency readiness (database and cache).
+
+    Used by the deploy smoke test before traffic is switched to a new release.
+    Container liveness checks must not use it: a dependency outage should fail
+    readiness, not get healthy containers restarted (see ``config/wsgi.py``).
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    throttle_classes: list = []
+    serializer_class = HealthReadySerializer
+
+    @extend_schema(
+        summary="Dependency readiness check",
+        description=(
+            "Anonymous readiness endpoint for the deploy pipeline. Probes the "
+            "database and cache and reports each as ok or not. Errors are "
+            "reported by exception class name only."
+        ),
+        responses={
+            200: HealthReadySerializer,
+            503: HealthReadySerializer,
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Return 200 when every dependency answers, otherwise 503."""
+
+        report = health_dependency_report()
+        log_readiness_evaluated(
+            status=report["status"],
+            failed_checks=[
+                name for name, check in report["checks"].items() if not check["ok"]
+            ],
+            method=request.method or "GET",
+            path=request.path,
+        )
+        http_status = 200 if report["status"] == "ok" else 503
+        return Response(HealthReadySerializer(report).data, status=http_status)

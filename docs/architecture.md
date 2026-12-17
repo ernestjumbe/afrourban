@@ -35,6 +35,33 @@ Django configuration -> Redis-compatible cache and Celery infrastructure
 worker/beat, and Flower. Their presence does not establish any business task
 workloads or prove external services are available.
 
+## Production
+
+Production runs on one DigitalOcean droplet behind Cloudflare. Nothing on the droplet
+listens on the internet: Cloudflare reaches it through an outbound tunnel.
+
+```text
+Browser ─HTTPS─► Cloudflare (DNS, TLS, Access) ─tunnel─► cloudflared ─► gateway (nginx)
+                                                                          │ live colour
+                                    afrourban.co, www ──► frontend (Next.js) ─► backend (Django)
+                                    admin.afrourban.co ─► backend /admin/ only
+backend, Celery ─► managed PostgreSQL 17 (VPC) · Valkey (in the swarm) · Spaces (media) · Resend
+```
+
+- **The BFF boundary holds at the edge.** The public hostnames are routed only to the
+  Next.js server. Django is reachable from outside only on the admin hostname, behind
+  Cloudflare Access, and only for `/admin/` and `/static/`. The frontend calls Django
+  inside the swarm at `http://backend:8000/api/v1`.
+- **Blue/green.** Two complete copies of the app (blue and green) run on a single-node
+  Docker Swarm. A release deploys to the idle copy, checks it, then switches the
+  gateway. The database is shared, so migrations must work with the previous release.
+- **Releases come only from `v*` tags.** CI runs on pull requests; CD builds images and
+  deploys when a `v*` tag is pushed.
+- Infrastructure is code: Packer and Ansible build the host image, Terraform creates
+  everything else and writes the app's settings into GitHub. See
+  [infrastructure](../infra/docs/AGENTS.MD), [deployment](../infra/docs/deployment.md)
+  and [infrastructure architecture](../infra/docs/architecture.md).
+
 ## Data model
 
 Accounts connect to user profiles and owned organizations. Events belong either

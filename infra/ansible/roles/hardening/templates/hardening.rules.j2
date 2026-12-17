@@ -1,0 +1,124 @@
+# {{ ansible_managed }}
+# Remove existing rules, set buffer and failure mode.
+-D
+-b 8192
+-f 1
+# Skip rules whose target does not exist on this host instead of aborting the load.
+-i
+
+# Identity and privilege configuration
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+-w /etc/sudoers -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+
+# SSH, systemd, snap and AppArmor configuration
+-w /etc/ssh/sshd_config -p wa -k sshd_config
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd_config
+-w /etc/systemd/ -p wa -k systemd
+-w /lib/systemd/ -p wa -k systemd
+-w /snap/bin/ -p wa -k snap_changes
+-w /var/lib/snapd/ -p wa -k snap_changes
+-w /etc/apparmor.d/ -p wa -k apparmor
+-w /etc/apparmor/ -p wa -k apparmor
+
+# Kernel modules
+-w /sbin/insmod -p x -k modules
+-w /sbin/rmmod -p x -k modules
+-w /sbin/modprobe -p x -k modules
+-a always,exit -F arch=b64 -S init_module,finit_module -k module_insertion
+-a always,exit -F arch=b64 -S delete_module -k module_deletion
+
+# Privileged commands
+-a always,exit -F path=/usr/bin/passwd -F perm=x -F auid>=1000 -F auid!=4294967295 -k privileged
+-a always,exit -F path=/usr/bin/sudo -F perm=x -F auid>=1000 -F auid!=4294967295 -k privileged
+-a always,exit -F path=/usr/bin/su -F perm=x -F auid>=1000 -F auid!=4294967295 -k privileged
+
+# Time changes
+-a always,exit -F arch=b64 -S adjtimex -S settimeofday -k time-change
+-a always,exit -F arch=b32 -S adjtimex -S settimeofday -S stime -k time-change
+-a always,exit -F arch=b64 -S clock_settime -k time-change
+-a always,exit -F arch=b32 -S clock_settime -k time-change
+
+# Network environment
+-a always,exit -F arch=b64 -S sethostname -S setdomainname -k system-locale
+-a always,exit -F arch=b32 -S sethostname -S setdomainname -k system-locale
+-w /etc/issue -p wa -k system-locale
+-w /etc/issue.net -p wa -k system-locale
+-w /etc/hosts -p wa -k system-locale
+-w /etc/hostname -p wa -k system-locale
+-w /etc/netplan/ -p wa -k network_config
+
+# Login and logout events
+-w /var/log/faillog -p wa -k logins
+-w /var/log/lastlog -p wa -k logins
+-w /var/log/tallylog -p wa -k logins
+-w /var/run/faillock/ -p wa -k logins
+
+# Scheduled jobs
+-w /etc/cron.allow -p wa -k cron
+-w /etc/cron.deny -p wa -k cron
+-w /etc/cron.d/ -p wa -k cron
+-w /etc/cron.daily/ -p wa -k cron
+-w /etc/cron.hourly/ -p wa -k cron
+-w /etc/cron.monthly/ -p wa -k cron
+-w /etc/cron.weekly/ -p wa -k cron
+-w /etc/crontab -p wa -k cron
+-w /var/spool/cron/ -p wa -k cron
+
+# Container escape and process injection
+-a always,exit -F arch=b64 -S unshare -k container_escape
+-a always,exit -F arch=b64 -S setns -k container_escape
+-a always,exit -F arch=b32 -S unshare -k container_escape
+-a always,exit -F arch=b32 -S setns -k container_escape
+-a always,exit -F arch=b64 -S ptrace -k process_injection
+-a always,exit -F arch=b32 -S ptrace -k process_injection
+
+# Commands run as root by non-root users
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=4294967295 -k priv_escalation
+-a always,exit -F arch=b32 -S execve -F euid=0 -F auid>=1000 -F auid!=4294967295 -k priv_escalation
+
+# Execution from world-writable staging directories
+-w /tmp -p x -k tmp_exec
+-w /dev/shm -p x -k shm_exec
+-w /var/tmp -p x -k vartmp_exec
+{% if hardening_auditd_lotl_rules | bool %}
+
+# Living-off-the-land: commonly abused binaries
+-w /usr/bin/wget -p x -k lotl_download
+-w /usr/bin/curl -p x -k lotl_download
+-w /usr/bin/scp -p x -k lotl_transfer
+-w /usr/bin/sftp -p x -k lotl_transfer
+-w /usr/bin/rsync -p x -k lotl_transfer
+-w /usr/bin/ftp -p x -k lotl_transfer
+-w /usr/bin/base64 -p x -k lotl_encoding
+-w /usr/bin/xxd -p x -k lotl_encoding
+-w /usr/bin/nc -p x -k lotl_netcat
+-w /usr/bin/ncat -p x -k lotl_netcat
+-w /usr/bin/netcat -p x -k lotl_netcat
+-w /usr/bin/nmap -p x -k lotl_recon
+-w /usr/bin/tcpdump -p x -k lotl_capture
+-w /usr/sbin/tcpdump -p x -k lotl_capture
+-w /usr/bin/tshark -p x -k lotl_capture
+-w /usr/bin/gcc -p x -k lotl_compile
+-w /usr/bin/g++ -p x -k lotl_compile
+-w /usr/bin/make -p x -k lotl_compile
+-w /usr/bin/perl -p x -k lotl_scripting
+-w /usr/bin/ruby -p x -k lotl_scripting
+-w /usr/bin/socat -p x -k lotl_tunnel
+-w /usr/bin/openssl -p x -k lotl_crypto
+-w /usr/bin/zip -p x -k lotl_archive
+-w /usr/bin/7z -p x -k lotl_archive
+-w /usr/bin/apt -p x -k lotl_package
+-w /usr/bin/apt-get -p x -k lotl_package
+-w /usr/bin/dpkg -p x -k lotl_package
+-w /snap/bin -p x -k lotl_snap
+{% endif %}
+{% if hardening_auditd_immutable | bool %}
+
+# Lock the configuration; changing rules afterwards requires a reboot.
+-e 2
+{% endif %}

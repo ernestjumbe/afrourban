@@ -1,0 +1,72 @@
+# Copy to production.tfvars (git-ignored) and fill in the placeholders. Secrets never go
+# here: provider credentials come from DIGITALOCEAN_TOKEN, SPACES_ACCESS_KEY_ID /
+# SPACES_SECRET_ACCESS_KEY, GITHUB_TOKEN and AFROURBAN_CLOUDFLARE_API_TOKEN (as
+# TF_VAR_cloudflare_api_token); app secrets from production.secrets.tfvars (see
+# secrets.tfvars.example). Every account here is AfroUrban's own.
+environment  = "production"
+region       = "ams3"
+vpc_ip_range = "10.120.32.0/20" # must not overlap any VPC in the shared team: doctl vpcs list
+
+trusted_ssh_cidrs      = ["<your ip>/32"] # curl -4 https://ifconfig.me
+trusted_database_cidrs = []
+
+droplet_size    = "s-2vcpu-4gb"
+postgres_size   = "db-s-1vcpu-1gb"
+droplet_backups = false
+
+github_owner      = "ernestjumbe"
+github_repository = "afrourban"
+
+# Cloudflare hosts afrourban.co's DNS. The site is the apex; www answers 301 to it.
+cloudflare_account_id         = "<afrourban cloudflare account id>"
+cloudflare_zone_name          = "afrourban.co"
+app_hostnames                 = ["afrourban.co"]
+redirect_hostnames            = ["www.afrourban.co"]
+admin_hostname                = "admin.afrourban.co"
+cloudflare_access_team_domain = "<team>.cloudflareaccess.com"
+cloudflare_access_otp_idp_id  = "<one-time-pin idp id>" # Zero Trust → Settings → Authentication
+
+# Staff who may open admin.afrourban.co (they still sign in to Django after Access).
+admin_access_emails = ["<staff email>"]
+
+# Pre-launch: the whole site is behind Access. Launch = site_access_enabled = false, apply.
+site_access_enabled = true
+site_access_emails  = ["<tester email>"]
+
+# Records already in the zone that Terraform should own (apex MX, SPF, DMARC, ...).
+# scripts/list-dns-records.sh prints them in this format, ids included, so they are
+# adopted instead of duplicated.
+dns_records = {
+  # dmarc = { id = "<32-hex record id>", name = "_dmarc.afrourban.co", type = "TXT", content = "\"v=DMARC1; p=quarantine\"" }
+}
+
+# Resend sending domain (values from the domain's page in AfroUrban's Resend account).
+resend = {
+  domain          = "mail.afrourban.co"
+  region          = "eu-west-1"
+  dkim_public_key = "<p= value of resend._domainkey.mail.afrourban.co>"
+  return_path     = false # true only if Resend lists an rsend.mail.afrourban.co CNAME
+}
+
+# The Resend records already exist: their Cloudflare ids, so they are adopted.
+email_dns_record_ids = {
+  # resend_dkim = "<32-hex record id>"
+  # resend_spf  = "<32-hex record id>"
+  # resend_mx   = "<32-hex record id>"
+}
+
+# After the first apply: ssh-keyscan -t ed25519 <droplet_ip> (from a trusted network).
+# ssh_known_hosts = "<droplet_ip> ssh-ed25519 AAAA..."
+
+deploy_settings = {
+  backend_replicas  = 2
+  frontend_replicas = 2
+  worker_replicas   = 1
+  standby           = "running"
+}
+
+# Non-secret overrides of the defaults in github.tf.
+app_settings = {
+  # GUNICORN_WORKERS          = "3"
+  # SENTRY_TRACES_SAMPLE_RATE = "0.1"
+}

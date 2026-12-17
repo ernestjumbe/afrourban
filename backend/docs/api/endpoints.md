@@ -21,6 +21,7 @@ their documentation visibility.
 | POST | `/api/v1/auth/passkey/authenticate/complete/` | public | none | yes | yes |
 | POST | `/api/v1/auth/account/deletion/cancel/` | public | none | yes | yes |
 | GET | `/api/v1/health/` | public | none | yes | yes |
+| GET | `/api/v1/health/ready/` | public | none | yes | yes |
 | POST | `/api/v1/auth/logout/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/auth/password/change/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/auth/username/` | authenticated | authenticated user | no | yes |
@@ -185,6 +186,19 @@ their documentation visibility.
   outcome, HTTP status, request method, path, and nullable request user ID.
 - The endpoint appears in both `docs/api/openapi-public.yaml` and
   `docs/api/openapi-internal.yaml`.
+
+## Readiness Endpoint Notes
+
+- `GET /api/v1/health/ready/` is public, unauthenticated and unthrottled. The
+  deploy pipeline calls it before switching traffic to a new release.
+- It probes the database and the cache. HTTP `200` with `"status": "ok"` when both
+  answer; HTTP `503` with `"status": "unavailable"` otherwise.
+- `checks` has one entry per dependency: `{"ok": true}`, or
+  `{"ok": false, "error": "<exception class name>"}`. Messages, hosts and
+  connection strings are never returned or logged.
+- `GET /api/v1/health/` is unchanged and still reports process health only.
+- Container liveness is `GET /livez`, answered by the WSGI wrapper before Django;
+  it is not part of the versioned API or the schema.
 
 ## Organization Profiles
 
