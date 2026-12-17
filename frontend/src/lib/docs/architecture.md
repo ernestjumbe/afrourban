@@ -2,7 +2,7 @@
 
 ## Overview
 
-[env.ts](../env.ts) provides runtime configuration to server routes and actions. [site-config.ts](../site-config.ts) provides client-safe presentation defaults and route prefixes. [logging.ts](../logging.ts) reports configuration lifecycle events. The adjacent [proxy.ts](../../proxy.ts) adds request context.
+[env.ts](../env.ts) provides runtime configuration to server routes and actions. [site-config.ts](../site-config.ts) provides client-safe presentation defaults and route prefixes. [logging.ts](../logging.ts) reports configuration lifecycle events. [api/](../api/) is the server-only client for signed-in Django calls, and [forms/](../forms/) holds client-and-server-safe form helpers. The adjacent [proxy.ts](../../proxy.ts) adds request context.
 
 ## Key design decisions
 
@@ -27,5 +27,9 @@ Runtime configuration consists of validated mode, port, site URL, optional API U
 - `resetRuntimeConfigForTests()` clears module state for [configuration tests](../../../tests/unit/lib/env.test.ts).
 - Visible navigation is a category-link list; the separate reserved list overlaps Stories and Events. Neither list verifies routes.
 - `pathname.startsWith(prefix)` also matches longer names sharing a prefix. It is only an extension marker, not a route-security boundary.
-- The proxy excludes `/api/auth`, Next.js static/image paths, and favicon. It wraps Auth.js so a refreshed session cookie is persisted on the response; server components cannot write cookies, which is why refresh must happen here. With no `AUTH_SECRET` it skips Auth.js and always continues.
+- The proxy excludes `/api/auth`, Next.js static/image paths, and favicon. It wraps Auth.js so a refreshed session cookie is persisted on the response; server components cannot write cookies, which is why refresh must happen here. `forwardRefreshedSessionCookie` also copies a refreshed session cookie into the forwarded request, so server components and actions in the same request read the new access token rather than the expired one. With no `AUTH_SECRET` it skips Auth.js and always continues.
+- **Signed-in Django calls:** [access-token.ts](../api/access-token.ts) decodes the encrypted session cookie with `getToken` (trying the `__Secure-` and plain names) and returns the Django access token, or redirects to `/login?callbackUrl=<path>`. The token is never added to the session sent to the browser. [django-client.ts](../api/django-client.ts) exposes `djangoGet` and `djangoSend`, which return `ApiResult<T>` (`ok` with data, or a failure with `fieldErrors`, `message`, `code`) and redirect on 401. Paths are relative to `API_URL`, which already ends in `/api/v1` (pass `/profiles/me/`). `fieldErrors` keeps Django's field names, including `non_field_errors`.
+- **Session username:** `session.user.username` comes from the Django `username` claim at login. SimpleJWT refresh copies claims from the refresh token, so the refresh path keeps the session's own username, and server actions call `unstable_update({ user: { username } })` after a change.
+- **Media:** [media.ts](../api/media.ts) `publicMediaUrl` rewrites Django-hosted media URLs (which name the internal API host) to same-origin `/media/…`, proxied by `app/media/[...path]/route.ts` (GET only, rejects `.`/`..` segments, forwards content headers, adds `nosniff`).
+- **Form helpers:** [image-file.ts](../forms/image-file.ts) validates JPEG/PNG/WebP images up to 5 MB; [form-state.ts](../forms/form-state.ts) defines `FormState` and Zod/FormData helpers shared by account actions.
 - [The constitution](../../../../.specify/memory/constitution.md) requires Auth.js v5 Credentials, encrypted session tokens, and server-side refresh rotation. [The manifest](../../../package.json) has no Auth.js dependency, and no integration currently implements those requirements.

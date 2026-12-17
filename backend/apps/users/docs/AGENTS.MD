@@ -26,4 +26,5 @@ Backend identity, registration, verification, JWT issuance, passkeys, and staff 
 - Password registration creates a profile and sends verification email without issuing login tokens.
 - Re-registering an unverified email replaces the old account, not just its verification token.
 - JWT claims contain role and policy snapshots, not automatic policy enforcement.
+- `manage.py create_test_user --email … --username …` (password on stdin) creates a verified user for browser tests; it refuses to run unless `DEBUG` is on.
 - Backend passkey endpoints exist; they do not establish a complete frontend authentication flow.

@@ -1,0 +1,37 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+import { AccountSection } from '@/components/account';
+
+import { OrganizationForm } from '../_components/OrganizationForm';
+import { organizationFormValues } from '../_lib/schemas';
+import { createOrganization } from '../actions';
+
+export const metadata: Metadata = {
+    title: 'New organization',
+};
+
+/**
+ * New organization — `/account/organizations/new`
+ *
+ * Creates the organization, then redirects to its edit page where the owner
+ * adds a logo and cover (FR-17).
+ */
+export default function NewOrganizationPage() {
+    return (
+        <div className="flex flex-col gap-6">
+            <Link
+                href="/account/organizations"
+                className="self-start text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--color-gold)] underline-offset-4 hover:underline"
+            >
+                ← All organizations
+            </Link>
+            <AccountSection
+                title="New organization"
+                description="Start with the essentials. You can add a logo and cover image once it's created."
+            >
+                <OrganizationForm mode="create" action={createOrganization} initialValues={organizationFormValues()} />
+            </AccountSection>
+        </div>
+    );
+}

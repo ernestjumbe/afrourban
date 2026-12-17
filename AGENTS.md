@@ -73,6 +73,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.11: Follow standard conventions
 
 ## Recent Changes
+- profile-editing: Added the signed-in `/account` frontend (profile, organizations, settings) via server actions, a `username` JWT claim, a same-origin `/media/` proxy, and the DEBUG-only `create_test_user` command for Django-backed Playwright specs
 - quiz-app: Added the backend-only `apps/quizzes` app (staff authoring API at `/api/v1/admin/quizzes/`, user quiz and attempt API at `/api/v1/quizzes/`, Django admin, `QUIZZES_ANSWER_GRACE_SECONDS` setting); no quiz frontend
 - 010-add-events-app: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0
 - 009-organization-profiles: Added Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0

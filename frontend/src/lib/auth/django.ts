@@ -16,6 +16,8 @@ export type DjangoTokens = {
     accessTokenExpires: number;
     userId: string;
     email: string;
+    /** Empty for tokens issued before Django added the `username` claim. */
+    username: string;
     isStaff: boolean;
 };
 
@@ -51,6 +53,7 @@ const accessClaimsSchema = z.object({
     exp: z.number(),
     user_id: z.union([z.string(), z.number()]).transform(String),
     email: z.string().email(),
+    username: z.string().optional().default(''),
     is_staff: z.boolean().optional().default(false),
 });
 
@@ -104,6 +107,7 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
         accessTokenExpires: claims.exp * 1000,
         userId: claims.user_id,
         email: claims.email,
+        username: claims.username,
         isStaff: claims.is_staff,
     };
 }

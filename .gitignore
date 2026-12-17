@@ -159,6 +159,8 @@ Thumbs.db
 
 # Media files
 media/
+# The Next.js same-origin media proxy route is source code, not uploaded media.
+!frontend/src/app/media/
 
 # Static files
 staticfiles/

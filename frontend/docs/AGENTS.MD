@@ -30,6 +30,7 @@ The Next.js workspace owns the public editorial shell and registration UI, with 
 
 - App Router is mandatory; keep feature components, logic, and types beside their routes.
 - Client code must not call Django directly; use the Next.js BFF.
+- The signed-in `/account` area edits profiles, organizations and account settings through server actions; see the [account notes](../src/app/account/docs/AGENTS.MD).
 - Auth.js Credentials login, encrypted token storage, and server-side refresh are implemented in `src/auth.ts`; see the [login notes](../src/app/login/docs/implementation.md).
 - Navigation labels are not evidence of implemented destination pages.
 - The homepage intentionally has no populated listings or event directory.
