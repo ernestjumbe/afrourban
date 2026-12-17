@@ -22,7 +22,7 @@ function jsonResponse(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-const access = makeJwt({ exp: 2_000_000_000, user_id: 42, email: 'kwame@example.com', is_staff: true });
+const access = makeJwt({ exp: 2_000_000_000, user_id: 42, email: 'kwame@example.com', username: 'kwame', is_staff: true });
 
 describe('django auth client', () => {
     const fetchMock = vi.fn<typeof fetch>();
@@ -51,6 +51,7 @@ describe('django auth client', () => {
             exp: 2_000_000_000,
             user_id: '42',
             email: 'kwame@example.com',
+            username: 'kwame',
             is_staff: true,
         });
         expect(decodeAccessClaims('not-a-jwt')).toBeNull();
@@ -77,6 +78,7 @@ describe('django auth client', () => {
                 accessTokenExpires: 2_000_000_000_000,
                 userId: '42',
                 email: 'kwame@example.com',
+                username: 'kwame',
                 isStaff: true,
             },
         });
@@ -127,7 +129,7 @@ describe('django auth client', () => {
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(first).toEqual(second);
-        expect(first).toMatchObject({ status: 'refreshed', tokens: { refreshToken: 'refresh-2', isStaff: false } });
+        expect(first).toMatchObject({ status: 'refreshed', tokens: { refreshToken: 'refresh-2', isStaff: false, username: '' } });
     });
 
     it('ends the session when Django rejects the refresh token, but not on an outage', async () => {

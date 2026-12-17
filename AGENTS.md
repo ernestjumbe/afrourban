@@ -79,6 +79,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- profile-editing: Added the signed-in `/account` frontend (profile, organizations, settings) via server actions, a `username` JWT claim, a same-origin `/media/` proxy, and the DEBUG-only `create_test_user` command for Django-backed Playwright specs
 - infrastructure: Added production infrastructure (DigitalOcean droplet built by Packer and Ansible, Terraform for DigitalOcean, Cloudflare and the GitHub `production` environment, blue/green Docker Swarm behind a Cloudflare Tunnel, `infra/swarm/deploy.sh`), backend liveness `/livez` and readiness `/api/v1/health/ready/`, frontend `/api/live` and `/api/health`, per-app Dockerfiles, and GitHub Actions CI (pull requests), CD (`v*` tags) and Rollback; Python 3.13 and Node 24
 - account-deletion: Added staged account deletion (`AccountDeletionRequest`, 30-day `USERS_ACCOUNT_DELETION_GRACE_DAYS`, emailed cancel link, daily Celery beat purge plus `purge_account_deletions` command, superuser admin endpoint), immediate organization deletion by owner or superuser, nullable `EventAuditEntry.actor`, and the frontend `/settings/account` and `/account-deletion/cancel` pages
 - quiz-app: Added the backend-only `apps/quizzes` app (staff authoring API at `/api/v1/admin/quizzes/`, user quiz and attempt API at `/api/v1/quizzes/`, Django admin, `QUIZZES_ANSWER_GRACE_SECONDS` setting); no quiz frontend

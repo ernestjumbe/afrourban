@@ -80,6 +80,11 @@ Sources and details: [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
   rotation, and logout that blacklists the refresh token. The proxy redirects
   signed-out visitors away from `/account`, `/saved`, and `/settings`. Passkey
   login has no usable accounts until passkey registration is implemented.
+- The signed-in `/account` area edits the person profile (fields and avatar),
+  the organizations a user owns (create, list, edit, logo and cover; owners
+  only, even for staff), and the username and password. All Django calls run
+  on the Next.js server; Django media is served through a same-origin
+  `/media/` proxy. See the [account notes](../frontend/src/app/account/docs/AGENTS.MD).
 - `/settings/account` lists what blocks account deletion and lets an owner delete
   each organization inline, then offers the account deletion form. The public
   `/account-deletion/cancel` page is the target of the emailed cancel link.

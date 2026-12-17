@@ -24,6 +24,74 @@ function continueRequest(request: NextRequest) {
     });
 }
 
+const SESSION_COOKIE_PATTERN = /^(__Secure-)?authjs\.session-token(\.\d+)?$/;
+
+function isExpiredCookie(attributes: string[]): boolean {
+    return attributes.some((attribute) => {
+        const [key, value = ''] = attribute.split('=').map((part) => part.trim());
+
+        if (key.toLowerCase() === 'max-age') {
+            return Number(value) <= 0;
+        }
+
+        return key.toLowerCase() === 'expires' && Date.parse(value) <= Date.now();
+    });
+}
+
+/**
+ * When Auth.js refreshes the Django tokens it writes the new session cookie to
+ * the response only. Copy it into the forwarded request too, so server
+ * components and server actions in this same request read the fresh access
+ * token instead of the expired one.
+ */
+export function forwardRefreshedSessionCookie(request: NextRequest, response: Response): void {
+    const overriddenHeaders = response.headers.get('x-middleware-override-headers');
+
+    // Only pass-through responses forward request headers; redirects do not.
+    if (!overriddenHeaders) {
+        return;
+    }
+
+    const updates = new Map<string, string | null>();
+
+    for (const setCookie of response.headers.getSetCookie()) {
+        const [pair = '', ...attributes] = setCookie.split(';');
+        const separator = pair.indexOf('=');
+        const name = pair.slice(0, separator).trim();
+
+        if (separator > 0 && SESSION_COOKIE_PATTERN.test(name)) {
+            const value = pair.slice(separator + 1).trim();
+
+            updates.set(name, value === '' || isExpiredCookie(attributes) ? null : value);
+        }
+    }
+
+    if (updates.size === 0) {
+        return;
+    }
+
+    const cookies = new Map(request.cookies.getAll().map((cookie) => [cookie.name, cookie.value]));
+
+    for (const [name, value] of updates) {
+        if (value === null) {
+            cookies.delete(name);
+        } else {
+            cookies.set(name, value);
+        }
+    }
+
+    const keys = overriddenHeaders.split(',');
+
+    response.headers.set(
+        'x-middleware-request-cookie',
+        [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
+    );
+
+    if (!keys.includes('cookie')) {
+        response.headers.set('x-middleware-override-headers', [...keys, 'cookie'].join(','));
+    }
+}
+
 /*
  * Running Auth.js here is what persists a rotated Django refresh token: the
  * proxy can write the updated session cookie, server components cannot.
@@ -40,13 +108,19 @@ const authenticatedProxy = auth((request) => {
     return continueRequest(request);
 });
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     // Without AUTH_SECRET the site still serves public pages; login reports a configuration error.
     if (!isAuthConfigured()) {
         return continueRequest(request);
     }
 
-    return authenticatedProxy(request, { params: Promise.resolve({}) });
+    const response = await authenticatedProxy(request, { params: Promise.resolve({}) });
+
+    if (response) {
+        forwardRefreshedSessionCookie(request, response);
+    }
+
+    return response;
 }
 
 // Health probes (/api/live, /api/health) skip the proxy: they must not depend on

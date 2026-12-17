@@ -11,7 +11,8 @@ This directory contains shared editorial chrome and the homepage's content-only 
 ## Structure
 
 - `page-shell.tsx`: theme state, decorative framing, skip link, main landmark, and private footer.
-- `site-navigation.tsx`: category links, mobile menu, search controls, and login links (logout buttons when signed in).
+- `site-navigation.tsx`: category links, mobile menu, search controls, and login links (Account link and logout buttons when signed in).
+- `account/`: shared building blocks for `/account` pages: `IdentityHeader` (RECIPES §5 cover + overlapping avatar/logo), `AccountSection`, `ImageUploadField` (client; preview, validate, upload, confirm-remove), `SubmitButton` (client; `useFormStatus`), `FormMessage`, `FieldError`. Import from `@/components/account`. Images use plain `<img>` because media comes from the Django host and previews are `blob:` URLs.
 - `auth/auth-method-tabs.tsx`: Passkey/Password tab switcher shared by registration and login.
 - `search-modal.tsx`: local query state and dismissible search-entry overlay.
 - `home-hero.tsx` and `home-empty-state.tsx`: homepage-specific presentation accepting content props.

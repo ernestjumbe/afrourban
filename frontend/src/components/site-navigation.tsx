@@ -72,6 +72,7 @@ function SearchButton({ tokens, onOpenSearch, className = '' }: SearchButtonProp
 }
 
 const loginHref = '/login';
+const accountHref = '/account';
 
 export function SiteNavigation({
     items,
@@ -133,6 +134,14 @@ export function SiteNavigation({
                             >
                                 <Search size={20} strokeWidth={1.5} aria-hidden="true" />
                             </button>
+                            {isAuthenticated ? (
+                                <Link
+                                    href={accountHref}
+                                    className={`hidden text-[12px] font-medium uppercase tracking-[2px] transition-colors hover:text-[var(--color-gold-light)] md:inline-flex ${tokens.textMuted}`}
+                                >
+                                    Account
+                                </Link>
+                            ) : null}
                             {isAuthenticated ? (
                                 <button
                                     type="button"
@@ -203,6 +212,15 @@ export function SiteNavigation({
                     ))}
                 </nav>
                 <div className={`flex shrink-0 flex-col gap-5 border-t px-7 py-6 ${dividerClass}`}>
+                    {isAuthenticated ? (
+                        <Link
+                            href={accountHref}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={`text-[13px] font-medium uppercase tracking-[2px] transition-colors hover:text-[var(--color-gold-light)] ${tokens.textMuted}`}
+                        >
+                            Account
+                        </Link>
+                    ) : null}
                     {isAuthenticated ? (
                         <button
                             type="button"

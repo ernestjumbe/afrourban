@@ -1,0 +1,51 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { IdentityHeader } from '@/components/account';
+
+afterEach(() => {
+    cleanup();
+});
+
+describe('IdentityHeader', () => {
+    it('renders the title, eyebrow, chip, and action slot', () => {
+        render(
+            <IdentityHeader title="Lagos Sound Collective" eyebrow="Organization" chip="Nonprofit" imageShape="square">
+                <a href="/organizations/lagos">View public page</a>
+            </IdentityHeader>,
+        );
+
+        expect(screen.getByRole('heading', { level: 2, name: 'Lagos Sound Collective' })).toBeInTheDocument();
+        expect(screen.getByText('Organization')).toBeInTheDocument();
+        expect(screen.getByText('Nonprofit')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'View public page' })).toBeInTheDocument();
+    });
+
+    it('falls back to initials and a placeholder cover without images', () => {
+        render(<IdentityHeader title="Ada Okafor" />);
+
+        expect(screen.getByTestId('identity-header-initials')).toHaveTextContent('AO');
+        expect(screen.getByTestId('identity-header-cover-placeholder')).toBeInTheDocument();
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+
+    it('prefers explicit initials', () => {
+        render(<IdentityHeader title="Ada Okafor" initials="AD" />);
+
+        expect(screen.getByTestId('identity-header-initials')).toHaveTextContent('AD');
+    });
+
+    it('renders the cover and identity image when provided', () => {
+        const { container } = render(
+            <IdentityHeader
+                title="Ada Okafor"
+                coverUrl="https://media.example.test/cover.jpg"
+                imageUrl="https://media.example.test/avatar.jpg"
+            />,
+        );
+
+        expect(screen.getByRole('img', { name: 'Ada Okafor avatar' })).toHaveAttribute('src', 'https://media.example.test/avatar.jpg');
+        expect(container.querySelector('img[src="https://media.example.test/cover.jpg"]')).not.toBeNull();
+        expect(screen.queryByTestId('identity-header-initials')).not.toBeInTheDocument();
+    });
+});

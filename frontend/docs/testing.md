@@ -42,6 +42,15 @@ npm run test:watch
 - Account deletion unit tests: [actions, schemas and error mapping](../tests/unit/settings/account-deletion.test.ts), [form behavior](../tests/unit/settings/delete-forms.test.tsx), and [the Django client calls](../tests/unit/lib/auth/account-deletion-client.test.ts).
 - Infrastructure unit tests: [liveness](../tests/unit/api/live-route.test.ts) and [readiness](../tests/unit/api/health-route.test.ts) routes (mocked `fetch`, Node environment), [optional Sentry](../tests/unit/instrumentation.test.ts), production port rules in [env tests](../tests/unit/lib/env.test.ts), and the footer release ID in the [shell test](../tests/unit/components/page-shell.test.tsx).
 
+- Account specs (`account-*.spec.ts`) sign in against a real Django backend. They skip unless `E2E_DJANGO_MANAGE` is set to a command prefix that runs the backend's `manage.py`; each test creates fresh verified users with the DEBUG-only `create_test_user` command. Example with the managed dev server talking to a local backend on port 8010:
+
+  ```bash
+  FRONTEND_PORT=3031 API_URL=http://localhost:8010/api/v1 AUTH_TRUST_HOST=true \
+  E2E_DJANGO_MANAGE="docker exec -i afrourban-backend-1 python manage.py" npm run test:e2e
+  ```
+
+  `PLAYWRIGHT_BASE_URL=https://localhost:<port>` also works (self-signed certificates are accepted for `https://localhost`). An nginx in front of Next.js needs `proxy_buffer_size`/`proxy_buffers` large enough for Auth.js session cookies (16k or more), or server actions that update the session fail with 502 "upstream sent too big header".
+
 If Chromium is missing, install the configured browser with `npx playwright install chromium` before rerunning. Select a single file with `npm run test:e2e -- tests/e2e/registration.spec.ts`.
 
 ## Known checkout drift

@@ -15,6 +15,7 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - `globals.css`: Tailwind import, global tokens, and page styles.
 - `registration/`: account creation and nested email verification.
 - `login/`: password and passkey login.
+- `account/`: signed-in profile, organization and settings editing.
 - `api/auth/[...nextauth]/`: Auth.js session, sign-in callback, and sign-out endpoints.
 
 ## Documentation
@@ -22,6 +23,7 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - [Route architecture](architecture.md)
 - [Registration implementation](../registration/docs/implementation.md)
 - [Login implementation](../login/docs/implementation.md)
+- [Account area](../account/docs/AGENTS.MD)
 - [Frontend architecture](../../../docs/architecture.md)
 - [Canonical page recipes](../../../../guide/RECIPES.md)
 

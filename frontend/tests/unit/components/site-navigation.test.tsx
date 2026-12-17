@@ -74,4 +74,34 @@ describe('SiteNavigation', () => {
 
         expect(onSignOut).toHaveBeenCalledTimes(1);
     });
+
+    it('links signed-in visitors to their account and hides it from guests', () => {
+        const { rerender } = render(
+            <SiteNavigation
+                items={getVisibleNavigationItems()}
+                wordmark={siteShell.wordmark}
+                isDark
+                tokens={getThemeTokens(true)}
+                onToggleTheme={vi.fn()}
+                isAuthenticated
+            />,
+        );
+
+        const accountLinks = screen.getAllByRole('link', { name: /^account$/i });
+
+        expect(accountLinks).toHaveLength(2);
+        accountLinks.forEach((link) => expect(link).toHaveAttribute('href', '/account'));
+
+        rerender(
+            <SiteNavigation
+                items={getVisibleNavigationItems()}
+                wordmark={siteShell.wordmark}
+                isDark
+                tokens={getThemeTokens(true)}
+                onToggleTheme={vi.fn()}
+            />,
+        );
+
+        expect(screen.queryAllByRole('link', { name: /^account$/i })).toHaveLength(0);
+    });
 });

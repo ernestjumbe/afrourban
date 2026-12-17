@@ -41,16 +41,18 @@ function toUser(result: DjangoAuthResult<DjangoTokens>): User {
         throw new DjangoSignInError(result.code);
     }
 
-    const { userId, email, isStaff, accessToken, refreshToken, accessTokenExpires } = result.data;
+    const { userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires } = result.data;
 
-    return { id: userId, email, isStaff, accessToken, refreshToken, accessTokenExpires };
+    return { id: userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires };
 }
 
 export function isAuthConfigured(): boolean {
     return Boolean(process.env.AUTH_SECRET);
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const usernameUpdateSchema = z.object({ user: z.object({ username: z.string().min(1) }) });
+
+export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS },
     pages: { signIn: '/login', error: '/login' },
     logger: {
@@ -100,12 +102,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }),
     ],
     callbacks: {
-        async jwt({ token, user }) {
+        async jwt({ token, user, trigger, session }) {
             if (user) {
                 return {
                     ...token,
                     userId: user.id,
                     email: user.email,
+                    username: user.username ?? '',
                     isStaff: user.isStaff ?? false,
                     accessToken: user.accessToken,
                     refreshToken: user.refreshToken,
@@ -115,6 +118,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
             if (!token.refreshToken || !token.accessTokenExpires) {
                 return null;
+            }
+
+            // Server actions call unstable_update after a username change; nothing else may edit the token.
+            if (trigger === 'update') {
+                const update = usernameUpdateSchema.safeParse(session);
+
+                return update.success ? { ...token, username: update.data.user.username } : token;
             }
 
             if (Date.now() < token.accessTokenExpires - REFRESH_LEEWAY_MS) {
@@ -135,6 +145,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 ...token,
                 userId: refreshed.tokens.userId,
                 email: refreshed.tokens.email,
+                // Refreshed tokens copy the login-time claim, so keep the session's newer username.
+                username: token.username || refreshed.tokens.username,
                 isStaff: refreshed.tokens.isStaff,
                 accessToken: refreshed.tokens.accessToken,
                 refreshToken: refreshed.tokens.refreshToken,
@@ -145,6 +157,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session({ session, token }) {
             session.user.id = token.userId ?? '';
             session.user.email = token.email ?? '';
+            session.user.username = token.username ?? '';
             session.user.isStaff = token.isStaff ?? false;
 
             return session;
