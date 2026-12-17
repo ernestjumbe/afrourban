@@ -222,3 +222,6 @@ infra/ansible/reports/
 infra/packer/manifest.json
 # Collected static files from local prod-image runs.
 backend/staticfiles/
+
+# Local HTTPS gateway certificates (infra/nginx/local/make-certs.sh)
+infra/nginx/local/certs/

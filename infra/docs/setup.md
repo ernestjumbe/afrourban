@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Docker Desktop (or Docker Engine) with Compose v2, and [Task](https://taskfile.dev).
-- Free host ports, by default: 3030 (frontend), 8000 (backend), 5432 (Postgres),
+- Free host ports, by default: 3030 (frontend; 3443 and 8443 with `task up:https`), 8000 (backend), 5432 (Postgres),
   6379 (Valkey), 8025 and 1025 (Mailpit), 5557 (Flower). Every one can be moved; see
   [Ports](#ports).
 
@@ -106,6 +106,39 @@ task shell:backend    # Django shell
 
 Native (non-container) workflows are in [backend setup](../../backend/docs/setup.md)
 and [frontend setup](../../frontend/docs/setup.md).
+
+## Local HTTPS
+
+`task up:https` starts the same local stack behind an nginx gateway that terminates
+TLS, for work that needs a secure origin (secure cookies, passkeys, service workers):
+
+```bash
+task up:https     # creates the certificate on first run, then starts everything
+task logs:https
+task down:https
+```
+
+| What | URL |
+| --- | --- |
+| Site | https://localhost:3443 |
+| Django admin / API docs | https://localhost:8443/admin/, https://localhost:8443/api/v1/docs/public/ |
+
+- Files: [docker-compose.https.yml](../docker-compose.https.yml) (layered on the local
+  override) and [nginx/local/gateway.conf](../nginx/local/gateway.conf).
+- Certificate: `task certs:local` runs `infra/nginx/local/make-certs.sh`, which uses
+  [mkcert](https://github.com/FiloSottile/mkcert) when installed (trusted after
+  `mkcert -install`, which it runs) and otherwise a self-signed certificate your
+  browser warns about. Files go to `infra/nginx/local/certs/` (git-ignored); renew
+  with `task certs:local -- --force`.
+- In this mode `next dev` listens on 3443 inside its container so `SITE_URL` keeps
+  matching `FRONTEND_PORT`; the plain-HTTP site port (3030) is not published. The
+  backend stays on http://localhost:8000 too, and emailed links point at
+  https://localhost:3443. Passkeys work on the HTTPS site: the backend expects
+  origin https://localhost:3443 (`USERS_WEBAUTHN_ORIGIN`) with relying party ID
+  `localhost`.
+- Host ports: `HTTPS_FRONTEND_HOST_PORT` and `HTTPS_BACKEND_HOST_PORT`. Changing the
+  site port also means changing the 3443 values in the override.
+- Run `task down` or `task down:https` before switching between modes.
 
 ## Production-image smoke test
 

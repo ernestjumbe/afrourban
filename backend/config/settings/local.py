@@ -17,6 +17,11 @@ MIDDLEWARE += [
 
 ALLOWED_HOSTS = ["*"]
 
+# Behind the local HTTPS gateway (infra/docker-compose.https.yml), trust its
+# X-Forwarded-Proto so the admin's CSRF origin check accepts https://localhost:8443.
+if get_secret("DJANGO_SECURE_PROXY_SSL", "false").lower() == "true":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 
 # Database configuration - supports both SQLite and PostgreSQL
 if SQL_ENGINE == "django.db.backends.sqlite3":
@@ -54,7 +59,9 @@ EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 # WebAuthn / Passkey settings
 USERS_WEBAUTHN_RP_ID = "localhost"
 USERS_WEBAUTHN_RP_NAME = "Afrourban"
-USERS_WEBAUTHN_ORIGIN = "http://localhost:8000"
+# The browser origin passkey ceremonies run on; the HTTPS override
+# (infra/docker-compose.https.yml) sets https://localhost:3443.
+USERS_WEBAUTHN_ORIGIN = get_secret("USERS_WEBAUTHN_ORIGIN", "http://localhost:8000")
 USERS_WEBAUTHN_CHALLENGE_TIMEOUT_SECONDS = 300  # 5 minutes
 USERS_WEBAUTHN_MAX_CREDENTIALS_PER_USER = 5
 

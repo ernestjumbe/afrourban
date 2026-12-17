@@ -27,6 +27,8 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
   `mailpit`, `backend`, `celery-worker`, `celery-beat`, `frontend`), healthchecks and
   start order.
 - `docker-compose.local.yml`: `dev` targets, bind mounts, published ports, Flower.
+- `docker-compose.https.yml` and `nginx/local/`: optional local HTTPS gateway layered
+  on the local override (`task up:https`); certificates are git-ignored.
 - `docker-compose.production.yml`: `prod` targets against the local services, for
   smoke-testing images only.
 - `env/`: `*.example` templates are committed; every other file there is

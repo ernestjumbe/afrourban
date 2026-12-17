@@ -10,6 +10,8 @@ version: '3'
 vars:
   ENV: '{{.ENV | default "local"}}'
   COMPOSE: 'docker compose -f infra/docker-compose.yml -f infra/docker-compose.{{.ENV}}.yml --env-file infra/env/.env.{{.ENV}}'
+  # Local stack behind the nginx HTTPS gateway (infra/docker-compose.https.yml).
+  COMPOSE_HTTPS: 'FRONTEND_PORT=3443 docker compose -f infra/docker-compose.yml -f infra/docker-compose.local.yml -f infra/docker-compose.https.yml --env-file infra/env/.env.local'
 
 tasks:
   install:backend:
@@ -39,6 +41,27 @@ tasks:
     desc: "Stop and remove the stack for ENV"
     cmds:
       - '{{.COMPOSE}} down'
+
+  certs:local:
+    desc: "Create the local HTTPS certificate (mkcert if installed, else self-signed)"
+    cmds:
+      - infra/nginx/local/make-certs.sh {{.CLI_ARGS}}
+
+  up:https:
+    desc: "Build and start the local stack behind the HTTPS gateway (https://localhost:3443)"
+    cmds:
+      - task: certs:local
+      - '{{.COMPOSE_HTTPS}} up --build -d --renew-anon-volumes'
+
+  down:https:
+    desc: "Stop and remove the local HTTPS stack"
+    cmds:
+      - '{{.COMPOSE_HTTPS}} down'
+
+  logs:https:
+    desc: "Tail logs for the local HTTPS stack, gateway included"
+    cmds:
+      - '{{.COMPOSE_HTTPS}} logs -f'
 
   logs:
     desc: "Tail logs for all services in ENV"
