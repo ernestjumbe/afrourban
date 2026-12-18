@@ -2,20 +2,21 @@
 
 import { redirect } from 'next/navigation';
 
-import { TERMS_ACCEPTED_UPDATE, updateSession } from '@/auth';
-import { acceptTerms } from '@/lib/auth/django';
-import { getServerSessionToken } from '@/lib/auth/session-token';
+import { TERMS_ACCEPTED_UPDATE, unstable_update } from '@/auth';
 import { getSafeRedirectPath } from '@/app/login/_lib/redirect';
+import { acceptTerms, TERMS_VERSION_OUTDATED } from '@/lib/auth/django';
+import { getDjangoAccessToken } from '@/lib/auth/session-token';
 
 export type AcceptTermsState = { error: string | null };
 
-const MESSAGES: Record<string, string> = {
-    terms_version_outdated: 'The Terms of Service changed while you were reading. Please review the latest version.',
-    unauthorized: 'Your session has ended. Please log in again.',
+const LOGIN_REDIRECT = `/login?callbackUrl=${encodeURIComponent('/legal/accept')}`;
+
+const MESSAGES = {
     unavailable: 'Unable to connect. Please check your connection and try again.',
     configuration: 'Server configuration error. Please try again later.',
+    rate_limited: 'Too many attempts. Please wait a moment and try again.',
     rejected: 'We could not record your acceptance. Please try again.',
-};
+} as const;
 
 /**
  * Record that the signed-in user accepts the current Terms of Service, clear
@@ -29,27 +30,27 @@ export async function acceptTermsAction(_prev: AcceptTermsState, formData: FormD
         return { error: MESSAGES.rejected };
     }
 
-    const token = await getServerSessionToken();
+    const accessToken = await getDjangoAccessToken();
 
-    if (!token?.accessToken || !token.refreshToken) {
-        redirect(`/login?callbackUrl=${encodeURIComponent('/legal/accept')}`);
+    if (!accessToken) {
+        redirect(LOGIN_REDIRECT);
     }
 
-    const result = await acceptTerms(version, { accessToken: token.accessToken, refreshToken: token.refreshToken });
+    const result = await acceptTerms(accessToken, version);
 
     if (!result.ok) {
         if (result.code === 'unauthorized') {
-            redirect(`/login?callbackUrl=${encodeURIComponent('/legal/accept')}`);
+            redirect(LOGIN_REDIRECT);
         }
 
-        if (result.code === 'terms_version_outdated') {
+        if (result.code === 'rejected' && result.status === 409 && result.problem.code === TERMS_VERSION_OUTDATED) {
             // Reload the page so it shows the new version.
             redirect(`/legal/accept?callbackUrl=${encodeURIComponent(callbackUrl)}&outdated=1`);
         }
 
-        return { error: MESSAGES[result.code] ?? MESSAGES.rejected };
+        return { error: MESSAGES[result.code] };
     }
 
-    await updateSession(TERMS_ACCEPTED_UPDATE);
+    await unstable_update(TERMS_ACCEPTED_UPDATE);
     redirect(callbackUrl);
 }

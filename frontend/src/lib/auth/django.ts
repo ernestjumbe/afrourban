@@ -16,6 +16,8 @@ export type DjangoTokens = {
     accessTokenExpires: number;
     userId: string;
     email: string;
+    /** Empty for tokens issued before Django added the `username` claim. */
+    username: string;
     isStaff: boolean;
     /** True when the user must accept a newer Terms of Service version. */
     termsNeedsAcceptance: boolean;
@@ -53,6 +55,7 @@ const accessClaimsSchema = z.object({
     exp: z.number(),
     user_id: z.union([z.string(), z.number()]).transform(String),
     email: z.string().email(),
+    username: z.string().optional().default(''),
     is_staff: z.boolean().optional().default(false),
     terms_needs_acceptance: z.boolean().optional().default(false),
 });
@@ -107,12 +110,18 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
         accessTokenExpires: claims.exp * 1000,
         userId: claims.user_id,
         email: claims.email,
+        username: claims.username,
         isStaff: claims.is_staff,
         termsNeedsAcceptance: claims.terms_needs_acceptance,
     };
 }
 
-async function postJson(path: string, body: unknown, accessToken?: string): Promise<Response | DjangoAuthFailureCode> {
+async function requestJson(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    body?: unknown,
+    accessToken?: string,
+): Promise<Response | 'unavailable' | 'configuration'> {
     const apiUrl = getReservedServerConfig().apiUrl;
 
     if (!apiUrl) {
@@ -121,18 +130,22 @@ async function postJson(path: string, body: unknown, accessToken?: string): Prom
 
     try {
         return await fetch(`${apiUrl}${path}`, {
-            method: 'POST',
+            method,
             headers: {
-                'Content-Type': 'application/json',
+                ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
                 ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
             },
-            body: JSON.stringify(body),
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
             cache: 'no-store',
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
     } catch {
         return 'unavailable';
     }
+}
+
+async function postJson(path: string, body: unknown, accessToken?: string): Promise<Response | DjangoAuthFailureCode> {
+    return requestJson('POST', path, body, accessToken);
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -283,47 +296,150 @@ export async function logout(accessToken: string, refreshToken: string): Promise
     }
 }
 
-export type AcceptTermsFailureCode = 'terms_version_outdated' | 'unauthorized' | 'unavailable' | 'configuration' | 'rejected';
+// ---------------------------------------------------------------------------
+// Account and organization deletion
+// ---------------------------------------------------------------------------
 
-/**
- * Record acceptance of a Terms of Service version (`POST /legal/terms/accept/`).
- * Retries once with refreshed tokens when the access token has expired.
- */
-export async function acceptTerms(
-    version: string,
-    tokens: { accessToken: string; refreshToken: string },
-): Promise<DjangoAuthResult<null> | { ok: false; code: AcceptTermsFailureCode }> {
-    let response = await postJson('/legal/terms/accept/', { version }, tokens.accessToken);
+/** A Django RFC 9457 problem body, reduced to the parts the UI maps onto forms. */
+export type DjangoProblem = {
+    code?: string;
+    detail?: string;
+    errors?: Record<string, unknown>;
+};
 
-    if (typeof response !== 'string' && response.status === 401) {
-        const refreshed = await refreshTokens(tokens.refreshToken);
+export type DjangoApiFailure =
+    /** The access token was rejected (expired session or deactivated account). */
+    | { ok: false; code: 'unauthorized' }
+    /** Django refused the request; `problem` carries its field errors or code. */
+    | { ok: false; code: 'rejected'; status: number; problem: DjangoProblem }
+    | { ok: false; code: 'unavailable' | 'configuration' | 'rate_limited' };
 
-        if (refreshed.status === 'refreshed') {
-            response = await postJson('/legal/terms/accept/', { version }, refreshed.tokens.accessToken);
-        }
-    }
+export type DjangoApiResult<T> = { ok: true; data: T } | DjangoApiFailure;
 
-    if (response === 'configuration') {
-        return { ok: false, code: 'configuration' };
-    }
+const problemBodySchema = z
+    .object({
+        code: z.string().optional(),
+        detail: z.string().optional(),
+        errors: z.record(z.unknown()).optional(),
+    })
+    .passthrough();
 
+const organizationBlockerSchema = z.object({
+    id: z.number().int(),
+    name: z.string(),
+    event_count: z.number().int(),
+    upcoming_event_count: z.number().int(),
+});
+
+export const accountDeletionStatusSchema = z.object({
+    can_delete: z.boolean(),
+    blockers: z.array(
+        z.object({
+            code: z.string(),
+            organizations: z.array(organizationBlockerSchema).optional(),
+        }),
+    ),
+    grace_days: z.number().int(),
+    status: z.string().nullable(),
+    scheduled_purge_at: z.string().nullable(),
+});
+
+export type AccountDeletionStatus = z.infer<typeof accountDeletionStatusSchema>;
+
+const accountDeletionScheduledSchema = z.object({
+    status: z.string(),
+    scheduled_purge_at: z.string(),
+});
+
+async function apiResult<T>(
+    response: Response | 'unavailable' | 'configuration',
+    parse: (body: unknown) => T | null,
+): Promise<DjangoApiResult<T>> {
     if (typeof response === 'string') {
-        return { ok: false, code: 'unavailable' };
-    }
-
-    if (response.status === 201) {
-        return { ok: true, data: null };
-    }
-
-    if (response.status === 409) {
-        return { ok: false, code: 'terms_version_outdated' };
+        return { ok: false, code: response };
     }
 
     if (response.status === 401) {
         return { ok: false, code: 'unauthorized' };
     }
 
-    return { ok: false, code: response.status >= 500 ? 'unavailable' : 'rejected' };
+    if (response.status === 429) {
+        return { ok: false, code: 'rate_limited' };
+    }
+
+    if (response.status >= 500) {
+        return { ok: false, code: 'unavailable' };
+    }
+
+    if (!response.ok) {
+        const problem = problemBodySchema.safeParse(await readJson(response));
+
+        return { ok: false, code: 'rejected', status: response.status, problem: problem.success ? problem.data : {} };
+    }
+
+    const data = parse(response.status === 204 ? null : await readJson(response));
+
+    return data === null ? { ok: false, code: 'unavailable' } : { ok: true, data };
+}
+
+function parseWith<T>(schema: z.ZodType<T>): (body: unknown) => T | null {
+    return (body) => {
+        const parsed = schema.safeParse(body);
+
+        return parsed.success ? parsed.data : null;
+    };
+}
+
+/** Whether the signed-in user can delete their account, and what blocks it. */
+export async function fetchAccountDeletionStatus(accessToken: string): Promise<DjangoApiResult<AccountDeletionStatus>> {
+    return apiResult(
+        await requestJson('GET', '/auth/account/deletion/', undefined, accessToken),
+        parseWith(accountDeletionStatusSchema),
+    );
+}
+
+/** Schedule deletion of the signed-in account. Django deactivates it at once. */
+export async function requestAccountDeletion(
+    accessToken: string,
+    input: { password: string; confirm: string },
+): Promise<DjangoApiResult<{ scheduledPurgeAt: string }>> {
+    return apiResult(await requestJson('POST', '/auth/account/deletion/', input, accessToken), (body) => {
+        const parsed = accountDeletionScheduledSchema.safeParse(body);
+
+        return parsed.success ? { scheduledPurgeAt: parsed.data.scheduled_purge_at } : null;
+    });
+}
+
+/** Cancel a scheduled deletion with the emailed one-time token. Public: no session. */
+export async function cancelAccountDeletion(token: string): Promise<DjangoApiResult<true>> {
+    return apiResult(await requestJson('POST', '/auth/account/deletion/cancel/', { token }), () => true);
+}
+
+/** Permanently delete an organization the signed-in user owns. */
+export async function deleteOrganization(
+    accessToken: string,
+    input: { organizationId: number; confirmName: string },
+): Promise<DjangoApiResult<true>> {
+    return apiResult(
+        await requestJson('DELETE', `/organizations/${input.organizationId}/`, { confirm_name: input.confirmName }, accessToken),
+        () => true,
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Terms of Service
+// ---------------------------------------------------------------------------
+
+/** Django's 409 code when the accepted version is no longer the current one. */
+export const TERMS_VERSION_OUTDATED = 'terms_version_outdated';
+
+/**
+ * Record that the signed-in user accepts a Terms of Service version
+ * (`POST /legal/terms/accept/`). A stale version comes back as `rejected` with
+ * status 409 and `problem.code === TERMS_VERSION_OUTDATED`.
+ */
+export async function acceptTerms(accessToken: string, version: string): Promise<DjangoApiResult<true>> {
+    return apiResult(await requestJson('POST', '/legal/terms/accept/', { version }, accessToken), () => true);
 }
 
 export function resetRefreshCacheForTests(): void {

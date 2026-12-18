@@ -13,7 +13,8 @@ Shared configuration and logging live here. The adjacent Next.js proxy is docume
 - `env.ts`: validation, cached access, reserved server settings, and test reset.
 - `logging.ts`: JSON runtime-load and validation-failure events.
 - `site-config.ts`: shell defaults, theme classes, navigation, and reserved prefixes.
-- `auth/django.ts`: server-only Django token, passkey, refresh, and logout calls.
+- `auth/django.ts`: server-only Django token, passkey, refresh, and logout calls, plus the account deletion, cancel and organization delete calls (`DjangoApiResult`).
+- `auth/session-token.ts`: `getDjangoAccessToken()` reads the Django access token from the encrypted session cookie for Server Components and Actions.
 - `../auth.ts`: Auth.js v5 configuration (providers, token refresh, session shape).
 - `../proxy.ts`: pathname headers, session refresh, and the login redirect for reserved prefixes.
 

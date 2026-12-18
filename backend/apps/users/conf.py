@@ -70,5 +70,15 @@ class _AppSettings:
 
         return max(cooldown_days, 0)
 
+    @property
+    def ACCOUNT_DELETION_GRACE_DAYS(self) -> int:
+        raw_value = getattr(settings, "USERS_ACCOUNT_DELETION_GRACE_DAYS", 30)
+        try:
+            grace_days = int(raw_value)
+        except (TypeError, ValueError):
+            return 30
+
+        return max(grace_days, 0)
+
 
 app_settings = _AppSettings()

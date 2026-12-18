@@ -1,0 +1,6 @@
+#!/bin/sh
+# Celery beat. Exactly one beat may run per deployment (see infra/docs/deployment.md).
+set -eu
+
+rm -f /tmp/celerybeat.pid
+exec celery -A config.celery beat -l INFO --pidfile /tmp/celerybeat.pid --schedule /tmp/celerybeat-schedule

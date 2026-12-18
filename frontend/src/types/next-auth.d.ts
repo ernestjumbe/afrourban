@@ -2,6 +2,7 @@ import type { DefaultSession } from 'next-auth';
 
 declare module 'next-auth' {
     interface User {
+        username?: string;
         isStaff?: boolean;
         accessToken?: string;
         refreshToken?: string;
@@ -15,6 +16,7 @@ declare module 'next-auth' {
         user: {
             id: string;
             email: string;
+            username: string;
             isStaff: boolean;
         } & DefaultSession['user'];
     }
@@ -23,6 +25,7 @@ declare module 'next-auth' {
 declare module '@auth/core/jwt' {
     interface JWT {
         userId?: string;
+        username?: string;
         isStaff?: boolean;
         accessToken?: string;
         refreshToken?: string;

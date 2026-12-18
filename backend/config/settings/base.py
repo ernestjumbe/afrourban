@@ -11,11 +11,11 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 import os
-import logging
 from datetime import timedelta
 from pathlib import Path
 
 import structlog
+from celery.schedules import crontab
 
 from .secrets import get_secret
 
@@ -188,6 +188,12 @@ USERS_USERNAME_CHANGE_COOLDOWN_DAYS = int(
     os.environ.get("USERS_USERNAME_CHANGE_COOLDOWN_DAYS", "7")
 )
 
+# Users app account deletion grace period in days (account-deletion feature).
+# A deletion request is purged once this many days have passed.
+USERS_ACCOUNT_DELETION_GRACE_DAYS = int(
+    os.environ.get("USERS_ACCOUNT_DELETION_GRACE_DAYS", "30")
+)
+
 # Users app email verification base URL (feature 012).
 # This is the frontend base URL used to construct verification links in emails.
 # Override via environment variable USERS_EMAIL_VERIFICATION_BASE_URL.
@@ -300,12 +306,10 @@ LOGGING = {
 # CACHE CONFIGURATION (Redis)
 # ==============================================================================
 
-logger = logging.getLogger(__name__)
-
 # Valkey (Redis-compatible) configuration
 # Migration: 001-replace-redis-valkey
+# The URL can carry a password in production, so it is never logged.
 redis_url = get_secret("REDIS_URL", "redis://redis:6379/0")
-logger.info(f"Initializing cache connection to: {redis_url}")
 
 CACHES = {
     "default": {
@@ -325,10 +329,10 @@ CACHES = {
 
 # Valkey (Redis-compatible) configuration for Celery
 # Migration: 001-replace-redis-valkey
-logger.info(f"Initializing Celery broker and result backend to: {redis_url}")
-
-CELERY_BROKER_URL = redis_url
-CELERY_RESULT_BACKEND = redis_url
+# Production points the broker at its own Valkey database (see
+# infra/swarm/env/backend.keys); without these variables Celery shares REDIS_URL.
+CELERY_BROKER_URL = get_secret("CELERY_BROKER_URL", redis_url)
+CELERY_RESULT_BACKEND = get_secret("CELERY_RESULT_BACKEND", redis_url)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
@@ -336,3 +340,12 @@ CELERY_TIMEZONE = "UTC"
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes
 CELERY_RESULT_EXPIRES = 3600  # 1 hour
+
+# Periodic tasks run by the `beat` service.
+CELERY_BEAT_SCHEDULE = {
+    # Account deletion: purge accounts whose grace period has ended.
+    "users-purge-due-account-deletions": {
+        "task": "users.purge_due_account_deletions",
+        "schedule": crontab(hour=3, minute=0),
+    },
+}

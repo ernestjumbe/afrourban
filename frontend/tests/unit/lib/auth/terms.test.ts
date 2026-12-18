@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { acceptTerms, decodeAccessClaims, resetRefreshCacheForTests } from '@/lib/auth/django';
+import { acceptTerms, decodeAccessClaims, resetRefreshCacheForTests, TERMS_VERSION_OUTDATED } from '@/lib/auth/django';
 import { buildTermsAcceptUrl, isTermsGateExemptPath } from '@/lib/auth/terms-gate';
 import { resetRuntimeConfigForTests } from '@/lib/env';
 
@@ -63,7 +63,7 @@ describe('terms claim and acceptance client', () => {
     it('posts the version with the access token', async () => {
         fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ version: '2.0' }), { status: 201 }));
 
-        expect(await acceptTerms('2.0', { accessToken: 'access-1', refreshToken: 'refresh-1' })).toEqual({ ok: true, data: null });
+        expect(await acceptTerms('access-1', '2.0')).toEqual({ ok: true, data: true });
         expect(fetchMock).toHaveBeenCalledWith(
             `${API_URL}/legal/terms/accept/`,
             expect.objectContaining({
@@ -74,33 +74,25 @@ describe('terms claim and acceptance client', () => {
         );
     });
 
-    it('maps a 409 to terms_version_outdated', async () => {
-        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: 'terms_version_outdated' }), { status: 409 }));
+    it('returns a 409 as rejected with the terms_version_outdated code', async () => {
+        fetchMock.mockResolvedValueOnce(
+            new Response(JSON.stringify({ code: TERMS_VERSION_OUTDATED, detail: 'Outdated.' }), { status: 409 }),
+        );
 
-        expect(await acceptTerms('1.0', { accessToken: 'a', refreshToken: 'r' })).toEqual({
-            ok: false,
-            code: 'terms_version_outdated',
-        });
+        const result = await acceptTerms('a', '1.0');
+
+        expect(result).toMatchObject({ ok: false, code: 'rejected', status: 409, problem: { code: TERMS_VERSION_OUTDATED } });
     });
 
-    it('refreshes once and retries when the access token expired', async () => {
-        const fresh = makeJwt({ exp: 2_000_000_000, user_id: 1, email: 'a@example.com' });
+    it('reports an expired token as unauthorized', async () => {
+        fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 }));
 
-        fetchMock
-            .mockResolvedValueOnce(new Response('{}', { status: 401 }))
-            .mockResolvedValueOnce(new Response(JSON.stringify({ access: fresh, refresh: 'refresh-2' }), { status: 200 }))
-            .mockResolvedValueOnce(new Response('{}', { status: 201 }));
-
-        expect(await acceptTerms('1.0', { accessToken: 'old', refreshToken: 'refresh-1' })).toEqual({ ok: true, data: null });
-        expect(fetchMock).toHaveBeenLastCalledWith(
-            `${API_URL}/legal/terms/accept/`,
-            expect.objectContaining({ headers: expect.objectContaining({ Authorization: `Bearer ${fresh}` }) }),
-        );
+        expect(await acceptTerms('old', '1.0')).toEqual({ ok: false, code: 'unauthorized' });
     });
 
     it('reports an unreachable API', async () => {
         fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
 
-        expect(await acceptTerms('1.0', { accessToken: 'a', refreshToken: 'r' })).toEqual({ ok: false, code: 'unavailable' });
+        expect(await acceptTerms('a', '1.0')).toEqual({ ok: false, code: 'unavailable' });
     });
 });

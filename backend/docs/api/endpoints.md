@@ -19,8 +19,10 @@ their documentation visibility.
 | POST | `/api/v1/auth/passkey/register/complete/` | public | none | yes | yes |
 | POST | `/api/v1/auth/passkey/authenticate/options/` | public | none | yes | yes |
 | POST | `/api/v1/auth/passkey/authenticate/complete/` | public | none | yes | yes |
+| POST | `/api/v1/auth/account/deletion/cancel/` | public | none | yes | yes |
 | GET | `/api/v1/health/` | public | none | yes | yes |
 | GET | `/api/v1/legal/pages/{document_type}/` | public | none | yes | yes |
+| GET | `/api/v1/health/ready/` | public | none | yes | yes |
 | POST | `/api/v1/auth/logout/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/auth/password/change/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/auth/username/` | authenticated | authenticated user | no | yes |
@@ -30,6 +32,8 @@ their documentation visibility.
 | DELETE | `/api/v1/auth/passkey/{credential_id}/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/legal/terms/status/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/legal/terms/accept/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/auth/account/deletion/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/auth/account/deletion/` | authenticated | non-staff user (staff get `403`) | no | yes |
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/events/{event_id}/` | authenticated | personal owner or organization owner | no | yes |
@@ -46,6 +50,8 @@ their documentation visibility.
 | PATCH | `/api/v1/admin/users/{user_id}/` | staff | staff user | no | yes |
 | POST | `/api/v1/admin/users/{user_id}/activate/` | staff | staff user | no | yes |
 | POST | `/api/v1/admin/users/{user_id}/deactivate/` | staff | staff user | no | yes |
+| POST | `/api/v1/admin/users/{user_id}/deletion/` | staff | superuser | no | yes |
+| DELETE | `/api/v1/admin/users/{user_id}/deletion/` | staff | superuser | no | yes |
 | GET | `/api/v1/admin/users/{user_id}/permissions/` | staff | staff user | no | yes |
 | PUT | `/api/v1/admin/users/{user_id}/permissions/` | staff | staff user | no | yes |
 | GET | `/api/v1/admin/users/roles/` | staff | staff user | no | yes |
@@ -118,6 +124,31 @@ their documentation visibility.
 - Authorized staff/admin endpoints under `/api/v1/admin/users/` retain
   non-owned email visibility.
 
+## Account Deletion Notes
+
+- Deletion is staged: a request deactivates the account at once, blacklists every
+  refresh token, and emails a one-time cancel link. A daily purge permanently
+  deletes the account after `USERS_ACCOUNT_DELETION_GRACE_DAYS` (default 30).
+- `GET /api/v1/auth/account/deletion/` returns `can_delete`, `blockers`,
+  `grace_days`, `status` (`null` or `"pending"`) and `scheduled_purge_at`.
+  Blocker codes: `owns_organizations` (with `organizations`: `id`, `name`,
+  `event_count`, `upcoming_event_count`), `last_superuser`, and `admin_managed`
+  (staff and superusers, who cannot delete themselves)
+- `POST /api/v1/auth/account/deletion/` takes `{"password", "confirm": "DELETE"}`
+  and returns `202` with `status` and `scheduled_purge_at`. Errors: `400` on
+  `password` or `confirm`; `400` with code `deletion_blocked` or
+  `deletion_already_pending`; `403` for staff. The caller's access token stops
+  working immediately
+- `POST /api/v1/auth/account/deletion/cancel/` is public, ignores any
+  `Authorization` header, takes `{"token"}`, and returns `200 {"status": "cancelled"}`.
+  Unknown, used and expired tokens all return `400` with code `deletion_link_invalid`
+- `POST`/`DELETE /api/v1/admin/users/{user_id}/deletion/` need a superuser (other
+  staff get `403`). `POST` schedules any other account and returns `202`; targeting
+  yourself returns `403`; blockers return `400 deletion_blocked`. `DELETE` cancels
+  and returns `200`, or `400 deletion_not_pending`
+- The admin user detail adds `deletion_status` (`null` or `"pending"`) and
+  `scheduled_purge_at`
+
 ## Username Change Notes
 
 - `PATCH /api/v1/auth/username/` is available to authenticated users.
@@ -159,13 +190,27 @@ their documentation visibility.
 - The endpoint appears in both `docs/api/openapi-public.yaml` and
   `docs/api/openapi-internal.yaml`.
 
+## Readiness Endpoint Notes
+
+- `GET /api/v1/health/ready/` is public, unauthenticated and unthrottled. The
+  deploy pipeline calls it before switching traffic to a new release.
+- It probes the database and the cache. HTTP `200` with `"status": "ok"` when both
+  answer; HTTP `503` with `"status": "unavailable"` otherwise.
+- `checks` has one entry per dependency: `{"ok": true}`, or
+  `{"ok": false, "error": "<exception class name>"}`. Messages, hosts and
+  connection strings are never returned or logged.
+- `GET /api/v1/health/` is unchanged and still reports process health only.
+- Container liveness is `GET /livez`, answered by the WSGI wrapper before Django;
+  it is not part of the versioned API or the schema.
+
 ## Organization Profiles
 
 - Namespace: `/api/v1/organizations/`
 - Auth scope: all organizations endpoints are authenticated in `v1`
 - Active routes:
   `GET`/`POST /api/v1/organizations/`,
-  `GET`/`PATCH /api/v1/organizations/{organization_id}/`,
+  `GET`/`PATCH`/`DELETE /api/v1/organizations/{organization_id}/`,
+  `GET /api/v1/organizations/{organization_id}/deletion-summary/`,
   `POST`/`DELETE /api/v1/organizations/{organization_id}/logo/`, and
   `POST`/`DELETE /api/v1/organizations/{organization_id}/cover/`
 - Collection reads return the standard pagination envelope with `count`, `next`,
@@ -185,6 +230,15 @@ their documentation visibility.
 - Online-only organizations always return `physical_address: null`
 - Metadata writes and branding mutations are owner-only; non-owner attempts
   return `403` Problem Details responses
+- `DELETE /api/v1/organizations/{organization_id}/` takes JSON
+  `{"confirm_name": "<organization name>"}` (case and surrounding whitespace
+  ignored) and returns `204`. It permanently removes the organization, its
+  events and their audit entries, and the stored logo, cover and event cover
+  files. Only the owner or a superuser may delete; plain staff get `403`. A
+  name mismatch returns `400` on `confirm_name`; an unknown id returns `404`
+- `GET /api/v1/organizations/{organization_id}/deletion-summary/` returns
+  `{"event_count": int, "upcoming_event_count": int}` (upcoming means
+  `start_at` in the future) to the owner or a superuser; others get `403`
 - Organizations endpoints appear in the internal schema only and remain absent
   from the public schema because all reads and writes require authentication
 

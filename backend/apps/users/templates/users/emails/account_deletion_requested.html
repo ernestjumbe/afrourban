@@ -1,0 +1,19 @@
+{% extends "users/emails/_base.html" %}
+{% block title %}Your account is scheduled for deletion{% endblock %}
+{% block heading %}Your account is scheduled for deletion{% endblock %}
+{% block content %}
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:1.6; color:#cccccc;">
+                We received a request to delete your {{ site_name }} account. You
+                have been signed out everywhere, and the account can no longer be used.
+              </p>
+
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:1.6; color:#cccccc;">
+                On <span style="color:#ffffff; font-weight:600;">{{ scheduled_purge_at|date:"j F Y" }}</span>
+                your account and its personal data will be permanently deleted. Until
+                then you can change your mind.
+              </p>
+{% endblock %}
+{% block cta %}{% include "users/emails/_button.html" with url=cancel_url label="Keep My Account" %}{% endblock %}
+{% block notice %}If you did not ask to delete your account, use the button above
+                straight away and then change your password.{% endblock %}
+{% block fallback %}{% include "users/emails/_fallback_link.html" with url=cancel_url %}{% endblock %}

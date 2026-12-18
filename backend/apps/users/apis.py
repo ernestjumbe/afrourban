@@ -19,8 +19,10 @@ from rest_framework_simplejwt.views import (
 )
 
 from apps.legal.utils import get_client_ip, get_user_agent
-from apps.users.permissions import IsStaffUser
+from apps.users.permissions import IsStaffUser, IsSuperUser
 from apps.users.selectors import (
+    account_deletion_blockers,
+    account_deletion_request_get_pending,
     role_get_by_id,
     role_list,
     user_get_by_id,
@@ -28,6 +30,11 @@ from apps.users.selectors import (
     user_permissions_get,
 )
 from apps.users.serializers import (
+    AccountDeletionCancelInputSerializer,
+    AccountDeletionCancelOutputSerializer,
+    AccountDeletionRequestInputSerializer,
+    AccountDeletionRequestOutputSerializer,
+    AccountDeletionStatusOutputSerializer,
     AdminUserDetailSerializer,
     AdminUserListSerializer,
     AdminUserUpdateInputSerializer,
@@ -58,7 +65,11 @@ from apps.users.serializers import (
     UserOutputSerializer,
     VerifyEmailInputSerializer,
 )
+from apps.users.conf import app_settings
 from apps.users.services import (
+    account_deletion_admin_cancel,
+    account_deletion_cancel,
+    account_deletion_request,
     email_verification_resend,
     email_verification_verify,
     log_email_visibility_outcome,
@@ -1176,3 +1187,149 @@ class PasskeyRemoveApi(APIView):
 
         passkey_credential_remove(user=request.user, credential_id=credential_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# =============================================================================
+# Account Deletion Views
+# =============================================================================
+
+
+def _account_deletion_status_payload(*, user: Any) -> dict[str, Any]:
+    """Build the self-service deletion status for the signed-in user."""
+    blockers = account_deletion_blockers(user=user)
+    if user.is_staff or user.is_superuser:
+        blockers = [{"code": "admin_managed"}, *blockers]
+
+    pending = account_deletion_request_get_pending(user=user)
+    return {
+        "can_delete": not blockers and pending is None,
+        "blockers": blockers,
+        "grace_days": app_settings.ACCOUNT_DELETION_GRACE_DAYS,
+        "status": str(pending.status) if pending is not None else None,
+        "scheduled_purge_at": pending.scheduled_purge_at if pending else None,
+    }
+
+
+class AccountDeletionApi(APIView):
+    """Self-service account deletion.
+
+    GET  /api/v1/auth/account/deletion/  - can the account be deleted, and why not
+    POST /api/v1/auth/account/deletion/  - schedule deletion after the grace period
+    """
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = AccountDeletionRequestInputSerializer
+
+    @extend_schema(responses={status.HTTP_200_OK: AccountDeletionStatusOutputSerializer})
+    def get(self, request: Request) -> Response:
+        """Report whether the signed-in account can be deleted."""
+        payload = _account_deletion_status_payload(user=request.user)
+        return Response(
+            AccountDeletionStatusOutputSerializer(payload).data,
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        request=AccountDeletionRequestInputSerializer,
+        responses={status.HTTP_202_ACCEPTED: AccountDeletionRequestOutputSerializer},
+        description=(
+            "Deactivate the account now, revoke its refresh tokens, and purge it "
+            "after the grace period. Members only; staff accounts get 403. "
+            "Errors use the codes `deletion_blocked` and `deletion_already_pending`."
+        ),
+    )
+    def post(self, request: Request) -> Response:
+        """Schedule the signed-in account for deletion."""
+        serializer = AccountDeletionRequestInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        request_obj = account_deletion_request(
+            user=request.user,
+            requested_by=request.user,
+            password=serializer.validated_data["password"],
+        )
+        return Response(
+            AccountDeletionRequestOutputSerializer(request_obj).data,
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class AccountDeletionCancelApi(APIView):
+    """Cancel a pending deletion with the emailed token.
+
+    POST /api/v1/auth/account/deletion/cancel/
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    serializer_class = AccountDeletionCancelInputSerializer
+
+    @extend_schema(
+        request=AccountDeletionCancelInputSerializer,
+        responses={status.HTTP_200_OK: AccountDeletionCancelOutputSerializer},
+        description=(
+            "Reactivate an account scheduled for deletion. Unknown, used and "
+            "expired tokens all return 400 with code `deletion_link_invalid`."
+        ),
+    )
+    def post(self, request: Request) -> Response:
+        """Cancel the deletion that the token belongs to."""
+        serializer = AccountDeletionCancelInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        account_deletion_cancel(token=serializer.validated_data["token"])
+        return Response(
+            AccountDeletionCancelOutputSerializer({"status": "cancelled"}).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminUserDeletionApi(APIView):
+    """Superuser-managed account deletion.
+
+    POST   /api/v1/admin/users/{user_id}/deletion/  - schedule deletion
+    DELETE /api/v1/admin/users/{user_id}/deletion/  - cancel a pending deletion
+    """
+
+    permission_classes = [IsSuperUser]
+    serializer_class = AccountDeletionRequestOutputSerializer
+
+    @staticmethod
+    def _get_user(user_id: int) -> Any:
+        try:
+            return user_get_by_id(user_id=user_id)
+        except User.DoesNotExist as exc:
+            raise NotFound("User not found.") from exc
+
+    @extend_schema(
+        request=None,
+        responses={status.HTTP_202_ACCEPTED: AccountDeletionRequestOutputSerializer},
+        description=(
+            "Schedule any other account (member, staff or superuser) for deletion. "
+            "Your own account returns 403; blockers return 400 `deletion_blocked`."
+        ),
+    )
+    def post(self, request: Request, user_id: int) -> Response:
+        """Schedule the user's account for deletion."""
+        user = self._get_user(user_id)
+        request_obj = account_deletion_request(
+            user=user, requested_by=request.user, password=None
+        )
+        return Response(
+            AccountDeletionRequestOutputSerializer(request_obj).data,
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    @extend_schema(
+        request=None,
+        responses={status.HTTP_200_OK: AccountDeletionCancelOutputSerializer},
+        description="Cancel a pending deletion. Nothing pending returns 400 `deletion_not_pending`.",
+    )
+    def delete(self, request: Request, user_id: int) -> Response:
+        """Cancel the user's pending deletion."""
+        user = self._get_user(user_id)
+        account_deletion_admin_cancel(user=user, cancelled_by=request.user)
+        return Response(
+            AccountDeletionCancelOutputSerializer({"status": "cancelled"}).data,
+            status=status.HTTP_200_OK,
+        )
+

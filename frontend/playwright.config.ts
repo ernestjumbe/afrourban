@@ -19,6 +19,8 @@ export default defineConfig({
     use: {
         baseURL,
         trace: 'on-first-retry',
+        // The local HTTPS gateway (https://localhost:3443) uses a self-signed certificate.
+        ignoreHTTPSErrors: baseURL.startsWith('https://localhost'),
     },
     webServer: managedWebServer,
     projects: [

@@ -1,0 +1,23 @@
+---
+# Account the deploy workflow connects as. Its key can only run `docker system dial-stdio`,
+# i.e. talk to the Docker API: no shell, no forwarding, no PTY. Docker access is still
+# root-equivalent, so the private key lives only in the GitHub Environment.
+swarm_deploy_user: deploy
+# Public half of Terraform's deploy key:
+#   terraform -chdir=../terraform output -raw deploy_ssh_public_key
+swarm_deploy_ssh_public_key: "{{ lookup('ansible.builtin.env', 'AFROURBAN_DEPLOY_SSH_PUBLIC_KEY') }}"
+
+# Swarm listens on the VPC address, never the public one. DigitalOcean puts the VPC on eth1.
+swarm_advertise_addr: "{{ ansible_facts['eth1']['ipv4']['address'] | default(ansible_facts['default_ipv4']['address']) }}"
+# Overlay networks get /24s from this pool. Swarm's default (10.0.0.0/8) overlaps the
+# DigitalOcean VPC (AfroUrban: 10.120.32.0/20), which would make the managed database
+# unreachable. 10.200.0.0/16 is outside every VPC range in the shared team.
+swarm_default_addr_pool: 10.200.0.0/16
+swarm_default_addr_pool_mask_length: 24
+# Finished tasks Swarm remembers per service slot (`docker service ps` history).
+swarm_task_history_limit: 3
+
+# Weekly removal of images no container uses. The standby colour is a running container,
+# so its images (the instant-rollback target) are never pruned.
+swarm_image_prune_until: 336h
+swarm_image_prune_on_calendar: "Sun *-*-* 05:00:00"

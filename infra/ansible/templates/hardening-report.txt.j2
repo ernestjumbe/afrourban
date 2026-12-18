@@ -1,0 +1,172 @@
+Ubuntu 24.04 LTS Security Hardening Report
+==========================================
+Generated: {{ ansible_date_time.date }} {{ ansible_date_time.time }}
+Hostname: {{ ansible_hostname }}
+Ubuntu Version: {{ ansible_distribution }} {{ ansible_distribution_version }}
+Kernel: {{ ansible_kernel }}
+Script Version: {{ SCRIPT_VERSION }}
+
+Executive Summary
+-----------------
+This system has been hardened according to security best practices for Ubuntu 24.04 LTS.
+All security tools have been installed and configured with appropriate policies.
+
+Applied Security Measures
+-------------------------
+
+1. SYSTEM UPDATES
+   ✓ All packages updated to latest versions
+   ✓ Automatic security updates enabled via unattended-upgrades
+   ✓ Update notifications configured
+   ✓ Kernel live patching ready (if Ubuntu Pro enabled)
+
+2. FILE INTEGRITY MONITORING
+   ✓ AIDE configured with systemd timer
+   ✓ Daily integrity checks scheduled
+   ✓ Tripwire available as secondary option
+   ✓ Database location: /var/lib/aide/aide.db
+
+3. AUDIT SYSTEM
+   ✓ Auditd configured with comprehensive ruleset
+   ✓ Monitoring: auth, sudo, SSH, systemd, kernel modules
+   ✓ Ubuntu 24.04 specific paths included
+   ✓ Log rotation configured
+
+4. MANDATORY ACCESS CONTROL
+   ✓ AppArmor enabled and enforcing
+   ✓ All profiles in enforce mode
+   ✓ Snap confinement configured
+   ✓ Additional profiles installed
+
+5. ANTIVIRUS PROTECTION
+   ✓ ClamAV installed and configured
+   ✓ Scheduled scans: daily
+   ✓ Real-time scanning enabled
+   ✓ Automatic updates configured
+
+6. FIREWALL
+   ✓ UFW enabled with secure defaults
+   ✓ IPv6 support enabled
+   ✓ Rate limiting on SSH
+   ✓ Logging enabled at medium level
+
+7. INTRUSION PREVENTION
+   ✓ Fail2ban configured with systemd backend
+   ✓ SSH protection enabled
+   ✓ Port scan detection enabled
+   ✓ Custom jails configured
+
+8. SSH HARDENING
+   ✓ Root login disabled
+   ✓ Password authentication disabled
+   ✓ Strong crypto algorithms only
+   ✓ Connection limits configured
+
+9. KERNEL HARDENING
+   ✓ Sysctl parameters optimized
+   ✓ ASLR enabled
+   ✓ Core dumps restricted
+   ✓ Module loading restrictions
+
+10. SYSTEM LIMITS
+    ✓ Resource limits configured
+    ✓ Process limits enforced
+    ✓ Systemd limits applied
+    ✓ Core dumps disabled
+
+11. UBUNTU 24.04 FEATURES
+    ✓ Systemd security features enabled
+    ✓ OOM daemon configured
+    ✓ DNS security enhanced
+    ✓ Private tmp enabled for services
+
+12. COMPLIANCE SCANNING
+    ✓ OpenSCAP configured
+    ✓ CIS benchmark scanning
+    ✓ Scheduled assessments
+
+Important File Locations
+------------------------
+Configuration Backups: /var/backups/security-hardening
+Log Files: {{ LOG_DIR }}
+Audit Logs: /var/log/audit/
+ClamAV Logs: /var/log/clamav/
+Fail2ban Logs: /var/log/fail2ban.log
+UFW Logs: /var/log/ufw.log
+OpenSCAP Reports: /var/log/openscap/
+
+Security Tool Commands
+----------------------
+# System Audit
+lynis audit system                    # Comprehensive security audit
+rkhunter -c                          # Rootkit check
+chkrootkit                           # Alternative rootkit check
+
+# File Integrity
+aide --check                         # Check file integrity
+aide --update                        # Update AIDE database
+
+# Audit System
+aureport --summary                   # Audit report summary
+ausearch -m LOGIN --success no       # Failed login attempts
+
+# Firewall
+ufw status verbose                   # Firewall status
+ufw show raw                         # Raw firewall rules
+
+# Intrusion Detection
+fail2ban-client status              # Fail2ban status
+fail2ban-client status sshd         # SSH jail status
+
+# Updates
+unattended-upgrade --dry-run        # Test automatic updates
+
+# Compliance
+/usr/local/bin/openscap-scan.sh    # Run compliance scan
+
+Post-Installation Checklist
+---------------------------
+□ Review and test all configurations
+□ Configure SSH keys for all users
+□ Add necessary firewall rules for services
+□ Review audit logs regularly
+□ Schedule regular security reviews
+□ Configure log forwarding if needed
+□ Set up monitoring and alerting
+□ Document any custom changes
+□ Test system recovery procedures
+
+⚠️  CRITICAL WARNINGS ⚠️
+------------------------
+1. SSH password authentication is DISABLED
+   - Ensure SSH keys are configured before disconnecting
+   - Test SSH key access from another terminal
+
+2. Firewall is blocking all incoming except SSH
+   - Add rules for required services using: ufw allow <port>/<protocol>
+
+3. Some kernel parameters may affect applications
+   - Test all critical applications thoroughly
+
+4. Automatic updates are enabled
+   - Review /etc/apt/apt.conf.d/50unattended-upgrades for exclusions
+
+Next Steps
+----------
+1. Run 'lynis audit system' for detailed recommendations
+2. Review OpenSCAP compliance reports
+3. Configure centralized logging if applicable
+4. Set up regular backup procedures
+5. Create system recovery documentation
+6. Train staff on security procedures
+
+Support and Maintenance
+-----------------------
+- Check system logs regularly
+- Monitor security mailing lists
+- Keep security tools updated
+- Review hardening quarterly
+- Test incident response procedures
+
+This report was generated by: Ansible Security Hardening Playbooks v{{ SCRIPT_VERSION }}
+Based on: https://github.com/alokemajumder

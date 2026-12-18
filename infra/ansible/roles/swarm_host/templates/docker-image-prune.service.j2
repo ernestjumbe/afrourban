@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Remove Docker images no container uses
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker image prune --all --force --filter until={{ swarm_image_prune_until }}
+ExecStart=/usr/bin/docker builder prune --force --filter until={{ swarm_image_prune_until }}

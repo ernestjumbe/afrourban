@@ -33,4 +33,14 @@ describe('PageShell', () => {
         expect(homeLinks.some((link) => link.getAttribute('href') === '/')).toBe(true);
         expect(within(main).getByRole('heading', { level: 1, name: 'Launch Edition' })).not.toBeNull();
     });
+
+    it('shows the release id in the footer, defaulting to dev', () => {
+        const defaultShell = render(<PageShell>content</PageShell>);
+
+        expect(within(defaultShell.container).getByTestId('release-id').textContent).toBe('Release dev');
+
+        const releasedShell = render(<PageShell releaseId="sha-abc123">content</PageShell>);
+
+        expect(within(releasedShell.container).getByTestId('release-id').textContent).toBe('Release sha-abc123');
+    });
 });

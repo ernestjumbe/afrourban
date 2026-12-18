@@ -24,8 +24,8 @@ Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {AP
    - Redirects signed-out users to login and users without the flag to `callbackUrl`. `callbackUrl` is cleaned by `getSafeRedirectPath`, so it can only be a same-site path.
    - Shows the version, effective date and summary of changes.
 4. `acceptTermsAction`:
-   - Reads the Django tokens from the encrypted session cookie (`getServerSessionToken`), then calls `acceptTerms()`. That function retries once after a token refresh if it gets a 401.
-   - On 201, it calls `updateSession({ termsNeedsAcceptance: false })` (Auth.js `unstable_update` → `jwt` callback with `trigger: 'update'`) and redirects to `callbackUrl`.
+   - Reads the Django access token with `getDjangoAccessToken()` (which refreshes a near-expiry token through the proxy's shared cache), then calls `acceptTerms()`. No token, or a 401, sends the user to `/login`.
+   - On 201, it calls `unstable_update(TERMS_ACCEPTED_UPDATE)` (`{ termsNeedsAcceptance: false }` → `jwt` callback with `trigger: 'update'`) and redirects to `callbackUrl`. A 409 `terms_version_outdated` reloads the page with `outdated=1`.
    - On 409 `terms_version_outdated`, it reloads the page with `outdated=1` so the user sees the newest version.
 5. "Sign out" is always available as a secondary action.
 

@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+$nrconf{restart} = '{{ hardening_needrestart_mode }}';
+# Reboots are handled separately.
+$nrconf{kernelhints} = 0;
+{% for pattern in hardening_needrestart_skip %}
+$nrconf{override_rc}{qr({{ pattern }})} = 0;
+{% endfor %}

@@ -87,3 +87,21 @@ def log_health_check_evaluated(
         request_user_id=request_user_id,
         scope=APPLICATION_PROCESS_ONLY_SCOPE,
     )
+
+
+def log_readiness_evaluated(
+    *,
+    status: str,
+    failed_checks: list[str],
+    method: str,
+    path: str,
+) -> None:
+    """Emit the structured event for a readiness evaluation (no connection details)."""
+
+    logger.info(
+        "health_readiness_evaluated",
+        outcome=status,
+        failed_checks=failed_checks,
+        method=method,
+        path=path,
+    )

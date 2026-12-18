@@ -1,0 +1,14 @@
+[Unit]
+Description=Build the AIDE baseline on first boot
+ConditionPathExists=!/var/lib/aide/aide.db
+After=cloud-final.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'aideinit --yes --force && cp -p /var/lib/aide/aide.db.new /var/lib/aide/aide.db'
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

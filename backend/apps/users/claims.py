@@ -115,6 +115,7 @@ def build_token_claims(user: "CustomUser") -> dict[str, Any]:
     claims = {
         "user_id": user.pk,
         "email": user.email,
+        "username": user.username,
         "is_staff": user.is_staff,
         "is_superuser": user.is_superuser,
         "policies": policies,

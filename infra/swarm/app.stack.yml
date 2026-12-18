@@ -1,0 +1,201 @@
+# One colour (blue or green) of the AfroUrban application, deployed as its own Swarm stack:
+#
+#   COLOR=green ... docker stack deploy -c infra/swarm/app.stack.yml afrourban-green
+#
+# Never deploy this by hand: infra/swarm/deploy.sh sets every variable below, runs the
+# release job (migrations) first and only then points the gateway (edge.stack.yml) at the
+# new colour.
+#
+# Networking: each colour has its own overlay network (afrourban-blue / afrourban-green).
+# Inside it the short names `backend` and `frontend` are unambiguous, so the frontend's
+# API_URL stays http://backend:8000/api/v1 in both colours. The gateway joins both
+# networks and reaches a colour through the extra aliases backend-<colour> and
+# frontend-<colour>.
+#
+# Configuration: every application setting comes from one Swarm secret per service
+# (rendered from the GitHub `production` environment by deploy.sh, allow-listed by
+# env/backend.keys and env/frontend.keys) and is loaded by load-env.sh, which exports the
+# KEY=VALUE lines without evaluating them. Values set under `environment:` below win over
+# the secret.
+#
+# Media files live in DigitalOcean Spaces (django-storages), so no colour mounts a volume.
+
+x-backend-common: &backend-common
+  image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required}
+  # load-env.sh exports the settings, then the image's own entrypoint waits for
+  # PostgreSQL and runs the command. Setting `entrypoint` drops the image's CMD, so every
+  # service below gives its command explicitly.
+  entrypoint: ["/bin/sh", "/etc/afrourban/load-env.sh", "entrypoint"]
+  environment:
+    APP_ENV_FILE: /run/secrets/backend_env
+    DJANGO_ENV: production
+    DJANGO_SETTINGS_MODULE: config.settings.production
+    # Tags Sentry events with the deployed tag (cd.yml sets RELEASE_ID).
+    SENTRY_RELEASE: ${RELEASE_ID}
+  secrets:
+    - backend_env
+  configs:
+    - source: load_env
+      target: /etc/afrourban/load-env.sh
+      mode: 0555
+  networks:
+    - app
+  labels:
+    co.afrourban.color: ${COLOR}
+    co.afrourban.release: ${RELEASE_ID}
+
+services:
+  backend:
+    <<: *backend-common
+    # The prod image's default command (backend/Dockerfile).
+    command:
+      - sh
+      - -c
+      - exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers $${GUNICORN_WORKERS:-3} --timeout 30 --access-logfile - --forwarded-allow-ips='*'
+    networks:
+      app:
+        aliases: ["backend-${COLOR}"]
+    # Liveness only: /livez is answered in the WSGI layer (config/wsgi.py) before Django,
+    # so a slow database never gets working backends restarted. deploy.sh runs the deep
+    # readiness check (/api/v1/health/ready/) before switching traffic.
+    healthcheck:
+      # Python, not curl: the prod image ships no curl. Any HTTP answer passes, so an
+      # image built before /livez existed (404 there) still passes after a rollback.
+      test: ["CMD", "python", "-c", "import urllib.request as u, urllib.error as e\ntry: u.urlopen('http://127.0.0.1:8000/livez', timeout=4)\nexcept e.HTTPError: pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-2}
+      update_config: &rolling
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 30s
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 5s
+        window: 60s
+      resources:
+        limits:
+          memory: 512M
+      labels:
+        co.afrourban.color: ${COLOR}
+        co.afrourban.release: ${RELEASE_ID}
+    stop_grace_period: 30s
+
+  # Workers and beat start at 0 replicas; deploy.sh scales them up only after traffic has
+  # moved to this colour and the other colour's workers have stopped. Two colours never
+  # consume the queue at once, and there is never more than one beat (duplicate schedules).
+  celery-worker:
+    <<: *backend-common
+    command: ["celery", "-A", "config.celery:app", "worker", "-l", "INFO"]
+    healthcheck:
+      disable: true
+    deploy:
+      replicas: ${WORKER_REPLICAS:-0}
+      update_config: *rolling
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          memory: 512M
+      labels:
+        co.afrourban.color: ${COLOR}
+        co.afrourban.role: worker
+    # Warm shutdown: running tasks get two minutes to finish before SIGKILL.
+    stop_grace_period: 120s
+
+  celery-beat:
+    <<: *backend-common
+    command: ["celery", "-A", "config.celery:app", "beat", "-l", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true
+    deploy:
+      replicas: ${BEAT_REPLICAS:-0}
+      update_config:
+        parallelism: 1
+        # Never two beats, even for a moment.
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          memory: 256M
+      labels:
+        co.afrourban.color: ${COLOR}
+        co.afrourban.role: worker
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?FRONTEND_IMAGE is required}
+    entrypoint: ["/bin/sh", "/etc/afrourban/load-env.sh"]
+    # The Next.js standalone server (frontend/Dockerfile, prod target).
+    command: ["node", "server.js"]
+    environment:
+      APP_ENV_FILE: /run/secrets/frontend_env
+      NODE_ENV: production
+      FRONTEND_PORT: "3000"
+      # Server-side only: the browser never calls Django (BFF rule, AGENTS.md).
+      API_URL: http://backend:8000/api/v1
+      # Shown in the footer (cd.yml sets RELEASE_ID; the backend gets it as SENTRY_RELEASE).
+      RELEASE_ID: ${RELEASE_ID}
+    secrets:
+      - frontend_env
+    configs:
+      - source: load_env
+        target: /etc/afrourban/load-env.sh
+        mode: 0555
+    networks:
+      app:
+        aliases: ["frontend-${COLOR}"]
+    healthcheck:
+      # Liveness only (see backend): /api/live does not call Django, so a hung backend
+      # cannot get the frontends restarted too. Any HTTP answer passes.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/live',{signal:AbortSignal.timeout(4000)}).then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: ${FRONTEND_REPLICAS:-2}
+      update_config: *rolling
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 5s
+        window: 60s
+      resources:
+        limits:
+          memory: 512M
+      labels:
+        co.afrourban.color: ${COLOR}
+        co.afrourban.release: ${RELEASE_ID}
+    stop_grace_period: 30s
+
+networks:
+  app:
+    external: true
+    name: afrourban-${COLOR:?COLOR is required}
+
+secrets:
+  # Content-addressed names: a changed value is a new secret, so an old colour keeps the
+  # configuration it was started with and a switch back restores it exactly.
+  backend_env:
+    external: true
+    name: ${BACKEND_ENV_SECRET:?BACKEND_ENV_SECRET is required}
+  frontend_env:
+    external: true
+    name: ${FRONTEND_ENV_SECRET:?FRONTEND_ENV_SECRET is required}
+
+configs:
+  load_env:
+    external: true
+    name: ${LOAD_ENV_CONFIG:?LOAD_ENV_CONFIG is required}

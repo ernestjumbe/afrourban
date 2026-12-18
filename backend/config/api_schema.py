@@ -35,6 +35,7 @@ _AUTH_PUBLIC_ENDPOINT_PREFIXES = (
     "/api/v1/auth/password/reset/",
     "/api/v1/auth/passkey/register/",
     "/api/v1/auth/passkey/authenticate/",
+    "/api/v1/auth/account/deletion/cancel/",
 )
 _AUTHENTICATED_AUTH_PREFIXES = (
     "/api/v1/auth/logout/",

@@ -1,0 +1,7 @@
+---
+do_agent_apt_key_url: https://repos.insights.digitalocean.com/sonar-agent.asc
+do_agent_apt_repo_url: https://repos.insights.digitalocean.com/apt/do-agent
+# DigitalOcean's installer (run on first boot when the droplet has monitoring enabled)
+# uses these exact paths; tasks/main.yml matches them so the two never conflict.
+do_agent_keyring_path: /usr/share/keyrings/digitalocean-agent-keyring.gpg
+do_agent_list_path: /etc/apt/sources.list.d/digitalocean-agent.list

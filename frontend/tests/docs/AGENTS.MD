@@ -1,6 +1,6 @@
 # Frontend test orientation
 
-This tree separates fast schema/component checks from browser smoke coverage. The login tests mock Django and Auth.js; no automated test runs a complete Django-backed authentication journey.
+This tree separates fast schema/component checks from browser coverage. The login tests mock Django and Auth.js; the account specs (`e2e/account-*.spec.ts`) run real Django-backed sign-in and editing journeys when `E2E_DJANGO_MANAGE` is set.
 
 ## Quick reference
 
@@ -13,7 +13,9 @@ This tree separates fast schema/component checks from browser smoke coverage. Th
 - `unit/lib/`: environment parsing and site configuration.
 - `unit/components/`: shell and navigation rendering.
 - `unit/registration/`: schemas, fabricated action results, form controls, and verification panels.
-- `e2e/`: homepage/startup smoke checks and registration presentation.
+- `unit/account/`: account navigation and the profile, organizations and settings schemas, actions and forms.
+- `unit/lib/api/`: access token, Django client and media proxy.
+- `e2e/`: homepage/startup smoke checks, registration presentation, and Django-backed account journeys (`support/django.ts` creates users and signs in).
 
 ## Documentation
 

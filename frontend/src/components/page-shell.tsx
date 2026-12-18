@@ -12,6 +12,8 @@ type PageShellProps = {
     children: ReactNode;
     navigationItems?: SiteNavigationItem[];
     wordmark?: string;
+    /** Deployed release (image tag), read server-side from RELEASE_ID by the root layout. */
+    releaseId?: string;
 };
 
 const socialLinks = [
@@ -75,7 +77,7 @@ const IconWhatsApp = (props: SVGProps<SVGSVGElement>) => (
     </svg>
 );
 
-function SiteFooter({ wordmark, tokens, isDark }: { wordmark: string; tokens: ThemeTokens; isDark: boolean }) {
+function SiteFooter({ wordmark, tokens, isDark, releaseId }: { wordmark: string; tokens: ThemeTokens; isDark: boolean; releaseId: string }) {
     return (
         <footer className="mt-auto">
             <div className={`relative h-16 w-full overflow-hidden ${isDark ? 'bg-[#111111]' : 'bg-[#f4efe4]'}`}>
@@ -135,9 +137,14 @@ function SiteFooter({ wordmark, tokens, isDark }: { wordmark: string; tokens: Th
                                 <IconWhatsApp className="w-[18px] h-[18px]" />
                             </a>
                         </div>
-                        <span className={`text-[13px] ${tokens.textMuted}`}>
-                            &copy; {new Date().getFullYear()} AfroUrban. All rights reserved.
-                        </span>
+                        <div className="flex flex-col items-center gap-1 md:items-end">
+                            <span className={`text-[13px] ${tokens.textMuted}`}>
+                                &copy; {new Date().getFullYear()} AfroUrban. All rights reserved.
+                            </span>
+                            <span className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${tokens.textSubtle}`} data-testid="release-id">
+                                Release {releaseId}
+                            </span>
+                        </div>
                     </div>
                     <nav aria-label="Legal" className="mt-8">
                         <ul className="site-footer-legal">
@@ -170,6 +177,7 @@ export function PageShell({
     children,
     navigationItems = getVisibleNavigationItems(),
     wordmark = siteShell.wordmark,
+    releaseId = 'dev',
 }: PageShellProps) {
     const [isDark, setIsDark] = useState(siteShell.theme === 'dark');
     const themeTokens = getThemeTokens(isDark);
@@ -223,7 +231,7 @@ export function PageShell({
             <main className="relative z-[1] min-[900px]:pt-[var(--space-4xl)]" id="main-content" style={pageShellMainStyle}>
                 <div className="mx-auto w-full max-w-[1400px] px-[var(--space-default)]">{children}</div>
             </main>
-            <SiteFooter wordmark={wordmark} tokens={themeTokens} isDark={isDark} />
+            <SiteFooter wordmark={wordmark} tokens={themeTokens} isDark={isDark} releaseId={releaseId} />
         </div>
     );
 }

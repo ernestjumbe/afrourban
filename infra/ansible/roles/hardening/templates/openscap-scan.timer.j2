@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the OpenSCAP scan {{ hardening_openscap_schedule }}
+
+[Timer]
+OnCalendar={{ hardening_openscap_schedule }}
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

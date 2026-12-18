@@ -1,28 +1,48 @@
-import { getToken, type JWT } from 'next-auth/jwt';
-import { headers } from 'next/headers';
+import { cookies } from 'next/headers';
+import { getToken } from 'next-auth/jwt';
+
+import { getReservedServerConfig } from '@/lib/env';
+
+import { refreshTokens } from './django';
+
+/** Matches the leeway in `auth.ts`: treat a token this close to expiry as expired. */
+const REFRESH_LEEWAY_MS = 30_000;
+
+const SECURE_COOKIE_PREFIX = '__Secure-authjs.session-token';
 
 /**
- * Read the encrypted Auth.js session token on the server (server actions and
- * route handlers only). It holds the Django access and refresh tokens, which
- * never reach the browser.
+ * Read the Django access token from the encrypted Auth.js session cookie.
+ * Server-only: the token never reaches the browser.
+ *
+ * The proxy refreshes an expiring session before the request reaches a page
+ * or Server Action, but the request may still carry the old cookie. In that
+ * case `refreshTokens` returns the proxy's result from its shared cache, so
+ * the single-use refresh token is not spent twice.
  */
-export async function getServerSessionToken(): Promise<JWT | null> {
-    const secret = process.env.AUTH_SECRET;
+export async function getDjangoAccessToken(): Promise<string | null> {
+    const secret = getReservedServerConfig().authSecret;
 
     if (!secret) {
         return null;
     }
 
-    const requestHeaders = await headers();
+    const cookieStore = await cookies();
+    const secureCookie = cookieStore.getAll().some((cookie) => cookie.name.startsWith(SECURE_COOKIE_PREFIX));
+    const token = await getToken({
+        req: { headers: { cookie: cookieStore.toString() } },
+        secret,
+        secureCookie,
+    });
 
-    // The cookie is `__Secure-`-prefixed on HTTPS deployments and plain on local HTTP.
-    for (const secureCookie of [true, false]) {
-        const token = await getToken({ req: { headers: requestHeaders }, secret, secureCookie });
-
-        if (token) {
-            return token;
-        }
+    if (!token?.accessToken || !token.refreshToken) {
+        return null;
     }
 
-    return null;
+    if (!token.accessTokenExpires || Date.now() < token.accessTokenExpires - REFRESH_LEEWAY_MS) {
+        return token.accessToken;
+    }
+
+    const refreshed = await refreshTokens(token.refreshToken);
+
+    return refreshed.status === 'refreshed' ? refreshed.tokens.accessToken : null;
 }

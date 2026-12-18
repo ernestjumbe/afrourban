@@ -20,9 +20,11 @@ def get_secret(name: str, default: str = "", read_option: str = "r") -> str:
     if os.environ.get(name):
         return os.environ.get(name, default)
 
+    # Docker/Swarm secret files usually end with a newline; it is never part of
+    # the value.
     try:
         with open(f"/run/secrets/{name}", read_option) as file:
-            return file.read()
+            return file.read().strip()
     except FileNotFoundError:
         return default
 

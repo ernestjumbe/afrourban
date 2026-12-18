@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenSCAP security compliance scan
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/openscap-scan.sh
+Nice=19
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

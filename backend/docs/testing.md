@@ -61,9 +61,10 @@ narrowing scope.
   `test_api_versioning.py` and `test_api_docs.py` (all 32 operations, internal
   schema only), plus shared `factories.py`. Timing is tested by moving `deadline_at`, not by sleeping.
 - [apps/health/tests/](../apps/health/tests/): process-only status, failure handling,
-  logging, and public/internal schema inclusion.
-- [tests/](../tests/docs/AGENTS.MD): repository pre-commit configuration and
-  README workflow assertions, not a catch-all domain test directory.
+  logging, readiness probes (`test_readiness.py`), and public/internal schema inclusion.
+- [tests/](../tests/docs/AGENTS.MD): repository pre-commit configuration, README
+  workflow assertions, and the `config/` package (liveness, admin access,
+  production settings); not a catch-all domain test directory.
 
 Tests use pytest database marks, DRF `APIClient`, monkeypatching, and app-local
 factory-boy factories. Follow the neighboring test's style and add behavioral
@@ -77,3 +78,14 @@ cases for the contract being changed.
   prove service readiness.
 - Frontend Vitest and Playwright checks are separate. See
   [frontend testing](../../frontend/docs/testing.md).
+
+## CI
+
+The `Backend (ruff, mypy, pytest)` job in
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on every pull request
+into `main`, on Python 3.13 with `poetry install --with=main,dev,prd`. It runs, in order,
+`ruff check .`, `mypy .`, `python manage.py makemigrations --check --dry-run` and
+`pytest` (SQLite, `config.settings.test`; no services needed). `ruff format --check` is
+not enforced yet: about 50 existing files are not formatted with it. See
+[deployment](../../infra/docs/deployment.md#the-pipeline-ci--cd--deploy) for how CI gates
+releases.

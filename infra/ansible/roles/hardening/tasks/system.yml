@@ -1,0 +1,89 @@
+---
+- name: Ensure AppArmor is enabled
+  ansible.builtin.systemd:
+    name: apparmor
+    enabled: true
+    state: started
+
+- name: Ensure systemd-oomd is enabled
+  ansible.builtin.systemd:
+    name: systemd-oomd
+    enabled: true
+    state: started
+
+# Sandboxing sshd (ProtectSystem=strict, NoNewPrivileges, ...) is inherited by every login
+# session, which makes the filesystem read-only and breaks sudo. Remove it if an earlier
+# version of this playbook installed it.
+- name: Remove legacy sshd and auditd service overrides
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/ssh.service.d/hardening.conf
+    - /etc/systemd/system/auditd.service.d/hardening.conf
+  notify: Reload systemd
+
+- name: Create systemd drop-in directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/systemd/resolved.conf.d
+    - /etc/systemd/system/fail2ban.service.d
+    - /etc/systemd/system/clamav-daemon.service.d
+
+- name: Sandbox the fail2ban service
+  ansible.builtin.copy:
+    src: fail2ban-service-hardening.conf
+    dest: /etc/systemd/system/fail2ban.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: hardening_fail2ban_enabled | bool
+  notify:
+    - Reload systemd
+    - Restart fail2ban
+
+- name: Sandbox the ClamAV daemon
+  ansible.builtin.copy:
+    src: clamav-daemon-hardening.conf
+    dest: /etc/systemd/system/clamav-daemon.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: hardening_clamav_enabled | bool
+  notify:
+    - Reload systemd
+    - Restart clamav-daemon
+
+- name: Check for systemd-resolved
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/systemd-resolved.service
+  register: hardening_resolved_unit
+
+- name: Configure systemd-resolved
+  ansible.builtin.template:
+    src: resolved-hardening.conf.j2
+    dest: /etc/systemd/resolved.conf.d/99-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: hardening_resolved_unit.stat.exists
+  notify: Restart systemd-resolved
+
+- name: Find netplan files
+  ansible.builtin.find:
+    paths: /etc/netplan
+    patterns: "*.yaml"
+  register: hardening_netplan_files
+
+- name: Restrict netplan file permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    mode: "0600"
+  loop: "{{ hardening_netplan_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"

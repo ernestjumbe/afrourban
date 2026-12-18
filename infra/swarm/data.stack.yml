@@ -1,0 +1,82 @@
+# Long-lived data services shared by both colours. Today that is Valkey: the cache
+# (database 0) and the Celery broker and result backend (database 5).
+#
+#   VALKEY_PASSWORD_SECRET=... docker stack deploy -c infra/swarm/data.stack.yml afrourban-data
+#
+# infra/swarm/deploy.sh deploys this before every release; an unchanged stack is left
+# alone, so Valkey only restarts when its image, settings or password change.
+#
+# Valkey joins both colour networks (afrourban-blue, afrourban-green) as `valkey`, so
+# either colour reaches it at redis://:<password>@valkey:6379. It publishes no port:
+# nothing outside those overlay networks can connect.
+
+services:
+  valkey:
+    image: valkey/valkey:8.1-alpine
+    # The password comes from a Swarm secret and goes into a config file, never onto the
+    # command line (where `ps` would show it). The image's own entrypoint then drops to
+    # the valkey user and fixes /data ownership, as usual; tini stays PID 1.
+    entrypoint: ["tini", "--", "/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+        printf 'requirepass %s\n' "$$(cat /run/secrets/valkey_password)" >/tmp/valkey.conf
+        chown valkey:valkey /tmp/valkey.conf
+        exec docker-entrypoint.sh valkey-server /tmp/valkey.conf \
+          --appendonly yes --appendfsync everysec \
+          --maxmemory 256mb --maxmemory-policy noeviction
+    secrets:
+      - valkey_password
+    volumes:
+      - valkey_data:/data
+    networks:
+      blue:
+        aliases: [valkey]
+      green:
+        aliases: [valkey]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/valkey_password)\" valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 30s
+    deploy:
+      replicas: 1
+      # One writer on the append-only file at a time: stop the old task before the new one.
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 20s
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 3s
+      resources:
+        limits:
+          # Valkey's own ceiling is maxmemory (256 MB, noeviction: writes fail instead of
+          # queued Celery tasks being dropped); the rest is for the AOF rewrite.
+          memory: 384M
+
+networks:
+  blue:
+    external: true
+    name: afrourban-blue
+  green:
+    external: true
+    name: afrourban-green
+
+volumes:
+  valkey_data:
+    external: true
+    name: afrourban_valkey
+
+secrets:
+  valkey_password:
+    external: true
+    # Content-addressed by deploy.sh: a new password is a new secret and restarts Valkey.
+    name: ${VALKEY_PASSWORD_SECRET:?VALKEY_PASSWORD_SECRET is required}

@@ -1,0 +1,23 @@
+---
+# Full AfroUrban host: Docker, DigitalOcean metrics agent, then hardening.
+#
+# Live host:   ansible-playbook site.yml -i inventory/production.ini
+# Image build: run by infra/packer/droplet.pkr.hcl (sets hardening_image_build=true)
+#
+# Hardening goes last: in image builds it finishes by scrubbing build-time state.
+- name: Container runtime and monitoring
+  hosts: afrourban
+  become: true
+  gather_facts: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  roles:
+    # do_agent first: it repairs a conflicting do-agent apt source (written by
+    # DigitalOcean's monitoring installer) that would otherwise break every apt task.
+    - role: do_agent
+    - role: docker
+
+- name: Security hardening
+  ansible.builtin.import_playbook: hardening.yml
+  vars:
+    hardening_hosts: afrourban

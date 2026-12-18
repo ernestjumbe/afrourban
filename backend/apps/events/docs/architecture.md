@@ -23,7 +23,7 @@ Events represent scheduled activities belonging to a person or organization. [Ro
 
 - [Event](../models.py): organizer foreign keys, title, description, category, start/end timestamps, location mode and mode-specific fields, optional tickets URL and cover reference, and timestamps. Category defaults to `other`; indexes support owner/organization chronology and category/location schedules.
 - [EventAuditEntry](../models.py): event, actor, tracked field name, old/new text values, and change time. Datetimes are stored as ISO strings in audit values; location snapshots use sorted-key JSON from [serialize_location_for_audit](../services.py).
-- Foreign-key deletion cascades apply to owners, organizations, events, and audit actors. Audit rows are not independent permanent records after those deletions.
+- Foreign-key deletion cascades apply to owners, organizations, and events. Deleting an event or its organization deletes its audit rows. Audit actors use `SET_NULL`: deleting the user who made a change keeps the audit row with a null `actor`, which the [audit admin](../admin.py) shows as "Deleted user". This preserves edit history when a staff account is removed (see the [account deletion design](../../../../docs/features/account-deletion/design.md)).
 
 ## Patterns in use
 
