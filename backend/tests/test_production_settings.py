@@ -149,6 +149,11 @@ def test_sentry_is_not_initialised_without_dsn(production: ModuleType):
     assert not sentry_sdk.get_client().is_active()
 
 
+def test_wagtail_admin_links_point_at_the_admin_hostname(production: ModuleType):
+    assert production.WAGTAILADMIN_BASE_URL == "https://admin.afrourban.example.test"
+    assert "config.admin_access.AdminAccessMiddleware" in production.MIDDLEWARE
+
+
 def test_admin_hostname_without_access_settings_fails_start_up(
     production_env: None, monkeypatch: pytest.MonkeyPatch
 ):

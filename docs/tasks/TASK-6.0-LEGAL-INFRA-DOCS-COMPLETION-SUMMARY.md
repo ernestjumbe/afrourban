@@ -11,9 +11,14 @@
   - users, legal, frontend route and library docs
   - `infra/docs/setup.md`
 
+## Production CMS access
+
+- The Swarm gateway routes `/cms/` and `/documents/` on the Cloudflare Access admin hostname, and `AdminAccessMiddleware` verifies the Access JWT for them (403 without it, 404 on the public host).
+- Production sets `WAGTAILADMIN_BASE_URL` from `ADMIN_HOSTNAME`.
+- Covered by `infra/tests/test_gateway.py`, `backend/tests/test_admin_access.py` and `backend/tests/test_production_settings.py`.
+
 ## Not done
 
-- Production does not route `/cms/` yet: the gateway sends only `/admin/` and `/static/` on the Cloudflare Access admin hostname to Django, and `config/admin_access.py` protects only `/admin/`. Adding `/cms/` needs both changed.
 
 - The manual `task up` end-to-end run (publish v1, register, publish v2, re-accept, inspect the admin) was not performed. Automated backend, unit and Playwright tests cover each step separately.
 - The infra env files are gitignored, so they were not edited. Every new setting has a working default and is documented.

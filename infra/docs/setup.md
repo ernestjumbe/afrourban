@@ -118,8 +118,10 @@ pages (idempotent; nothing is published). Optional backend variables:
 - `LEGAL_TRUST_X_FORWARDED_FOR` (default `False`; enable only behind a proxy that
   overwrites `X-Forwarded-For`)
 
-In production the gateway does not route `/cms/` yet: the admin hostname reaches only
-`/admin/` and `/static/`.
+In production editors open `https://<ADMIN_HOSTNAME>/cms/`, behind the same Cloudflare
+Access application as `/admin/`. The gateway routes `/cms/` and `/documents/` there, and
+`config/admin_access.py` verifies the Access token for them. Production derives
+`WAGTAILADMIN_BASE_URL` from `ADMIN_HOSTNAME`, so no extra variable is needed.
 
 ## Local HTTPS
 

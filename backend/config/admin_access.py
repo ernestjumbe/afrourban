@@ -1,4 +1,4 @@
-"""Gate the Django admin (``/admin/``) behind Cloudflare Access.
+"""Gate the staff admin (Django ``/admin/``, Wagtail ``/cms/`` and ``/documents/``) behind Cloudflare Access.
 
 In production staff reach the admin on a dedicated hostname (``ADMIN_HOSTNAME``,
 admin.afrourban.co) that Cloudflare Access protects with an email one-time code.
@@ -8,7 +8,7 @@ dashboard (the Access application deleted or its policy loosened) can never expo
 the admin: the header alone is forgeable, the signature is not.
 
 The nginx gateway already refuses admin-host requests without the header and never
-routes ``/admin/`` on the public hostnames; this is the third layer.
+routes these paths on the public hostnames; this is the third layer.
 
 Ported from the lostapp project's ``apps.core.middleware``.
 Design: docs/features/infrastructure/design.md (§7, "Admin JWT check in Django").
@@ -31,7 +31,8 @@ from django.http import (
 
 logger = logging.getLogger(__name__)
 
-ADMIN_PATH_PREFIXES = ("/admin/",)
+# Wagtail is headless: /cms/ is its editor and /documents/ serves files uploaded there.
+ADMIN_PATH_PREFIXES = ("/admin/", "/cms/", "/documents/")
 # The SSH-tunnel fallback (infra/docs/deployment.md) reaches the backend as localhost.
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "[::1]"})
 ACCESS_JWT_HEADER = "HTTP_CF_ACCESS_JWT_ASSERTION"
@@ -95,7 +96,7 @@ def _has_valid_access_token(request: HttpRequest) -> bool:
 
 
 class AdminAccessMiddleware:
-    """Decide, for ``/admin/`` only, whether the request may reach Django.
+    """Decide, for the admin paths only (``ADMIN_PATH_PREFIXES``), whether the request may reach Django.
 
     - ``ADMIN_HOSTNAME`` unset (local development, tests): do nothing.
     - The admin hostname: require a valid Cloudflare Access JWT, otherwise 403.

@@ -5,8 +5,9 @@
 # Routing (docs/features/infrastructure/design.md, FR-18):
 #   APP_HOSTNAMES       every path -> frontend-<ACTIVE_COLOR>:3000 (the Next.js BFF)
 #   REDIRECT_HOSTNAMES  301 -> https://PRIMARY_HOSTNAME
-#   ADMIN_HOSTNAME      /admin/ and /static/ -> backend-<ACTIVE_COLOR>:8000, only with
-#                       Cloudflare Access's assertion header; everything else 404
+#   ADMIN_HOSTNAME      /admin/, /cms/ (Wagtail), /documents/ and /static/ ->
+#                       backend-<ACTIVE_COLOR>:8000, only with Cloudflare Access's
+#                       assertion header; everything else 404
 #   anything else       444 (connection closed, no response)
 # Tested by infra/tests/test_gateway.py.
 
@@ -89,7 +90,7 @@ server {
     }
 }
 
-# Staff admin: Django admin on its own hostname, behind Cloudflare Access
+# Staff admin: Django admin and the Wagtail CMS on their own hostname, behind Cloudflare Access
 # (infra/terraform/admin_access.tf). The backend verifies the assertion's signature
 # (config/admin_access.py), which is the real boundary; this check stops anything that
 # did not come through Access before it reaches Django.
@@ -113,8 +114,9 @@ server {
         return 302 /admin/;
     }
 
-    # Django admin, and /static/ for its CSS and JavaScript (served by WhiteNoise).
-    location ~ ^/(admin|static)/ {
+    # Django admin, the Wagtail CMS (/cms/, plus /documents/ for files uploaded there),
+    # and /static/ for their CSS and JavaScript (served by WhiteNoise).
+    location ~ ^/(admin|cms|documents|static)/ {
         proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

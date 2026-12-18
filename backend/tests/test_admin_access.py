@@ -1,4 +1,4 @@
-"""AdminAccessMiddleware: /admin/ only on ADMIN_HOSTNAME with a valid Cloudflare Access JWT."""
+"""AdminAccessMiddleware: /admin/, /cms/ and /documents/ only on ADMIN_HOSTNAME with a valid Cloudflare Access JWT."""
 
 from __future__ import annotations
 
@@ -116,6 +116,17 @@ def test_loopback_reaches_admin_for_ssh_tunnel(host: str):
 def test_non_admin_paths_are_untouched():
     assert _run("/api/v1/health/", "afrourban.example.test") == 200
     assert _run("/api/v1/health/", ADMIN_HOST) == 200
+
+
+@override_settings(**GATED)
+@pytest.mark.parametrize(
+    "path", ["/cms/", "/cms/pages/3/edit/", "/documents/1/terms.pdf"]
+)
+def test_wagtail_paths_are_gated_like_admin(path: str):
+    assert _run(path, ADMIN_HOST, _token()) == 200
+    assert _run(path, ADMIN_HOST) == 403
+    assert _run(path, "afrourban.example.test", _token()) == 404
+    assert _run(path, "localhost") == 200
 
 
 @override_settings(**GATED)

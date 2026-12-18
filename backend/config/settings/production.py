@@ -101,9 +101,10 @@ MIDDLEWARE.insert(
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # ------------------------------------------------------------------ admin access
-# /admin/ is served only on ADMIN_HOSTNAME, behind Cloudflare Access; Django
-# verifies the Access JWT itself (config/admin_access.py). Start-up fails if the
-# hostname is set without the team domain and audience needed to verify it.
+# /admin/ and the Wagtail CMS (/cms/, /documents/) are served only on ADMIN_HOSTNAME,
+# behind Cloudflare Access; Django verifies the Access JWT itself
+# (config/admin_access.py). Start-up fails if the hostname is set without the team
+# domain and audience needed to verify it.
 ADMIN_HOSTNAME = get_secret("ADMIN_HOSTNAME")
 CF_ACCESS_TEAM_DOMAIN = get_secret("CF_ACCESS_TEAM_DOMAIN")
 CF_ACCESS_ADMIN_AUD = get_secret("CF_ACCESS_ADMIN_AUD")
@@ -114,6 +115,9 @@ MIDDLEWARE.insert(
     MIDDLEWARE.index("django.contrib.auth.middleware.AuthenticationMiddleware") + 1,
     "config.admin_access.AdminAccessMiddleware",
 )
+# The Wagtail CMS (/cms/) shares the admin hostname; its notification emails link there.
+if ADMIN_HOSTNAME:
+    WAGTAILADMIN_BASE_URL = f"https://{ADMIN_HOSTNAME}"
 
 # ------------------------------------------------------------------ media (DigitalOcean Spaces)
 # Logos and covers are public content: objects are written public-read and served
