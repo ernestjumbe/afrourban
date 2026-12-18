@@ -53,6 +53,7 @@ describe('django auth client', () => {
             email: 'kwame@example.com',
             username: 'kwame',
             is_staff: true,
+            terms_needs_acceptance: false,
         });
         expect(decodeAccessClaims('not-a-jwt')).toBeNull();
         expect(decodeAccessClaims(makeJwt({ exp: 1 }))).toBeNull();
@@ -80,6 +81,7 @@ describe('django auth client', () => {
                 email: 'kwame@example.com',
                 username: 'kwame',
                 isStaff: true,
+                termsNeedsAcceptance: false,
             },
         });
     });

@@ -16,6 +16,7 @@
 - The root layout renders [PageShell](../../components/page-shell.tsx) around route children.
 - The homepage feeds content props to [HomeHero](../../components/home-hero.tsx) and [HomeEmptyState](../../components/home-empty-state.tsx), which currently reside in shared components despite their homepage-specific role.
 - [RegistrationPage](../registration/page.tsx) composes an editorial introduction with a client form backed by a server action.
+- [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, ISR every 5 minutes) render Wagtail CMS content fetched server-side. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
 - [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
 
 ## Patterns in use
@@ -23,4 +24,4 @@
 - Server-composed children pass through a client shell without requiring page modules to become client components.
 - Route-specific Zod schemas validate form input and external response shapes; see [registration implementation](../registration/docs/implementation.md).
 - No category index pages exist in the current route tree; links to them are future-facing UI. The only `/api` handler is Auth.js under `/api/auth`.
-- [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login` is the only dynamic page; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).
+- [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login` and `/legal/accept` are the only dynamic pages; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).

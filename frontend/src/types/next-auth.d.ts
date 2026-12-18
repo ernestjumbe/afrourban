@@ -7,9 +7,12 @@ declare module 'next-auth' {
         accessToken?: string;
         refreshToken?: string;
         accessTokenExpires?: number;
+        termsNeedsAcceptance?: boolean;
     }
 
     interface Session {
+        /** True when the user must accept the current Terms of Service. */
+        termsNeedsAcceptance: boolean;
         user: {
             id: string;
             email: string;
@@ -27,5 +30,6 @@ declare module '@auth/core/jwt' {
         accessToken?: string;
         refreshToken?: string;
         accessTokenExpires?: number;
+        termsNeedsAcceptance?: boolean;
     }
 }

@@ -17,9 +17,14 @@
 - [Registration](../../app/registration/actions.ts) and [verification](../../app/registration/email-verification/actions.ts) actions consume the server API base URL.
 - [Account settings](../../app/settings/account/actions.ts) and the [cancel action](../../app/account-deletion/cancel/actions.ts) call the deletion functions in `auth/django.ts`. Those return `DjangoApiResult<T>`: data, `unauthorized` (a `401`), `rejected` with the Problem Details body, or `unavailable` / `configuration` / `rate_limited`. Callers that need the signed-in user's token get it from `getDjangoAccessToken()` in `auth/session-token.ts`. When the token is near expiry, it reuses the proxy's cached refresh result.
 - [PageShell](../../components/page-shell.tsx) obtains navigation and theme tokens; navigation receives those values as props.
+- [auth/terms-gate.ts](../auth/terms-gate.ts) lists the paths that are exempt while `session.termsNeedsAcceptance` is true. The proxy redirects every other path to `/legal/accept?callbackUrl=<path>`.
+- [auth/django.ts](../auth/django.ts) `acceptTerms()` posts a Terms acceptance and returns a `DjangoApiResult`. A stale version is `rejected` with status 409 and code `TERMS_VERSION_OUTDATED`.
+- `legalNavigation` in [site-config.ts](../site-config.ts) feeds the footer legal links.
 - The proxy reads reserved prefixes and sets `x-afrourban-pathname`. For `/account`, `/saved`, or `/settings` (and their sub-paths), it sets `x-afrourban-auth-mode: reserved` on the forwarded request and, when there is no session, redirects to `/login?callbackUrl=<path>`.
 
 ## Data model
+
+The session carries `termsNeedsAcceptance`, copied from Django's `terms_needs_acceptance` access-token claim on login and refresh. A session update with `{ termsNeedsAcceptance: false }` clears it after a successful acceptance.
 
 Runtime configuration consists of validated mode, port, site URL, optional API URL/auth secret, and host-trust flag. Site types describe navigation links and CSS theme classes, not backend entities. See [setup](../../../docs/setup.md) for variable rules instead of copying deployment settings here.
 

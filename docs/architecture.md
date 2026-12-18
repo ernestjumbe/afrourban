@@ -18,6 +18,10 @@ checkout, not a complete city-guide application.
 3. **Domain-oriented backend**: accounts, profiles, organizations, events,
    quizzes, and process health have separate apps and local documentation.
    Quizzes are backend-only: there is no quiz frontend.
+5. **Headless CMS for legal content**: Wagtail (admin at `/cms/`) stores legal
+   pages; Django serves them as JSON at `/api/v1/legal/` and Next.js renders
+   them. Wagtail never renders public HTML. See the
+   [legal app](../backend/apps/legal/docs/architecture.md).
 4. **Intent is not implementation**: the root constitution requires Auth.js v5
    encrypted sessions and refresh rotation, but the
    [frontend manifest](../frontend/package.json) has no Auth.js dependency.
@@ -69,7 +73,9 @@ to a person or an organization and record selected changes in audit entries.
 Django owns these relationships; the frontend does not maintain a separate
 persistent domain model. Quizzes use a shared question bank (tags, questions,
 choices) attached to quizzes, plus per-user attempts that snapshot the served
-questions, timing, and outcomes; no frontend consumes them yet. See
+questions, timing, and outcomes; no frontend consumes them yet. Legal pages are
+Wagtail pages; each published Terms of Service version is recorded, and users'
+acceptances of those versions form an append-only audit trail. See
 [backend relationships](../backend/docs/architecture.md) and the
 [quizzes architecture](../backend/apps/quizzes/docs/architecture.md).
 

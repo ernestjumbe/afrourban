@@ -41,9 +41,10 @@ function toUser(result: DjangoAuthResult<DjangoTokens>): User {
         throw new DjangoSignInError(result.code);
     }
 
-    const { userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires } = result.data;
+    const { userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance } =
+        result.data;
 
-    return { id: userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires };
+    return { id: userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance };
 }
 
 export function isAuthConfigured(): boolean {
@@ -51,6 +52,15 @@ export function isAuthConfigured(): boolean {
 }
 
 const usernameUpdateSchema = z.object({ user: z.object({ username: z.string().min(1) }) });
+
+/** Session update payload sent by the Terms re-accept flow after Django records the acceptance. */
+export const TERMS_ACCEPTED_UPDATE = { termsNeedsAcceptance: false };
+
+function isTermsAcceptedUpdate(value: unknown): boolean {
+    return (
+        typeof value === 'object' && value !== null && (value as { termsNeedsAcceptance?: unknown }).termsNeedsAcceptance === false
+    );
+}
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS },
@@ -113,6 +123,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
                     accessToken: user.accessToken,
                     refreshToken: user.refreshToken,
                     accessTokenExpires: user.accessTokenExpires,
+                    termsNeedsAcceptance: user.termsNeedsAcceptance ?? false,
                 };
             }
 
@@ -120,8 +131,17 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
                 return null;
             }
 
-            // Server actions call unstable_update after a username change; nothing else may edit the token.
+            // Server actions call unstable_update after a username change or a Terms
+            // acceptance; nothing else may edit the token.
             if (trigger === 'update') {
+                /*
+                 * The accept server action only sends this after Django returned 201, so the
+                 * flag can clear now. Django recomputes the claim on the next token refresh.
+                 */
+                if (isTermsAcceptedUpdate(session)) {
+                    return { ...token, termsNeedsAcceptance: false };
+                }
+
                 const update = usernameUpdateSchema.safeParse(session);
 
                 return update.success ? { ...token, username: update.data.user.username } : token;
@@ -151,6 +171,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
                 accessToken: refreshed.tokens.accessToken,
                 refreshToken: refreshed.tokens.refreshToken,
                 accessTokenExpires: refreshed.tokens.accessTokenExpires,
+                termsNeedsAcceptance: refreshed.tokens.termsNeedsAcceptance,
             };
         },
         // Django tokens stay in the encrypted cookie; only identity reaches the browser.
@@ -159,6 +180,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
             session.user.email = token.email ?? '';
             session.user.username = token.username ?? '';
             session.user.isStaff = token.isStaff ?? false;
+            session.termsNeedsAcceptance = token.termsNeedsAcceptance ?? false;
 
             return session;
         },

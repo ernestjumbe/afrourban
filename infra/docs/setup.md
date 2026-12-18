@@ -55,7 +55,7 @@ Stop it (data volumes are kept): `task down`. Delete the local database too:
 | `db` | `postgres:17-alpine` | named volume `postgres_data` |
 | `valkey` | `valkey/valkey:8.1-alpine` | append-only, `noeviction`; cache db 0, Celery db 5 |
 | `mailpit` | `axllent/mailpit` | catches every email the backend sends |
-| `backend` | `backend/Dockerfile` `dev` | `start`: migrate, optional superuser, `runserver_plus` |
+| `backend` | `backend/Dockerfile` `dev` | `start`: migrate, `legal_bootstrap`, optional superuser, `runserver_plus` |
 | `celery-worker` | same image | `celery worker` |
 | `celery-beat` | same image | `start-celerybeat`; runs `CELERY_BEAT_SCHEDULE` |
 | `flower` | same image | local only |
@@ -106,6 +106,22 @@ task shell:backend    # Django shell
 
 Native (non-container) workflows are in [backend setup](../../backend/docs/setup.md)
 and [frontend setup](../../frontend/docs/setup.md).
+
+## Legal pages CMS
+
+The Wagtail admin is served by Django at `http://localhost:8000/cms/`. The local
+`start` script runs `legal_bootstrap`, which creates draft Terms, Privacy and Cookie
+pages (idempotent; nothing is published). Optional backend variables:
+
+- `WAGTAILADMIN_BASE_URL` (default `http://localhost:8000`)
+- `LEGAL_REQUIRE_TERMS_ON_REGISTRATION` (default `True`)
+- `LEGAL_TRUST_X_FORWARDED_FOR` (default `False`; enable only behind a proxy that
+  overwrites `X-Forwarded-For`)
+
+In production editors open `https://<ADMIN_HOSTNAME>/cms/`, behind the same Cloudflare
+Access application as `/admin/`. The gateway routes `/cms/` and `/documents/` there, and
+`config/admin_access.py` verifies the Access token for them. Production derives
+`WAGTAILADMIN_BASE_URL` from `ADMIN_HOSTNAME`, so no extra variable is needed.
 
 ## Local HTTPS
 

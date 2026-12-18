@@ -40,6 +40,16 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
+    # Wagtail (headless CMS for legal pages; admin at /cms/)
+    "wagtail.users",
+    "wagtail.snippets",
+    "wagtail.documents",
+    "wagtail.images",
+    "wagtail.admin",
+    "wagtail.sites",
+    "wagtail",
+    "modelcluster",
+    "taggit",
     # Local apps
     "apps.health",
     "apps.users",
@@ -47,6 +57,7 @@ INSTALLED_APPS = [
     "apps.organizations",
     "apps.events",
     "apps.quizzes",
+    "apps.legal",
 ]
 
 MIDDLEWARE = [
@@ -157,6 +168,7 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SORT_OPERATIONS": True,
     "SCHEMA_PATH_PREFIX": r"^/api/v1",
+    "PREPROCESSING_HOOKS": ["config.api_schema.exclude_non_api_endpoints"],
 }
 
 # Simple JWT
@@ -192,6 +204,20 @@ USERS_EMAIL_VERIFICATION_BASE_URL = os.environ.get(
 # Quizzes app: extra seconds allowed after a question deadline before an answer
 # is recorded as timed out (absorbs network latency).
 QUIZZES_ANSWER_GRACE_SECONDS = int(os.environ.get("QUIZZES_ANSWER_GRACE_SECONDS", "2"))
+
+# Wagtail CMS (legal pages). Content is served headless through /api/v1/legal/.
+WAGTAIL_SITE_NAME = "AfroUrban"
+WAGTAILADMIN_BASE_URL = os.environ.get("WAGTAILADMIN_BASE_URL", "http://localhost:8000")
+
+# Legal app: require accepting the current Terms of Service at registration
+# (skipped automatically while no Terms version has been published).
+LEGAL_REQUIRE_TERMS_ON_REGISTRATION = os.environ.get(
+    "LEGAL_REQUIRE_TERMS_ON_REGISTRATION", "True"
+).lower() in ("true", "1", "yes")
+# Only trust X-Forwarded-For for acceptance IPs when behind a trusted proxy.
+LEGAL_TRUST_X_FORWARDED_FOR = os.environ.get(
+    "LEGAL_TRUST_X_FORWARDED_FOR", "False"
+).lower() in ("true", "1", "yes")
 
 # Structlog Configuration
 _debug = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")

@@ -10,7 +10,7 @@ import re
 import secrets
 import uuid
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from django.contrib.auth import get_user_model
@@ -258,6 +258,9 @@ def user_create(
     password: str,
     username: str,
     display_name: str = "",
+    terms_version: Any = None,
+    ip_address: str | None = None,
+    user_agent: str = "",
 ) -> "CustomUser":
     """Create a new user with an associated profile.
 
@@ -271,6 +274,10 @@ def user_create(
         password: User's password (will be hashed).
         username: Account username supplied during registration.
         display_name: Optional public display name for the profile.
+        terms_version: The TermsVersion the user accepted, recorded in the same
+            transaction. None when no Terms version has been published.
+        ip_address: Client IP stored with the acceptance.
+        user_agent: Client user agent stored with the acceptance.
 
     Returns:
         The created CustomUser instance with profile attached.
@@ -319,6 +326,17 @@ def user_create(
         user=user,
         display_name=display_name,
     )
+
+    if terms_version is not None:
+        from apps.legal.services import terms_accept
+
+        terms_accept(
+            user=user,
+            terms_version=terms_version,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            source="registration",
+        )
 
     logger.info(
         "user_created",

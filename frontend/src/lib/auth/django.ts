@@ -19,6 +19,8 @@ export type DjangoTokens = {
     /** Empty for tokens issued before Django added the `username` claim. */
     username: string;
     isStaff: boolean;
+    /** True when the user must accept a newer Terms of Service version. */
+    termsNeedsAcceptance: boolean;
 };
 
 export type DjangoAuthFailureCode =
@@ -55,6 +57,7 @@ const accessClaimsSchema = z.object({
     email: z.string().email(),
     username: z.string().optional().default(''),
     is_staff: z.boolean().optional().default(false),
+    terms_needs_acceptance: z.boolean().optional().default(false),
 });
 
 const passkeyOptionsSchema = z.object({
@@ -109,6 +112,7 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
         email: claims.email,
         username: claims.username,
         isStaff: claims.is_staff,
+        termsNeedsAcceptance: claims.terms_needs_acceptance,
     };
 }
 
@@ -420,6 +424,22 @@ export async function deleteOrganization(
         await requestJson('DELETE', `/organizations/${input.organizationId}/`, { confirm_name: input.confirmName }, accessToken),
         () => true,
     );
+}
+
+// ---------------------------------------------------------------------------
+// Terms of Service
+// ---------------------------------------------------------------------------
+
+/** Django's 409 code when the accepted version is no longer the current one. */
+export const TERMS_VERSION_OUTDATED = 'terms_version_outdated';
+
+/**
+ * Record that the signed-in user accepts a Terms of Service version
+ * (`POST /legal/terms/accept/`). A stale version comes back as `rejected` with
+ * status 409 and `problem.code === TERMS_VERSION_OUTDATED`.
+ */
+export async function acceptTerms(accessToken: string, version: string): Promise<DjangoApiResult<true>> {
+    return apiResult(await requestJson('POST', '/legal/terms/accept/', { version }, accessToken), () => true);
 }
 
 export function resetRefreshCacheForTests(): void {

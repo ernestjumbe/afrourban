@@ -5,6 +5,9 @@ set -eu
 
 python manage.py migrate --noinput
 
+# Draft legal pages for the Wagtail CMS at /cms/ (idempotent; nothing is published).
+python manage.py legal_bootstrap
+
 if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
     # Exits non-zero when the user already exists; that is expected on restarts.
     if output=$(python manage.py createsuperuser --noinput --email "$DJANGO_SUPERUSER_EMAIL" 2>&1); then

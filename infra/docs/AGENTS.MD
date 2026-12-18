@@ -101,7 +101,8 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
   `swarm/env/backend.keys` or `swarm/env/frontend.keys`. The frontend list never holds
   backend secrets (`tests/test_keys.py`).
 - The public hostnames only ever reach the frontend; Django is reachable from outside
-  only on the admin hostname, behind Cloudflare Access.
+  only on the admin hostname, behind Cloudflare Access: `/admin/`, the Wagtail CMS
+  (`/cms/`, `/documents/`) and `/static/`.
 - Production deploys only from `v*` tags: the GitHub `production` environment admits
   nothing else, with no reviewers. CD and Rollback must be run from a `v*` tag. Images
   are tagged `sha-<commit>`, built once and reused by re-runs and rollbacks.

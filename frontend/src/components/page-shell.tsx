@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
 
 import { SiteNavigation } from '@/components/site-navigation';
-import { getThemeTokens, getVisibleNavigationItems, siteShell, type SiteNavigationItem, type ThemeTokens } from '@/lib/site-config';
+import { getThemeTokens, getVisibleNavigationItems, legalNavigation, siteShell, type SiteNavigationItem, type ThemeTokens } from '@/lib/site-config';
 
 type PageShellProps = {
     children: ReactNode;
@@ -146,6 +146,17 @@ function SiteFooter({ wordmark, tokens, isDark, releaseId }: { wordmark: string;
                             </span>
                         </div>
                     </div>
+                    <nav aria-label="Legal" className="mt-8">
+                        <ul className="site-footer-legal">
+                            {legalNavigation.map((link) => (
+                                <li key={link.slug}>
+                                    <Link href={link.href} className={`${tokens.textSubtle} transition-colors hover:text-[var(--color-gold)]`}>
+                                        {link.label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
                 </div>
             </div>
             <div className="relative h-[6px] w-full overflow-hidden bg-[var(--color-gold)]">

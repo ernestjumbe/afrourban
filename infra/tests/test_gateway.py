@@ -7,7 +7,8 @@ on an isolated Docker network, and requests are sent from inside the gateway con
 Routing rules under test (docs/features/infrastructure/design.md, FR-18):
   - the public host reaches only the frontend, never the backend (BFF rule)
   - www redirects to the primary host
-  - the admin host needs Cloudflare Access's header, and serves only /admin/ and /static/
+  - the admin host needs Cloudflare Access's header, and serves only /admin/, /cms/,
+    /documents/ and /static/
   - unknown hosts get no answer (444)
   - every answer from a routed host carries X-Afrourban-Color
 """
@@ -165,7 +166,8 @@ def test_healthz_reports_the_active_colour(gateway):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/events", "/api/live", "/api/health", "/api/v1/health/", "/admin/", "/static/x.css"]
+    "path",
+    ["/", "/events", "/api/live", "/api/health", "/api/v1/health/", "/admin/", "/cms/", "/documents/1/x.pdf", "/static/x.css"],
 )
 def test_public_host_only_ever_reaches_the_frontend(gateway, path):
     status, headers, body = gateway.request(path, APP_HOST, ACCESS_HEADER)
@@ -188,7 +190,7 @@ def test_unknown_host_gets_no_answer(gateway):
     assert "x-upstream" not in headers
 
 
-@pytest.mark.parametrize("path", ["/admin/", "/static/admin/css/base.css", "/"])
+@pytest.mark.parametrize("path", ["/admin/", "/cms/", "/documents/1/terms.pdf", "/static/admin/css/base.css", "/"])
 def test_admin_host_without_access_header_is_refused(gateway, path):
     status, headers, _ = gateway.request(path, ADMIN_HOST)
     assert status == 403
@@ -196,7 +198,16 @@ def test_admin_host_without_access_header_is_refused(gateway, path):
 
 
 @pytest.mark.parametrize(
-    "path", ["/admin/", "/admin/login/?next=/admin/", "/static/admin/css/base.css"]
+    "path",
+    [
+        "/admin/",
+        "/admin/login/?next=/admin/",
+        "/static/admin/css/base.css",
+        "/cms/",
+        "/cms/pages/3/edit/",
+        "/documents/1/terms.pdf",
+        "/static/wagtailadmin/css/core.css",
+    ],
 )
 def test_admin_paths_reach_the_backend_with_access_header(gateway, path):
     status, headers, body = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
@@ -214,7 +225,8 @@ def test_admin_root_redirects_to_admin(gateway):
 
 
 @pytest.mark.parametrize(
-    "path", ["/api/v1/health/", "/api/live", "/events", "/administrator", "/admin/../api/v1/health/"]
+    "path",
+    ["/api/v1/health/", "/api/live", "/events", "/administrator", "/admin/../api/v1/health/", "/cmsx", "/legal/terms"],
 )
 def test_admin_host_serves_nothing_else(gateway, path):
     status, headers, _ = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)

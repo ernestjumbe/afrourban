@@ -28,6 +28,9 @@ the current implementation rather than treating feature plans as shipped behavio
 - Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Django REST Framework 3.17.1, drf-spectacular 0.29.0, SimpleJWT 5.5.1, Pillow 12.1.1, structlog 25.2.0 (quiz-app)
 - Django ORM on PostgreSQL (production) / SQLite (dev+test), with new `quizzes_*` tables (tags, questions, choices, quizzes, quiz questions, attempts, attempt questions) and media file references for optional choice images (quiz-app)
 
+- Python 3.11 (project constraint `^3.11`) + Django 5.1.2, Wagtail 7 (headless CMS; Wagtail 8 needs Django 5.2), DRF, SimpleJWT; frontend adds `sanitize-html` (legal-pages)
+- Django ORM with Wagtail page tables plus `legal_termsversion` and `legal_termsacceptance` (legal-pages)
+
 - Python 3.11 + Django 5.1.2, Django REST Framework, SimpleJWT, drf-spectacular, structlog (005-api-url-versioning-docs)
 
 - Python 3.13 (`^3.13`) + Django 5.1 (`~5.1.3`), Node 24 LTS + Next.js 16; Docker (per-app `backend/Dockerfile`, `frontend/Dockerfile`), Docker Swarm, nginx 1.28, cloudflared; Terraform ≥ 1.17 (DigitalOcean, Cloudflare, GitHub providers), Packer, Ansible; GitHub Actions (infrastructure)
@@ -43,6 +46,7 @@ backend/apps/profiles/       User profiles and policy checks
 backend/apps/organizations/  Organization profiles and branding
 backend/apps/events/         Events and change auditing
 backend/apps/quizzes/        Quizzes, question bank, and attempts (backend only)
+backend/apps/legal/          Legal pages (Wagtail CMS, headless) and Terms acceptance
 backend/apps/health/         Application-process health endpoint
 backend/tests/               Repository-level backend workflow tests
 backend/docs/                Backend docs and API contracts (backend/docs/api/)
@@ -79,6 +83,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- legal-pages: Added Wagtail 7 as a headless CMS (`/cms/`) for Terms, Privacy and Cookie pages (`apps/legal`, `/api/v1/legal/`), Terms version tracking with required acceptance at registration, a `terms_needs_acceptance` JWT claim, and frontend `/legal/[slug]` and `/legal/accept` routes with a proxy re-accept gate
 - profile-editing: Added the signed-in `/account` frontend (profile, organizations, settings) via server actions, a `username` JWT claim, a same-origin `/media/` proxy, and the DEBUG-only `create_test_user` command for Django-backed Playwright specs
 - infrastructure: Added production infrastructure (DigitalOcean droplet built by Packer and Ansible, Terraform for DigitalOcean, Cloudflare and the GitHub `production` environment, blue/green Docker Swarm behind a Cloudflare Tunnel, `infra/swarm/deploy.sh`), backend liveness `/livez` and readiness `/api/v1/health/ready/`, frontend `/api/live` and `/api/health`, per-app Dockerfiles, and GitHub Actions CI (pull requests), CD (`v*` tags) and Rollback; Python 3.13 and Node 24
 - account-deletion: Added staged account deletion (`AccountDeletionRequest`, 30-day `USERS_ACCOUNT_DELETION_GRACE_DAYS`, emailed cancel link, daily Celery beat purge plus `purge_account_deletions` command, superuser admin endpoint), immediate organization deletion by owner or superuser, nullable `EventAuditEntry.actor`, and the frontend `/settings/account` and `/account-deletion/cancel` pages
@@ -94,6 +99,8 @@ Python 3.13: Follow standard conventions
 - Domain ownership: [users](backend/apps/users/docs/AGENTS.MD), [profiles](backend/apps/profiles/docs/AGENTS.MD),
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) (backend only; [design](docs/features/quiz-app/design.md)),
+  [legal](backend/apps/legal/docs/AGENTS.MD) ([design](docs/features/legal-pages/design.md); frontend
+  [legal routes](frontend/src/app/legal/docs/AGENTS.MD)),
   and [health](backend/apps/health/docs/AGENTS.MD).
 - [Frontend](frontend/docs/AGENTS.MD) and [infrastructure](infra/docs/AGENTS.MD): local
   containers, [deployment and releases](infra/docs/deployment.md),
@@ -115,6 +122,8 @@ Python 3.13: Follow standard conventions
 - Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
   cookies and server-side refresh rotation against the Django token endpoints.
 - Health reports application-process availability only, not dependency readiness.
+- Wagtail is headless: editors use `/cms/`, Next.js renders `/legal/*` from
+  `/api/v1/legal/`. A new Terms version label forces users to re-accept.
 - Keep backend, frontend, and container implementation details in their local docs.
 - Production releases come only from `v*` tags (blue/green on Docker Swarm). Database
   migrations must be backward compatible with the previous release (expand/contract).

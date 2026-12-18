@@ -5,14 +5,18 @@ from __future__ import annotations
 from typing import Any, cast
 
 import structlog
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.users.claims import build_token_claims, get_age_verification, get_user_policies
 from apps.users.services import (
@@ -192,6 +196,24 @@ class RegisterInputSerializer(serializers.Serializer):
         allow_blank=True,
         help_text="Optional public display name",
     )
+    accept_terms = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text=(
+            "Must be true once a Terms of Service version is published. "
+            "Confirms the user accepts the version in `terms_version`."
+        ),
+    )
+    terms_version = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=50,
+        help_text=(
+            "Version label of the Terms of Service the user saw "
+            "(GET /api/v1/legal/pages/terms/). A stale label returns 409 "
+            "`terms_version_outdated`."
+        ),
+    )
 
     def validate_email(self, value: str) -> str:
         """Validate email is not already in use by a verified account."""
@@ -233,7 +255,35 @@ class RegisterInputSerializer(serializers.Serializer):
             )
 
         attrs["username"] = username
+        attrs["terms_version_obj"] = self._validate_terms(attrs)
         return attrs
+
+    def _validate_terms(self, attrs: dict[str, Any]) -> Any:
+        """Return the TermsVersion being accepted, or None when none is required.
+
+        Acceptance is only required once a Terms version has been published and
+        ``LEGAL_REQUIRE_TERMS_ON_REGISTRATION`` is on.
+        """
+        from apps.legal.exceptions import terms_version_outdated
+        from apps.legal.selectors import terms_version_current
+
+        current = terms_version_current()
+        if current is None or not getattr(
+            settings, "LEGAL_REQUIRE_TERMS_ON_REGISTRATION", True
+        ):
+            return None
+        if not attrs.get("accept_terms"):
+            raise serializers.ValidationError(
+                {"accept_terms": ["You must accept the Terms of Service."]}
+            )
+        version = attrs.get("terms_version") or ""
+        if not version:
+            raise serializers.ValidationError(
+                {"terms_version": ["This field is required."]}
+            )
+        if version != current.version:
+            raise terms_version_outdated()
+        return current
 
 
 class VerifyEmailInputSerializer(serializers.Serializer):
@@ -889,6 +939,31 @@ class PasskeyCredentialListOutputSerializer(serializers.Serializer):
     is_enabled = serializers.BooleanField(read_only=True)
 
 
+class CustomTokenRefreshSerializer(TokenRefreshSerializer):
+    """Token refresh that recomputes ``terms_needs_acceptance``.
+
+    SimpleJWT copies claims from the refresh token into the new access token,
+    so without this a user who just accepted the Terms would keep a stale
+    ``terms_needs_acceptance: true`` until their next full login.
+    """
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        from apps.users.claims import get_terms_needs_acceptance
+
+        data = super().validate(attrs)
+        access = AccessToken(cast(Any, data["access"]))
+        user = User.objects.filter(pk=access.get("user_id")).first()
+        if user is None:
+            return data
+
+        needs_acceptance = get_terms_needs_acceptance(user)
+        access["terms_needs_acceptance"] = needs_acceptance
+        data["access"] = str(access)
+        if "refresh" in data:
+            refresh = RefreshToken(cast(Any, data["refresh"]))
+            refresh["terms_needs_acceptance"] = needs_acceptance
+            data["refresh"] = str(refresh)
+        return data
 # =============================================================================
 # Account Deletion Serializers
 # =============================================================================

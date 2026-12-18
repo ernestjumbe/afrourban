@@ -16,7 +16,7 @@ Celery. Domain apps live in [apps/](../../apps/), not here. Backend-wide docs ar
   (`gunicorn config.wsgi:application`, `celery -A config.celery ...`). `wsgi.py`
   answers `GET /livez` itself (see below).
 - [admin_access.py](../admin_access.py): `AdminAccessMiddleware`, which verifies the
-  Cloudflare Access JWT for `/admin/` (production only).
+  Cloudflare Access JWT for `/admin/`, `/cms/` and `/documents/` (production only).
 
 ## Key concepts
 
@@ -65,14 +65,18 @@ down. Dependency state belongs to `/api/v1/health/ready/`, never to liveness.
 
 ## Admin access (`admin_access.py`)
 
-Ported from lostapp. Only `/admin/` paths are checked, and only when
-`ADMIN_HOSTNAME` is set (it is empty in local and test settings):
+Ported from lostapp. Only the staff paths in `ADMIN_PATH_PREFIXES` are checked:
+Django `/admin/`, the Wagtail CMS `/cms/` and its `/documents/`. They are checked only
+when `ADMIN_HOSTNAME` is set (it is empty in local and test settings):
 
 - on `ADMIN_HOSTNAME`: a valid `Cf-Access-Jwt-Assertion` is required (RS256,
   audience `CF_ACCESS_ADMIN_AUD`, issuer `https://<CF_ACCESS_TEAM_DOMAIN>`, keys from
   `/cdn-cgi/access/certs`, cached for an hour), otherwise 403;
 - on `localhost` / `127.0.0.1` / `[::1]`: allowed (SSH-tunnel fallback);
 - on any other host: 404.
+
+Production sets `WAGTAILADMIN_BASE_URL` to `https://<ADMIN_HOSTNAME>`, so links in
+Wagtail's notification emails point at the protected host.
 
 Tests: `tests/test_admin_access.py`, `tests/test_liveness.py`,
 `tests/test_production_settings.py`.

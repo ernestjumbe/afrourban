@@ -90,6 +90,13 @@ def get_user_policies(user: "CustomUser") -> dict[str, Any]:
     }
 
 
+def get_terms_needs_acceptance(user: "CustomUser") -> bool:
+    """Return True when the user must accept the current Terms of Service."""
+    from apps.legal.selectors import user_terms_status
+
+    return bool(user_terms_status(user=user)["needs_acceptance"])
+
+
 def build_token_claims(user: "CustomUser") -> dict[str, Any]:
     """Build custom claims to embed in JWT token.
 
@@ -112,6 +119,7 @@ def build_token_claims(user: "CustomUser") -> dict[str, Any]:
         "is_staff": user.is_staff,
         "is_superuser": user.is_superuser,
         "policies": policies,
+        "terms_needs_acceptance": get_terms_needs_acceptance(user),
     }
 
     # Only include age_verification if user has provided DOB

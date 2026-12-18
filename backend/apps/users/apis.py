@@ -18,6 +18,7 @@ from rest_framework_simplejwt.views import (
     TokenVerifyView as BaseTokenVerifyView,
 )
 
+from apps.legal.utils import get_client_ip, get_user_agent
 from apps.users.permissions import IsStaffUser, IsSuperUser
 from apps.users.selectors import (
     account_deletion_blockers,
@@ -38,6 +39,7 @@ from apps.users.serializers import (
     AdminUserListSerializer,
     AdminUserUpdateInputSerializer,
     CustomTokenObtainPairSerializer,
+    CustomTokenRefreshSerializer,
     LogoutSerializer,
     PasskeyAddCompleteInputSerializer,
     PasskeyAddOptionsInputSerializer,
@@ -208,6 +210,9 @@ class RegisterApi(APIView):
             password=serializer.validated_data["password"],
             username=serializer.validated_data["username"],
             display_name=serializer.validated_data.get("display_name", ""),
+            terms_version=serializer.validated_data.get("terms_version_obj"),
+            ip_address=get_client_ip(request),
+            user_agent=get_user_agent(request),
         )
 
         output_serializer = UserOutputSerializer(
@@ -272,10 +277,11 @@ class TokenRefreshApi(BaseTokenRefreshView):
     """JWT token refresh view.
 
     POST /api/v1/auth/token/refresh/
-    Returns new access token (and rotated refresh token).
+    Returns new access token (and rotated refresh token). The
+    ``terms_needs_acceptance`` claim is recomputed on every refresh.
     """
 
-    pass
+    serializer_class = CustomTokenRefreshSerializer
 
 
 class TokenVerifyApi(BaseTokenVerifyView):

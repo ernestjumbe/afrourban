@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 
+import { fetchLegalPage } from '@/app/legal/_lib/fetch-legal-page';
+
 import { RegistrationForm } from './_components/RegistrationForm';
 import { RegistrationIntro } from './_components/RegistrationIntro';
 
@@ -20,12 +22,19 @@ export const metadata: Metadata = {
  *
  * The PageShell wrapper is provided by the root layout. This page
  * only renders the content grid.
+ *
+ * Re-rendered at most every five minutes (the legal page fetch revalidates),
+ * so a newly published Terms version reaches the form quickly.
  */
-export default function RegistrationPage() {
+export default async function RegistrationPage() {
+    // The Terms version shown here is sent with the registration, so Django
+    // records exactly which version the user agreed to. Null while none is published.
+    const terms = await fetchLegalPage('terms');
+
     return (
         <div className="registration-page">
             <RegistrationIntro />
-            <RegistrationForm />
+            <RegistrationForm termsVersion={terms?.version ?? null} />
         </div>
     );
 }

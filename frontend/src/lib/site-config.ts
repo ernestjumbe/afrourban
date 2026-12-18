@@ -35,6 +35,13 @@ export const siteShell = {
     newsletterBody: 'Events, culture, and community — straight to your inbox.',
 };
 
+/** Legal pages linked from the footer (content managed in the Wagtail CMS). */
+export const legalNavigation: ReadonlyArray<{ slug: 'terms' | 'privacy' | 'cookies'; label: string; href: string }> = [
+    { slug: 'terms', label: 'Terms of Service', href: '/legal/terms' },
+    { slug: 'privacy', label: 'Privacy Policy', href: '/legal/privacy' },
+    { slug: 'cookies', label: 'Cookie Policy', href: '/legal/cookies' },
+];
+
 export const siteExtensionPoints = {
     authRoutePrefixes: ['/account', '/saved', '/settings'],
     bffRoutePrefix: '/api',
