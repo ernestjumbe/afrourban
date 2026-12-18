@@ -6,7 +6,12 @@ import {
     RegisterSuccessSchema,
     RegisterErrorSchema,
 } from './_lib/schemas';
-import { parseApiErrors } from './_lib/parse-errors';
+import {
+    getProblemCode,
+    parseApiErrors,
+    TERMS_OUTDATED_MESSAGE,
+    TERMS_VERSION_OUTDATED,
+} from './_lib/parse-errors';
 import type { RegisterResult } from './_lib/types';
 
 /**
@@ -67,12 +72,20 @@ export async function registerUser(
         };
     }
 
-    const payload: Record<string, string> = {
+    const termsVersion = formData.get('termsVersion');
+
+    const payload: Record<string, string | boolean> = {
         email,
         username,
         password,
         password_confirm: passwordConfirm,
+        // Zod above guarantees the checkbox was ticked.
+        accept_terms: true,
     };
+
+    if (typeof termsVersion === 'string' && termsVersion.length > 0) {
+        payload.terms_version = termsVersion;
+    }
 
     // ------------------------------------------------------------------
     // 3. Call Django registration endpoint
@@ -125,6 +138,10 @@ export async function registerUser(
             success: false,
             error: 'Something went wrong. Please try again.',
         };
+    }
+
+    if (response.status === 409 && getProblemCode(errorBody) === TERMS_VERSION_OUTDATED) {
+        return { success: false, error: TERMS_OUTDATED_MESSAGE };
     }
 
     const errors = parseApiErrors(errorBody);

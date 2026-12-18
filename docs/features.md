@@ -52,6 +52,21 @@ Sources and details: [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
 [architecture](../backend/apps/quizzes/docs/architecture.md), and
 [feature design](features/quiz-app/design.md).
 
+## Legal pages and Terms of Service acceptance
+
+- Staff edit the Terms of Service, Privacy Policy and Cookie Policy in a Wagtail
+  CMS at `/cms/` (backend). The frontend renders them at `/legal/terms`,
+  `/legal/privacy` and `/legal/cookies`, linked from the footer.
+- Publishing the Terms with a new version label creates a Terms version. Once one
+  exists, registration requires accepting it, and signed-in users who have not
+  accepted the newest version are redirected to `/legal/accept` until they do.
+- Every acceptance (user, version, time, IP, user agent) is kept as a read-only
+  audit record, visible in the Django admin on each user.
+
+Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
+[legal routes](../frontend/src/app/legal/docs/AGENTS.MD), and
+[feature design](features/legal-pages/design.md).
+
 ## Frontend surfaces
 
 - The homepage renders editorial hero and intentional empty-state content, not

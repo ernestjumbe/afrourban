@@ -19,6 +19,7 @@ drf-spectacular = "^0.29.0"
 celery = "^5.6.3"
 flower = "^2.0.1"
 django-redis = "^6.0.0"
+wagtail = "^7.0"
 
 [tool.poetry.group.dev.dependencies]
 django-extensions = "3.2.3"

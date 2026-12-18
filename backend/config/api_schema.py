@@ -43,6 +43,7 @@ _AUTHENTICATED_AUTH_PREFIXES = (
     "/api/v1/auth/passkey/",
 )
 _HEALTH_PREFIX = "/api/v1/health/"
+_LEGAL_PUBLIC_PREFIX = "/api/v1/legal/pages/"
 _STAFF_PREFIXES = ("/api/v1/admin/users/", "/api/v1/admin/quizzes/")
 _PROFILES_PREFIX = "/api/v1/profiles/"
 
@@ -59,7 +60,7 @@ def classify_endpoint_scope(path: str) -> str | None:
     if path.startswith(DOCS_PREFIX):
         return None
 
-    if path.startswith(_HEALTH_PREFIX):
+    if path.startswith((_HEALTH_PREFIX, _LEGAL_PUBLIC_PREFIX)):
         return PUBLIC_SCOPE
 
     if path.startswith(_STAFF_PREFIXES):
@@ -185,3 +186,12 @@ class InternalSchemaSwaggerView(SpectacularSwaggerView):
 
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+
+
+def exclude_non_api_endpoints(endpoints: list[Any], **kwargs: Any) -> list[Any]:
+    """drf-spectacular preprocessing hook: keep only ``/api/`` routes.
+
+    Wagtail's admin mounts its own DRF views under ``/cms/api/``; they are
+    internal to the CMS and must not appear in the AfroUrban API schema.
+    """
+    return [endpoint for endpoint in endpoints if endpoint[0].startswith("/api/")]

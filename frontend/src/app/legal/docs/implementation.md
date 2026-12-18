@@ -1,0 +1,44 @@
+# Legal implementation
+
+## Overview
+
+Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {API_URL}/legal/pages/<type>/` on the server with `next.revalidate = 300` and validates the response with `LegalPageSchema`. It returns `null` on any failure, and the page then renders `notFound()`. At build time without a backend the pages are prerendered as 404s and regenerate after five minutes.
+
+## Key patterns
+
+- **Sanitised rich text.** Wagtail rich text arrives as HTML. `sanitizeLegalHtml` (sanitize-html) allows only the tags the CMS editor can produce: `p`, `br`, `b`, `strong`, `i`, `em`, `a`, `ol`, `ul`, `li`, `h3` and `h4`. Links may use http, https, mailto and tel. External links get `rel="noopener noreferrer" target="_blank"`. Never render API HTML without it.
+- **Anchors are validated.** Section anchors must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` in the Zod schema before they become element ids and table-of-contents links.
+- **Design.** `LegalDocument` follows the Story Detail recipe (`guide/RECIPES.md` §4):
+  - an uppercase gold eyebrow, a serif title and an uppercase "VERSION · EFFECTIVE" meta line
+  - a prose column limited to `68ch`
+  - a sticky side rail holding the table of contents and links to the other legal documents
+
+  Styles are the `legal-*` classes in `globals.css`, dark-first with `[data-theme='light']` overrides.
+- **Footer links** come from `legalNavigation` in `src/lib/site-config.ts`. `LEGAL_LINKS` reuses it.
+
+## Re-accept flow
+
+1. Django puts `terms_needs_acceptance` in the access token. `decodeAccessClaims` (`src/lib/auth/django.ts`) reads it, and `src/auth.ts` copies it to `token.termsNeedsAcceptance` and `session.termsNeedsAcceptance` on login and on every refresh.
+2. `src/proxy.ts` redirects signed-in users with the flag to `/legal/accept?callbackUrl=<path>`, unless the path is exempt (`isTermsGateExemptPath`: `/legal*`, `/login`, `/registration*`, `/api*`).
+3. `/legal/accept` (dynamic):
+   - Redirects signed-out users to login and users without the flag to `callbackUrl`. `callbackUrl` is cleaned by `getSafeRedirectPath`, so it can only be a same-site path.
+   - Shows the version, effective date and summary of changes.
+4. `acceptTermsAction`:
+   - Reads the Django tokens from the encrypted session cookie (`getServerSessionToken`), then calls `acceptTerms()`. That function retries once after a token refresh if it gets a 401.
+   - On 201, it calls `updateSession({ termsNeedsAcceptance: false })` (Auth.js `unstable_update` → `jwt` callback with `trigger: 'update'`) and redirects to `callbackUrl`.
+   - On 409 `terms_version_outdated`, it reloads the page with `outdated=1` so the user sees the newest version.
+5. "Sign out" is always available as a secondary action.
+
+## Registration
+
+The registration page fetches the current Terms version on the server and passes it to `RegistrationForm`. The form submits it as a hidden `termsVersion` field. See [registration implementation](../../registration/docs/implementation.md).
+
+## Tests
+
+- Unit:
+  - `tests/unit/legal/legal-lib.test.ts`: schemas, slugs, sanitiser, dates
+  - `tests/unit/lib/auth/terms.test.ts`: gate paths, claim, `acceptTerms`
+- E2E: `tests/e2e/legal.spec.ts`
+  - footer links, 404s, registration consent
+  - the gate redirect, using a session cookie minted with `next-auth/jwt` `encode`
+  - Recording an acceptance needs Django and is covered by backend API tests.

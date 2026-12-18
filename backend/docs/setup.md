@@ -30,6 +30,23 @@ poetry run python manage.py runserver 127.0.0.1:8000 --settings=config.settings.
 visible. Use `/api/v1/health/` for process status and `/api/v1/docs/public/` for
 public API documentation. Internal docs require a logged-in Django session.
 
+## Legal pages CMS (Wagtail)
+
+Legal pages are edited in the Wagtail admin at `/cms/`. Log in with a staff account
+that is a superuser or a member of the "Legal editors" group. Create the page tree
+once:
+
+```bash
+poetry run python manage.py legal_bootstrap   # idempotent; creates three draft pages
+```
+
+Pages stay drafts until an editor publishes them. Publishing the Terms of Service
+with a new version label asks every user to accept it again. Settings:
+`WAGTAILADMIN_BASE_URL` (admin links in Wagtail emails, default
+`http://localhost:8000`), `LEGAL_REQUIRE_TERMS_ON_REGISTRATION` (default `True`),
+`LEGAL_TRUST_X_FORWARDED_FOR` (default `False`). See the
+[legal app](../apps/legal/docs/AGENTS.MD).
+
 ## Configuration
 
 [The configuration loader](../config/settings/secrets.py) loads `backend/.env` if present.

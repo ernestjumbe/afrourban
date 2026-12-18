@@ -27,7 +27,12 @@ import { RegistrationSuccess } from './RegistrationSuccess';
  * `'use client'` boundary: uses React state, event handlers,
  * and `useActionState` for Server Action integration.
  */
-export function RegistrationForm() {
+type RegistrationFormProps = {
+    /** Current Terms of Service version label, or null when none is published. */
+    termsVersion: string | null;
+};
+
+export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
     const formRef = useRef<HTMLFormElement>(null);
     const [authMethod, setAuthMethod] = useState<AuthMethod>('passkey');
     const [password, setPassword] = useState('');
@@ -145,6 +150,7 @@ export function RegistrationForm() {
                     name="acceptedTerms"
                     value={acceptedTerms ? 'true' : 'false'}
                 />
+                <input type="hidden" name="termsVersion" value={termsVersion ?? ''} />
 
                 {/* Username */}
                 <label className="registration-field">
@@ -269,7 +275,15 @@ export function RegistrationForm() {
                         className={displayErrors.acceptedTerms ? 'registration-terms__checkbox registration-terms__checkbox--error' : 'registration-terms__checkbox'}
                     />
                     <span>
-                        I agree to the community guidelines and privacy policy.
+                        I agree to the{' '}
+                        <a href="/legal/terms" target="_blank" rel="noopener">
+                            Terms of Service
+                        </a>{' '}
+                        and acknowledge the{' '}
+                        <a href="/legal/privacy" target="_blank" rel="noopener">
+                            Privacy Policy
+                        </a>
+                        .
                     </span>
                 </label>
                 {displayErrors.acceptedTerms && (

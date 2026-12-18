@@ -9,7 +9,13 @@
 - [Schemas](../_lib/schemas.ts) trim usernames, lowercase trimmed email, require accepted terms, and check password equality. Password mode requires at least eight characters.
 - The username schema accepts 3-30 ASCII letters, digits, underscores, and dots, requires a letter, and forbids a leading dot. The form hint instead says 3-24 characters and dashes; document the schema as behavior, not the inconsistent hint.
 - The server action validates again, maps `passwordConfirm` to `password_confirm`, and checks the success response with Zod.
-- [parseApiErrors](../_lib/parse-errors.ts) normalizes DRF field keys and maps `detail`/`non_field_errors` to `_form`. The current form displays `_form` through PasskeyTab, not a common error panel for both methods.
+- [parseApiErrors](../_lib/parse-errors.ts) understands Django's RFC 9457 Problem Details bodies (field errors under `errors`, metadata keys ignored) as well as flat DRF bodies. It normalizes field keys (`password_confirm` → `passwordConfirm`, `accept_terms`/`terms_version` → `acceptedTerms`) and maps `detail`/`non_field_errors` to `_form`. The current form displays `_form` through PasskeyTab, not a common error panel for both methods.
+- **Terms of Service consent.**
+  - [The page](../page.tsx) fetches the current Terms version server-side (`fetchLegalPage('terms')`, 5-minute revalidation) and passes it to the form, which posts it as the hidden `termsVersion` field.
+  - The required checkbox links to `/legal/terms` and `/legal/privacy` in new tabs.
+  - The action sends `accept_terms: true` and, when a version exists, `terms_version`.
+  - A 409 `terms_version_outdated` becomes a form error asking the user to refresh.
+  - See [legal implementation](../../legal/docs/implementation.md).
 
 ### Passkey implementation limit
 

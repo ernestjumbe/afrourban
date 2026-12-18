@@ -238,3 +238,22 @@ describe('VerifyEmailErrorSchema', () => {
         ).not.toThrow();
     });
 });
+
+describe('RegistrationInputSchema terms consent', () => {
+    it('explains that the Terms of Service must be accepted', () => {
+        const result = RegistrationInputSchema.safeParse({
+            username: 'kwame_m',
+            email: 'kwame@example.com',
+            password: 'TestPass123!',
+            passwordConfirm: 'TestPass123!',
+            authMethod: 'password',
+            acceptedTerms: false,
+        });
+
+        expect(result.success).toBe(false);
+        if (!result.success) {
+            const issue = result.error.issues.find((item) => item.path[0] === 'acceptedTerms');
+            expect(issue?.message).toBe('You must accept the Terms of Service');
+        }
+    });
+});

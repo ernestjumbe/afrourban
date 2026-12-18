@@ -5,7 +5,7 @@ import { RegistrationForm } from '@/app/registration/_components/RegistrationFor
 
 describe('RegistrationForm', () => {
     it('renders without crashing and shows the form elements', () => {
-        render(<RegistrationForm />);
+        render(<RegistrationForm termsVersion="1.0" />);
 
         // Verify key elements are present using getAllBy to handle
         // potential React 19 double-render in test environment.
@@ -19,7 +19,7 @@ describe('RegistrationForm', () => {
     });
 
     it('renders auth method tabs', () => {
-        render(<RegistrationForm />);
+        render(<RegistrationForm termsVersion="1.0" />);
 
         // Tabs should exist (use getAllBy to be resilient to double-render)
         const tabs = screen.getAllByRole('tab');
@@ -36,7 +36,7 @@ describe('RegistrationForm', () => {
     });
 
     it('passkey tab is selected by default', () => {
-        render(<RegistrationForm />);
+        render(<RegistrationForm termsVersion="1.0" />);
 
         const passkeyTabs = screen
             .getAllByRole('tab')
@@ -46,7 +46,7 @@ describe('RegistrationForm', () => {
     });
 
     it('submit button is present', () => {
-        render(<RegistrationForm />);
+        render(<RegistrationForm termsVersion="1.0" />);
 
         const buttons = screen.getAllByRole('button');
         const submitButtons = buttons.filter((b) =>

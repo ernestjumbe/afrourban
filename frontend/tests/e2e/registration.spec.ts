@@ -60,7 +60,7 @@ test.describe('Registration page', () => {
         // Terms checkbox
         await expect(
             page.getByRole('checkbox', {
-                name: /community guidelines/i,
+                name: /terms of service/i,
             }),
         ).toBeVisible();
 

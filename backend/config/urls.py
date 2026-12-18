@@ -7,6 +7,8 @@ the ``/api/`` path prefix.
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from wagtail.admin import urls as wagtailadmin_urls
+from wagtail.documents import urls as wagtaildocs_urls
 
 from config.api_schema import (
     InternalSchemaAPIView,
@@ -15,6 +17,7 @@ from config.api_schema import (
     PublicSchemaSwaggerView,
 )
 from apps.events.urls import api_v1_urlpatterns as events_api_v1_urlpatterns
+from apps.legal.urls import api_v1_urlpatterns as legal_api_v1_urlpatterns
 from apps.health.urls import api_v1_urlpatterns as health_api_v1_urlpatterns
 from apps.organizations.urls import api_v1_urlpatterns as organizations_api_v1_urlpatterns
 from apps.profiles.urls import api_v1_urlpatterns as profiles_api_v1_urlpatterns
@@ -31,6 +34,7 @@ api_v1_module_urlpatterns = [
         include((organizations_api_v1_urlpatterns, "organizations-v1")),
     ),
     path("profiles/", include((profiles_api_v1_urlpatterns, "profiles-v1"))),
+    path("legal/", include((legal_api_v1_urlpatterns, "legal-v1"))),
 ]
 
 api_v1_docs_urlpatterns = [
@@ -67,6 +71,10 @@ api_urlpatterns = [
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Wagtail admin for legal page editing. wagtail.urls (HTML page serving) is
+    # intentionally not mounted: legal content is delivered headless via the API.
+    path("cms/", include(wagtailadmin_urls)),
+    path("documents/", include(wagtaildocs_urls)),
     path("api/", include(api_urlpatterns)),
 ]
 

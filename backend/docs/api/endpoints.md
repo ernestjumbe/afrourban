@@ -20,6 +20,7 @@ their documentation visibility.
 | POST | `/api/v1/auth/passkey/authenticate/options/` | public | none | yes | yes |
 | POST | `/api/v1/auth/passkey/authenticate/complete/` | public | none | yes | yes |
 | GET | `/api/v1/health/` | public | none | yes | yes |
+| GET | `/api/v1/legal/pages/{document_type}/` | public | none | yes | yes |
 | POST | `/api/v1/auth/logout/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/auth/password/change/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/auth/username/` | authenticated | authenticated user | no | yes |
@@ -27,6 +28,8 @@ their documentation visibility.
 | POST | `/api/v1/auth/passkey/add/complete/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/auth/passkey/` | authenticated | authenticated user | no | yes |
 | DELETE | `/api/v1/auth/passkey/{credential_id}/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/legal/terms/status/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/legal/terms/accept/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/events/{event_id}/` | authenticated | personal owner or organization owner | no | yes |
@@ -218,3 +221,13 @@ their documentation visibility.
   `quiz_structure_frozen`, `question_in_published_quiz` and `in_use`. Attempt `409`
   codes: `quiz_unavailable`, `not_current_question`, `no_question_served`,
   `attempt_not_in_progress`.
+
+## Legal and Terms of Service notes
+
+- `POST /api/v1/auth/register/` accepts `accept_terms` (boolean) and
+  `terms_version` (string). Once a Terms of Service version is published, both are
+  required: `accept_terms` must be `true` and `terms_version` must equal the
+  current version, or the response is `409` with `code: terms_version_outdated`.
+- Access tokens from `/auth/token/` and `/auth/token/refresh/` carry
+  `terms_needs_acceptance`; refresh recomputes it.
+- Contracts: [legal architecture](../../apps/legal/docs/architecture.md).

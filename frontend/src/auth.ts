@@ -41,16 +41,25 @@ function toUser(result: DjangoAuthResult<DjangoTokens>): User {
         throw new DjangoSignInError(result.code);
     }
 
-    const { userId, email, isStaff, accessToken, refreshToken, accessTokenExpires } = result.data;
+    const { userId, email, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance } = result.data;
 
-    return { id: userId, email, isStaff, accessToken, refreshToken, accessTokenExpires };
+    return { id: userId, email, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance };
 }
 
 export function isAuthConfigured(): boolean {
     return Boolean(process.env.AUTH_SECRET);
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+/** Session update payload sent by the Terms re-accept flow after Django records the acceptance. */
+export const TERMS_ACCEPTED_UPDATE = { termsNeedsAcceptance: false };
+
+function isTermsAcceptedUpdate(value: unknown): boolean {
+    return (
+        typeof value === 'object' && value !== null && (value as { termsNeedsAcceptance?: unknown }).termsNeedsAcceptance === false
+    );
+}
+
+export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
     session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS },
     pages: { signIn: '/login', error: '/login' },
     logger: {
@@ -100,7 +109,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }),
     ],
     callbacks: {
-        async jwt({ token, user }) {
+        async jwt({ token, user, trigger, session }) {
             if (user) {
                 return {
                     ...token,
@@ -110,7 +119,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     accessToken: user.accessToken,
                     refreshToken: user.refreshToken,
                     accessTokenExpires: user.accessTokenExpires,
+                    termsNeedsAcceptance: user.termsNeedsAcceptance ?? false,
                 };
+            }
+
+            /*
+             * The accept server action only sends this after Django returned 201, so the
+             * flag can clear now. Django recomputes the claim on the next token refresh.
+             */
+            if (trigger === 'update' && isTermsAcceptedUpdate(session)) {
+                return { ...token, termsNeedsAcceptance: false };
             }
 
             if (!token.refreshToken || !token.accessTokenExpires) {
@@ -139,6 +157,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 accessToken: refreshed.tokens.accessToken,
                 refreshToken: refreshed.tokens.refreshToken,
                 accessTokenExpires: refreshed.tokens.accessTokenExpires,
+                termsNeedsAcceptance: refreshed.tokens.termsNeedsAcceptance,
             };
         },
         // Django tokens stay in the encrypted cookie; only identity reaches the browser.
@@ -146,6 +165,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             session.user.id = token.userId ?? '';
             session.user.email = token.email ?? '';
             session.user.isStaff = token.isStaff ?? false;
+            session.termsNeedsAcceptance = token.termsNeedsAcceptance ?? false;
 
             return session;
         },

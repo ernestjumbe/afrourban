@@ -17,6 +17,8 @@ export type DjangoTokens = {
     userId: string;
     email: string;
     isStaff: boolean;
+    /** True when the user must accept a newer Terms of Service version. */
+    termsNeedsAcceptance: boolean;
 };
 
 export type DjangoAuthFailureCode =
@@ -52,6 +54,7 @@ const accessClaimsSchema = z.object({
     user_id: z.union([z.string(), z.number()]).transform(String),
     email: z.string().email(),
     is_staff: z.boolean().optional().default(false),
+    terms_needs_acceptance: z.boolean().optional().default(false),
 });
 
 const passkeyOptionsSchema = z.object({
@@ -105,6 +108,7 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
         userId: claims.user_id,
         email: claims.email,
         isStaff: claims.is_staff,
+        termsNeedsAcceptance: claims.terms_needs_acceptance,
     };
 }
 
@@ -277,6 +281,49 @@ export async function logout(accessToken: string, refreshToken: string): Promise
             response = await postJson('/auth/logout/', { refresh: refreshed.tokens.refreshToken }, refreshed.tokens.accessToken);
         }
     }
+}
+
+export type AcceptTermsFailureCode = 'terms_version_outdated' | 'unauthorized' | 'unavailable' | 'configuration' | 'rejected';
+
+/**
+ * Record acceptance of a Terms of Service version (`POST /legal/terms/accept/`).
+ * Retries once with refreshed tokens when the access token has expired.
+ */
+export async function acceptTerms(
+    version: string,
+    tokens: { accessToken: string; refreshToken: string },
+): Promise<DjangoAuthResult<null> | { ok: false; code: AcceptTermsFailureCode }> {
+    let response = await postJson('/legal/terms/accept/', { version }, tokens.accessToken);
+
+    if (typeof response !== 'string' && response.status === 401) {
+        const refreshed = await refreshTokens(tokens.refreshToken);
+
+        if (refreshed.status === 'refreshed') {
+            response = await postJson('/legal/terms/accept/', { version }, refreshed.tokens.accessToken);
+        }
+    }
+
+    if (response === 'configuration') {
+        return { ok: false, code: 'configuration' };
+    }
+
+    if (typeof response === 'string') {
+        return { ok: false, code: 'unavailable' };
+    }
+
+    if (response.status === 201) {
+        return { ok: true, data: null };
+    }
+
+    if (response.status === 409) {
+        return { ok: false, code: 'terms_version_outdated' };
+    }
+
+    if (response.status === 401) {
+        return { ok: false, code: 'unauthorized' };
+    }
+
+    return { ok: false, code: response.status >= 500 ? 'unavailable' : 'rejected' };
 }
 
 export function resetRefreshCacheForTests(): void {

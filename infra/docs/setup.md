@@ -69,7 +69,8 @@ port 3030. Adjusting the Compose frontend port does not change that backend sett
   Even though local Django settings support SQLite, this container entrypoint is
   not a SQLite startup path.
 - [Django startup](../docker/local/django/start) runs `makemigrations`, `migrate`,
-  `collectstatic`, and optional non-interactive superuser creation before
+  `legal_bootstrap` (creates draft legal pages for the Wagtail CMS at `/cms/`; idempotent),
+  `collectstatic` (which also collects the Wagtail admin assets), and optional non-interactive superuser creation before
   `runserver_plus`. Its strict-shell flow references `EXIT_CODE` after conditional
   assignment, so an unset/empty superuser email can interrupt startup. Review
   generated migrations in the bind-mounted checkout and diagnose script failures.
@@ -99,3 +100,12 @@ They declare `/entrypoint` without copying the corresponding script into that
 image. The staging start script selects `config.settings.staging`, which does not
 exist yet; production selects `config.settings.production`, which is empty. Treat these as incomplete
 artifacts, not verified production deployment instructions.
+
+## Legal pages CMS
+
+The Wagtail admin is served by Django at `http://localhost:8000/cms/`. Optional
+backend variables: `WAGTAILADMIN_BASE_URL` (default `http://localhost:8000`),
+`LEGAL_REQUIRE_TERMS_ON_REGISTRATION` (default `True`) and
+`LEGAL_TRUST_X_FORWARDED_FOR` (default `False`; enable only behind a proxy that
+overwrites `X-Forwarded-For`). The env files are gitignored, so add these
+yourself where needed.

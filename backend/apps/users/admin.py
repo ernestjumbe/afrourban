@@ -3,6 +3,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
+from apps.legal.admin import TermsAcceptanceInline
 from apps.users.models import CustomUser, WebAuthnCredential
 
 
@@ -57,6 +58,7 @@ class CustomUserAdmin(BaseUserAdmin):
     )
 
     readonly_fields = ("date_joined", "last_login")
+    inlines = [TermsAcceptanceInline]
 
 
 @admin.register(WebAuthnCredential)

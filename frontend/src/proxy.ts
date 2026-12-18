@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { auth, isAuthConfigured } from '@/auth';
+import { buildTermsAcceptUrl, isTermsGateExemptPath } from '@/lib/auth/terms-gate';
 import { siteExtensionPoints } from '@/lib/site-config';
 
 export function isReservedProtectedPath(pathname: string) {
@@ -35,6 +36,13 @@ const authenticatedProxy = auth((request) => {
         loginUrl.searchParams.set('callbackUrl', `${request.nextUrl.pathname}${request.nextUrl.search}`);
 
         return NextResponse.redirect(loginUrl);
+    }
+
+    // Signed-in users must accept a new Terms of Service version before continuing.
+    if (request.auth?.termsNeedsAcceptance && !isTermsGateExemptPath(request.nextUrl.pathname)) {
+        return NextResponse.redirect(
+            buildTermsAcceptUrl(request.nextUrl.origin, request.nextUrl.pathname, request.nextUrl.search),
+        );
     }
 
     return continueRequest(request);

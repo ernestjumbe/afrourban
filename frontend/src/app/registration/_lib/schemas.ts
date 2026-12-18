@@ -42,7 +42,7 @@ export const RegistrationInputSchema = z
         acceptedTerms: z.literal(true, {
             errorMap: () => ({
                 message:
-                    'You must accept the community guidelines and privacy policy',
+                    'You must accept the Terms of Service',
             }),
         }),
     })
