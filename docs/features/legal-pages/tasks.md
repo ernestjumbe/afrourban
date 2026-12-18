@@ -19,9 +19,9 @@
   tree (no sub-agents), and phases 2–3 and 4–5 were interleaved. Sub-task
   timestamps are therefore the phase window, not per-task measurements.
 - **1.1 Wagtail version:** Wagtail 8 requires Django ≥ 5.2, so `pyproject.toml`
-  pins `wagtail = "^7.0"` (7.3.4 resolved). `backend/poetry.lock` is gitignored in
-  this repo; the local venv (Python 3.13) cannot build the locked
-  `psycopg2-binary 2.9.9`, so the lock was updated with `poetry add --lock`.
+  pins `wagtail = "^7.0"` (7.3.4 resolved). After merging main, `backend/poetry.lock`
+  is tracked; it was relocked with Poetry 2.2.1 (`poetry lock`), which only added
+  Wagtail and its dependencies.
 - **1.2:** a drf-spectacular preprocessing hook
   (`config.api_schema.exclude_non_api_endpoints`) keeps Wagtail's `/cms/api/`
   views out of the API schema; `/api/v1/legal/pages/` is classified public in
