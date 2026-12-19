@@ -73,6 +73,11 @@ tasks:
     cmds:
       - '{{.COMPOSE}} exec backend python manage.py migrate'
 
+  seed:
+    desc: "Seed the local database: legal pages, users, organizations, events, quizzes (idempotent)"
+    cmds:
+      - '{{.COMPOSE}} exec backend python manage.py seed_dev'
+
   makemigrations:
     desc: "Generate new Django migrations inside the backend container"
     cmds:

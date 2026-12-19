@@ -1,0 +1,145 @@
+"""Tests for the DEBUG-only seed_dev management command."""
+
+from __future__ import annotations
+
+import io
+
+import pytest
+from django.core import mail
+from django.core.management import CommandError, call_command
+from django.test import override_settings
+from django.utils import timezone
+
+from apps.events.models import Event
+from apps.legal.models import LegalPage, TermsAcceptance, TermsVersion
+from apps.legal.selectors import user_terms_status
+from apps.legal.tests.factories import make_legal_page
+from apps.organizations.models import Organization
+from apps.quizzes.models import Question, Quiz
+from apps.quizzes.selectors import quiz_eligible_question_ids
+from apps.users.models import CustomUser
+from apps.users.seeds import DEFAULT_DEV_PASSWORD, SEED_USERS
+
+pytestmark = pytest.mark.django_db
+
+
+def _seed() -> str:
+    out = io.StringIO()
+    call_command("seed_dev", stdout=out)
+    return out.getvalue()
+
+
+def _counts() -> dict[str, int]:
+    return {
+        "users": CustomUser.objects.count(),
+        "organizations": Organization.objects.count(),
+        "events": Event.objects.count(),
+        "quizzes": Quiz.objects.count(),
+        "questions": Question.objects.count(),
+        "terms_versions": TermsVersion.objects.count(),
+        "acceptances": TermsAcceptance.objects.count(),
+    }
+
+
+@override_settings(DEBUG=False)
+def test_refuses_without_debug():
+    with pytest.raises(CommandError, match="DEBUG"):
+        _seed()
+
+    assert not CustomUser.objects.exists()
+
+
+@override_settings(
+    DEBUG=True, EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend"
+)
+def test_seeds_every_domain(monkeypatch):
+    monkeypatch.delenv("DEV_SEED_PASSWORD", raising=False)
+
+    output = _seed()
+
+    # Legal: every page live; Terms published as 0.9 then 1.0.
+    assert set(
+        LegalPage.objects.filter(live=True).values_list("version", flat=True)
+    ) == {"1.0"}
+    assert list(
+        TermsVersion.objects.order_by("published_at").values_list("version", flat=True)
+    ) == [
+        "0.9",
+        "1.0",
+    ]
+
+    # Accounts: verified, can sign in, and only Zainab must re-accept the Terms.
+    users = {user.email: user for user in CustomUser.objects.all()}
+    assert set(users) == {spec.email for spec in SEED_USERS}
+    for user in users.values():
+        assert user.is_email_verified
+        assert user.check_password(DEFAULT_DEV_PASSWORD)
+        assert user.profile.bio
+    assert (
+        user_terms_status(user=users["zainab@afrourban.test"])["needs_acceptance"]
+        is True
+    )
+    assert (
+        user_terms_status(user=users["amara@afrourban.test"])["needs_acceptance"]
+        is False
+    )
+    assert users["admin@afrourban.test"].is_superuser
+    assert users["editor@afrourban.test"].groups.filter(name="Legal editors").exists()
+    # Verification emails are captured in memory, never handed to the real backend.
+    assert len(mail.outbox) == len(SEED_USERS)
+
+    # Organizations and events: owned by the seeded users, both upcoming and past.
+    assert Organization.objects.filter(owner=users["amara@afrourban.test"]).count() == 2
+    assert Organization.objects.filter(is_online_only=True).count() == 1
+    now = timezone.now()
+    assert Event.objects.filter(start_at__gt=now).exists()
+    assert Event.objects.filter(end_at__lt=now).exists()
+    assert Event.objects.filter(organization__isnull=True, owner__isnull=False).exists()
+
+    # Quizzes: published, each with a larger active pool than it serves.
+    for quiz in Quiz.objects.all():
+        assert quiz.is_published
+        assert len(quiz_eligible_question_ids(quiz=quiz)) > quiz.question_count
+    for question in Question.objects.all():
+        assert question.choices.filter(is_correct=True).count() == 1
+
+    assert "admin@afrourban.test" in output
+    assert DEFAULT_DEV_PASSWORD not in output
+
+
+@override_settings(DEBUG=True)
+def test_running_twice_creates_nothing_new():
+    _seed()
+    before = _counts()
+
+    output = _seed()
+
+    assert _counts() == before
+    assert "Accounts created: none (already seeded)" in output
+
+
+@override_settings(DEBUG=True)
+def test_uses_password_from_environment(monkeypatch):
+    monkeypatch.setenv("DEV_SEED_PASSWORD", "another-local-pass")
+
+    _seed()
+
+    assert CustomUser.objects.get(email="amara@afrourban.test").check_password(
+        "another-local-pass"
+    )
+
+
+@override_settings(DEBUG=True)
+def test_keeps_legal_pages_that_already_have_real_content():
+    make_legal_page(document_type="privacy", version="2026-03")
+    make_legal_page(document_type="terms", version="3.2")
+
+    _seed()
+
+    assert LegalPage.objects.get(document_type="privacy").version == "2026-03"
+    assert list(TermsVersion.objects.values_list("version", flat=True)) == ["3.2"]
+    # With no seeded older version, Zainab has accepted nothing and is still gated.
+    zainab = CustomUser.objects.get(email="zainab@afrourban.test")
+    amara = CustomUser.objects.get(email="amara@afrourban.test")
+    assert user_terms_status(user=amara)["accepted_version"] == "3.2"
+    assert user_terms_status(user=zainab)["accepted_version"] is None

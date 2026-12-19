@@ -102,7 +102,11 @@ To change the frontend's own port, set `FRONTEND_PORT` (3030–4000) and update
 task migrate          # python manage.py migrate in the backend container
 task makemigrations   # generate migrations (commit them; containers never do this)
 task shell:backend    # Django shell
+task seed             # sample legal pages, accounts, organizations, events, quizzes
 ```
+
+`task seed` is idempotent; what it creates and the shared account password are
+described in [backend setup](../../backend/docs/setup.md#development-seed-data).
 
 Native (non-container) workflows are in [backend setup](../../backend/docs/setup.md)
 and [frontend setup](../../frontend/docs/setup.md).

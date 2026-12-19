@@ -26,6 +26,7 @@ Backend identity, registration, verification, JWT issuance, passkeys, and staff 
 - Password registration creates a profile and sends verification email without issuing login tokens.
 - Re-registering an unverified email replaces the old account, not just its verification token.
 - JWT claims contain role and policy snapshots, not automatic policy enforcement.
+- `manage.py seed_dev` (DEBUG only, idempotent) seeds legal pages, accounts, organizations, events and quizzes. Each app's data is in its own `seeds.py`; see [backend setup](../../../docs/setup.md#development-seed-data).
 - `manage.py create_test_user --email … --username …` (password on stdin) creates a verified user for browser tests; it refuses to run unless `DEBUG` is on.
 - Backend passkey endpoints exist; they do not establish a complete frontend authentication flow.
 - Account deletion is staged: a request deactivates the account and revokes its refresh tokens at once, and a daily purge deletes it after the grace period (30 days by default). The emailed link cancels it until then.
