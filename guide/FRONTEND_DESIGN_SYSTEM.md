@@ -85,6 +85,15 @@ Familjen Grotesk has no ɔ ɛ ɖ ṣ ṅ ɓ ɗ and some others. A heading that h
 
 Only in answer to something the person did. Nothing moves on its own. Reduced-motion settings are respected in `base.css`.
 
+## Emails
+
+Every email uses `backend/apps/emails/templates/emails/_base.html`.
+
+- Same colours as the site, day by default and night where the email app supports it.
+- Email apps have no CSS variables, so the hex values are written in that template. This is the one exception to the "no hex colours" rule.
+- Fonts: Familjen Grotesk and Source Sans 3 by name, then Helvetica Neue and Arial. No web fonts are loaded.
+- One flat panel, square corners, one gold button. No topic colours or patterns.
+
 ## Accessibility
 
 - Text contrast is at least 4.5:1 in both themes. The tokens above were measured.

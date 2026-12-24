@@ -22,6 +22,9 @@ checkout, not a complete city-guide application.
    pages; Django serves them as JSON at `/api/v1/legal/` and Next.js renders
    them. Wagtail never renders public HTML. See the
    [legal app](../backend/apps/legal/docs/architecture.md).
+6. **One email layout**: `apps/emails` renders and sends every email as HTML and
+   text, including Wagtail's staff emails. See
+   [emails](../backend/apps/emails/docs/architecture.md).
 4. **Intent is not implementation**: the root constitution requires Auth.js v5
    encrypted sessions and refresh rotation, but the
    [frontend manifest](../frontend/package.json) has no Auth.js dependency.

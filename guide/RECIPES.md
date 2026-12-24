@@ -29,6 +29,8 @@ With nothing to list, use `EmptyPage` instead. Example: `frontend/src/app/storie
 
 On a phone the intro comes first. Add `registration-page--panel-first` when the form matters more, as on the account deletion page.
 
+The password reset pages (`frontend/src/app/password-reset/`) use the same layout.
+
 ## Account page
 
 `frontend/src/app/account/`
@@ -46,6 +48,15 @@ On a phone the intro comes first. Add `registration-page--panel-first` when the 
 3. A list of sections at the side on wide screens.
 
 Nothing decorative inside the text column.
+
+## Email
+
+`backend/apps/emails/docs/implementation.md`
+
+1. Logo on the page background.
+2. One panel: a heading that says what happened, one or two sentences, one gold button.
+3. A line, then what to do if the reader did not ask for this, and the link as text.
+4. Footer: why they got the email.
 
 ## Short status page (email sent, link expired, not found)
 

@@ -47,6 +47,7 @@ backend/apps/organizations/  Organization profiles and branding
 backend/apps/events/         Events and change auditing
 backend/apps/quizzes/        Quizzes, question bank, and attempts (backend only)
 backend/apps/legal/          Legal pages (Wagtail CMS, headless) and Terms acceptance
+backend/apps/emails/         Shared HTML email layout, email sending, and CMS email templates
 backend/apps/health/         Application-process health endpoint
 backend/tests/               Repository-level backend workflow tests
 backend/docs/                Backend docs and API contracts (backend/docs/api/)
@@ -83,6 +84,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- html-emails: Added `apps/emails` (one "Two looms" layout, `email_send`, branded Wagtail emails, the DEBUG-only `send_sample_emails` command), a working password reset (`users.send_password_reset_email` Celery task, frontend `/password-reset` and `/password-reset/confirm`), and logo PNGs built by `npm run build:email-logos`
 - legal-pages: Added Wagtail 7 as a headless CMS (`/cms/`) for Terms, Privacy and Cookie pages (`apps/legal`, `/api/v1/legal/`), Terms version tracking with required acceptance at registration, a `terms_needs_acceptance` JWT claim, and frontend `/legal/[slug]` and `/legal/accept` routes with a proxy re-accept gate
 - profile-editing: Added the signed-in `/account` frontend (profile, organizations, settings) via server actions, a `username` JWT claim, a same-origin `/media/` proxy, and the DEBUG-only `create_test_user` command for Django-backed Playwright specs
 - infrastructure: Added production infrastructure (DigitalOcean droplet built by Packer and Ansible, Terraform for DigitalOcean, Cloudflare and the GitHub `production` environment, blue/green Docker Swarm behind a Cloudflare Tunnel, `infra/swarm/deploy.sh`), backend liveness `/livez` and readiness `/api/v1/health/ready/`, frontend `/api/live` and `/api/health`, per-app Dockerfiles, and GitHub Actions CI (pull requests), CD (`v*` tags) and Rollback; Python 3.13 and Node 24
@@ -101,6 +103,7 @@ Python 3.13: Follow standard conventions
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) (backend only; [design](docs/features/quiz-app/design.md)),
   [legal](backend/apps/legal/docs/AGENTS.MD) ([design](docs/features/legal-pages/design.md); frontend
   [legal routes](frontend/src/app/legal/docs/AGENTS.MD)),
+  [emails](backend/apps/emails/docs/AGENTS.MD) ([design](docs/features/html-emails/design.md)),
   and [health](backend/apps/health/docs/AGENTS.MD).
 - [Frontend](frontend/docs/AGENTS.MD) and [infrastructure](infra/docs/AGENTS.MD): local
   containers, [deployment and releases](infra/docs/deployment.md),
