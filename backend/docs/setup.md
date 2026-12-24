@@ -48,6 +48,32 @@ with a new version label asks every user to accept it again. Settings:
 `LEGAL_TRUST_X_FORWARDED_FOR` (default `False`). See the
 [legal app](../apps/legal/docs/AGENTS.MD).
 
+## Development seed data
+
+`seed_dev` fills a local database with sample content so every screen has something
+to show. It only runs with `DEBUG` on, and it is idempotent: anything that already
+exists (matched by email, name or title) is left alone.
+
+- **Legal pages:** Privacy and Cookie pages published as `1.0`; Terms published as
+  `0.9`, then `1.0`. A live page that already has real content is never overwritten.
+- **Accounts** (all email-verified, `@afrourban.test`): `admin` (superuser, for
+  `/admin/` and `/cms/`), `editor` ("Legal editors" group), `amara` and `kwame`
+  (organization and event owners), and `zainab`, who accepted only Terms `0.9` and is
+  sent to `/legal/accept` after signing in.
+- **Organizations:** two owned by Amara (one online-only) and one by Kwame.
+- **Events:** organization and personal events, upcoming and past, in-person and
+  online. Dates are relative to when the seed runs.
+- **Quizzes:** two published quizzes with tags, five questions each, three per attempt.
+
+Every account uses one password: `DEV_SEED_PASSWORD` from the environment, or
+`DEFAULT_DEV_PASSWORD` in [apps/users/seeds.py](../apps/users/seeds.py).
+Verification emails are captured in memory and never sent. Each app's sample data
+lives in its own `seeds.py` and is created through that app's services.
+
+```bash
+poetry run python manage.py seed_dev   # or `task seed` in the local containers
+```
+
 ## Configuration
 
 [The configuration loader](../config/settings/secrets.py) loads `backend/.env` if present.
