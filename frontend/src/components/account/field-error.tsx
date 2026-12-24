@@ -13,7 +13,7 @@ export function FieldError({ id, messages }: FieldErrorProps) {
     return (
         <div id={id} className="space-y-1">
             {messages.map((message) => (
-                <p key={message} className="m-0 text-[12.5px] leading-5 text-[#f87171]">
+                <p key={message} className="registration-field__error">
                     {message}
                 </p>
             ))}

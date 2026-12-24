@@ -107,12 +107,12 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
             </Field>
 
             <Field id={ids.description} label="Description" errors={errors.description}>
-                <div className={shellClassName(Boolean(errors.description), 'items-start py-3')}>
+                <div className={shellClassName(Boolean(errors.description), 'items-stretch')}>
                     <textarea
                         id={ids.description}
                         name="description"
                         rows={5}
-                        className="registration-input min-h-[7.5rem] resize-y leading-6"
+                        className="registration-input min-h-[7.5rem] resize-y"
                         defaultValue={values.description}
                         aria-invalid={Boolean(errors.description)}
                         aria-describedby={describedBy(ids.description, errors.description)}
@@ -125,17 +125,17 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
                     <select
                         id={ids.type}
                         name="organization_type"
-                        className="registration-input h-11 cursor-pointer"
+                        className="registration-input cursor-pointer"
                         key={submissionCount}
                         defaultValue={values.organization_type}
                         aria-invalid={Boolean(errors.organization_type)}
                         aria-describedby={describedBy(ids.type, errors.organization_type)}
                     >
-                        <option value="" disabled className="bg-[#141414]">
+                        <option value="" disabled>
                             Choose a type
                         </option>
                         {ORGANIZATION_TYPES.map((type) => (
-                            <option key={type.value} value={type.value} className="bg-[#141414]">
+                            <option key={type.value} value={type.value}>
                                 {type.label}
                             </option>
                         ))}
@@ -154,7 +154,7 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
                         onChange={(event) => setIsOnlineOnly(event.target.checked)}
                         aria-describedby={describedBy(ids.online, errors.is_online_only)}
                     />
-                    <span>Online only — no physical location</span>
+                    <span>Online only, no physical location</span>
                 </label>
                 <FieldError id={`${ids.online}-error`} messages={errors.is_online_only} />
             </div>
@@ -166,12 +166,12 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
                     hint="Where members can find you."
                     errors={errors.physical_address}
                 >
-                    <div className={shellClassName(Boolean(errors.physical_address), 'items-start py-3')}>
+                    <div className={shellClassName(Boolean(errors.physical_address), 'items-stretch')}>
                         <textarea
                             id={ids.address}
                             name="physical_address"
                             rows={3}
-                            className="registration-input min-h-[4.5rem] resize-y leading-6"
+                            className="registration-input min-h-[4.5rem] resize-y"
                             defaultValue={values.physical_address}
                             autoComplete="street-address"
                             aria-invalid={Boolean(errors.physical_address)}

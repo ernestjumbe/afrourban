@@ -43,7 +43,7 @@ describe('DeleteOrganizationForm', () => {
 
         render(<DeleteOrganizationForm organization={organization} />);
 
-        expect(screen.getByText('2 events · 1 upcoming')).toBeInTheDocument();
+        expect(screen.getByText('2 events, 1 upcoming')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Delete organization Alpha Kitchen' }));
 
         expect(screen.getByText(/deletes Alpha Kitchen and 2 events immediately/)).toBeInTheDocument();

@@ -1,19 +1,14 @@
 import Link from 'next/link';
 
 /**
- * Left-panel editorial intro for the registration page.
+ * Intro beside the form for the registration page.
  *
- * Renders the Design 4 value proposition: serif heading,
- * three feature bullets, and a link to the login page.
- * This is a React Server Component — no client interactivity.
+ * What an account gives you, and a link to the login page.
+ * React Server Component: no client interactivity.
  */
 export function RegistrationIntro() {
     return (
         <section className="registration-intro">
-            <p className="registration-eyebrow">
-                Join AfroUrban
-            </p>
-
             <h1 className="registration-intro__title">
                 Create your account.
             </h1>
@@ -105,7 +100,7 @@ export function RegistrationIntro() {
             </p>
             <Link
                 href="/login"
-                className="registration-intro__login"
+                className="btn btn-line"
             >
                 Log in
             </Link>

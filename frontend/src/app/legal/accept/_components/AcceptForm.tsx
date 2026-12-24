@@ -12,7 +12,7 @@ type AcceptFormProps = {
     callbackUrl: string;
 };
 
-/** Accept (gold primary) or sign out (secondary). `'use client'` for form state and sign-out. */
+/** Accept or sign out. `'use client'` for form state and sign-out. */
 export function AcceptForm({ version, callbackUrl }: AcceptFormProps) {
     const [state, formAction, isPending] = useActionState(acceptTermsAction, INITIAL_STATE);
 
@@ -28,10 +28,10 @@ export function AcceptForm({ version, callbackUrl }: AcceptFormProps) {
             )}
 
             <div className="legal-accept__actions">
-                <button type="submit" className="legal-accept__primary" disabled={isPending}>
+                <button type="submit" className="btn" disabled={isPending}>
                     {isPending ? 'Saving…' : 'I accept'}
                 </button>
-                <button type="button" className="legal-accept__secondary" onClick={() => signOut({ callbackUrl: '/' })} disabled={isPending}>
+                <button type="button" className="btn btn-line" onClick={() => signOut({ callbackUrl: '/' })} disabled={isPending}>
                     Sign out
                 </button>
             </div>

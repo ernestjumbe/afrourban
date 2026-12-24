@@ -1,0 +1,334 @@
+/* Login, registration and every labelled field. */
+.registration-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 40px clamp(40px, 6vw, 96px);
+}
+
+.registration-intro {
+    max-width: 38rem;
+}
+
+.registration-intro__title {
+    margin: 0;
+    font-size: clamp(46px, 7vw, 84px);
+    font-weight: 700;
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+
+.registration-intro__body {
+    margin: 24px 0 0;
+    max-width: 32em;
+    color: var(--ink-muted);
+    font-family: var(--font-text);
+    font-size: 20px;
+    line-height: 1.5;
+}
+
+.registration-intro__list {
+    display: grid;
+    gap: 24px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.registration-intro__item {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+.registration-intro__item svg {
+    width: 24px;
+    height: 24px;
+}
+
+.registration-intro__item-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.registration-intro__item-body {
+    margin: 4px 0 0;
+    max-width: 32em;
+    color: var(--ink-muted);
+    font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+.registration-intro__login-prompt {
+    margin: 40px 0 12px;
+    color: var(--ink-muted);
+}
+
+.registration-form {
+    width: 100%;
+    padding: clamp(24px, 4vw, 40px);
+    background: var(--surface);
+}
+
+.registration-form__title {
+    margin: 0;
+    font-size: clamp(28px, 3vw, 36px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+}
+
+.registration-form__tabs {
+    margin: 24px 0 28px;
+}
+
+.registration-form__fields,
+.password-panel,
+.passkey-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+}
+
+@media (min-width: 900px) {
+    .registration-page {
+        grid-template-columns: minmax(0, 1fr) minmax(24rem, 0.9fr);
+    }
+}
+
+@media (max-width: 899px) {
+    .registration-page--panel-first > .registration-form {
+        order: -1;
+    }
+}
+
+/* Two-way switch */
+.auth-method-tabs {
+    display: flex;
+    gap: 8px;
+}
+
+.auth-method-tabs__tab {
+    min-height: 48px;
+    padding: 0 22px;
+    border: 2px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.auth-method-tabs__tab:hover {
+    border-color: var(--ink);
+}
+
+.auth-method-tabs__tab--active {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--ground);
+}
+
+/* Field */
+.registration-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.registration-field__label {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.registration-input-shell {
+    display: flex;
+    min-height: 54px;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    border: 2px solid var(--line-strong);
+    background: var(--ground);
+}
+
+.registration-input-shell:focus-within {
+    border-color: var(--ink);
+    outline: 1px solid var(--ink);
+}
+
+.registration-input-shell--error {
+    border-color: var(--error);
+}
+
+.registration-input-shell svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: var(--ink-muted);
+}
+
+.registration-input {
+    min-width: 0;
+    flex: 1;
+    align-self: stretch;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 19px;
+    outline: 0;
+}
+
+.registration-input::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+}
+
+.registration-input option {
+    background: var(--surface);
+    color: var(--ink);
+}
+
+textarea.registration-input {
+    padding-block: 14px;
+    line-height: 1.4;
+}
+
+.registration-field__hint,
+.registration-field__error {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.registration-field__hint {
+    color: var(--ink-muted);
+}
+
+.registration-field__error {
+    color: var(--error);
+    font-weight: 600;
+}
+
+.registration-terms {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.registration-terms a {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.registration-terms__checkbox {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    margin: 2px 0 0;
+    accent-color: var(--action);
+}
+
+.registration-terms__checkbox--error {
+    outline: 2px solid var(--error);
+    outline-offset: 2px;
+}
+
+/* Notes and errors inside a form */
+.passkey-panel__note,
+.passkey-panel__status,
+.registration-error-box {
+    padding: 16px 18px;
+    background: var(--ground);
+    font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+.passkey-panel__note p,
+.passkey-panel__status p,
+.registration-error-box p {
+    margin: 0;
+}
+
+.passkey-panel__status {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.passkey-panel__status svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.passkey-panel__status-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+}
+
+.passkey-panel__status-body {
+    color: var(--ink-muted);
+}
+
+.registration-error-box {
+    border-left: 6px solid var(--error);
+}
+
+.registration-error-box .registration-error-box__hint {
+    margin-top: 6px;
+    color: var(--ink-muted);
+}
+
+.registration-submit {
+    width: 100%;
+}
+
+.registration-submit__spinner {
+    width: 20px;
+    height: 20px;
+    animation: spin 900ms linear infinite;
+}
+
+.password-panel__toggle {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    margin-right: -12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.registration-input-shell .password-panel__toggle:hover svg {
+    color: var(--ink);
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* One short message on its own page: email sent, email verified, link failed */
+.status-page {
+    display: grid;
+    max-width: 38rem;
+    justify-items: start;
+    gap: 24px;
+}

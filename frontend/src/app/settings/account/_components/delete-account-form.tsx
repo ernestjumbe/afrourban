@@ -85,7 +85,7 @@ export function DeleteAccountForm({ graceDays }: DeleteAccountFormProps) {
             )}
 
             <div className="account-actions account-actions--stacked">
-                <button type="submit" className="account-danger-button" disabled={!canSubmit}>
+                <button type="submit" className="btn btn-danger" disabled={!canSubmit}>
                     {isPending || isLeaving ? 'Scheduling deletion…' : 'Delete my account'}
                 </button>
                 <Link href="/" className="account-text-button">

@@ -65,7 +65,7 @@ export function ProfileForm({ initialValues, maxDateOfBirth }: ProfileFormProps)
                         id="bio"
                         name="bio"
                         rows={5}
-                        className="registration-input min-h-[7.5rem] resize-y py-3 leading-6"
+                        className="registration-input min-h-[7.5rem] resize-y"
                         maxLength={BIO_MAX}
                         value={values.bio}
                         onChange={(event) => setValue('bio', event.target.value)}
@@ -103,7 +103,7 @@ export function ProfileForm({ initialValues, maxDateOfBirth }: ProfileFormProps)
                         id="date_of_birth"
                         name="date_of_birth"
                         type="date"
-                        className="registration-input [color-scheme:dark]"
+                        className="registration-input"
                         max={maxDateOfBirth}
                         autoComplete="bday"
                         value={values.date_of_birth}

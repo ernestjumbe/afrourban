@@ -22,9 +22,9 @@ export default function NewOrganizationPage() {
         <div className="flex flex-col gap-6">
             <Link
                 href="/account/organizations"
-                className="self-start text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--color-gold)] underline-offset-4 hover:underline"
+                className="text-link self-start"
             >
-                ← All organizations
+                All organizations
             </Link>
             <AccountSection
                 title="New organization"

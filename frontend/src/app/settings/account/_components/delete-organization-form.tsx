@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 
+import { displayFontClass } from '@/lib/display-font';
+
 import { deleteOrganizationAction } from '../actions';
 import { organizationNameMatches } from '../_lib/schemas';
 import { IDLE_STATE } from '../_lib/types';
@@ -48,16 +50,16 @@ export function DeleteOrganizationForm({ organization }: DeleteOrganizationFormP
         <div className="account-organization__inner">
             <div className="account-organization__summary">
                 <div>
-                    <p className="account-organization__name">{organization.name}</p>
+                    <p className={`account-organization__name ${displayFontClass(organization.name)}`}>{organization.name}</p>
                     <p className="account-organization__meta">
-                        {plural(organization.event_count, 'event')} · {organization.upcoming_event_count} upcoming
+                        {plural(organization.event_count, 'event')}, {organization.upcoming_event_count} upcoming
                     </p>
                 </div>
                 {!isOpen && (
                     <button
                         ref={openButtonRef}
                         type="button"
-                        className="account-danger-button account-danger-button--compact"
+                        className="btn btn-danger"
                         aria-label={`Delete organization ${organization.name}`}
                         onClick={() => setIsOpen(true)}
                     >
@@ -108,7 +110,7 @@ export function DeleteOrganizationForm({ organization }: DeleteOrganizationFormP
                     <div className="account-actions account-actions--stacked">
                         <button
                             type="submit"
-                            className="account-danger-button"
+                            className="btn btn-danger"
                             aria-label={`Delete ${organization.name} permanently`}
                             disabled={!canSubmit}
                         >

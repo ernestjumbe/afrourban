@@ -1,13 +1,15 @@
 import Link from 'next/link';
 
+import { displayFontClass } from '@/lib/display-font';
+
 import { formatLegalDate } from '../_lib/format';
 import type { LegalPage } from '../_lib/schemas';
 import { LEGAL_LINKS } from '../_lib/slugs';
 import { LegalBlocks } from './LegalBlocks';
 
 /**
- * Long-form legal document, following the Story Detail recipe
- * (`guide/RECIPES.md` §4): title and meta, a readable prose column, and a
+ * Long-form legal document, following the story page recipe
+ * (`guide/RECIPES.md`): title and meta, a readable prose column, and a
  * side rail with the table of contents and links to the other legal pages.
  */
 export function LegalDocument({ page }: { page: LegalPage }) {
@@ -16,12 +18,9 @@ export function LegalDocument({ page }: { page: LegalPage }) {
     return (
         <article className="legal-page">
             <header className="legal-page__header">
-                <p className="legal-page__eyebrow">Legal</p>
-                <h1 className="legal-page__title">{page.title}</h1>
+                <h1 className={`title ${displayFontClass(page.title)}`}>{page.title}</h1>
                 <p className="legal-page__meta">
-                    <span>Version {page.version}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Effective {formatLegalDate(page.effective_date)}</span>
+                    Version {page.version}, effective {formatLegalDate(page.effective_date)}
                 </p>
             </header>
 

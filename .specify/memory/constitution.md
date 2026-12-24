@@ -1,11 +1,11 @@
 <!--
   Sync Impact Report
   ==================
-  Version change: 1.2.0 → 1.3.0
+  Version change: 1.3.0 → 2.0.0
   Modified principles:
-    - IX. UI Styling & Design System Fidelity (new principle)
-  Added sections:
-    - IX. UI Styling & Design System Fidelity (NON-NEGOTIABLE)
+    - IX. UI Styling & Design System Fidelity (redefined: the "Two looms"
+      design system replaces Design 4)
+  Added sections: None
   Removed sections: None
   Templates requiring updates:
     - .specify/templates/plan-template.md ✅ updated
@@ -15,7 +15,8 @@
     - AGENTS.md ✅ updated
     - .github/agents/copilot-instructions.md ✅ updated
     - README.md ✅ no changes required
-  Follow-up TODOs: None
+  Follow-up TODOs: None. Specs and task records written under Design 4 are
+    history and stay as they are.
 -->
 
 # Afrourban Constitution
@@ -219,51 +220,52 @@ practices.
 
 ### IX. UI Styling & Design System Fidelity (NON-NEGOTIABLE)
 
-All frontend UI work MUST follow the AfroUrban Design 4 system and the
-guide documents that define page shells, components, and page recipes.
+All frontend UI work MUST follow the AfroUrban design system ("Two
+looms") and the guide documents that define its tokens, components, and
+page recipes.
 
 - Frontend styling decisions MUST follow `guide/FRONTEND_DESIGN_SYSTEM.md`,
   `guide/COMPONENT_GUIDE.md`, and `guide/RECIPES.md` before inventing
   new patterns.
-- The default visual direction MUST remain dark-first editorial,
-  combining Scandinavian restraint with African geometric identity.
-  Light mode MAY be supported, but it MUST preserve the same hierarchy,
-  spacing, and component structure.
-- Major narrative headings MUST use serif typography. Navigation,
-  labels, chips, and interface controls MUST use uppercase tracked sans.
-  Body copy MUST remain readable, calm, and appropriately narrow for
-  long-form content.
-- Gold MUST remain the primary action accent. Terracotta MUST remain
-  the category and editorial accent. Bright blue SaaS-style accents,
-  neon gradients, heavy shadows, and generic dashboard aesthetics are
+- Colours, fonts, and shared classes MUST come from
+  `frontend/src/app/styles/`. Components MUST NOT contain raw colour
+  values.
+- Night is the default theme and day is the reader's choice. Every page
+  and component MUST work in both.
+- Block colour MUST mean topic: music, food, art and style, or history
+  and community. In lists of stories, quizzes, and events, block width
+  MUST mean time. On the homepage and in mixed lists, pattern MUST mean
+  a quiz. Bare threads MUST mean there is nothing there yet. None of
+  these may be used as decoration.
+- The gold button MUST be kept for the main action: one per form or
+  page introduction.
+- Headings, buttons, labels, and menus MUST use Familjen Grotesk, and
+  running text MUST use Source Sans 3. Text MUST be in sentence case and
+  at least 16px. Uppercase tracked labels and small labels above
+  headings are prohibited.
+- Headings that hold names or CMS text MUST go through
+  `displayFontClass()`, so letters the headline font lacks never mix two
+  fonts in one name.
+- Corners MUST be square, except on a person's photo. Shadows,
+  gradients, blur, translucent panels, and background patterns are
   prohibited.
-- Full-page views MUST use the Design 4 page shell vocabulary where it
-  fits the page type: gold trim, sticky translucent navigation,
-  restrained background patterning, generous spacing, and large-radius
-  surfaces.
-- Page composition MUST follow the closest approved recipe before a new
-  layout is introduced. Indexes MUST stay editorial, directory pages
-  MUST avoid dashboard density, auth pages MUST keep calm branded
-  shells, detail pages MUST let imagery lead, and feature landings MUST
-  vary module scale intentionally.
-- Components MUST reuse the closest documented pattern before creating
-  new component language. New variants MUST stay within the Design 4
-  vocabulary for shape, spacing, motion, and emphasis.
-- Patterns and ornament MAY appear in heroes, trims, or low-contrast
-  background fields, but MUST NOT sit behind readable body copy.
-- Motion MUST stay understated: short fades, slide-ins, and small
-  translate shifts only. Bounce, overshoot, and playful motion are
-  prohibited.
-- Mobile layouts MUST feel composed rather than merely stacked. Search,
-  filters, and navigation MUST stay accessible without overwhelming the
-  editorial tone.
+- Motion MUST only answer something the person did, and MUST respect
+  reduced-motion settings.
+- Text contrast MUST be at least 4.5:1 in both themes, focus MUST stay
+  visible, and colour MUST NOT be the only sign of anything.
+- Pages MUST NOT show made-up content or controls that do nothing. An
+  empty section MUST say that it is empty.
+- Page composition MUST follow the closest recipe, and components MUST
+  reuse the closest documented pattern, before anything new is added. A
+  new pattern MUST be added to the guides in the same pull request.
+- Mobile layouts MUST keep the menu, search, and filters easy to reach.
 - Frontend reviews MUST verify that the implemented page cites the
   closest matching recipe or documented component pattern whenever a
   full page or shared component is introduced.
 
-**Rationale**: A single visual system preserves AfroUrban's editorial
-identity across features and keeps product work from drifting into
-generic web UI patterns.
+**Rationale**: When each colour, width, and pattern has one meaning,
+people learn to read the site at a glance. One shared set of tokens and
+components keeps those meanings the same on every page.
 
 ## Technology Stack
 
@@ -283,7 +285,7 @@ generic web UI patterns.
 | Frontend Validation | Zod | latest stable |
 | Frontend Unit/Component Testing | Vitest | latest stable |
 | Frontend E2E Testing | Playwright | latest stable |
-| Frontend Design System | AfroUrban Design 4 guides | current repo version |
+| Frontend Design System | AfroUrban "Two looms" guides | current repo version |
 | WSGI Server (prd) | Gunicorn | latest stable |
 | Containerisation | Docker + docker-compose | per compose files |
 
@@ -349,8 +351,8 @@ informal agreements, or ad-hoc practices.
 - **Frontend compliance evidence**: Pull requests that add or modify
   frontend code MUST show App Router placement, server/client boundary
   justification, Auth.js v5 token handling, Zod validation coverage,
-  Vitest/Playwright evidence for the affected flows, and the Design 4
-  recipe or component pattern that the UI follows.
+  Vitest/Playwright evidence for the affected flows, and the design
+  system recipe or component pattern that the UI follows.
 - **Amendments**: Any change to this constitution MUST be proposed via
   pull request, reviewed by at least one maintainer, and documented
   with a version bump.
@@ -362,4 +364,4 @@ informal agreements, or ad-hoc practices.
   MUST be documented in the relevant plan's Complexity Tracking table
   with a clear rationale and rejected alternatives.
 
-**Version**: 1.3.0 | **Ratified**: 2026-03-19 | **Last Amended**: 2026-05-02
+**Version**: 2.0.0 | **Ratified**: 2026-03-19 | **Last Amended**: 2026-12-24

@@ -83,8 +83,10 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
 
 ## Frontend surfaces
 
-- The homepage renders editorial hero and intentional empty-state content, not
-  live organization listings, stories, or an event calendar.
+- The homepage shows the tagline, the four topics, and the real state of each
+  section. `/stories`, `/quizzes`, `/events` and `/businesses` are placeholder
+  pages that say nothing is published yet. Search opens but has no results.
+- Night and day themes; the choice is kept in the browser.
 - Registration and email verification routes use Zod and Next.js server actions
   to call Django. This is current working-tree implementation, not a verified
   end-to-end account/session experience.

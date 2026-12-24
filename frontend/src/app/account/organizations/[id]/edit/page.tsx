@@ -30,7 +30,7 @@ type EditOrganizationPageProps = {
 /**
  * Edit organization — `/account/organizations/[id]/edit`
  *
- * Server Component following RECIPES §5 (cover, overlapping logo, title).
+ * Server Component: identity header, then images and details.
  * Owners only: anyone else — staff included — gets `notFound()` (FR-18).
  */
 export default async function EditOrganizationPage({ params, searchParams }: EditOrganizationPageProps) {
@@ -66,15 +66,14 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
         <div className="flex flex-col gap-8">
             <Link
                 href="/account/organizations"
-                className="self-start text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--color-gold)] underline-offset-4 hover:underline"
+                className="text-link self-start"
             >
-                ← All organizations
+                All organizations
             </Link>
 
             <IdentityHeader
                 title={organization.name}
-                eyebrow="Organization"
-                chip={organizationTypeLabel(organization.organization_type)}
+                caption={organizationTypeLabel(organization.organization_type)}
                 coverUrl={publicMediaUrl(organization.cover_image_url)}
                 imageUrl={publicMediaUrl(organization.logo_url)}
                 imageShape="square"

@@ -57,6 +57,7 @@ Python ^3.11: Follow standard conventions
 - The Next.js server MUST act as the BFF. Client code MUST NOT call the external Django API directly.
 - Frontend authentication MUST use Auth.js v5 Credentials against the Django API with encrypted session token storage and server-side refresh rotation.
 - Frontend validation and quality gates MUST use Zod, TypeScript strict mode, ESLint `next/core-web-vitals`, Vitest, Playwright, and `next build` with `output: 'standalone'`.
-- Frontend UI MUST follow AfroUrban Design 4 guidance in `guide/FRONTEND_DESIGN_SYSTEM.md`, `guide/COMPONENT_GUIDE.md`, and `guide/RECIPES.md`.
-- Pages MUST use the closest documented recipe and preserve the dark-first editorial visual language: gold trim, serif narrative headings, uppercase tracked sans UI, gold primary actions, terracotta category accents, restrained motion, and no dashboard/SaaS styling drift.
+- Frontend UI MUST follow the AfroUrban design system ("Two looms") in `guide/FRONTEND_DESIGN_SYSTEM.md`, `guide/COMPONENT_GUIDE.md`, and `guide/RECIPES.md`.
+- Pages MUST use the closest documented recipe and the shared tokens and classes in `frontend/src/app/styles/`. Colour means topic, gold is the one main action, corners are square, text is sentence case, and both the night and day themes must work. No raw hex colours in components.
+- Pages MUST NOT show made-up content. A section with nothing in it says so.
 <!-- MANUAL ADDITIONS END -->

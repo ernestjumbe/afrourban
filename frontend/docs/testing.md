@@ -36,7 +36,7 @@ npm run test:watch
 
 - Without `PLAYWRIGHT_BASE_URL`, it starts or reuses a development server on `FRONTEND_PORT` (default 3030), setting matching `SITE_URL` and `NODE_ENV=test`.
 - With `PLAYWRIGHT_BASE_URL`, no server is managed; the caller must supply a reachable configured instance.
-- [Homepage](../tests/e2e/homepage.spec.ts) and [startup](../tests/e2e/local-startup.spec.ts) checks cover rendering, mobile overflow, and an API-blocked homepage.
+- [Homepage](../tests/e2e/homepage.spec.ts) and [startup](../tests/e2e/local-startup.spec.ts) checks cover rendering, mobile overflow, and an API-blocked homepage, the placeholder pages, the phone menu, search, and that the day theme survives a reload.
 - [Registration browser checks](../tests/e2e/registration.spec.ts) cover shell/form rendering, default passkey selection, empty-submit behavior, and error-free page loads. They do not complete registration, email delivery, or WebAuthn.
 - [Account deletion browser checks](../tests/e2e/account-deletion.spec.ts) cover the signed-out redirect from `/settings/account`, both cancel-page states, and the homepage notice. Signed-in flows call Django from the server and are not covered here.
 - Account deletion unit tests: [actions, schemas and error mapping](../tests/unit/settings/account-deletion.test.ts), [form behavior](../tests/unit/settings/delete-forms.test.tsx), and [the Django client calls](../tests/unit/lib/auth/account-deletion-client.test.ts).
@@ -52,10 +52,6 @@ npm run test:watch
   `PLAYWRIGHT_BASE_URL=https://localhost:<port>` also works (self-signed certificates are accepted for `https://localhost`). An nginx in front of Next.js needs `proxy_buffer_size`/`proxy_buffers` large enough for Auth.js session cookies (16k or more), or server actions that update the session fail with 502 "upstream sent too big header".
 
 If Chromium is missing, install the configured browser with `npx playwright install chromium` before rerunning. Select a single file with `npm run test:e2e -- tests/e2e/registration.spec.ts`.
-
-## Known checkout drift
-
-Existing assertions are not a clean-baseline guarantee: [site-config tests](../tests/unit/lib/site-config.test.ts) and homepage browser tests still expect Home-only navigation, while current source exposes category links. The [shell test](../tests/unit/components/page-shell.test.tsx) expects a trim test ID absent from the current shell, whose top trim is commented out. These discrepancies predate this documentation and should be reconciled in implementation work.
 
 ## CI
 

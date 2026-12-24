@@ -7,15 +7,15 @@
 ## Key design decisions
 
 - Server pages own copy and metadata; interactive components own browser state.
-- Registration and login follow the Auth Page composition from the [canonical recipes](../../../../guide/RECIPES.md), while reusing the root shell. Login reuses the `registration-*` form styles in `globals.css` and the shared [AuthMethodTabs](../../components/auth/auth-method-tabs.tsx).
+- Registration and login follow the sign-up and login recipe from the [canonical recipes](../../../../guide/RECIPES.md), while reusing the root shell. Login reuses the `registration-*` form styles in `styles/forms.css` and the shared [AuthMethodTabs](../../components/auth/auth-method-tabs.tsx).
 - Feature code lives in private `_components` and `_lib` folders rather than expanding shared modules prematurely.
-- Styling comes from [globals.css](../globals.css) and the [canonical design system](../../../../guide/FRONTEND_DESIGN_SYSTEM.md). The gold trim is pinned inside the fixed header.
+- Styling comes from [globals.css](../globals.css) and the [canonical design system](../../../../guide/FRONTEND_DESIGN_SYSTEM.md). Tokens and shared classes are in `styles/`.
 
 ## Component relationships
 
 - The root layout renders [PageShell](../../components/page-shell.tsx) around route children.
-- The homepage feeds content props to [HomeHero](../../components/home-hero.tsx) and [HomeEmptyState](../../components/home-empty-state.tsx), which currently reside in shared components despite their homepage-specific role.
-- [RegistrationPage](../registration/page.tsx) composes an editorial introduction with a client form backed by a server action.
+- The homepage feeds content props to [HomeHero](../../components/home-hero.tsx), [TopicCloth](../../components/topic-cloth.tsx) and [HomeSections](../../components/home-sections.tsx), which reside in shared components despite their homepage-specific role.
+- [RegistrationPage](../registration/page.tsx) composes an introduction with a client form backed by a server action.
 - [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, ISR every 5 minutes) render Wagtail CMS content fetched server-side. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
 - [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
 

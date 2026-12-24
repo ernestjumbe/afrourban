@@ -53,33 +53,9 @@ export function EmailVerificationContent() {
     // ------------------------------------------------------------------
     if (isLoading) {
         return (
-            <div className="max-w-xl rounded-[24px] border border-white/[0.08] bg-white/[0.03] p-6 md:p-8 text-center">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-gold)]/10">
-                    <svg
-                        aria-hidden="true"
-                        className="h-6 w-6 animate-spin text-[var(--color-gold)]"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                    >
-                        <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                        />
-                        <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                        />
-                    </svg>
-                </div>
-                <p className="text-[15px] text-white/60">
-                    Verifying your email…
-                </p>
-            </div>
+            <p className="reading" role="status">
+                Verifying your email…
+            </p>
         );
     }
 

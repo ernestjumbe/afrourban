@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  * Person profile editor — `/account/profile`
  *
  * Server component: loads `GET /profiles/me/` through the BFF client, then
- * renders the identity header (RECIPES §5), read-only account details, the
+ * renders the identity header, read-only account details, the
  * avatar control and the profile form. The account layout guarantees a session.
  */
 export default async function ProfilePage() {
@@ -30,7 +30,7 @@ export default async function ProfilePage() {
                     title="Your profile isn't set up yet"
                     description="We couldn't find a profile for your account. Profiles are created when you register; please contact support if this persists."
                 >
-                    <p className="m-0 text-[14px] leading-6 text-white/60">
+                    <p className="reading">
                         Your account settings and organizations are still available from the menu above.
                     </p>
                 </AccountSection>
@@ -51,7 +51,7 @@ export default async function ProfilePage() {
         <div className="flex flex-col gap-10">
             <IdentityHeader
                 title={displayName || 'Your profile'}
-                eyebrow="Member profile"
+                caption="Member profile"
                 imageUrl={publicMediaUrl(profile.avatar)}
                 imageShape="circle"
                 initials={displayName ? undefined : initialsFromEmail(profile.email)}
@@ -106,8 +106,8 @@ function ProfileDetails({ profile }: { profile: Profile }) {
         <dl className="m-0 grid gap-5 sm:grid-cols-3">
             {details.map(({ term, value }) => (
                 <div key={term} className="min-w-0">
-                    <dt className="text-[11px] font-bold uppercase tracking-[1.5px] text-white/45">{term}</dt>
-                    <dd className="m-0 mt-1.5 break-words text-[15px] text-white">{value}</dd>
+                    <dt className="fact-term">{term}</dt>
+                    <dd className="fact-value">{value}</dd>
                 </div>
             ))}
         </dl>

@@ -8,12 +8,12 @@ Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {AP
 
 - **Sanitised rich text.** Wagtail rich text arrives as HTML. `sanitizeLegalHtml` (sanitize-html) allows only the tags the CMS editor can produce: `p`, `br`, `b`, `strong`, `i`, `em`, `a`, `ol`, `ul`, `li`, `h3` and `h4`. Links may use http, https, mailto and tel. External links get `rel="noopener noreferrer" target="_blank"`. Never render API HTML without it.
 - **Anchors are validated.** Section anchors must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` in the Zod schema before they become element ids and table-of-contents links.
-- **Design.** `LegalDocument` follows the Story Detail recipe (`guide/RECIPES.md` §4):
-  - an uppercase gold eyebrow, a serif title and an uppercase "VERSION · EFFECTIVE" meta line
-  - a prose column limited to `68ch`
+- **Design.** `LegalDocument` follows the long text recipe (`guide/RECIPES.md`):
+  - a title and one plain line with the version and date
+  - a prose column limited to `34em`
   - a sticky side rail holding the table of contents and links to the other legal documents
 
-  Styles are the `legal-*` classes in `globals.css`, dark-first with `[data-theme='light']` overrides.
+  Styles are the `legal-*` classes in `src/app/styles/legal.css`; both themes come from the tokens.
 - **Footer links** come from `legalNavigation` in `src/lib/site-config.ts`. `LEGAL_LINKS` reuses it.
 
 ## Re-accept flow

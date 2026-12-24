@@ -27,14 +27,14 @@ export function HomeNotice({ message }: HomeNoticeProps) {
             <p className="homepage-notice__text">{message}</p>
             <button
                 type="button"
-                className="homepage-notice__dismiss"
+                className="icon-button"
                 aria-label="Dismiss notice"
                 onClick={() => {
                     setIsVisible(false);
                     router.replace(pathname, { scroll: false });
                 }}
             >
-                <svg aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                <svg aria-hidden="true" width={22} height={22} fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />
                 </svg>
             </button>

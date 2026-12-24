@@ -29,7 +29,7 @@ type PasswordTabProps = {
  * Password authentication tab content.
  *
  * Renders password + confirm-password inputs with show/hide toggles
- * in the Design 4 style. Used when the user selects "Password" mode
+ * for the registration form. Used when the user selects "Password" mode
  * on the registration form.
  *
  * `'use client'` boundary: uses controlled input state and event handlers.

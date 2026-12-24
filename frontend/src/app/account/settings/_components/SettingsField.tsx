@@ -41,7 +41,7 @@ export function SettingsField({ id, name, label, type, autoComplete, errors, hin
                 />
             </div>
             {hint ? (
-                <p id={hintId} className="m-0 text-[12.5px] leading-5 text-white/45">
+                <p id={hintId} className="registration-field__hint">
                     {hint}
                 </p>
             ) : null}

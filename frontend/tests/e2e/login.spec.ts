@@ -11,7 +11,6 @@ test.describe('Login page', () => {
 
         await expect(page).toHaveTitle(/Log in \| AfroUrban/);
         await expect(page.getByRole('heading', { level: 1, name: 'Log in.' })).toBeVisible();
-        await expect(page.getByTestId('page-shell-trim')).toBeVisible();
         await expect(page.getByRole('tab', { name: 'Password' })).toHaveAttribute('aria-selected', 'true');
         await expect(page.locator('#email')).toBeVisible();
         await expect(page.locator('#password')).toHaveAttribute('autocomplete', 'current-password');
@@ -44,7 +43,7 @@ test.describe('Login page', () => {
 
     test('is reachable from the navigation and the registration page', async ({ page }) => {
         await page.goto('/');
-        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Login' }).click();
+        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Log in' }).click();
         await expect(page).toHaveURL(/\/login$/);
 
         await page.goto('/registration');

@@ -122,9 +122,6 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
     // ------------------------------------------------------------------
     return (
         <div className="registration-form">
-            <p className="registration-eyebrow">
-                Sign up
-            </p>
             <h2 className="registration-form__title">
                 Pick how you want to sign in.
             </h2>
@@ -305,7 +302,7 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
                 <button
                     type="submit"
                     disabled={isPending}
-                    className="registration-submit"
+                    className="btn registration-submit"
                 >
                     {isPending ? (
                         <>

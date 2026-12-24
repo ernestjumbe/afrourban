@@ -8,7 +8,7 @@ import { auth } from '@/auth';
 import { AccountNav } from './_components/AccountNav';
 
 export const metadata: Metadata = {
-    title: { template: '%s · Account', default: 'Account' },
+    title: { template: '%s, account', default: 'Account' },
     robots: { index: false, follow: false },
 };
 
@@ -27,14 +27,9 @@ export default async function AccountLayout({ children }: { children: ReactNode 
     }
 
     return (
-        <div className="mx-auto flex w-full max-w-[960px] flex-col gap-10">
-            <header className="flex flex-col gap-6">
-                <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[3px] text-[var(--color-gold)]">Your account</p>
-                    <h1 className="mt-2 font-[family-name:var(--font-display)] text-[clamp(2.25rem,5vw,3.5rem)] leading-none text-white">
-                        Make it yours.
-                    </h1>
-                </div>
+        <div className="account-area">
+            <header className="grid gap-6">
+                <h1 className="title">Your account</h1>
                 <AccountNav pathname={pathname} />
             </header>
             {children}

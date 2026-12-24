@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-test('homepage shows the launch intro and intentional empty state', async ({ page }) => {
+test('homepage says what AfroUrban is and that nothing is published yet', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: /AfroUrban, after dark/i })).toBeVisible();
-    await expect(page.getByText(/A new editorial city guide is taking shape/i)).toBeVisible();
-    await expect(page.getByText(/No listings are being faked for launch/i)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'African lives, wherever they are lived' })).toBeVisible();
+    await expect(page.getByText(/Nothing is published yet/i)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Topics' }).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'AfroUrban' })).toHaveAttribute('href', '/');
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Stories' })).toHaveAttribute('href', '/stories');
-    await expect(page.getByTestId('page-shell-trim')).toBeVisible();
 });
 
 test('homepage stays usable on a mobile viewport', async ({ page }) => {
@@ -29,8 +28,67 @@ test('homepage remains usable without backend content requests', async ({ page }
 
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: /AfroUrban, after dark/i })).toBeVisible();
-    await expect(page.getByText(/Nothing is being padded for launch/i)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'African lives, wherever they are lived' })).toBeVisible();
+    await expect(page.getByText(/Nothing is published yet/i)).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Organizations' })).toHaveCount(0);
+});
+
+test('every main menu link opens a page that says it is empty', async ({ page }) => {
+    for (const name of ['Stories', 'Quizzes', 'Events', 'Businesses']) {
+        await page.goto('/');
+        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }).click();
+
+        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+        await expect(page.getByRole('main').getByText(/yet/)).toBeVisible();
+    }
+});
+
+test('the day theme is kept after a reload', async ({ page }) => {
+    await page.goto('/');
+
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Switch to light theme' }).click({ timeout: 1000 });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light', { timeout: 1000 });
+    }).toPass();
+
+    await page.reload();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+});
+
+test('the phone menu opens, closes with Escape and leads to a page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const menu = page.getByRole('navigation', { name: 'Mobile primary' });
+
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Open navigation menu' }).click({ timeout: 1000 });
+        await expect(menu).toBeVisible({ timeout: 1000 });
+    }).toPass();
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await menu.getByRole('link', { name: 'Events' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Events' })).toBeVisible();
+    await expect(menu).toBeHidden();
+});
+
+test('search opens on the text field and says there is nothing to find yet', async ({ page }) => {
+    await page.goto('/');
+
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Open search' }).click({ timeout: 1000 });
+        await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible({ timeout: 1000 });
+    }).toPass();
+
+    await page.keyboard.type('jollof');
+    await expect(page.getByText(/Nothing to show for “jollof”/)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Search' })).toHaveCount(0);
 });

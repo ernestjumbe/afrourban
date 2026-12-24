@@ -58,7 +58,7 @@
       strict mode, Zod validation, ESLint `next/core-web-vitals`,
       Vitest, Playwright, and `next build` with standalone output.
 - [ ] **Design system gate**: Frontend plans identify the relevant
-      AfroUrban Design 4 recipe, page shell, and component patterns,
+      AfroUrban design system recipe, page shell, and component patterns,
       and explain any intentional deviation.
 - [ ] **Observability gate**: Structured JSON logging and request
       context strategy are defined.

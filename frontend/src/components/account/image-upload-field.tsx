@@ -7,7 +7,7 @@ import { validateImageFile } from '@/lib/forms/image-file';
 
 import { FieldError } from './field-error';
 import { FormMessage, type FormMessageStatus } from './form-message';
-import { accountTokens, buttonClassName, fieldLabelClassName } from './styles';
+import { buttonClassName } from './styles';
 
 export type ImageUploadResult = {
     status: FormMessageStatus;
@@ -42,9 +42,9 @@ export type ImageUploadFieldProps = {
 };
 
 const frameClassNames: Record<ImageUploadShape, string> = {
-    circle: 'h-28 w-28 rounded-full',
-    square: 'h-28 w-28 rounded-[20px]',
-    banner: 'aspect-[16/5] w-full rounded-[20px]',
+    circle: 'h-28 w-28 portrait--circle',
+    square: 'h-28 w-28',
+    banner: 'aspect-[16/5] w-full',
 };
 
 function formatBytes(bytes: number): string {
@@ -169,33 +169,23 @@ export function ImageUploadField({
 
     return (
         <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" aria-busy={isPending}>
-            <legend className={`mb-3 p-0 ${fieldLabelClassName}`}>{label}</legend>
+            <legend className="registration-field__label mb-3 p-0">{label}</legend>
 
             <FormMessage status={result.status} message={result.message} />
 
             <div className={shape === 'banner' ? 'space-y-4' : 'flex flex-col gap-5 sm:flex-row sm:items-center'}>
                 <div
-                    className={`relative shrink-0 overflow-hidden border ${accountTokens.border} bg-[#141414] ${frameClassNames[shape]}`}
+                    className={`portrait ${frameClassNames[shape]}`}
                 >
                     {displayUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- previews are object URLs and media is served by the external Django host
                         <img
                             src={displayUrl}
                             alt={previewUrl ? `Preview of new ${label.toLowerCase()}` : `Current ${label.toLowerCase()}`}
-                            className="h-full w-full object-cover"
                         />
                     ) : (
-                        <span
-                            aria-hidden="true"
-                            className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,rgba(212,160,23,0.12),transparent_55%)] text-[var(--color-gold)]/60"
-                        >
-                            <ImageUp className="h-6 w-6" />
-                        </span>
+                        <ImageUp aria-hidden="true" className="h-7 w-7" />
                     )}
-                    <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute inset-0 ring-1 ring-inset ring-[var(--color-gold)]/25 ${shape === 'circle' ? 'rounded-full' : 'rounded-[20px]'}`}
-                    />
                 </div>
 
                 <div className="min-w-0 space-y-3">
@@ -213,7 +203,7 @@ export function ImageUploadField({
                         />
                         <label
                             htmlFor={inputId}
-                            className={`${buttonClassName('secondary')} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[var(--color-gold-light)] peer-disabled:cursor-not-allowed peer-disabled:opacity-50`}
+                            className={`${buttonClassName('secondary')} peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink peer-disabled:cursor-not-allowed peer-disabled:opacity-50`}
                         >
                             {displayUrl ? 'Replace image' : 'Choose image'}
                             <span className="sr-only"> for {label.toLowerCase()}</span>
@@ -226,7 +216,7 @@ export function ImageUploadField({
                             aria-busy={isPending}
                             className={buttonClassName('primary')}
                         >
-                            {isPending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
+                            {isPending ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" /> : null}
                             {isPending ? 'Saving…' : 'Upload'}
                         </button>
 
@@ -242,7 +232,7 @@ export function ImageUploadField({
                         ) : null}
                     </div>
 
-                    <p id={hintId} className={`m-0 text-[12px] ${accountTokens.textSubtle}`}>
+                    <p id={hintId} className="registration-field__hint">
                         {hint}
                     </p>
                     <FieldError id={errorId} messages={errorMessages} />
