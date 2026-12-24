@@ -40,6 +40,20 @@ describe('LoginForm', () => {
         expect(actions.loginWithPassword).not.toHaveBeenCalled();
     });
 
+    it('links to password reset from the password tab only', async () => {
+        const user = userEvent.setup();
+
+        render(<LoginForm callbackUrl="/" />);
+
+        const link = screen.getByRole('link', { name: 'Forgot your password?' });
+        expect(link).toHaveAttribute('href', '/password-reset');
+        expect(link.closest('label')).toBeNull();
+
+        await user.click(screen.getByRole('tab', { name: 'Passkey' }));
+
+        expect(screen.queryByRole('link', { name: 'Forgot your password?' })).not.toBeInTheDocument();
+    });
+
     it('submits credentials and navigates to the destination on success', async () => {
         const user = userEvent.setup();
 

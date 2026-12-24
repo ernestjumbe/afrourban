@@ -39,5 +39,5 @@ Django returns the same error for a wrong password and for an account switched o
 ## Known gaps
 
 - No account can use passkey login yet: the registration form's passkey mode never creates a WebAuthn credential (see [registration notes](../../registration/docs/implementation.md)), and local Django settings expect the WebAuthn origin `http://localhost:8000` rather than the frontend origin. Password is therefore the default tab.
-- There is no forgot-password or resend-verification page, although Django exposes both endpoints.
+- There is no page to resend a verification email, although Django exposes the endpoint. A forgotten password is handled by [/password-reset](../../password-reset/docs/implementation.md).
 - Nothing in the frontend calls authenticated Django endpoints yet, so there is no helper for reading the access token from the session.

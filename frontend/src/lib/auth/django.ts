@@ -415,6 +415,27 @@ export async function cancelAccountDeletion(token: string): Promise<DjangoApiRes
     return apiResult(await requestJson('POST', '/auth/account/deletion/cancel/', { token }), () => true);
 }
 
+/** Ask Django to email a password reset link. The answer is the same whether or not the account exists. */
+export async function requestPasswordReset(email: string): Promise<DjangoApiResult<true>> {
+    return apiResult(await requestJson('POST', '/auth/password/reset/', { email }), () => true);
+}
+
+/** Set a new password with the emailed one-time token. Public: no session. */
+export async function confirmPasswordReset(input: {
+    token: string;
+    password: string;
+    passwordConfirm: string;
+}): Promise<DjangoApiResult<true>> {
+    return apiResult(
+        await requestJson('POST', '/auth/password/reset/confirm/', {
+            token: input.token,
+            password: input.password,
+            password_confirm: input.passwordConfirm,
+        }),
+        () => true,
+    );
+}
+
 /** Permanently delete an organization the signed-in user owns. */
 export async function deleteOrganization(
     accessToken: string,

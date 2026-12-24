@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { type FormEvent, useState, useTransition } from 'react';
 
 import { AuthMethodTabs, type AuthMethod } from '@/components/auth/auth-method-tabs';
@@ -204,6 +205,10 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
                                 </p>
                             )}
                         </label>
+
+                        <Link href="/password-reset" className="text-link inline-flex min-h-11 items-center justify-self-start">
+                            Forgot your password?
+                        </Link>
                     </div>
 
                     <FormError message={formError} hint={formHint} />

@@ -13,14 +13,23 @@ function makeJwt(claims: Record<string, unknown>): string {
 }
 
 describe('terms gate paths', () => {
-    it.each(['/legal/accept', '/legal/terms', '/login', '/registration', '/registration/email-verification', '/api/auth/session'])(
+    it.each([
+        '/legal/accept',
+        '/legal/terms',
+        '/login',
+        '/registration',
+        '/registration/email-verification',
+        '/password-reset',
+        '/password-reset/confirm',
+        '/api/auth/session',
+    ])(
         'lets %s through',
         (path) => {
             expect(isTermsGateExemptPath(path)).toBe(true);
         },
     );
 
-    it.each(['/', '/account', '/events', '/legalese', '/logins'])('gates %s', (path) => {
+    it.each(['/', '/account', '/events', '/legalese', '/logins', '/password-resets'])('gates %s', (path) => {
         expect(isTermsGateExemptPath(path)).toBe(false);
     });
 

@@ -34,12 +34,24 @@ export async function register(): Promise<void> {
     });
 }
 
-export const onRequestError: Instrumentation.onRequestError = async (...args) => {
+/**
+ * Remove what can hold an emailed one-time token: the query string of the page
+ * (`?token=…`) and the address of the page before it.
+ */
+function withoutTokens(request: Parameters<Instrumentation.onRequestError>[1]): typeof request {
+    return {
+        ...request,
+        path: request.path.split('?')[0] ?? '',
+        headers: Object.fromEntries(Object.entries(request.headers).filter(([name]) => name.toLowerCase() !== 'referer')),
+    };
+}
+
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
     if (!sentryDsn()) {
         return;
     }
 
     const Sentry = await import('@sentry/nextjs');
 
-    Sentry.captureRequestError(...args);
+    Sentry.captureRequestError(error, withoutTokens(request), context);
 };

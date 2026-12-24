@@ -17,6 +17,7 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - `not-found.tsx`: the 404 page.
 - `registration/`: account creation and nested email verification.
 - `login/`: password and passkey login.
+- `password-reset/`: request a reset link, and set a new password ([docs](../password-reset/docs/AGENTS.MD)).
 - `account/`: signed-in profile, organization and settings editing.
 - `api/auth/[...nextauth]/`: Auth.js session, sign-in callback, and sign-out endpoints.
 
