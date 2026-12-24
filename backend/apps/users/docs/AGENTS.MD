@@ -13,7 +13,7 @@ Backend identity, registration, verification, JWT issuance, passkeys, and staff 
 - [models.py](../models.py) and [managers.py](../managers.py): identity, verification tokens, credentials, and low-level account creation.
 - [services.py](../services.py), [selectors.py](../selectors.py), and [claims.py](../claims.py): lifecycle, reads, and JWT claim construction.
 - [apis.py](../apis.py), [serializers.py](../serializers.py), and [permissions.py](../permissions.py): HTTP orchestration and access boundaries.
-- [conf.py](../conf.py), [email templates](../templates/users/emails/), and [tests](../tests/): app settings, verification messages, and regression coverage.
+- [conf.py](../conf.py), [email templates](../templates/users/emails/), and [tests](../tests/): app settings, messages (layout in [emails](../../emails/docs/AGENTS.MD)), and regression coverage.
 
 ## Documentation
 

@@ -1,0 +1,15 @@
+{% extends "emails/_base.html" %}
+{% load wagtailadmin_tags %}
+{% comment %}
+Replaces Wagtail's own base for its workflow and comment notifications. Wagtail's
+templates extend this path, fill "content" and read base_url. Tags outside a block do
+not run in a child template, so base_url is set inside "body", around "content".
+{% endcomment %}
+{% block title %}An update from the CMS{% endblock %}
+{% block heading %}{% block title_content %}An update from the CMS{% endblock %}{% endblock %}
+{% block body %}{% base_url_setting default="" as base_url %}
+                {% block greeting %}<p style="margin:0 0 20px 0;">Hi {{ user.username }},</p>{% endblock %}
+                {% block content %}{% endblock %}{% endblock %}
+{% block notice_section %}{% endblock %}
+{% block footer %}{% base_url_setting default="" as base_url %}You are getting this email because you work in the AfroUrban CMS.
+              {% block preferences %}<a href="{{ base_url }}{% url 'wagtailadmin_account' %}#tab-notifications" class="em-link" style="color:#8c351e;">Change your notification settings</a>{% endblock %}{% endblock %}

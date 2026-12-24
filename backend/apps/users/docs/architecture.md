@@ -26,7 +26,7 @@ The users app owns authentication identity and account lifecycle. [Routes](../ur
 
 1. [Views](../apis.py) validate through [serializers](../serializers.py), delegate mutations to services, and load account/role data through [selectors](../selectors.py).
 2. Registration creates the [profile](../../profiles/models.py) explicitly. Profile privacy and age semantics are described in [profile architecture](../../profiles/docs/architecture.md).
-3. [Email rendering](../services.py) uses the [verification templates](../templates/users/emails/) and [app settings](../conf.py). The generated link points to `/registration/email-verification?token=...`; that link alone does not prove a frontend verification or Auth.js session flow is wired.
+3. Email rendering uses [email_send](../../emails/services.py) with the [verification templates](../templates/users/emails/) and [app settings](../conf.py). The generated link points to `/registration/email-verification?token=...`; that link alone does not prove a frontend verification or Auth.js session flow is wired.
 4. [Passkey services](../services.py) store challenge payloads in Django cache and verify responses with configured RP ID, origin, public key, and signature counter before issuing JWTs. Database transactions do not make cache or email operations transactional.
 
 ## Data model
@@ -43,7 +43,12 @@ The users app owns authentication identity and account lifecycle. [Routes](../ur
 - **Viewer-aware output:** [email visibility helpers](../serializers.py) remove the email key for non-owners unless the serializer explicitly allows staff access. Registration explicitly supplies the newly created user as viewer; admin serializers permit staff access. Preserve request/viewer context when reusing serializers.
 - **Explicit policy limits:** [HasPermission](../permissions.py) looks for a top-level `permissions` claim and falls back to Django permissions, whereas [issued claims](../claims.py) nest permissions under `policies`. Embedding policy names does not evaluate conditions. Admin detail serialization currently returns an empty `policies` list.
 - **Refresh-token logout:** [LogoutApi](../apis.py) blacklists a submitted refresh token after serializer validation. Invalid or already-blacklisted input may fail validation before the view's defensive exception handler; logout is not blanket revocation of existing access tokens.
-- **Password reset is not production email delivery:** [password_reset_request](../services.py) generates Django reset material for active users but does not send mail. [PasswordResetRequestApi](../apis.py) returns `_debug.reset_link` when an account is found, without a `DEBUG` guard. Do not describe this response as enumeration-safe production recovery. Confirmation accepts `uid:token`; password change checks the current password.
+- **Password reset never reveals whether an account exists:**
+  - [PasswordResetRequestApi](../apis.py) gives every valid address the same 200 response, with only `detail`. For an active account, `password_reset_request` queues `users.send_password_reset_email` with just the user id. A queue failure is logged and does not change the response.
+  - `password_reset_email_deliver` sends at most one email a minute for each account (cache key `password_reset_email:<user_id>`). The token is created there, so it is never in the queue. A failed send clears the limit and logs only the error's class name, because the error details could hold the link.
+  - The link is `/password-reset/confirm?token=<uid>:<token>`, works once, and lasts `PASSWORD_RESET_TIMEOUT` (3 days).
+  - `password_reset_confirm` refuses inactive accounts with the same error as a bad link, and revokes refresh tokens. Access tokens already issued last until they expire (30 minutes at most).
+- **Celery in web processes:** [UsersConfig.ready](../apps.py) loads `config.celery`. Without it, tasks queued by gunicorn would use Celery's default app, which has no broker settings.
 - **Account deletion lifecycle:**
   - Who can request it:
     - Members request deletion themselves with their password.

@@ -124,6 +124,13 @@ their documentation visibility.
 - Authorized staff/admin endpoints under `/api/v1/admin/users/` retain
   non-owned email visibility.
 
+### Password reset
+
+- `POST /api/v1/auth/password/reset/` takes `{"email"}` and always returns `200` with
+  only `detail`, whether or not the account exists. The link is sent by email.
+- `POST /api/v1/auth/password/reset/confirm/` takes `{"token", "password",
+  "password_confirm"}`. A bad, used or expired link returns `400` with a `token` error.
+
 ## Account Deletion Notes
 
 - Deletion is staged: a request deactivates the account at once, blacklists every

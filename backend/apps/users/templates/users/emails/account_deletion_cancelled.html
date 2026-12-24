@@ -1,12 +1,8 @@
-{% extends "users/emails/_base.html" %}
+{% extends "emails/_base.html" %}
 {% block title %}Your account is staying{% endblock %}
+{% block preheader %}Your account is active again.{% endblock %}
 {% block heading %}Your account is staying{% endblock %}
-{% block content %}
-              <p style="margin:0 0 16px 0; font-size:16px; line-height:1.6; color:#cccccc;">
-                The deletion of your {{ site_name }} account has been cancelled.
-                Your account is active again and you can sign in as usual.
-              </p>
-{% endblock %}
-{% block cta %}{% include "users/emails/_button.html" with url=login_url label="Sign In" %}{% endblock %}
-{% block notice %}If you did not cancel this deletion yourself, please change your
-                password after signing in.{% endblock %}
+{% block content %}<p style="margin:0 0 20px 0;">The deletion of your {{ site_name }} account has been cancelled. Your account is active again and you can log in as usual.</p>{% endblock %}
+{% block cta %}{% include "emails/_button.html" with url=login_url label="Log in" width=120 %}{% endblock %}
+{% block notice %}If you did not cancel this deletion yourself, change your password after logging in. If you cannot log in, write to {% include "emails/_support_link.html" %}.{% endblock %}
+{% block fallback %}{% include "emails/_fallback_link.html" with url=login_url %}{% endblock %}

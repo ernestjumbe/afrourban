@@ -34,6 +34,7 @@ poetry run pytest \
 
 - [Registration](../tests/test_registration.py): required username, invalid formats, case-insensitive collisions, persisted username, and unchanged email/password login.
 - [Email verification](../tests/test_email_verification.py): registration mail, replacement of an unverified account, login rejection before verification, one-use token consumption, expired-token deletion, invalid/reused token errors, and resend replacement/no-op behavior.
+- [Password reset](../tests/test_password_reset.py): identical responses, the emailed link, the one-minute limit, queue and send failures, inactive accounts, revoked refresh tokens, and logs without tokens or addresses. Test settings run Celery tasks at once, with no broker.
 - [Username changes](../tests/test_username_change.py): first change, active and expired cooldowns, configured cooldown length, invalid inputs, duplicate rejection, and unchanged state on rejected changes.
 - [User privacy](../tests/test_api_email_visibility.py) and [profile privacy](../../profiles/tests/test_api_email_visibility.py): owner email visibility, non-owned email omission, and staff access through admin detail.
 - Account deletion:
@@ -46,6 +47,6 @@ poetry run pytest \
 
 ## Coverage boundaries
 
-The [current test package](../tests/) has passkey factories and route/schema coverage, but no dedicated WebAuthn ceremony or password-reset behavior suite. Do not infer end-to-end passkey, recovery-email, or frontend Auth.js coverage from routing tests. See [architecture](architecture.md) for the actual implementation boundaries.
+The [current test package](../tests/) has passkey factories and route/schema coverage, but no dedicated WebAuthn ceremony suite. Do not infer end-to-end passkey, recovery-email, or frontend Auth.js coverage from routing tests. See [architecture](architecture.md) for the actual implementation boundaries.
 
 Reuse the existing [API verification runbook](../../../docs/api/README.md) for schema/deprecation release checks rather than duplicating its commands. The [pre-commit configuration](../../../../.pre-commit-config.yaml) runs repository-wide Ruff, mypy, and pytest; focused commands above are for local iteration.

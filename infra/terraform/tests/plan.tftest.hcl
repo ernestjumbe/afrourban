@@ -95,7 +95,7 @@ run "defaults" {
   }
 
   assert {
-    condition     = local.settings.DJANGO_CSRF_TRUSTED_ORIGINS == "https://admin.afrourban.co" && local.settings.DEFAULT_FROM_EMAIL == "Afrourban <noreply@mail.afrourban.co>"
+    condition     = local.settings.DJANGO_CSRF_TRUSTED_ORIGINS == "https://admin.afrourban.co" && local.settings.DEFAULT_FROM_EMAIL == "AfroUrban <noreply@mail.afrourban.co>"
     error_message = "Admin CSRF origin and sender address are wrong."
   }
 

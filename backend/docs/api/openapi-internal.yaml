@@ -1762,8 +1762,7 @@ paths:
       description: |-
         Request password reset.
 
-        Always returns success to prevent email enumeration.
-        In production, would queue an email with reset link.
+        The response is the same whether or not the account exists.
 
         Args:
             request: DRF request with email.
@@ -1904,27 +1903,28 @@ paths:
         JWT token refresh view.
 
         POST /api/v1/auth/token/refresh/
-        Returns new access token (and rotated refresh token).
+        Returns new access token (and rotated refresh token). The
+        ``terms_needs_acceptance`` claim is recomputed on every refresh.
       tags:
       - auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/CustomTokenRefresh'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/CustomTokenRefresh'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TokenRefresh'
+              $ref: '#/components/schemas/CustomTokenRefresh'
         required: true
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenRefresh'
+                $ref: '#/components/schemas/CustomTokenRefresh'
           description: ''
       x-access-scope: public
   /api/v1/auth/token/verify/:
@@ -2161,6 +2161,77 @@ paths:
                 $ref: '#/components/schemas/HealthReady'
           description: ''
       x-access-scope: public
+  /api/v1/legal/pages/{document_type}/:
+    get:
+      operationId: legal_pages_retrieve
+      description: GET /api/v1/legal/pages/<document_type>/ - a published legal page.
+      parameters:
+      - in: path
+        name: document_type
+        schema:
+          type: string
+        required: true
+      tags:
+      - legal
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalPageOutput'
+          description: ''
+        '404':
+          description: Not published.
+      x-access-scope: public
+  /api/v1/legal/terms/accept/:
+    post:
+      operationId: legal_terms_accept_create
+      description: POST /api/v1/legal/terms/accept/ - accept the current Terms of
+        Service.
+      tags:
+      - legal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermsAcceptInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TermsAcceptInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TermsAcceptInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsAcceptOutput'
+          description: ''
+        '409':
+          description: '`terms_version_outdated`: the version is not current.'
+      x-access-scope: authenticated
+  /api/v1/legal/terms/status/:
+    get:
+      operationId: legal_terms_status_retrieve
+      description: GET /api/v1/legal/terms/status/ - the user's Terms of Service status.
+      tags:
+      - legal
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsStatusOutput'
+          description: ''
+      x-access-scope: authenticated
   /api/v1/organizations/:
     get:
       operationId: organizations_retrieve
@@ -3937,6 +4008,23 @@ components:
       required:
       - email
       - password
+    CustomTokenRefresh:
+      type: object
+      description: |-
+        Token refresh that recomputes ``terms_needs_acceptance``.
+
+        SimpleJWT copies claims from the refresh token into the new access token,
+        so without this a user who just accepted the Terms would keep a stale
+        ``terms_needs_acceptance: true`` until their next full login.
+      properties:
+        refresh:
+          type: string
+        access:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
     DeletionStatusEnum:
       enum:
       - pending
@@ -4126,7 +4214,7 @@ components:
       properties:
         type:
           allOf:
-          - $ref: '#/components/schemas/TypeEnum'
+          - $ref: '#/components/schemas/EventLocationInputTypeEnum'
           description: |-
             Whether the event uses a physical or web location.
 
@@ -4155,6 +4243,14 @@ components:
           description: Postcode or zipcode for physical event locations.
       required:
       - type
+    EventLocationInputTypeEnum:
+      enum:
+      - physical
+      - web
+      type: string
+      description: |-
+        * `physical` - Physical
+        * `web` - Web
     HealthReady:
       type: object
       description: Serializer for the readiness endpoint response contract.
@@ -4197,6 +4293,62 @@ components:
       description: |-
         * `healthy` - healthy
         * `unhealthy` - unhealthy
+    LegalBlock:
+      type: object
+      description: Schema-only description of one body block.
+      properties:
+        type:
+          $ref: '#/components/schemas/LegalBlockTypeEnum'
+        value:
+          description: 'heading: string; paragraph: HTML string; section: {anchor,
+            title, body (HTML)}.'
+        id:
+          type: string
+      required:
+      - id
+      - type
+      - value
+    LegalBlockTypeEnum:
+      enum:
+      - heading
+      - paragraph
+      - section
+      type: string
+      description: |-
+        * `heading` - heading
+        * `paragraph` - paragraph
+        * `section` - section
+    LegalPageOutput:
+      type: object
+      description: A published legal page.
+      properties:
+        title:
+          type: string
+        document_type:
+          type: string
+        version:
+          type: string
+        effective_date:
+          type: string
+          format: date
+        summary_of_changes:
+          type: string
+        last_published_at:
+          type: string
+          format: date-time
+        body:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalBlock'
+          readOnly: true
+      required:
+      - body
+      - document_type
+      - effective_date
+      - last_published_at
+      - summary_of_changes
+      - title
+      - version
     Logout:
       type: object
       description: Serializer for logout endpoint.
@@ -5235,6 +5387,16 @@ components:
           type: string
           description: Optional public display name
           maxLength: 100
+        accept_terms:
+          type: boolean
+          default: false
+          description: Must be true once a Terms of Service version is published.
+            Confirms the user accepts the version in `terms_version`.
+        terms_version:
+          type: string
+          description: Version label of the Terms of Service the user saw (GET /api/v1/legal/pages/terms/).
+            A stale label returns 409 `terms_version_outdated`.
+          maxLength: 50
       required:
       - email
       - password
@@ -5356,17 +5518,48 @@ components:
       - id
       - name
       - slug
-    TokenRefresh:
+    TermsAcceptInput:
       type: object
+      description: Accept a Terms of Service version.
       properties:
-        access:
+        version:
           type: string
-          readOnly: true
-        refresh:
-          type: string
+          maxLength: 50
       required:
-      - access
-      - refresh
+      - version
+    TermsAcceptOutput:
+      type: object
+      description: A recorded acceptance.
+      properties:
+        version:
+          type: string
+        accepted_at:
+          type: string
+          format: date-time
+      required:
+      - accepted_at
+      - version
+    TermsStatusOutput:
+      type: object
+      description: The signed-in user's Terms of Service status.
+      properties:
+        current_version:
+          type: string
+          nullable: true
+        accepted_version:
+          type: string
+          nullable: true
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        needs_acceptance:
+          type: boolean
+      required:
+      - accepted_at
+      - accepted_version
+      - current_version
+      - needs_acceptance
     TokenVerify:
       type: object
       properties:
@@ -5375,14 +5568,6 @@ components:
           writeOnly: true
       required:
       - token
-    TypeEnum:
-      enum:
-      - physical
-      - web
-      type: string
-      description: |-
-        * `physical` - Physical
-        * `web` - Web
     UserActivationOutput:
       type: object
       description: Output serializer for user activation/deactivation.

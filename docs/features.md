@@ -92,6 +92,10 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
   end-to-end account/session experience.
 - The passkey tab is present, but the current registration form does not perform
   a WebAuthn credential ceremony. Do not describe it as working passkey signup.
+- Members can reset a forgotten password at `/password-reset` with an emailed link
+  that works once. Resetting revokes the refresh tokens of other devices.
+- Every email, including the CMS's staff emails, has a branded HTML version and a
+  plain-text version ([emails](../backend/apps/emails/docs/AGENTS.MD)).
 - Login at `/login` uses Auth.js v5: email and password or a passkey assertion,
   an encrypted session cookie holding the Django tokens, server-side refresh
   rotation, and logout that blacklists the refresh token. The proxy redirects

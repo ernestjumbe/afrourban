@@ -53,6 +53,35 @@ describe('instrumentation', () => {
         );
     });
 
+    it('keeps emailed tokens out of the reported request', async () => {
+        vi.stubEnv('SENTRY_FRONTEND_DSN', 'https://public@example.ingest.sentry.io/1');
+        const { onRequestError } = await import('@/instrumentation');
+        const error = new Error('boom');
+        const context = {
+            routerKind: 'App Router',
+            routePath: '/password-reset/confirm',
+            routeType: 'render',
+            renderSource: 'react-server-components',
+            revalidateReason: undefined,
+        } as const;
+
+        await onRequestError(
+            error,
+            {
+                path: '/password-reset/confirm?token=MQ%3Asecret',
+                method: 'GET',
+                headers: { Referer: 'https://afrourban.test/password-reset/confirm?token=MQ%3Asecret', accept: 'text/html' },
+            },
+            context,
+        );
+
+        expect(captureRequestError).toHaveBeenCalledWith(
+            error,
+            { path: '/password-reset/confirm', method: 'GET', headers: { accept: 'text/html' } },
+            context,
+        );
+    });
+
     it('does nothing on the edge runtime even with a DSN', async () => {
         vi.stubEnv('NEXT_RUNTIME', 'edge');
         vi.stubEnv('SENTRY_FRONTEND_DSN', 'https://public@example.ingest.sentry.io/1');

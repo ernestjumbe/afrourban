@@ -51,6 +51,7 @@ Run every native command from this `backend/` directory.
   [organizations](../apps/organizations/docs/AGENTS.MD),
   [events](../apps/events/docs/AGENTS.MD), [quizzes](../apps/quizzes/docs/AGENTS.MD)
   (backend-only; [feature design](../../docs/features/quiz-app/design.md)), and
+  [emails](../apps/emails/docs/AGENTS.MD),
   [health](../apps/health/docs/AGENTS.MD).
 - [API docs](api/README.md): contracts and deprecation policy.
 

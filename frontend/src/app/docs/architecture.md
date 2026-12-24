@@ -24,4 +24,5 @@
 - Server-composed children pass through a client shell without requiring page modules to become client components.
 - Route-specific Zod schemas validate form input and external response shapes; see [registration implementation](../registration/docs/implementation.md).
 - No category index pages exist in the current route tree; links to them are future-facing UI. The only `/api` handler is Auth.js under `/api/auth`.
-- [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login` and `/legal/accept` are the only dynamic pages; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).
+- [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login`, `/password-reset/confirm` and `/legal/accept` are the only dynamic pages; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).
+- [Password reset](../password-reset/docs/implementation.md) requests an emailed link and sets a new password. Both pages are public.

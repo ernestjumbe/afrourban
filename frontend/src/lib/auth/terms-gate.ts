@@ -1,9 +1,9 @@
 /**
  * Paths a user who must re-accept the Terms of Service can still visit:
- * the legal pages themselves (including `/legal/accept`), sign-in and
- * registration, and the BFF/Auth.js API routes.
+ * the legal pages themselves (including `/legal/accept`), sign-in,
+ * registration and password reset, and the BFF/Auth.js API routes.
  */
-const TERMS_GATE_EXEMPT_PREFIXES = ['/legal', '/login', '/registration', '/api'];
+const TERMS_GATE_EXEMPT_PREFIXES = ['/legal', '/login', '/registration', '/password-reset', '/api'];
 
 export const TERMS_ACCEPT_PATH = '/legal/accept';
 
