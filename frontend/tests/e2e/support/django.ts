@@ -36,12 +36,22 @@ export function createTestUser(label: string): TestUser {
     return user;
 }
 
-/** Sign in through the real login form and wait to land on `path`. */
+/**
+ * Sign in through the real login form and wait to land on `path`. A fresh user
+ * has not accepted the Terms, so when the backend has published Terms this also
+ * accepts them on the way.
+ */
 export async function signIn(page: Page, user: Pick<TestUser, 'email' | 'password'>, path = '/account/profile') {
     await page.goto(`/login?callbackUrl=${encodeURIComponent(path)}`);
     await page.locator('#email').fill(user.email);
     await page.locator('#password').fill(user.password);
     await page.getByRole('button', { name: /^log in$/i }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+
+    if (new URL(page.url()).pathname === '/legal/accept') {
+        await page.getByRole('button', { name: 'I accept' }).click();
+    }
+
     await expect(page).toHaveURL(new RegExp(`${path.replace(/[/?]/g, '\\$&')}$`));
     await waitForHydration(page);
 }
