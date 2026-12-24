@@ -58,6 +58,15 @@ test('the day theme is kept after a reload', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
 });
 
+// `notFound()` in a dynamic route makes React rebuild <html> in the browser, where the head script does not run again.
+test('the day theme is kept on a missing legal page', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('afrourban-theme', 'light'));
+    await page.goto('/legal/refunds');
+
+    await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
 test('the phone menu opens, closes with Escape and leads to a page', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
