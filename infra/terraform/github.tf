@@ -124,7 +124,7 @@ locals {
     DJANGO_CSRF_TRUSTED_ORIGINS       = "https://${var.admin_hostname}"
     CF_ACCESS_TEAM_DOMAIN             = var.cloudflare_access_team_domain
     USERS_EMAIL_VERIFICATION_BASE_URL = local.app_url
-    DEFAULT_FROM_EMAIL                = "Afrourban <noreply@${local.sending_domain}>"
+    DEFAULT_FROM_EMAIL                = "AfroUrban <noreply@${local.sending_domain}>"
     SENTRY_ENVIRONMENT                = var.environment
 
     # Managed PostgreSQL over the VPC (the password is a secret)
