@@ -83,5 +83,5 @@ npm run build
 ## Frontend Ownership Boundaries
 
 - Shared shell primitives live in `frontend/src/components/page-shell.tsx` and `frontend/src/components/site-navigation.tsx`.
-- Route-local homepage copy and composition live in `frontend/src/app/page.tsx`, with presentational homepage modules in `frontend/src/components/home-hero.tsx` and `frontend/src/components/home-empty-state.tsx`.
+- Route-local homepage copy and composition live in `frontend/src/app/page.tsx`, with presentational homepage modules in `home-hero.tsx`, `topic-cloth.tsx`, `home-sections.tsx` and `home-notice.tsx` in `frontend/src/components/`.
 - Frontend authentication lives in `frontend/src/auth.ts` (Auth.js v5), `frontend/src/lib/auth/django.ts` (server-only Django client), `frontend/src/proxy.ts` (session refresh and protected prefixes), and the `/login` route under `frontend/src/app/login/`.

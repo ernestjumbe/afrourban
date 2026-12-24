@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 
 import { FormMessage, SubmitButton } from '@/components/account';
+import { displayFontClass } from '@/lib/display-font';
 import { initialFormState } from '@/lib/forms/form-state';
 
 import { changeUsername } from '../actions';
@@ -29,12 +30,10 @@ export function UsernameForm({ currentUsername }: UsernameFormProps) {
 
     return (
         <form action={formAction} noValidate className="flex flex-col gap-5">
-            <p className="mt-0 mb-1 text-[11px] font-bold uppercase tracking-[1.5px] text-white/45">
-                Current username{' '}
-                <span className="ml-2 font-[family-name:var(--font-display)] text-[18px] font-normal normal-case tracking-normal text-white">
-                    {shownUsername || 'Not set'}
-                </span>
-            </p>
+            <div>
+                <p className="fact-term m-0">Current username</p>
+                <p className={`fact-value ${displayFontClass(shownUsername)}`}>{shownUsername || 'Not set'}</p>
+            </div>
             <FormMessage status={state.status} message={state.message} />
             <SettingsField
                 id="settings-username"

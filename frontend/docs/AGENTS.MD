@@ -1,6 +1,6 @@
 # Frontend orientation
 
-The Next.js workspace owns the public editorial shell and registration UI, with server actions acting as the Django-facing boundary.
+The Next.js workspace owns the public site shell and registration UI, with server actions acting as the Django-facing boundary.
 
 ## Quick reference
 
@@ -10,7 +10,7 @@ The Next.js workspace owns the public editorial shell and registration UI, with 
 
 ## Structure
 
-- `src/app/`: route composition, metadata, global styles, and registration.
+- `src/app/`: route composition, metadata, styles (`styles/`), fonts, and registration.
 - `src/components/`: shared shell/navigation and homepage presentation.
 - `src/lib/`: configuration and logging; adjacent `src/proxy.ts` adds request context.
 - `src/app/api/live` and `src/app/api/health`: liveness and readiness routes.
@@ -36,5 +36,5 @@ The Next.js workspace owns the public editorial shell and registration UI, with 
 - Auth.js Credentials login, encrypted token storage, and server-side refresh are implemented in `src/auth.ts`; see the [login notes](../src/app/login/docs/implementation.md).
 - Node 24 LTS (`.nvmrc`). Production config rules differ from development: see [setup](setup.md#configuration).
 - Container healthchecks use `/api/live`; only the deploy smoke test uses `/api/health` ([why](architecture.md#health-routes)).
-- Navigation labels are not evidence of implemented destination pages.
+- `/stories`, `/quizzes`, `/events` and `/businesses` are placeholders that say nothing is published yet.
 - The homepage intentionally has no populated listings or event directory.

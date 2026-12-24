@@ -24,9 +24,7 @@ const DEFAULT_ORDER: readonly AuthMethod[] = ['passkey', 'password'];
  * Tab switcher for Passkey / Password authentication methods, shared by the
  * registration and login pages.
  *
- * Renders pill-shaped tabs in the Design 4 style:
- * - Active tab: gold background, dark text
- * - Inactive tab: translucent white text
+ * The active tab is filled; the other keeps an outline.
  */
 export function AuthMethodTabs({ value, onChange, disabled = false, order = DEFAULT_ORDER }: AuthMethodTabsProps) {
     return (

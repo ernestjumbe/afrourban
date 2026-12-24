@@ -14,14 +14,8 @@ export const metadata: Metadata = {
 /**
  * Registration page — `/registration`
  *
- * Renders the Auth Page recipe from `guide/RECIPES.md` (Section 3):
- * - Gold trim + sticky nav (handled by PageShell in the root layout)
- * - Split-panel layout: editorial intro (left) + registration form (right)
- * - Serif narrative heading, uppercase tracked sans labels
- * - Dark-first canvas with gold primary CTA
- *
- * The PageShell wrapper is provided by the root layout. This page
- * only renders the content grid.
+ * Sign-up page (recipe in `guide/RECIPES.md`): what an account gives you on
+ * the left, the form on the right. The page shell comes from the root layout.
  *
  * Re-rendered at most every five minutes (the legal page fetch revalidates),
  * so a newly published Terms version reaches the form quickly.

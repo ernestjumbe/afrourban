@@ -31,7 +31,7 @@ export function SubmitButton({ children, pendingLabel = 'Saving…', variant = '
         >
             {pending ? (
                 <>
-                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                    <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
                     {pendingLabel}
                 </>
             ) : (

@@ -1,0 +1,201 @@
+/*
+ * Shared pieces of the AfroUrban design system (Two looms).
+ * Quiz, story cloth and week loom styles arrive with the pages that need them.
+ */
+
+/* Topics: set one on any block, tag or pattern. Colour always means topic. */
+.topic-music {
+    --topic: var(--topic-music);
+    --on-topic: var(--on-topic-music);
+    --topic-alt: var(--topic-food);
+}
+
+.topic-food {
+    --topic: var(--topic-food);
+    --on-topic: var(--on-topic-food);
+    --topic-alt: var(--topic-style);
+}
+
+.topic-style {
+    --topic: var(--topic-style);
+    --on-topic: var(--on-topic-style);
+    --topic-alt: var(--topic-food);
+}
+
+.topic-history {
+    --topic: var(--topic-history);
+    --on-topic: var(--on-topic-history);
+    --topic-alt: var(--topic-food);
+}
+
+/* Bare threads: nothing here yet. */
+.threads {
+    background: repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 12px);
+}
+
+/* Headings */
+.title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(46px, 7vw, 84px);
+    font-weight: 700;
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+}
+
+.heading {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(32px, 4vw, 46px);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+}
+
+.heading-sm {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    overflow-wrap: break-word;
+}
+
+/* Set by displayFontClass() on headings with letters Familjen Grotesk does not have.
+   Doubled so it wins over any heading class, whichever file that is in. */
+.is-text-font.is-text-font {
+    font-family: var(--font-text);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+}
+
+/* Running text */
+.reading {
+    margin: 0;
+    max-width: 38em;
+    color: var(--ink-muted);
+    font-family: var(--font-text);
+    font-size: 19px;
+    line-height: 1.55;
+}
+
+.text-link {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+.text-link:hover {
+    text-decoration-thickness: 2px;
+}
+
+/* Buttons */
+.btn {
+    display: inline-flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 26px;
+    border: 2px solid var(--action);
+    border-radius: 0;
+    background: var(--action);
+    color: var(--on-action);
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: center;
+    cursor: pointer;
+}
+
+.btn:hover {
+    border-color: var(--action-hover);
+    background: var(--action-hover);
+}
+
+.btn-line {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+}
+
+.btn-line:hover {
+    border-color: var(--ink);
+    background: transparent;
+}
+
+.btn-danger {
+    border-color: var(--error);
+    background: transparent;
+    color: var(--error);
+}
+
+.btn-danger:hover {
+    background: var(--error);
+    color: var(--ground);
+}
+
+.btn:disabled,
+.btn:disabled:hover {
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+}
+
+/* Panel: one flat surface, no border, no shadow */
+.panel {
+    padding: clamp(24px, 4vw, 40px);
+    background: var(--surface);
+}
+
+/* Messages after an action */
+.message {
+    padding: 14px 18px;
+    border-left: 6px solid var(--action);
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+.message--error {
+    border-left-color: var(--error);
+}
+
+.message p {
+    margin: 0;
+}
+
+/* Images people upload, and the initials shown without one */
+.portrait {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: var(--missed);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+.portrait--circle {
+    border-radius: 50%;
+}
+
+.portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}

@@ -9,26 +9,22 @@ vi.mock('next/link', () => ({
     ),
 }));
 
-vi.mock('next/image', () => ({
-    default: ({ alt, priority: _priority, ...props }: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img alt={alt} {...props} />
-    ),
+vi.mock('next/navigation', () => ({
+    usePathname: () => '/events/12',
 }));
 
 import { SiteNavigation } from '@/components/site-navigation';
-import { getThemeTokens, getVisibleNavigationItems, siteShell } from '@/lib/site-config';
+import { getVisibleNavigationItems, siteShell } from '@/lib/site-config';
 
 describe('SiteNavigation', () => {
     afterEach(cleanup);
 
-    it('renders only the launch navigation items and exposes a menu trigger', () => {
+    it('renders only the main menu items and exposes a menu trigger', () => {
         render(
             <SiteNavigation
                 items={getVisibleNavigationItems()}
                 wordmark={siteShell.wordmark}
-                isDark
-                tokens={getThemeTokens(true)}
+                theme="dark"
                 onToggleTheme={vi.fn()}
             />,
         );
@@ -45,29 +41,30 @@ describe('SiteNavigation', () => {
         expect(storyLinks).toHaveLength(2);
         expect(eventLinks).toHaveLength(2);
         expect(screen.getAllByRole('button', { name: 'Switch to light theme' })).toHaveLength(1);
-        expect(screen.getAllByRole('button', { name: 'Open search' })).toHaveLength(2);
-        expect(screen.getAllByRole('link', { name: /login/i })).toHaveLength(2);
+        expect(screen.getAllByRole('button', { name: 'Open search' })).toHaveLength(1);
+        expect(eventLinks.every((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
+        expect(storyLinks.some((link) => link.hasAttribute('aria-current'))).toBe(false);
+        expect(screen.getAllByRole('link', { name: /log in/i })).toHaveLength(2);
         expect(screen.getByRole('button', { name: 'Open navigation menu' })).not.toBeNull();
     });
 
-    it('replaces the login links with logout buttons for a signed-in visitor', async () => {
+    it('replaces the login links with log out buttons for a signed-in visitor', async () => {
         const onSignOut = vi.fn();
 
         render(
             <SiteNavigation
                 items={getVisibleNavigationItems()}
                 wordmark={siteShell.wordmark}
-                isDark
-                tokens={getThemeTokens(true)}
+                theme="dark"
                 onToggleTheme={vi.fn()}
                 isAuthenticated
                 onSignOut={onSignOut}
             />,
         );
 
-        const logoutButtons = screen.getAllByRole('button', { name: /logout/i });
+        const logoutButtons = screen.getAllByRole('button', { name: /log out/i });
 
-        expect(screen.queryAllByRole('link', { name: /login/i })).toHaveLength(0);
+        expect(screen.queryAllByRole('link', { name: /log in/i })).toHaveLength(0);
         expect(logoutButtons).toHaveLength(2);
 
         logoutButtons[0].click();
@@ -80,8 +77,7 @@ describe('SiteNavigation', () => {
             <SiteNavigation
                 items={getVisibleNavigationItems()}
                 wordmark={siteShell.wordmark}
-                isDark
-                tokens={getThemeTokens(true)}
+                theme="dark"
                 onToggleTheme={vi.fn()}
                 isAuthenticated
             />,
@@ -96,8 +92,7 @@ describe('SiteNavigation', () => {
             <SiteNavigation
                 items={getVisibleNavigationItems()}
                 wordmark={siteShell.wordmark}
-                isDark
-                tokens={getThemeTokens(true)}
+                theme="dark"
                 onToggleTheme={vi.fn()}
             />,
         );

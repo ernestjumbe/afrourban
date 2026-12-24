@@ -1,135 +1,56 @@
-# RECIPES
+# Page recipes
 
-Use these compositions when building new pages.
+The root layout already gives every page its header, footer and side margins. Pages render only their content.
 
-## 1. Editorial Index Page
+## Homepage
 
-Use for stories, quizzes, and mixed content indexes.
+`frontend/src/app/page.tsx`
 
-Structure:
+1. One large headline, one supporting line, one gold button.
+2. The topic cloth.
+3. Section rows with their real state.
 
-1. gold trim
-2. sticky nav
-3. short hero or page intro
-4. category/filter rail
-5. featured card or featured split
-6. paginated grid of editorial cards
+When stories and quizzes are published, they replace the topic cloth: rows of blocks where width is minutes and pattern is a quiz.
 
-Rules:
+## List page (stories, quizzes, events, businesses)
 
-- one item may get oversized feature treatment
-- rest of the content sits in a disciplined grid
-- keep search and filters visible but visually quiet
+1. `title`, and one line that says what is here.
+2. Filters, if there is more than one screen of items.
+3. The items, edge to edge.
 
-Example file:
+With nothing to list, use `EmptyPage` instead. Example: `frontend/src/app/stories/page.tsx`.
 
-- `examples/recipes/editorial-index-page.tsx`
+## Sign-up and login
 
-## 2. Directory Page
+`frontend/src/app/login/page.tsx`, `frontend/src/app/registration/page.tsx`
 
-Use for organizations or other searchable listings.
+1. Left: `title`, what the account gives you, a link to the other page.
+2. Right: one panel with the form.
 
-Structure:
+On a phone the intro comes first. Add `registration-page--panel-first` when the form matters more, as on the account deletion page.
 
-1. gold trim
-2. sticky nav
-3. concise page intro
-4. search field plus filters plus sort
-5. listing cards
-6. pagination
+## Account page
 
-Rules:
+`frontend/src/app/account/`
 
-- avoid dashboard aesthetics
-- filters should feel editorial and curated
-- cards should remain image or identity led
+1. `title` and the section links (from the account layout).
+2. For a person or organization, the identity header.
+3. One `AccountSection` for each thing that is saved on its own.
 
-Example file:
+## Long text (legal pages, later stories)
 
-- `examples/recipes/directory-page.tsx`
+`frontend/src/app/legal/_components/LegalDocument.tsx`
 
-## 3. Auth Page
+1. `title` and one line of facts.
+2. Text in Source Sans 3, at most 34em wide.
+3. A list of sections at the side on wide screens.
 
-Use for login and registration.
+Nothing decorative inside the text column.
 
-Structure:
+## Short status page (email sent, link expired, not found)
 
-1. gold trim
-2. sticky nav
-3. centered or offset auth panel
-4. mode toggle if multiple auth methods exist
-5. form fields with concise helper text
-6. strong primary CTA
+1. `title` that says what happened.
+2. One or two sentences on what to do.
+3. One button.
 
-Rules:
-
-- keep the shell branded and calm
-- inputs remain minimal
-- validation should be clear, not noisy
-
-Example file:
-
-- `examples/recipes/auth-page.tsx`
-
-## 4. Story Detail Page
-
-Use for long-form editorial content.
-
-Structure:
-
-1. hero area with title and meta
-2. cover image
-3. article body column
-4. optional sticky side rail for author/share/actions
-5. related stories
-
-Rules:
-
-- serif headline is required
-- body width must remain readable
-- keep ornament around the content, not inside the prose column
-
-Example file:
-
-- `examples/recipes/story-detail-page.tsx`
-
-## 5. Profile or Organization Detail
-
-Use for identity-led detail pages.
-
-Structure:
-
-1. cover or banner
-2. overlapping identity element such as avatar or logo
-3. title and descriptive copy
-4. action row
-5. stats, related content, or supporting sections
-
-Rules:
-
-- let imagery lead
-- keep actions compact and well-grouped
-
-Example file:
-
-- `examples/recipes/identity-detail-page.tsx`
-
-## 6. Feature Landing Page
-
-Use when combining multiple content types on one page.
-
-Structure:
-
-1. hero split or asymmetrical lead block
-2. supporting story strip
-3. upcoming events or secondary list
-4. archive or newsletter side column
-
-Rules:
-
-- vary module sizes intentionally
-- keep whitespace generous so the page still reads editorial
-
-Example file:
-
-- `examples/recipes/feature-landing-page.tsx`
+Example: `frontend/src/app/registration/email-verification/_components/VerificationSuccess.tsx`.

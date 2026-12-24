@@ -85,7 +85,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T014 [P] Configure Zod environment validation, TypeScript strict
       mode, ESLint `next/core-web-vitals`, Vitest, Playwright, and
       standalone Next.js build when frontend work is in scope
-- [ ] T015 [P] Select the matching AfroUrban Design 4 recipe and shared
+- [ ] T015 [P] Select the matching AfroUrban design system recipe and shared
       component patterns from `guide/RECIPES.md` and
       `guide/COMPONENT_GUIDE.md` when frontend work is in scope
 
@@ -123,7 +123,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T026 [US1] Implement the required App Router segment, Server
       Component data fetch, Server Action, or Route Handler in
       `frontend/src/app/...` when frontend is in scope
-- [ ] T027 [US1] Apply the selected Design 4 recipe, page shell, and
+- [ ] T027 [US1] Apply the selected design system recipe, page shell, and
       documented component patterns for the user-facing UI when frontend
       is in scope
 
@@ -154,7 +154,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T035 [US2] Implement the required App Router route, middleware,
       or internal API handler in `frontend/src/app/...` when frontend
       is in scope
-- [ ] T036 [US2] Extend the selected Design 4 recipe and documented UI
+- [ ] T036 [US2] Extend the selected design system recipe and documented UI
       patterns for the user-facing flow when frontend is in scope
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
@@ -183,7 +183,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T043 [US3] Implement the required App Router route, protected
       server fetch, or Route Handler in `frontend/src/app/...` when
       frontend is in scope
-- [ ] T044 [US3] Apply the documented Design 4 visual treatment for the
+- [ ] T044 [US3] Apply the documented design system visual treatment for the
       user-facing flow when frontend is in scope
 
 **Checkpoint**: All user stories should now be independently functional

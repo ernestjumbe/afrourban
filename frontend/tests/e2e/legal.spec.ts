@@ -72,6 +72,10 @@ test.describe('Terms re-accept gate', () => {
 
         await expect(page).toHaveURL(/\/legal\/accept\?callbackUrl=%2Fevents%3Fpage%3D2$/);
         await expect(page.getByRole('heading', { level: 1, name: /terms of service have changed/i })).toBeVisible();
+
+        // The gate must not catch the logo files.
+        const logo = await page.request.get('/brand/lockup-white.svg', { maxRedirects: 0 });
+        expect(logo.headers()['content-type']).toContain('image/svg+xml');
     });
 
     test('leaves users who already accepted alone', async ({ page, context, baseURL }) => {

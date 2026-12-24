@@ -2,18 +2,18 @@
 
 ## Overview
 
-[Next.js configuration](../next.config.ts) selects standalone output. The workspace currently provides `/`, `/registration`, `/registration/email-verification`, `/login`, `/settings/account` and `/account-deletion/cancel`; it has no frontend database or populated content directory.
+[Next.js configuration](../next.config.ts) selects standalone output. The workspace currently provides `/`, the placeholder pages `/stories`, `/quizzes`, `/events` and `/businesses`, `/registration`, `/registration/email-verification`, `/login`, `/settings/account` and `/account-deletion/cancel`; it has no frontend database or populated content directory.
 
 ## Key design decisions
 
 - Use App Router and React Server Components by default, as required by the [constitution](../../.specify/memory/constitution.md). Interactive shell and form modules establish explicit client boundaries.
 - Keep Django access in [registration server actions](../src/app/registration/actions.ts) and [verification server actions](../src/app/registration/email-verification/actions.ts), using server-side `API_URL`. The only Route Handlers are Auth.js (`/api/auth/*`) and the two health routes below.
 - Keep runtime validation in [env.ts](../src/lib/env.ts), and content/navigation defaults in [site-config.ts](../src/lib/site-config.ts).
-- Follow canonical [Design 4 guidance](../../guide/FRONTEND_DESIGN_SYSTEM.md), [component patterns](../../guide/COMPONENT_GUIDE.md), and [recipes](../../guide/RECIPES.md), not a parallel design system.
+- Follow the canonical [design system](../../guide/FRONTEND_DESIGN_SYSTEM.md), [component patterns](../../guide/COMPONENT_GUIDE.md), and [recipes](../../guide/RECIPES.md), not a parallel design system.
 
 ## Component relationships
 
-The [root layout](../src/app/layout.tsx) validates configuration and passes route children through the client [PageShell](../src/components/page-shell.tsx). Server-rendered children remain composed by their routes; the shell owns theme state, navigation, and footer.
+The [root layout](../src/app/layout.tsx) validates configuration and passes route children through the client [PageShell](../src/components/page-shell.tsx). Server-rendered children remain composed by their routes; the shell owns navigation and footer. The theme is `data-theme` on `<html>`, read and changed through [useTheme](../src/components/use-theme.ts) and restored from `localStorage` by a small [head script](../src/lib/theme.ts) before the first paint. `useTheme` restores it again on mount, because a `notFound()` in a dynamic route makes React rebuild `<html>` in the browser without running that script.
 
 The [homepage](../src/app/page.tsx) supplies copy to presentation modules without fetching backend content, and shows a notice for `?notice=account-deletion-scheduled`. [Account settings](../src/app/settings/account/docs/implementation.md) lets a signed-in user delete owned organizations and schedule account deletion; `/account-deletion/cancel` is the public page behind the emailed cancel link. Registration owns its form state and calls Next.js server actions, which validate inputs and Django responses with Zod. See [route architecture](../src/app/docs/architecture.md) and [registration implementation](../src/app/registration/docs/implementation.md).
 

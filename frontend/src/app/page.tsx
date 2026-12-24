@@ -1,23 +1,29 @@
-import { getRuntimeConfig } from '@/lib/env';
-import { HomeEmptyState } from '@/components/home-empty-state';
 import { HomeHero } from '@/components/home-hero';
 import { HomeNotice } from '@/components/home-notice';
+import { HomeSections } from '@/components/home-sections';
+import { TopicCloth, type Topic } from '@/components/topic-cloth';
+import { siteShell } from '@/lib/site-config';
 
-const homeHeroContent = {
-    eyebrow: 'City Notes',
-    title: 'AfroUrban, after dark',
-    body: 'A new editorial city guide is taking shape for the people, places, and late-night rituals that deserve more than filler copy.',
-    supportingNote:
-        'The first public surface stays deliberately spare while the wider archive, events, and organization layers are being prepared.',
+const heroContent = {
+    title: siteShell.tagline,
+    body: 'Stories to read, quizzes to play, events to go to and businesses to visit. We are starting in Scandinavia.',
+    action: { label: 'Create an account', href: '/registration' },
 };
 
-const homeEmptyStateContent = {
-    eyebrow: 'Intentional Empty State',
-    title: 'Nothing is being padded for launch.',
-    body: 'No listings are being faked for launch. This opening page is here to signal the visual language, not to pretend the city guide is already full.',
-    supportingNote:
-        'Published stories, event calendars, and trusted directories will appear here once they are ready to earn the space.',
-};
+const topics: Topic[] = [
+    { name: 'Music', text: 'Who made it, where it came from and where it is played now.', className: 'topic-music', span: 7 },
+    { name: 'Food', text: 'Dishes, cooks and the places that serve them.', className: 'topic-food', span: 5 },
+    { name: 'Art and style', text: 'Cloth, hair, painting and design.', className: 'topic-style', span: 4 },
+    { name: 'History and community', text: 'Countries, languages, and the people next door.', className: 'topic-history', span: 8 },
+];
+
+// Real states only. Change a line when its section has something published.
+const sections = [
+    { title: 'Stories', href: '/stories', status: 'None published yet' },
+    { title: 'Quizzes', href: '/quizzes', status: 'Not open yet' },
+    { title: 'Events', href: '/events', status: 'None listed yet' },
+    { title: 'Businesses', href: '/businesses', status: 'Not open yet' },
+];
 
 const NOTICES: Record<string, string> = {
     'account-deletion-scheduled':
@@ -29,16 +35,19 @@ type HomePageProps = {
 };
 
 export default async function HomePage({ searchParams }: HomePageProps) {
-    const runtimeConfig = getRuntimeConfig();
     const { notice } = await searchParams;
     const noticeText = typeof notice === 'string' ? NOTICES[notice] : undefined;
 
     return (
-        <div className="homepage">
+        <div className="home">
             {noticeText && <HomeNotice message={noticeText} />}
-            <HomeHero content={homeHeroContent} />
-            <HomeEmptyState content={homeEmptyStateContent} />
-            <p className="homepage__meta">Serving from {runtimeConfig.siteUrl} on port {runtimeConfig.port}</p>
+            <HomeHero content={heroContent} />
+            <TopicCloth topics={topics} />
+            <HomeSections
+                title="Still on the loom"
+                body="Nothing is published yet, and we would rather show you that than fill the page with made-up listings. These are the four parts we are building."
+                sections={sections}
+            />
         </div>
     );
 }

@@ -131,20 +131,18 @@
 
 ### UI & Styling Constraints *(mandatory when frontend is added or changed)*
 
-- **UI-001**: The spec MUST identify the closest AfroUrban Design 4
-  page recipe from `guide/RECIPES.md` that the page follows.
+- **UI-001**: The spec MUST identify the closest AfroUrban design
+  system page recipe from `guide/RECIPES.md` that the page follows.
 - **UI-002**: The spec MUST identify which documented components or
   component patterns from `guide/COMPONENT_GUIDE.md` are reused.
-- **UI-003**: The UI MUST preserve the Design 4 visual language:
-  dark-first editorial framing, gold primary action, terracotta
-  category accent, serif narrative headings, uppercase tracked sans UI,
-  and restrained motion.
+- **UI-003**: The UI MUST follow the "Two looms" design system: colour
+  means topic, gold is the main action, square corners, sentence case,
+  shared tokens only, and both the night and day themes working.
 - **UI-004**: The spec MUST describe any intentional deviation from the
   design guides and justify why the closest existing pattern is
   insufficient.
-- **UI-005**: The feature MUST avoid dashboard density, generic SaaS
-  styling, loud pattern placement behind body copy, and heavy shadow or
-  neon treatments.
+- **UI-005**: The feature MUST NOT use shadows, gradients, background
+  patterns, made-up content, or controls that do nothing.
 - **UI-006**: If the feature has no frontend impact, mark this section
   as `N/A` with a short justification.
 

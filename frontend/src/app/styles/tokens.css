@@ -1,0 +1,85 @@
+/*
+ * AfroUrban design tokens (Two looms). Source: the AfroUrban design system.
+ * Night is the default theme; day is `data-theme='light'`. See guide/FRONTEND_DESIGN_SYSTEM.md.
+ */
+
+:root,
+[data-theme='dark'] {
+    color-scheme: dark;
+    --ground: #0e0e0e;
+    --surface: #1c1916;
+    --ink: #ffffff;
+    --ink-muted: #d6d2ca;
+    --line: #3a352e;
+    --line-strong: #8a8378;
+    --thread: #4a443b;
+    --action: #d4a017;
+    --action-hover: #f5a623;
+    --on-action: #1a1a1a;
+    --link: #f5a623;
+    --error: #e07a55;
+    --missed: #5a5145;
+    --topic-music: #2c3f8f;
+    --on-topic-music: #ffffff;
+    --topic-food: #d4a017;
+    --on-topic-food: #14110b;
+    --topic-style: #a8452a;
+    --on-topic-style: #ffffff;
+    --topic-history: #1f6b52;
+    --on-topic-history: #ffffff;
+}
+
+[data-theme='light'] {
+    color-scheme: light;
+    --ground: #f3efe8;
+    --surface: #ffffff;
+    --ink: #1a1a1a;
+    --ink-muted: #5a5145;
+    --line: #cfc8bc;
+    --line-strong: #7a7368;
+    --thread: #cfc8bc;
+    --link: #8c351e;
+    --error: #a8452a;
+}
+
+:root {
+    --gap-weave: 3px;
+    --space-8: 8px;
+    --space-12: 12px;
+    --space-16: 16px;
+    --space-20: 20px;
+    --space-32: 32px;
+    --space-40: 40px;
+    --space-64: 64px;
+    --page-width: 1360px;
+}
+
+/* Tailwind names: font-display, font-text, bg-ground, text-ink-muted, border-line… */
+@theme static {
+    --font-display: 'Familjen Grotesk', 'Source Sans 3', system-ui, sans-serif;
+    --font-text: 'Source Sans 3', system-ui, sans-serif;
+}
+
+@theme inline {
+    --color-ground: var(--ground);
+    --color-surface: var(--surface);
+    --color-ink: var(--ink);
+    --color-ink-muted: var(--ink-muted);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-thread: var(--thread);
+    --color-action: var(--action);
+    --color-action-hover: var(--action-hover);
+    --color-on-action: var(--on-action);
+    --color-link: var(--link);
+    --color-error: var(--error);
+    --color-missed: var(--missed);
+    --color-topic-music: var(--topic-music);
+    --color-on-topic-music: var(--on-topic-music);
+    --color-topic-food: var(--topic-food);
+    --color-on-topic-food: var(--on-topic-food);
+    --color-topic-style: var(--topic-style);
+    --color-on-topic-style: var(--on-topic-style);
+    --color-topic-history: var(--topic-history);
+    --color-on-topic-history: var(--on-topic-history);
+}

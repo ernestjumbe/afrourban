@@ -4,25 +4,18 @@ import { expect, test } from '@playwright/test';
 // T041: Registration page rendering and basic interaction
 // ---------------------------------------------------------------------------
 test.describe('Registration page', () => {
-    test('matches the Design 4 shell structure', async ({ page }) => {
+    test('has the site header and footer around it', async ({ page }) => {
         await page.goto('/registration');
 
-        for (const label of ['Businesses', 'Music', 'Fashion', 'Art', 'Stories', 'Events', 'Podcasts']) {
-            await expect(page.getByRole('link', { name: label })).toBeVisible();
+        const primaryNav = page.getByRole('navigation', { name: 'Primary' });
+
+        for (const label of ['Stories', 'Quizzes', 'Events', 'Businesses', 'Log in']) {
+            await expect(primaryNav.getByRole('link', { name: label })).toBeVisible();
         }
 
         await expect(page.getByRole('button', { name: /search/i })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'LOGIN' })).toBeVisible();
         await expect(page.getByRole('button', { name: /switch to light theme/i })).toBeVisible();
-
         await expect(page.getByRole('contentinfo')).toBeVisible();
-        await expect(page.getByRole('heading', { name: /stay in the loop/i })).toBeVisible();
-        await expect(page.getByPlaceholder('your@email.com')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'SUBSCRIBE' })).toBeVisible();
-
-        for (const label of ['Instagram', 'Facebook', 'TikTok', 'WhatsApp']) {
-            await expect(page.getByRole('link', { name: label })).toBeVisible();
-        }
     });
 
     test('renders the registration page with form elements', async ({
@@ -53,7 +46,6 @@ test.describe('Registration page', () => {
                 name: /pick how you want to sign in/i,
             }),
         ).toBeVisible();
-        await expect(page.getByText('Sign up')).toBeVisible();
         await expect(page.locator('#username')).toBeVisible();
         await expect(page.locator('#email')).toBeVisible();
 
@@ -71,7 +63,7 @@ test.describe('Registration page', () => {
 
         // Login link
         await expect(
-            page.getByRole('link', { name: /log in/i }),
+            page.getByRole('main').getByRole('link', { name: /log in/i }),
         ).toBeVisible();
     });
 

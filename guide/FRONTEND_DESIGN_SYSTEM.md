@@ -1,130 +1,99 @@
-# FRONTEND_DESIGN_SYSTEM
+# Design system
 
-## Purpose
+## The idea
 
-Minimal source of truth for implementing AfroUrban Design 4 in related projects.
+AfroUrban is woven on two looms: African strip cloth and Scandinavian weave. Pages are built from flat blocks of colour set edge to edge, with thin seams where rows meet.
 
-## Design Summary
+Each visual choice carries one meaning:
 
-- dark-first editorial interface
-- Scandinavian restraint plus African geometric identity
-- serif-led storytelling
-- uppercase tracked sans for navigation, chips, and labels
-- gold for primary action
-- terracotta for category identity
-- large-radius cards, soft borders, restrained motion
-
-## Theme Rules
-
-- Default to dark.
-- Light mode keeps the same structure and hierarchy.
-- Do not redesign components between themes.
-- Dark surfaces use near-black plus low-contrast white overlays.
-- Light surfaces use white or off-white plus subtle dark borders.
-
-## Core Tokens
-
-### Colors
-
-| Token | Value | Use |
-| --- | --- | --- |
-| `--color-white` | `#ffffff` | light surface |
-| `--color-black` | `#1a1a1a` | primary text, dark base |
-| `--color-off-white` | `#f5f5f5` | secondary light surface |
-| `--color-mid-gray` | `#757575` | muted text |
-| `--color-light-gray` | `#999999` | tertiary text |
-| `--color-gold` | `#d4a017` | primary action, trim |
-| `--color-gold-light` | `#f5a623` | hover accent |
-| `--color-terracotta` | `#c65d3e` | chips, category accents |
-| `--color-terracotta-dark` | `#a14b2f` | terracotta hover |
-| `--color-divider` | `#e0e0e0` | light borders |
-| `--color-dark-bg` | `#1a1a1a` | dark canvas |
-| `--color-dark-surface` | `#2a2a2a` | elevated dark surface |
-| `--color-dark-divider` | `#3d3d3d` | dark borders |
-| `--color-pattern-cream` | `#f5e6d0` | pattern fill |
-| `--bg-overlay` | `rgba(0,0,0,0.45)` | image overlay |
-| `--bg-tag` | `rgba(196,93,62,0.1)` | chip background |
-
-### Spacing
-
-4px base scale.
-
-| Token | Value |
+| What you see | What it means |
 | --- | --- |
-| `--space-micro` | `4px` |
-| `--space-xs` | `8px` |
-| `--space-sm` | `12px` |
-| `--space-md` | `16px` |
-| `--space-default` | `20px` |
-| `--space-lg` | `24px` |
-| `--space-xl` | `32px` |
-| `--space-2xl` | `40px` |
-| `--space-3xl` | `48px` |
-| `--space-4xl` | `64px` |
+| Colour of a block | Its topic |
+| Width of a block | How long it takes, or how many days it lasts |
+| Pattern on a block | It is a quiz (on the homepage and in mixed lists) |
+| Bare threads | Nothing here yet |
+| Gold button | The main thing to do on this page |
 
-Rules:
+Do not use these for decoration. A block that is green because green looked good there breaks the system.
 
-- Prefer whitespace before borders.
-- Desktop content width commonly caps near `1400px`.
-- Page shells use generous horizontal padding.
+## Where it lives
 
-## Typography
+| File | Holds |
+| --- | --- |
+| `frontend/src/app/styles/tokens.css` | Colours for both themes, spacing, font names |
+| `frontend/src/app/styles/fonts.css` | Self-hosted font files |
+| `frontend/src/app/styles/base.css` | Page defaults, focus outline, reduced motion |
+| `frontend/src/app/styles/components.css` | Headings, buttons, panels, messages, topics, threads |
+| `shell.css`, `home.css`, `forms.css`, `account.css`, `legal.css` | Styles for those parts |
 
-- Wordmark and labels: condensed or clean sans, uppercase, tracked.
-- H1/H2: serif, bold, tight line-height.
-- Body: humanist sans, calm and readable.
-- Metadata: small sans, subdued contrast.
+The token names also work as Tailwind classes: `bg-surface`, `text-ink-muted`, `border-line`, `font-text`. Never write a hex colour in a component.
 
-## Layout Vocabulary
+## Colour
 
-### Gold Trim
+| Token | Night | Day | Use |
+| --- | --- | --- | --- |
+| `--ground` | `#0e0e0e` | `#f3efe8` | Page |
+| `--surface` | `#1c1916` | `#ffffff` | Panels |
+| `--ink` | `#ffffff` | `#1a1a1a` | Text |
+| `--ink-muted` | `#d6d2ca` | `#5a5145` | Secondary text |
+| `--line` | `#3a352e` | `#cfc8bc` | Dividers |
+| `--line-strong` | `#8a8378` | `#7a7368` | Field and button outlines |
+| `--thread` | `#4a443b` | `#cfc8bc` | Bare threads |
+| `--link` | `#f5a623` | `#8c351e` | Links, current menu item |
+| `--error` | `#e07a55` | `#a8452a` | Errors, deleting |
+| `--action` | `#d4a017` | same | The main button |
 
-- Thin gold strip at page top.
-- Typical height: `6px`.
-- Optional subtle geometric overlay.
+Topics are the same in both themes. Set one with a class and use `--topic` and `--on-topic`:
 
-### Sticky Nav
+| Class | Colour | Topic |
+| --- | --- | --- |
+| `topic-music` | `#2c3f8f` | Music |
+| `topic-food` | `#d4a017` | Food |
+| `topic-style` | `#a8452a` | Art and style |
+| `topic-history` | `#1f6b52` | History and community |
 
-- translucent background
-- backdrop blur
-- thin bottom border
-- logo left, utilities right
-- desktop category row
-- mobile side drawer
+Food is gold, so text on it is dark. The other three take white text.
 
-### Pattern Usage
+## Themes
 
-- Use geometric African-inspired pattern in heroes, edge trims, or very low-contrast background fields.
-- Use diamonds, chevrons, triangles, woven rhythms.
-- Never place loud pattern behind long-form body copy.
+Night is the default. The reader can switch to day, and the choice is kept in their browser. The theme is `data-theme="dark"` or `"light"` on `<html>`. Because every colour is a token, a component that uses tokens works in both. Check both before you finish.
 
-### Surfaces
+## Type
 
-- Border radius usually `20px` to `24px`.
-- Borders stay subtle.
-- Dark cards often use translucent white on black.
-- Light cards stay white or off-white.
+- **Familjen Grotesk** (`font-display`) for headings, buttons, labels and menus.
+- **Source Sans 3** (`font-text`) for running text.
+- 16px is the smallest size. Reading text is 18 to 21px.
+- Sentence case everywhere. No all-caps labels, no widely spaced letters.
+- No small label above a heading. If the page needs it, make it a line below.
+
+### Names with letters the headline font lacks
+
+Familjen Grotesk has no ɔ ɛ ɖ ṣ ṅ ɓ ɗ and some others. A heading that holds text from people or from the CMS must go through `displayFontClass()` in `frontend/src/lib/display-font.ts`. It moves the whole heading to Source Sans 3, so a name is never set in two fonts.
+
+```tsx
+<h2 className={`heading ${displayFontClass(name)}`}>{name}</h2>
+```
+
+## Shape
+
+- Square corners. The one exception is a person's photo, which is a circle.
+- No shadows, gradients, blur or see-through panels.
+- 3px (`--gap-weave`) between woven rows. No gap between blocks in a row.
+- No pattern behind text or as a page background.
 
 ## Motion
 
-- short, understated transitions
-- fades, slide-ins, small translate shifts
-- no bounce, no playful overshoot
+Only in answer to something the person did. Nothing moves on its own. Reduced-motion settings are respected in `base.css`.
 
-## Implementation Rules
+## Accessibility
 
-- Keep dark-first default.
-- Reuse token names exactly when possible.
-- Use serif for narrative emphasis, sans for interface structure.
-- Gold is for primary action.
-- Terracotta is for category identity.
-- Mobile layouts should feel composed, not just stacked.
+- Text contrast is at least 4.5:1 in both themes. The tokens above were measured.
+- Colour is never the only sign: topic, state and errors are also written out.
+- Focus is a 3px outline in `--ink`. Do not remove it.
+- Anything you can press is at least 44px high.
 
-## Avoid
+## Words
 
-- generic SaaS visual language
-- bright blue primary accents
-- heavy shadows
-- neon gradients
-- dense dashboard composition
-- decorative pattern behind readable paragraphs
+- Plain words and short sentences. A button says what happens: "Save profile", not "Submit".
+- No made-up content. If a section is empty, say so.
+- No control that does nothing. Leave it out until it works.

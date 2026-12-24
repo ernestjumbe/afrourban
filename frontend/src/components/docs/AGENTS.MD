@@ -10,12 +10,14 @@ This directory contains shared editorial chrome and the homepage's content-only 
 
 ## Structure
 
-- `page-shell.tsx`: theme state, decorative framing, skip link, main landmark, and private footer.
-- `site-navigation.tsx`: category links, mobile menu, search controls, and login links (Account link and logout buttons when signed in).
-- `account/`: shared building blocks for `/account` pages: `IdentityHeader` (RECIPES §5 cover + overlapping avatar/logo), `AccountSection`, `ImageUploadField` (client; preview, validate, upload, confirm-remove), `SubmitButton` (client; `useFormStatus`), `FormMessage`, `FieldError`. Import from `@/components/account`. Images use plain `<img>` because media comes from the Django host and previews are `blob:` URLs.
+- `page-shell.tsx`: skip link, header, main landmark, and private footer.
+- `site-navigation.tsx`: main menu, phone menu, search and theme buttons, and login links (Account link and log out buttons when signed in).
+- `account/`: shared building blocks for `/account` pages: `IdentityHeader` (cover, avatar or logo, name), `AccountSection`, `ImageUploadField` (client; preview, validate, upload, confirm-remove), `SubmitButton` (client; `useFormStatus`), `FormMessage`, `FieldError`. Import from `@/components/account`. Images use plain `<img>` because media comes from the Django host and previews are `blob:` URLs.
 - `auth/auth-method-tabs.tsx`: Passkey/Password tab switcher shared by registration and login.
-- `search-modal.tsx`: local query state and dismissible search-entry overlay.
-- `home-hero.tsx` and `home-empty-state.tsx`: homepage-specific presentation accepting content props.
+- `search-modal.tsx`: full-screen `<dialog>` with local query state; there is no search service yet and it says so.
+- `use-theme.ts` and `logo.tsx`: current theme and switch, and the logo in both themes.
+- `home-hero.tsx`, `topic-cloth.tsx`, `home-sections.tsx` and `home-notice.tsx`: homepage-specific presentation accepting content props.
+- `empty-page.tsx`: sections with nothing published yet, and the 404 page.
 
 ## Documentation
 
@@ -28,8 +30,8 @@ This directory contains shared editorial chrome and the homepage's content-only 
 ## Key concepts
 
 - PageShell is installed once by the root layout; routes supply its children. It reads `useSession()` and must render inside `SessionProvider`.
-- Theme starts dark and toggles in component state; it has no persistence.
-- Shared theme classes and navigation originate in [site-config.ts](../../lib/site-config.ts), while homepage copy belongs to its route.
-- Search accepts text and closes by button, backdrop, or Escape in its input; it performs no search request.
-- Newsletter submission has no service integration, social URLs are placeholders, and category links point at routes that 404 until built (a deliberate deviation from spec 011 FR-008).
+- The theme is `data-theme` on `<html>`. Dark is the default; the choice is kept in `localStorage`. Colours come from CSS tokens, so components do not need to know the theme.
+- Menu items, tagline and footer links originate in [site-config.ts](../../lib/site-config.ts), while homepage copy belongs to its route.
+- Search accepts text and closes by button or Escape; it performs no search request.
+- The footer has no newsletter form or social links until there is a mailing list and real profiles to link to. `/stories`, `/quizzes`, `/events` and `/businesses` are placeholder pages (a deliberate deviation from spec 011 FR-008).
 - The gold trim (`data-testid="page-shell-trim"`) is pinned inside the fixed header in `site-navigation.tsx`; the theme toggle floats bottom-right.

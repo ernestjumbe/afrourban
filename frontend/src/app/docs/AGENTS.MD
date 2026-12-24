@@ -12,7 +12,9 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 
 - `layout.tsx`: runtime validation, HTML document, metadata, SessionProvider, and PageShell.
 - `page.tsx`: homepage copy and intentional empty-state composition.
-- `globals.css`: Tailwind import, global tokens, and page styles.
+- `globals.css` and `styles/`: Tailwind import, design tokens, fonts, and shared styles.
+- `stories/`, `quizzes/`, `events/`, `businesses/`: placeholders until each section has content.
+- `not-found.tsx`: the 404 page.
 - `registration/`: account creation and nested email verification.
 - `login/`: password and passkey login.
 - `account/`: signed-in profile, organization and settings editing.

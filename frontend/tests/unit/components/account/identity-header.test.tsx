@@ -8,15 +8,14 @@ afterEach(() => {
 });
 
 describe('IdentityHeader', () => {
-    it('renders the title, eyebrow, chip, and action slot', () => {
+    it('renders the title, caption, and action slot', () => {
         render(
-            <IdentityHeader title="Lagos Sound Collective" eyebrow="Organization" chip="Nonprofit" imageShape="square">
+            <IdentityHeader title="Lagos Sound Collective" caption="Nonprofit" imageShape="square">
                 <a href="/organizations/lagos">View public page</a>
             </IdentityHeader>,
         );
 
         expect(screen.getByRole('heading', { level: 2, name: 'Lagos Sound Collective' })).toBeInTheDocument();
-        expect(screen.getByText('Organization')).toBeInTheDocument();
         expect(screen.getByText('Nonprofit')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'View public page' })).toBeInTheDocument();
     });

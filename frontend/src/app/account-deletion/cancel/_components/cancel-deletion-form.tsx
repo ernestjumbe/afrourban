@@ -21,7 +21,7 @@ export function CancelDeletionForm({ token }: { token: string }) {
                 <div className="passkey-panel__note">
                     <p>Your account is safe. The deletion is cancelled and you can log in again.</p>
                 </div>
-                <Link href="/login" className="registration-submit">
+                <Link href="/login" className="btn registration-submit">
                     Log in
                 </Link>
             </div>
@@ -42,7 +42,7 @@ export function CancelDeletionForm({ token }: { token: string }) {
                 </div>
             )}
 
-            <button type="submit" className="registration-submit" disabled={isPending}>
+            <button type="submit" className="btn registration-submit" disabled={isPending}>
                 {isPending ? 'Keeping your account…' : 'Keep my account'}
             </button>
         </form>
@@ -57,7 +57,7 @@ export function InvalidLink({ message }: { message: string }) {
                 <p>{message}</p>
             </div>
             <div className="account-actions account-actions--stacked">
-                <Link href="/login" className="registration-submit">
+                <Link href="/login" className="btn registration-submit">
                     Log in
                 </Link>
                 <Link href="/" className="account-text-button">

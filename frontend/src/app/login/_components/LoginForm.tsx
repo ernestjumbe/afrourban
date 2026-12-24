@@ -128,7 +128,6 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
 
     return (
         <div className="registration-form">
-            <p className="registration-eyebrow">Log in</p>
             <h2 className="registration-form__title">Good to see you again.</h2>
 
             <div className="registration-form__tabs">
@@ -209,7 +208,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
 
                     <FormError message={formError} hint={formHint} />
 
-                    <button type="submit" disabled={isBusy} className="registration-submit">
+                    <button type="submit" disabled={isBusy} className="btn registration-submit">
                         {isBusy ? 'Logging in…' : 'Log in'}
                     </button>
                 </form>
@@ -226,7 +225,7 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
 
                     <FormError message={formError} hint={formHint} />
 
-                    <button type="button" disabled={isBusy} onClick={handlePasskeyLogin} className="registration-submit">
+                    <button type="button" disabled={isBusy} onClick={handlePasskeyLogin} className="btn registration-submit">
                         {isBusy ? 'Waiting for your passkey…' : 'Log in with a passkey'}
                     </button>
                 </div>

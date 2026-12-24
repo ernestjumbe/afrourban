@@ -30,14 +30,15 @@ Variables for the Django BFF calls and login (see `docs/setup.md`):
 
 ## Ownership boundaries
 
-- `src/components/page-shell.tsx` and `src/components/site-navigation.tsx` are shared primitives for full-page Design 4 framing and launch navigation.
-- `src/components/home-hero.tsx` and `src/components/home-empty-state.tsx` are route-local presentation modules. They accept content props and should not own shared site config.
+- `src/components/page-shell.tsx` and `src/components/site-navigation.tsx` are shared primitives for the header, main menu, footer and theme switch.
+- `src/components/home-hero.tsx`, `topic-cloth.tsx` and `home-sections.tsx` are homepage presentation modules. They accept content props and should not own shared site config.
 - `src/app/page.tsx` owns homepage-specific copy and composition.
+- `src/app/styles/` holds the design tokens, fonts and shared classes (see `../guide/FRONTEND_DESIGN_SYSTEM.md`).
 
 ## Reserved future extension points
 
 - `src/lib/env.ts` exposes `getReservedServerConfig()` for future server-side BFF and Auth.js work without forcing those integrations into the public homepage now.
-- `src/lib/site-config.ts` keeps live launch navigation separate from reserved future destinations and route prefixes.
+- `src/lib/site-config.ts` holds the main menu, footer links, tagline and reserved route prefixes.
 - `src/proxy.ts` sets request context headers and marks reserved protected route prefixes without blocking the current public experience.
 
 ## Quality checks

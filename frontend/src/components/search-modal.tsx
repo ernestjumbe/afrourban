@@ -1,84 +1,65 @@
 'use client';
 
-import { useState } from 'react';
-
-import type { ThemeTokens } from '@/lib/site-config';
+import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 
 type SearchModalProps = {
     isOpen: boolean;
-    isDark: boolean;
-    tokens: ThemeTokens;
     onClose: () => void;
 };
 
-function SearchIcon({ className = '' }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-        </svg>
-    );
+/**
+ * Full-screen search. There is no search service yet, so it says that instead
+ * of leaving someone waiting for results.
+ */
+export function SearchModal({ isOpen, onClose }: SearchModalProps) {
+    return isOpen ? <SearchDialog onClose={onClose} /> : null;
 }
 
-function CloseIcon({ className = '' }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className={className}>
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-        </svg>
-    );
-}
+function SearchDialog({ onClose }: { onClose: () => void }) {
+    const [query, setQuery] = useState('');
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
 
-export function SearchModal({ isOpen, isDark, tokens, onClose }: SearchModalProps) {
-    const [searchQuery, setSearchQuery] = useState('');
+    useEffect(() => {
+        const dialog = dialogRef.current;
 
-    function handleClose() {
-        setSearchQuery('');
-        onClose();
-    }
+        // showModal keeps focus inside and returns it on close; jsdom does not have it.
+        if (dialog && !dialog.open) {
+            dialog.showModal?.();
+        }
 
-    if (!isOpen) {
-        return null;
-    }
+        inputRef.current?.focus();
+    }, []);
 
     return (
-        <div className="fixed inset-0 z-[60] flex flex-col" role="dialog" aria-label="Search">
-            <div className={`absolute inset-0 ${isDark ? 'bg-[#0e0e0e]/97' : 'bg-white/97'} backdrop-blur-xl`} onClick={handleClose} />
-            <div className="relative z-10 flex h-full flex-col">
-                <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center justify-between px-6 md:px-16">
-                    <span className={`text-[12px] font-medium tracking-[2px] ${tokens.textSubtle}`}>SEARCH</span>
-                    <button
-                        type="button"
-                        onClick={handleClose}
-                        className={`-mr-2 cursor-pointer border-none bg-transparent p-2 transition-colors ${tokens.textMuted} hover:text-[var(--color-gold)]`}
-                        aria-label="Close search"
-                    >
-                        <CloseIcon className="h-6 w-6" />
+        <dialog ref={dialogRef} className="search-dialog" aria-label="Search" onClose={onClose}>
+            <div className="page-width">
+                <div className="search-dialog__bar">
+                    <button type="button" onClick={() => dialogRef.current?.close()} className="icon-button" aria-label="Close search">
+                        <X size={28} aria-hidden="true" />
                     </button>
                 </div>
-                <div className="flex flex-1 items-start justify-center px-6 pt-[15vh] md:px-16 md:pt-[20vh]">
-                    <div className="w-full max-w-2xl">
-                        <div className="relative">
-                            <SearchIcon className={`pointer-events-none absolute top-1/2 left-0 h-[22px] w-[22px] -translate-y-1/2 ${tokens.textSubtle}`} />
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(event) => setSearchQuery(event.target.value)}
-                                placeholder="Search stories, events, organizations..."
-                                autoFocus
-                                className={`w-full border-none bg-transparent pb-4 pl-10 text-2xl font-light outline-none md:text-3xl ${tokens.text} ${isDark ? 'placeholder:text-white/20' : 'placeholder:text-[#1A1A1A]/20'
-                                    } caret-[var(--color-gold)]`}
-                                style={{ borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}
-                                onKeyDown={(event) => {
-                                    if (event.key === 'Escape') {
-                                        handleClose();
-                                    }
-                                }}
-                            />
-                        </div>
-                    </div>
+                <div className="search-dialog__body">
+                    <input
+                        ref={inputRef}
+                        type="text"
+                        inputMode="search"
+                        enterKeyHint="search"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        aria-label="Search AfroUrban"
+                        aria-describedby="search-status"
+                        placeholder="Search"
+                        className="search-dialog__input"
+                    />
+                    <p id="search-status" className="reading" role="status">
+                        {query.trim()
+                            ? `Nothing to show for “${query.trim()}”. No stories, quizzes, events or businesses are published yet.`
+                            : 'There is nothing to search yet. Stories, quizzes, events and businesses will show up here once they are published.'}
+                    </p>
                 </div>
             </div>
-        </div>
+        </dialog>
     );
 }

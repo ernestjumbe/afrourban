@@ -18,7 +18,7 @@ const LOGIN_REDIRECT = '/login?callbackUrl=%2Fsettings%2Faccount';
 /**
  * Account settings — `/settings/account`
  *
- * Auth Page recipe (`guide/RECIPES.md` §3): editorial intro on the left, one
+ * Same layout as sign-up and login (`guide/RECIPES.md`): intro on the left, one
  * panel on the right. The panel lists what blocks deletion, or offers the
  * delete form. All Django calls run here on the server; the browser only
  * talks to the Server Actions.
@@ -45,7 +45,6 @@ export default async function AccountSettingsPage() {
     return (
         <div className="registration-page registration-page--panel-first">
             <section className="registration-intro">
-                <p className="registration-eyebrow">Account</p>
                 <h1 className="registration-intro__title">Leaving AfroUrban.</h1>
                 <p className="registration-intro__body">
                     Deleting your account removes your profile, your personal events, your quiz history, and your passkeys. Stories and
@@ -66,7 +65,6 @@ export default async function AccountSettingsPage() {
             </section>
 
             <section className="registration-form" aria-labelledby="account-deletion-title">
-                <p className="registration-eyebrow account-eyebrow--warning">Delete account</p>
                 <h2 id="account-deletion-title" className="registration-form__title">
                     {result.ok && result.data.can_delete ? 'Are you sure?' : 'Not just yet.'}
                 </h2>

@@ -19,9 +19,8 @@ type LoginPageProps = {
 /**
  * Login page — `/login`
  *
- * Renders the Auth Page recipe from `guide/RECIPES.md` (Section 3), sharing
- * the split-panel layout and form styles with `/registration`. The shell
- * (gold trim, nav, footer) comes from PageShell in the root layout.
+ * Shares its layout and form styles with `/registration` (sign-up and login
+ * recipe in `guide/RECIPES.md`). The header and footer come from PageShell.
  */
 export default async function LoginPage({ searchParams }: LoginPageProps) {
     const redirectTo = getSafeRedirectPath((await searchParams).callbackUrl);

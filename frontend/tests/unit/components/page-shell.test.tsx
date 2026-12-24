@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/link', () => ({
     default: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
@@ -7,6 +8,10 @@ vi.mock('next/link', () => ({
             {children}
         </a>
     ),
+}));
+
+vi.mock('next/navigation', () => ({
+    usePathname: () => '/',
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -17,7 +22,13 @@ vi.mock('next-auth/react', () => ({
 import { PageShell } from '@/components/page-shell';
 
 describe('PageShell', () => {
-    it('renders the editorial frame and wraps page content in the main landmark', () => {
+    afterEach(() => {
+        cleanup();
+        localStorage.clear();
+        document.documentElement.removeAttribute('data-theme');
+    });
+
+    it('renders the header and footer and wraps page content in the main landmark', () => {
         render(
             <PageShell>
                 <section>
@@ -29,7 +40,8 @@ describe('PageShell', () => {
         const main = screen.getByRole('main');
         const homeLinks = screen.getAllByRole('link', { name: 'AfroUrban' });
 
-        expect(screen.getByTestId('page-shell-trim')).not.toBeNull();
+        expect(screen.getByRole('banner')).not.toBeNull();
+        expect(screen.getByRole('contentinfo')).not.toBeNull();
         expect(homeLinks.some((link) => link.getAttribute('href') === '/')).toBe(true);
         expect(within(main).getByRole('heading', { level: 1, name: 'Launch Edition' })).not.toBeNull();
     });
@@ -42,5 +54,27 @@ describe('PageShell', () => {
         const releasedShell = render(<PageShell releaseId="sha-abc123">content</PageShell>);
 
         expect(within(releasedShell.container).getByTestId('release-id').textContent).toBe('Release sha-abc123');
+    });
+
+    it('has no links that go nowhere', () => {
+        render(<PageShell>content</PageShell>);
+
+        expect(screen.getAllByRole('link').filter((link) => link.getAttribute('href') === '#')).toHaveLength(0);
+    });
+
+    it('switches between night and day and remembers the choice', async () => {
+        const user = userEvent.setup();
+
+        render(<PageShell>content</PageShell>);
+
+        await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+
+        expect(document.documentElement.dataset.theme).toBe('light');
+        expect(localStorage.getItem('afrourban-theme')).toBe('light');
+
+        await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+
+        expect(document.documentElement.dataset.theme).toBe('dark');
+        expect(localStorage.getItem('afrourban-theme')).toBe('dark');
     });
 });

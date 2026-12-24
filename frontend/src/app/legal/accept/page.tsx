@@ -45,8 +45,7 @@ export default async function TermsAcceptPage({ searchParams }: AcceptPageProps)
 
     return (
         <section className="legal-accept">
-            <p className="legal-accept__eyebrow">Legal</p>
-            <h1 className="legal-accept__title">Our Terms of Service have changed.</h1>
+            <h1 className="title">Our Terms of Service have changed.</h1>
 
             {params.outdated && (
                 <p className="legal-accept__error" role="status">
