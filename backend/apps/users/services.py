@@ -11,16 +11,16 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import structlog
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core.files.storage import default_storage
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.utils import timezone
@@ -30,6 +30,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
     OutstandingToken,
 )
 
+from apps.emails.services import email_send
 from apps.profiles.models import Profile
 from apps.users.conf import app_settings
 
@@ -475,9 +476,6 @@ def email_verification_send(
 ) -> None:
     """Send a verification email to the user.
 
-    Renders both HTML and plain-text templates and dispatches
-    via Django's ``send_mail``.
-
     Args:
         user: The recipient user.
         token_obj: The verification token to embed in the link.
@@ -486,26 +484,15 @@ def email_verification_send(
         f"{app_settings.EMAIL_VERIFICATION_BASE_URL}"
         f"/registration/email-verification?token={token_obj.token}"
     )
-    site_name = app_settings.EMAIL_VERIFICATION_SITE_NAME
-    expiry_days = app_settings.EMAIL_VERIFICATION_TOKEN_EXPIRY_DAYS
-
-    context = {
-        "user": user,
-        "verification_url": verification_url,
-        "base_url": app_settings.EMAIL_VERIFICATION_BASE_URL,
-        "expiry_days": expiry_days,
-        "site_name": site_name,
-    }
-
-    text_body = render_to_string("users/emails/email_verification.txt", context)
-    html_body = render_to_string("users/emails/email_verification.html", context)
-
-    send_mail(
-        subject=f"Verify your email address \u2013 {site_name}",
-        message=text_body,
-        from_email=app_settings.EMAIL_VERIFICATION_FROM_EMAIL,
-        recipient_list=[user.email],
-        html_message=html_body,
+    email_send(
+        to=user.email,
+        subject="Verify your email address",
+        template="users/emails/email_verification",
+        context={
+            "user": user,
+            "verification_url": verification_url,
+            "expiry_days": app_settings.EMAIL_VERIFICATION_TOKEN_EXPIRY_DAYS,
+        },
     )
 
 
@@ -663,44 +650,97 @@ def role_delete(*, role: "Group", force: bool = False) -> None:
 # =============================================================================
 
 
-def password_reset_request(*, email: str) -> dict[str, str] | None:
-    """Request a password reset for a user.
+PASSWORD_RESET_EMAIL_INTERVAL_SECONDS = 60
 
-    Generates a password reset token if user exists.
-    Returns None if user doesn't exist (to prevent email enumeration).
+
+def password_reset_request(*, email: str) -> None:
+    """Queue a password reset email if an active account uses this address.
+
+    Returns nothing in every case, and never fails because of the queue, so a
+    caller cannot learn whether the account exists.
 
     Args:
         email: Email address for the account.
-
-    Returns:
-        Dict with uid and token if user exists, None otherwise.
-        In production, this would queue an email instead of returning the token.
     """
+    user_id = (
+        User.objects.filter(email__iexact=email, is_active=True)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    if user_id is None:
+        logger.info("password_reset_requested", user_found=False)
+        return
+
+    logger.info("password_reset_requested", user_id=user_id, user_found=True)
+    transaction.on_commit(lambda: _password_reset_email_queue(user_id=user_id))
+
+
+def _password_reset_email_queue(*, user_id: int) -> None:
+    """Hand the reset email to Celery. A broken queue is logged, not raised."""
+    # Imported here because tasks.py imports this module.
+    from apps.users.tasks import send_password_reset_email
+
     try:
-        user = User.objects.get(email__iexact=email, is_active=True)
-    except User.DoesNotExist:
-        # Return None silently to prevent email enumeration
-        logger.info("password_reset_requested", email=email, user_found=False)
-        return None
+        # No publish retries: they would only slow down requests for real accounts.
+        send_password_reset_email.apply_async(
+            kwargs={"user_id": user_id}, retry=False, ignore_result=True
+        )
+    except Exception as error:
+        logger.error(
+            "password_reset_email_queue_failed",
+            user_id=user_id,
+            error=type(error).__name__,
+        )
 
-    # Generate token
-    token = default_token_generator.make_token(user)
+
+def password_reset_email_send(*, user: "CustomUser") -> None:
+    """Email the account holder a link to set a new password."""
     uid = urlsafe_base64_encode(force_bytes(user.pk))
-
-    logger.info(
-        "password_reset_requested",
-        user_id=user.id,
-        email=user.email,
-        user_found=True,
+    token = quote(f"{uid}:{default_token_generator.make_token(user)}", safe="")
+    email_send(
+        to=user.email,
+        subject="Set a new password",
+        template="users/emails/password_reset",
+        context={
+            "user": user,
+            "reset_url": (
+                f"{app_settings.EMAIL_VERIFICATION_BASE_URL}"
+                f"/password-reset/confirm?token={token}"
+            ),
+            "expiry_days": max(settings.PASSWORD_RESET_TIMEOUT // 86400, 1),
+        },
     )
 
-    # In production, queue email here instead of returning token
-    # For now, return the data for testing purposes
-    return {
-        "uid": uid,
-        "token": token,
-        "email": user.email,
-    }
+
+def password_reset_email_deliver(*, user_id: int) -> bool:
+    """Send the reset email, at most once a minute for each account.
+
+    Returns:
+        Whether an email was sent.
+    """
+    user = User.objects.filter(pk=user_id, is_active=True).first()
+    if user is None:
+        return False
+
+    cache_key = f"password_reset_email:{user_id}"
+    if not cache.add(cache_key, True, PASSWORD_RESET_EMAIL_INTERVAL_SECONDS):
+        logger.info("password_reset_email_skipped", user_id=user_id)
+        return False
+
+    try:
+        password_reset_email_send(user=user)
+    except Exception as error:
+        # Not re-raised, and no traceback: its local variables hold the link.
+        cache.delete(cache_key)
+        logger.error(
+            "password_reset_email_failed",
+            user_id=user_id,
+            error=type(error).__name__,
+        )
+        return False
+
+    logger.info("password_reset_email_sent", user_id=user_id)
+    return True
 
 
 @transaction.atomic
@@ -727,7 +767,7 @@ def password_reset_confirm(*, token: str, password: str) -> "CustomUser":
             raise ValueError("Invalid token format")
 
         uid = force_str(urlsafe_base64_decode(uid_b64))
-        user = User.objects.get(pk=uid)
+        user = User.objects.get(pk=uid, is_active=True)
     except (TypeError, ValueError, OverflowError, User.DoesNotExist) as e:
         logger.warning("password_reset_confirm_failed", reason="invalid_token")
         raise ValueError("The password reset token is invalid or has expired.") from e
@@ -741,15 +781,12 @@ def password_reset_confirm(*, token: str, password: str) -> "CustomUser":
         )
         raise ValueError("The password reset token is invalid or has expired.")
 
-    # Set new password
+    # Set new password, and sign out every other device
     user.set_password(password)
     user.save(update_fields=["password"])
+    _blacklist_user_refresh_tokens(user=user)
 
-    logger.info(
-        "password_reset_confirmed",
-        user_id=user.id,
-        email=user.email,
-    )
+    logger.info("password_reset_confirmed", user_id=user.id)
 
     return user
 
@@ -1485,54 +1522,38 @@ def account_deletion_requested_email_send(
 ) -> None:
     """Email the account holder the purge date and a cancel link."""
     base_url = app_settings.EMAIL_VERIFICATION_BASE_URL
-    site_name = app_settings.EMAIL_VERIFICATION_SITE_NAME
-    context = {
-        "user": user,
-        "site_name": site_name,
-        "base_url": base_url,
-        "cancel_url": (
-            f"{base_url}/account-deletion/cancel?token={request_obj.cancel_token}"
-        ),
-        "scheduled_purge_at": request_obj.scheduled_purge_at,
-        "grace_days": app_settings.ACCOUNT_DELETION_GRACE_DAYS,
-    }
-    send_mail(
-        subject=f"Your account is scheduled for deletion \u2013 {site_name}",
-        message=render_to_string("users/emails/account_deletion_requested.txt", context),
-        from_email=app_settings.EMAIL_VERIFICATION_FROM_EMAIL,
-        recipient_list=[user.email],
-        html_message=render_to_string(
-            "users/emails/account_deletion_requested.html", context
-        ),
+    email_send(
+        to=user.email,
+        subject="Your account is scheduled for deletion",
+        template="users/emails/account_deletion_requested",
+        context={
+            "user": user,
+            "cancel_url": (
+                f"{base_url}/account-deletion/cancel?token={request_obj.cancel_token}"
+            ),
+            "scheduled_purge_at": request_obj.scheduled_purge_at,
+        },
     )
 
 
 def account_deletion_cancelled_email_send(*, user: "CustomUser") -> None:
     """Email the account holder that the deletion was cancelled."""
-    base_url = app_settings.EMAIL_VERIFICATION_BASE_URL
-    site_name = app_settings.EMAIL_VERIFICATION_SITE_NAME
-    context = {
-        "user": user,
-        "site_name": site_name,
-        "base_url": base_url,
-        "login_url": f"{base_url}/login",
-    }
-    send_mail(
-        subject=f"Your account is staying \u2013 {site_name}",
-        message=render_to_string("users/emails/account_deletion_cancelled.txt", context),
-        from_email=app_settings.EMAIL_VERIFICATION_FROM_EMAIL,
-        recipient_list=[user.email],
-        html_message=render_to_string(
-            "users/emails/account_deletion_cancelled.html", context
-        ),
+    email_send(
+        to=user.email,
+        subject="Your account is staying",
+        template="users/emails/account_deletion_cancelled",
+        context={
+            "user": user,
+            "login_url": f"{app_settings.EMAIL_VERIFICATION_BASE_URL}/login",
+        },
     )
 
 
 def _blacklist_user_refresh_tokens(*, user: "CustomUser") -> int:
     """Blacklist every outstanding refresh token for the user.
 
-    Returns the number of tokens newly blacklisted. Access tokens stop
-    working because the account is inactive.
+    Returns the number of tokens newly blacklisted. Access tokens already
+    issued keep working until they expire, unless the account is inactive.
     """
     blacklisted = 0
     for outstanding in OutstandingToken.objects.filter(user=user):

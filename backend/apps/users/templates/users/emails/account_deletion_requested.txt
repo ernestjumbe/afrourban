@@ -1,5 +1,4 @@
-{{ site_name }}
-================
+{% load email_tags %}Your account is scheduled for deletion
 
 Hi {{ user.username }},
 
@@ -7,13 +6,17 @@ We received a request to delete your {{ site_name }} account. You have
 been signed out everywhere, and the account can no longer be used.
 
 On {{ scheduled_purge_at|date:"j F Y" }} your account and its personal
-data will be permanently deleted. Until then you can keep your account
-by visiting this link:
+data will be permanently deleted. Until then you can change your mind.
+
+Keep my account:
 
 {{ cancel_url }}
 
 If you did not ask to delete your account, use the link above straight
-away and then change your password.
+away and then change your password. If you cannot, write to
+{% email_support_address %}.
 
 --
 {{ site_name }}
+You are getting this email because of your {{ site_name }} account.
+Need help? Write to {% email_support_address %}.

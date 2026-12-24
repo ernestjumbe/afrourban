@@ -1,15 +1,16 @@
-{{ site_name }}
-================
+{% load email_tags %}Verify your email address
 
 Hi {{ user.username }},
 
-Thanks for creating an account with {{ site_name }}. Please visit the
-link below to verify your email address and activate your account:
+Thanks for creating an account with {{ site_name }}. Verify your email
+address to activate it:
 
 {{ verification_url }}
 
-This link will expire in {{ expiry_days }} days. If you did not create
-an account, you can safely ignore this email.
+This link works for {{ expiry_days }} day{{ expiry_days|pluralize }}. If you did not create this
+account, you can ignore this email.
 
 --
 {{ site_name }}
+You are getting this email because of your {{ site_name }} account.
+Need help? Write to {% email_support_address %}.

@@ -1,15 +1,16 @@
-{{ site_name }}
-================
+{% load email_tags %}Your account is staying
 
 Hi {{ user.username }},
 
 The deletion of your {{ site_name }} account has been cancelled. Your
-account is active again and you can sign in as usual:
+account is active again and you can log in as usual:
 
 {{ login_url }}
 
-If you did not cancel this deletion yourself, please change your
-password after signing in.
+If you did not cancel this deletion yourself, change your password after
+logging in. If you cannot log in, write to {% email_support_address %}.
 
 --
 {{ site_name }}
+You are getting this email because of your {{ site_name }} account.
+Need help? Write to {% email_support_address %}.

@@ -40,6 +40,9 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
+    # Before Wagtail: Django uses the first matching template, so this lets our
+    # email templates replace Wagtail's.
+    "apps.emails",
     # Wagtail (headless CMS for legal pages; admin at /cms/)
     "wagtail.users",
     "wagtail.snippets",
@@ -207,6 +210,9 @@ QUIZZES_ANSWER_GRACE_SECONDS = int(os.environ.get("QUIZZES_ANSWER_GRACE_SECONDS"
 
 # Wagtail CMS (legal pages). Content is served headless through /api/v1/legal/.
 WAGTAIL_SITE_NAME = "AfroUrban"
+# Staff emails from the CMS: branded HTML beside the plain text (apps/emails).
+WAGTAILADMIN_NOTIFICATION_USE_HTML = True
+WAGTAILADMIN_USER_PASSWORD_RESET_FORM = "apps.emails.forms.CmsPasswordResetForm"
 WAGTAILADMIN_BASE_URL = os.environ.get("WAGTAILADMIN_BASE_URL", "http://localhost:8000")
 
 # Legal app: require accepting the current Terms of Service at registration

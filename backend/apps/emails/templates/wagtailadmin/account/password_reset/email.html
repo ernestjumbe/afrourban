@@ -1,0 +1,11 @@
+{% extends "emails/_base.html" %}
+{% load wagtailadmin_tags %}
+{% comment %}HTML version of Wagtail's email.txt, sent by apps.emails.forms.CmsPasswordResetForm.{% endcomment %}
+{% block title %}Set a new CMS password{% endblock %}
+{% block preheader %}Use this link to set a new password.{% endblock %}
+{% block heading %}Set a new CMS password{% endblock %}
+{% block content %}<p style="margin:0 0 20px 0;">We received a request to set a new password for your AfroUrban CMS account.</p>{% endblock %}
+{% block cta %}{% base_url_setting as base_url %}{% url 'wagtailadmin_password_reset_confirm' uidb64=uid token=token as reset_path %}{% if not base_url %}{% firstof protocol|add:"://"|add:domain as base_url %}{% endif %}{% include "emails/_button.html" with url=base_url|add:reset_path label="Set new password" width=220 %}{% endblock %}
+{% block notice %}If you did not ask for this, you can ignore this email. Your password has not changed.{% endblock %}
+{% block fallback %}{% base_url_setting as base_url %}{% url 'wagtailadmin_password_reset_confirm' uidb64=uid token=token as reset_path %}{% if not base_url %}{% firstof protocol|add:"://"|add:domain as base_url %}{% endif %}{% include "emails/_fallback_link.html" with url=base_url|add:reset_path %}{% endblock %}
+{% block footer %}You are getting this email because you work in the AfroUrban CMS.{% endblock %}

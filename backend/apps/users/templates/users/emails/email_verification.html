@@ -1,13 +1,8 @@
-{% extends "users/emails/_base.html" %}
+{% extends "emails/_base.html" %}
 {% block title %}Verify your email address{% endblock %}
+{% block preheader %}One step left to activate your account.{% endblock %}
 {% block heading %}Verify your email address{% endblock %}
-{% block content %}
-              <p style="margin:0 0 16px 0; font-size:16px; line-height:1.6; color:#cccccc;">
-                Thanks for creating an account with {{ site_name }}. Click the
-                button below to verify your email address and activate your account.
-              </p>
-{% endblock %}
-{% block cta %}{% include "users/emails/_button.html" with url=verification_url label="Verify Email" width=240 %}{% endblock %}
-{% block notice %}This link will expire in {{ expiry_days }} days. If you did not
-                create this account, you can safely ignore this email.{% endblock %}
-{% block fallback %}{% include "users/emails/_fallback_link.html" with url=verification_url %}{% endblock %}
+{% block content %}<p style="margin:0 0 20px 0;">Thanks for creating an account with {{ site_name }}. Verify your email address to activate it.</p>{% endblock %}
+{% block cta %}{% include "emails/_button.html" with url=verification_url label="Verify email" width=180 %}{% endblock %}
+{% block notice %}This link works for {{ expiry_days }} day{{ expiry_days|pluralize }}. If you did not create this account, you can ignore this email.{% endblock %}
+{% block fallback %}{% include "emails/_fallback_link.html" with url=verification_url %}{% endblock %}

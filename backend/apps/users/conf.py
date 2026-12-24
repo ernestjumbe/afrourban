@@ -38,7 +38,11 @@ class _AppSettings:
 
     @property
     def EMAIL_VERIFICATION_SITE_NAME(self) -> str:
-        return getattr(settings, "USERS_EMAIL_VERIFICATION_SITE_NAME", "Afrourban")
+        return getattr(settings, "USERS_EMAIL_VERIFICATION_SITE_NAME", "AfroUrban")
+
+    @property
+    def SUPPORT_EMAIL(self) -> str:
+        return getattr(settings, "USERS_SUPPORT_EMAIL", "hello@afrourban.co")
 
     @property
     def WEBAUTHN_RP_ID(self) -> str:

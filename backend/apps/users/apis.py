@@ -788,8 +788,7 @@ class PasswordResetRequestApi(APIView):
     def post(self, request: Request) -> Response:
         """Request password reset.
 
-        Always returns success to prevent email enumeration.
-        In production, would queue an email with reset link.
+        The response is the same whether or not the account exists.
 
         Args:
             request: DRF request with email.
@@ -803,21 +802,14 @@ class PasswordResetRequestApi(APIView):
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        result = password_reset_request(email=serializer.validated_data["email"])
+        password_reset_request(email=serializer.validated_data["email"])
 
-        # In development, include token data for testing
-        # In production, this would just return the generic message
-        response_data: dict[str, Any] = {
-            "detail": "If an account exists with this email, a password reset link has been sent."
-        }
-
-        # For development/testing only - include reset data
-        if result:
-            response_data["_debug"] = {
-                "reset_link": f"{result['uid']}:{result['token']}"
-            }
-
-        return Response(response_data, status=status.HTTP_200_OK)
+        return Response(
+            {
+                "detail": "If an account exists with this email, a password reset link has been sent."
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class PasswordResetConfirmApi(APIView):

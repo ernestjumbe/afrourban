@@ -44,3 +44,7 @@ USERS_WEBAUTHN_MAX_CREDENTIALS_PER_USER = 5
 
 # Username-change cooldown override for tests (feature 006 placeholder).
 USERS_USERNAME_CHANGE_COOLDOWN_DAYS = 7
+
+# Run Celery tasks in the test process: no broker needed.
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True

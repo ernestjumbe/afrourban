@@ -1,5 +1,7 @@
 """Models for legal pages (Wagtail) and Terms of Service acceptance."""
 
+from typing import Any
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -9,6 +11,7 @@ from wagtail.fields import StreamField
 from wagtail.models import Page
 
 from apps.legal.blocks import LegalBodyBlock
+from apps.users.conf import app_settings
 
 
 class LegalDocumentType(models.TextChoices):
@@ -69,6 +72,18 @@ class LegalPage(Page):
 
     class Meta:
         verbose_name = "legal page"
+
+    def get_full_url(self, request: Any = None) -> str:
+        """Address on the public site, which Next.js serves at ``/legal/<type>``.
+
+        Wagtail is headless here and has no site for this page, so its own answer
+        is ``None``. Its "page approved" email links to this address.
+        """
+        base_url = app_settings.EMAIL_VERIFICATION_BASE_URL.rstrip("/")
+        return f"{base_url}/legal/{self.document_type}"
+
+    # Wagtail builds this property from its own method, so it needs replacing too.
+    full_url = property(get_full_url)
 
     def clean(self) -> None:
         """Enforce one page per document type and unique Terms version labels."""

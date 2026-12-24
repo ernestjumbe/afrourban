@@ -78,6 +78,10 @@ when `ADMIN_HOSTNAME` is set (it is empty in local and test settings):
 Production sets `WAGTAILADMIN_BASE_URL` to `https://<ADMIN_HOSTNAME>`, so links in
 Wagtail's notification emails point at the protected host.
 
+`WAGTAILADMIN_NOTIFICATION_USE_HTML` and `WAGTAILADMIN_USER_PASSWORD_RESET_FORM` give staff
+emails an HTML version. `apps.emails` is listed above the Wagtail apps so that its
+templates replace Wagtail's. See [emails](../../apps/emails/docs/architecture.md).
+
 Tests: `tests/test_admin_access.py`, `tests/test_liveness.py`,
 `tests/test_production_settings.py`.
 
