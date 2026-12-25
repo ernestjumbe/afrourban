@@ -45,6 +45,13 @@ _AUTHENTICATED_AUTH_PREFIXES = (
 )
 _HEALTH_PREFIX = "/api/v1/health/"
 _LEGAL_PUBLIC_PREFIX = "/api/v1/legal/pages/"
+_QUIZZES_PUBLIC_PREFIX = "/api/v1/quizzes/question-of-the-day/"
+# Exact path: the attempts below it need an account.
+_QUIZ_DETAIL_PATH = "/api/v1/quizzes/{quiz_id}/"
+# Exact path: the full event needs an account.
+_EVENT_SUMMARY_PATH = "/api/v1/events/{event_id}/summary/"
+# Exact path: the full organization needs an account.
+_ORGANIZATION_SUMMARY_PATH = "/api/v1/organizations/{organization_id}/summary/"
 _STAFF_PREFIXES = ("/api/v1/admin/users/", "/api/v1/admin/quizzes/")
 _PROFILES_PREFIX = "/api/v1/profiles/"
 
@@ -61,7 +68,10 @@ def classify_endpoint_scope(path: str) -> str | None:
     if path.startswith(DOCS_PREFIX):
         return None
 
-    if path.startswith((_HEALTH_PREFIX, _LEGAL_PUBLIC_PREFIX)):
+    if path.startswith((_HEALTH_PREFIX, _LEGAL_PUBLIC_PREFIX, _QUIZZES_PUBLIC_PREFIX)):
+        return PUBLIC_SCOPE
+
+    if path in (_QUIZ_DETAIL_PATH, _EVENT_SUMMARY_PATH, _ORGANIZATION_SUMMARY_PATH):
         return PUBLIC_SCOPE
 
     if path.startswith(_STAFF_PREFIXES):

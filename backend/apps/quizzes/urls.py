@@ -12,6 +12,8 @@ from apps.quizzes.apis import (
     AttemptCollectionApi,
     AttemptDetailApi,
     AttemptNextQuestionApi,
+    QuestionOfTheDayAnswerApi,
+    QuestionOfTheDayApi,
     QuizAttemptStartApi,
     QuizCollectionApi,
     QuizDetailApi,
@@ -38,6 +40,16 @@ app_name = "quizzes"
 user_urlpatterns: list = [
     path("", QuizCollectionApi.as_view(), name="quiz-list"),
     path("tags/", QuizTagCollectionApi.as_view(), name="tag-list"),
+    path(
+        "question-of-the-day/",
+        QuestionOfTheDayApi.as_view(),
+        name="question-of-the-day",
+    ),
+    path(
+        "question-of-the-day/answers/",
+        QuestionOfTheDayAnswerApi.as_view(),
+        name="question-of-the-day-answer",
+    ),
     path("attempts/", AttemptCollectionApi.as_view(), name="attempt-list"),
     path(
         "attempts/<int:attempt_id>/",

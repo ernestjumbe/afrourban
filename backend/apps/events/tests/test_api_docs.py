@@ -12,6 +12,7 @@ pytestmark = pytest.mark.django_db
 
 EVENT_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/events/": {"get", "post"},
+    "/api/v1/events/places/": {"get"},
     "/api/v1/events/{event_id}/": {"get", "patch"},
     "/api/v1/events/{event_id}/cover/": {"post", "delete"},
 }
@@ -59,3 +60,13 @@ def test_public_schema_excludes_event_routes():
 
     for path in EVENT_EXPECTED_OPERATIONS:
         assert path not in schema["paths"]
+
+
+def test_public_schema_includes_the_event_summary():
+    """Anyone may read what a shared event link is about."""
+
+    schema = _load_schema(APIClient().get("/api/v1/docs/public/schema/"))
+
+    path = "/api/v1/events/{event_id}/summary/"
+    assert _operation_methods(schema, path) == {"get"}
+    assert schema["paths"][path]["get"]["x-access-scope"] == "public"

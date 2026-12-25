@@ -29,6 +29,7 @@ MANCHESTER = {
     "city": "Manchester",
     "postcode": "M1 1JN",
 }
+TIB_STREET = {**MANCHESTER, "postcode": "M4 1LG"}
 BRIXTON = {
     "type": str(EventLocationType.PHYSICAL),
     "country": "United Kingdom",
@@ -73,6 +74,10 @@ CHAPELTOWN = {
 }
 
 
+def _at(place: dict[str, str], venue: str, street: str) -> dict[str, str]:
+    return {**place, "venue": venue, "street": street}
+
+
 def _online(url: str) -> dict[str, str]:
     return {"type": str(EventLocationType.WEB), "web_url": url}
 
@@ -101,7 +106,7 @@ SEED_EVENTS = [
         days_from_now=9,
         start_hour=18,
         duration_hours=3,
-        location=LONDON,
+        location=_at(LONDON, "Afro Kitchen Collective", "12 Mare Street"),
         tickets_url="https://example.com/tickets/jollof-cook-off",
     ),
     SeedEvent(
@@ -113,7 +118,7 @@ SEED_EVENTS = [
         days_from_now=-12,
         start_hour=19,
         duration_hours=3,
-        location=LONDON,
+        location=_at(LONDON, "Afro Kitchen Collective", "12 Mare Street"),
     ),
     SeedEvent(
         title="Amapiano Listening Session",
@@ -135,7 +140,7 @@ SEED_EVENTS = [
         days_from_now=16,
         start_hour=10,
         duration_hours=6,
-        location=MANCHESTER,
+        location=_at(MANCHESTER, "Mensah Barber Studio", "40 Oldham Street"),
     ),
     SeedEvent(
         title="Sunday Five-a-Side",
@@ -146,7 +151,7 @@ SEED_EVENTS = [
         days_from_now=6,
         start_hour=11,
         duration_hours=2,
-        location=MANCHESTER,
+        location={**MANCHESTER, "venue": "Astro pitch 2"},
     ),
     SeedEvent(
         title="Black Founders Breakfast",
@@ -157,7 +162,7 @@ SEED_EVENTS = [
         days_from_now=-30,
         start_hour=8,
         duration_hours=2,
-        location=MANCHESTER,
+        location=_at(MANCHESTER, "Upstairs café", "44 Oldham Street"),
     ),
     SeedEvent(
         title="Afro House All-Nighter",
@@ -168,7 +173,7 @@ SEED_EVENTS = [
         days_from_now=2,
         start_hour=22,
         duration_hours=6,
-        location=BIRMINGHAM,
+        location=_at(BIRMINGHAM, "Club Sankofa", "22 Digbeth High Street"),
         tickets_url="https://example.com/tickets/afro-house-all-nighter",
     ),
     SeedEvent(
@@ -180,7 +185,7 @@ SEED_EVENTS = [
         days_from_now=11,
         start_hour=17,
         duration_hours=4,
-        location=BRISTOL,
+        location=_at(BRISTOL, "Palmwine Social", "7 Stokes Croft"),
     ),
     SeedEvent(
         title="Palm Wine and Small Chops Tasting",
@@ -191,7 +196,7 @@ SEED_EVENTS = [
         days_from_now=20,
         start_hour=18,
         duration_hours=2,
-        location=BRISTOL,
+        location=_at(BRISTOL, "Palmwine Social", "7 Stokes Croft"),
         tickets_url="https://example.com/tickets/palm-wine-tasting",
     ),
     SeedEvent(
@@ -203,7 +208,7 @@ SEED_EVENTS = [
         days_from_now=3,
         start_hour=18,
         duration_hours=2,
-        location=PECKHAM,
+        location=_at(PECKHAM, "Ankara Steps Crew studio", "31 Rye Lane"),
         tickets_url="https://example.com/tickets/afro-fusion-beginners",
     ),
     SeedEvent(
@@ -215,7 +220,7 @@ SEED_EVENTS = [
         days_from_now=13,
         start_hour=14,
         duration_hours=2,
-        location=BRIXTON,
+        location=_at(BRIXTON, "Crown & Coil Hair Studio", "18 Atlantic Road"),
         tickets_url="https://example.com/tickets/wash-day-workshop",
     ),
     SeedEvent(
@@ -227,7 +232,7 @@ SEED_EVENTS = [
         days_from_now=24,
         start_hour=13,
         duration_hours=2,
-        location=MANCHESTER,
+        location=_at(TIB_STREET, "Kente & Co.", "64 Tib Street"),
     ),
     SeedEvent(
         title="Makers' Market: Cloth, Clay and Beads",
@@ -238,7 +243,7 @@ SEED_EVENTS = [
         days_from_now=30,
         start_hour=10,
         duration_hours=7,
-        location=MANCHESTER,
+        location=_at(TIB_STREET, "Kente & Co.", "64 Tib Street"),
     ),
     SeedEvent(
         title="Griot Book Club: Things Fall Apart",
@@ -260,7 +265,7 @@ SEED_EVENTS = [
         days_from_now=18,
         start_hour=19,
         duration_hours=3,
-        location=LEEDS,
+        location=_at(LEEDS, "Baobab Live", "5 Call Lane"),
         tickets_url="https://example.com/tickets/auntie-said-what",
     ),
     SeedEvent(
@@ -272,7 +277,7 @@ SEED_EVENTS = [
         days_from_now=40,
         start_hour=18,
         duration_hours=3,
-        location=CHAPELTOWN,
+        location=_at(CHAPELTOWN, "Ubuntu Community Hub", "9 Chapeltown Road"),
     ),
     SeedEvent(
         title="Youth Club Open Day",
@@ -283,7 +288,7 @@ SEED_EVENTS = [
         days_from_now=-5,
         start_hour=12,
         duration_hours=4,
-        location=CHAPELTOWN,
+        location=_at(CHAPELTOWN, "Ubuntu Community Hub", "9 Chapeltown Road"),
     ),
     SeedEvent(
         title="Selling Food Online: Q&A",
@@ -327,7 +332,7 @@ SEED_EVENTS = [
         days_from_now=-60,
         start_hour=13,
         duration_hours=8,
-        location=LEEDS,
+        location=_at(LEEDS, "Baobab Live", "5 Call Lane"),
     ),
 ]
 
@@ -337,7 +342,19 @@ def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list
     today = timezone.localtime().replace(minute=0, second=0, microsecond=0)
     created: list[str] = []
     for spec in SEED_EVENTS:
-        if Event.objects.filter(title=spec.title).exists():
+        existing = Event.objects.filter(title=spec.title)
+        if existing.exists():
+            # Events seeded before venues existed get theirs now.
+            if spec.location.get("venue"):
+                existing.filter(
+                    location_venue=None,
+                    location_street=None,
+                    location_city=spec.location["city"],
+                ).update(
+                    location_venue=spec.location["venue"],
+                    location_street=spec.location.get("street"),
+                    location_postcode=spec.location["postcode"],
+                )
             continue
         start_at = (today + timedelta(days=spec.days_from_now)).replace(
             hour=spec.start_hour

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -23,11 +24,53 @@ class OrganizationType(models.TextChoices):
     OTHER = "other", "Other"
 
 
+class OrganizationKind(models.TextChoices):
+    """Groups of organization types that people browse together. Not stored."""
+
+    FOOD_DRINK = "food_drink", "Food and drink"
+    HAIR_STYLE = "hair_style", "Hair and style"
+    MUSIC = "music", "Music"
+    COMMUNITY = "community", "Community"
+    SHOPS = "shops", "Shops"
+    OTHER = "other", "Other kinds"
+
+
+# Every type belongs to exactly one kind. The frontend mirrors this in
+# `frontend/src/lib/topics.ts`.
+ORGANIZATION_KIND_TYPES: dict[str, tuple[str, ...]] = {
+    str(OrganizationKind.FOOD_DRINK): (
+        str(OrganizationType.RESTAURANT),
+        str(OrganizationType.BAR),
+    ),
+    str(OrganizationKind.HAIR_STYLE): (
+        str(OrganizationType.BARBER),
+        str(OrganizationType.HAIR_SALON),
+    ),
+    str(OrganizationKind.MUSIC): (
+        str(OrganizationType.NIGHT_CLUB),
+        str(OrganizationType.EVENT_ORGANIZER),
+        str(OrganizationType.DANCE_CREW),
+    ),
+    str(OrganizationKind.COMMUNITY): (str(OrganizationType.ONLINE_COMMUNITY),),
+    str(OrganizationKind.SHOPS): (str(OrganizationType.RETAIL_STORE),),
+    str(OrganizationKind.OTHER): (str(OrganizationType.OTHER),),
+}
+
+
+def validate_web_address(value: str) -> None:
+    """Allow only links that open a web page. Pages link to this address."""
+
+    if not value.lower().startswith(("http://", "https://")):
+        raise ValidationError("Enter an address that starts with https:// or http://.")
+
+
 class Organization(models.Model):
     """Standalone organization profile owned by a registered user."""
 
     NAME_MAX_LENGTH = 255
     TYPE_MAX_LENGTH = 32
+    WEBSITE_MAX_LENGTH = 300
+    PHONE_MAX_LENGTH = 40
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -55,6 +98,30 @@ class Organization(models.Model):
         blank=True,
         null=True,
         help_text="Physical organization address when not online-only.",
+    )
+    website_url = models.URLField(
+        max_length=WEBSITE_MAX_LENGTH,
+        blank=True,
+        null=True,
+        validators=[validate_web_address],
+        help_text="Optional website or social media page. Only http and https.",
+    )
+    contact_email = models.EmailField(
+        blank=True,
+        null=True,
+        help_text="Optional email address people can write to.",
+    )
+    contact_phone = models.CharField(
+        max_length=PHONE_MAX_LENGTH,
+        blank=True,
+        null=True,
+        validators=[
+            RegexValidator(
+                r"^[+(]?[0-9][0-9 ().+-]{4,}$",
+                "Enter a phone number, like +44 20 7946 0000.",
+            )
+        ],
+        help_text="Optional phone number people can call.",
     )
     logo = models.ImageField(
         upload_to="organizations/logos/",

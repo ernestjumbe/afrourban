@@ -45,6 +45,16 @@ class OrganizationAdmin(admin.ModelAdmin):
             },
         ),
         (
+            "Contact",
+            {
+                "fields": (
+                    "website_url",
+                    "contact_email",
+                    "contact_phone",
+                )
+            },
+        ),
+        (
             "Branding",
             {
                 "fields": (

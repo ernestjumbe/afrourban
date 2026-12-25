@@ -5,7 +5,7 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse published quizzes and tags, start, resume, answer and abandon attempts, review results). Both are authenticated; the frontend plays quizzes in [`/quizzes`](../../../../frontend/src/app/docs/AGENTS.MD).
+- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse published quizzes and tags, start, resume, answer and abandon attempts, review results). Both are authenticated, except the question of the day (`question-of-the-day/`) and a published quiz's details (`<quiz_id>/`), which are public; the frontend plays quizzes in [`/quizzes`](../../../../frontend/src/app/docs/AGENTS.MD).
 - Patterns: HackSoft layout (`apis.py`, `services.py`, `selectors.py`, `serializers.py`) as in the [events app](../../events/docs/AGENTS.MD).
 
 ## Structure

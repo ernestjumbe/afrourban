@@ -61,3 +61,13 @@ def test_public_schema_excludes_organization_routes():
 
     for path in ORGANIZATION_EXPECTED_OPERATIONS:
         assert path not in schema["paths"]
+
+
+def test_public_schema_includes_the_organization_summary():
+    """Anyone may read what a shared organization link is about."""
+
+    schema = _load_schema(APIClient().get("/api/v1/docs/public/schema/"))
+
+    path = "/api/v1/organizations/{organization_id}/summary/"
+    assert _operation_methods(schema, path) == {"get"}
+    assert schema["paths"][path]["get"]["x-access-scope"] == "public"

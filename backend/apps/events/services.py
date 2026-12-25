@@ -101,6 +101,8 @@ def validate_event_location(
     location_state: str | None,
     location_city: str | None,
     location_postcode: str | None,
+    location_venue: str | None,
+    location_street: str | None,
 ) -> dict[str, str | None]:
     """Validate and normalize the mutually exclusive event location payload."""
 
@@ -122,6 +124,8 @@ def validate_event_location(
             "location_state": None,
             "location_city": None,
             "location_postcode": None,
+            "location_venue": None,
+            "location_street": None,
         }
 
     if normalized_location_type == EventLocationType.PHYSICAL:
@@ -162,6 +166,8 @@ def validate_event_location(
             "location_state": normalized_state,
             "location_city": normalized_city,
             "location_postcode": normalized_postcode,
+            "location_venue": normalize_optional_text(value=location_venue),
+            "location_street": normalize_optional_text(value=location_street),
         }
 
     raise ValidationError({"location_type": [INVALID_LOCATION_TYPE_ERROR]})
@@ -175,6 +181,8 @@ def serialize_location_for_audit(
     location_state: str | None,
     location_city: str | None,
     location_postcode: str | None,
+    location_venue: str | None,
+    location_street: str | None,
 ) -> str:
     """Serialize the normalized event location state for audit persistence."""
 
@@ -186,6 +194,8 @@ def serialize_location_for_audit(
             "state": location_state,
             "city": location_city,
             "postcode": location_postcode,
+            "venue": location_venue,
+            "street": location_street,
         },
         sort_keys=True,
     )
@@ -274,6 +284,8 @@ def event_create(
             location_state=location.get("state"),
             location_city=location.get("city"),
             location_postcode=location.get("postcode"),
+            location_venue=location.get("venue"),
+            location_street=location.get("street"),
         )
     except ValidationError:
         log_event_outcome(
@@ -389,6 +401,8 @@ def event_update(
                 "location_state": event.location_state,
                 "location_city": event.location_city,
                 "location_postcode": event.location_postcode,
+                "location_venue": event.location_venue,
+                "location_street": event.location_street,
             }
         else:
             location_data = cast("Mapping[str, str | None]", location)
@@ -399,6 +413,8 @@ def event_update(
                 location_state=location_data.get("state"),
                 location_city=location_data.get("city"),
                 location_postcode=location_data.get("postcode"),
+                location_venue=location_data.get("venue"),
+                location_street=location_data.get("street"),
             )
     except ValidationError:
         log_event_outcome(
@@ -425,6 +441,8 @@ def event_update(
         location_state=cast("str | None", normalized_location["location_state"]),
         location_city=cast("str | None", normalized_location["location_city"]),
         location_postcode=cast("str | None", normalized_location["location_postcode"]),
+        location_venue=cast("str | None", normalized_location["location_venue"]),
+        location_street=cast("str | None", normalized_location["location_street"]),
     )
 
     fields_to_update: list[str] = []
@@ -700,6 +718,8 @@ def _serialize_event_location(*, event: Event) -> str:
         location_state=event.location_state,
         location_city=event.location_city,
         location_postcode=event.location_postcode,
+        location_venue=event.location_venue,
+        location_street=event.location_street,
     )
 
 
