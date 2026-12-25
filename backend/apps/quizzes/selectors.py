@@ -4,9 +4,20 @@ from __future__ import annotations
 
 from typing import Any, Sequence, TypeVar
 
-from django.db.models import Count, Prefetch, Q, QuerySet
+from django.db.models import (
+    Count,
+    Exists,
+    F,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+)
+from django.utils import timezone
 
 from apps.quizzes.models import (
+    AttemptStatus,
     Choice,
     Question,
     Quiz,
@@ -159,6 +170,28 @@ def quiz_list(
     return queryset.order_by(ordering, tiebreak)
 
 
+def quiz_list_with_progress(*, queryset: QuerySet[Quiz], user: Any) -> QuerySet[Quiz]:
+    """Annotate quizzes with how the user has done on them.
+
+    Adds ``best_correct_count`` and ``best_total_questions`` from the completed
+    attempt with the highest share of right answers (``None`` when there is none),
+    and ``has_attempt_in_progress``.
+    """
+
+    attempts = QuizAttempt.objects.filter(user=user, quiz=OuterRef("pk"))
+    best = attempts.filter(
+        status=AttemptStatus.COMPLETED, correct_count__isnull=False
+    ).order_by((F("correct_count") * 100 / F("total_questions")).desc(), "-pk")
+
+    return queryset.annotate(
+        best_correct_count=Subquery(best.values("correct_count")[:1]),
+        best_total_questions=Subquery(best.values("total_questions")[:1]),
+        has_attempt_in_progress=Exists(
+            attempts.filter(status=AttemptStatus.IN_PROGRESS)
+        ),
+    )
+
+
 def quiz_get_by_id(*, quiz_id: int, published_only: bool = False) -> Quiz:
     """Return one quiz or raise ``Quiz.DoesNotExist``."""
 
@@ -177,6 +210,34 @@ def quiz_eligible_question_ids(*, quiz: Quiz) -> list[int]:
         .order_by("pk")
         .values_list("pk", flat=True)
     )
+
+
+def question_of_the_day_get() -> tuple[Question, Quiz] | None:
+    """Return today's public question and a published quiz that has it.
+
+    Everyone gets the same question for a whole UTC day. Its answer is public, so
+    one a day limits how much of the question bank visitors can see. ``None`` when
+    no published quiz has an active question.
+    """
+
+    questions = Question.objects.filter(
+        is_active=True, quiz_questions__quiz__is_published=True
+    ).distinct()
+    ids = list(questions.order_by("pk").values_list("pk", flat=True))
+    if not ids:
+        return None
+
+    today = timezone.now().date().toordinal()
+    question = Question.objects.prefetch_related("choices").get(
+        pk=ids[today % len(ids)]
+    )
+    quiz = (
+        _quiz_base_queryset()
+        .filter(is_published=True, quiz_questions__question=question)
+        .order_by("pk")
+        .first()
+    )
+    return (question, quiz) if quiz is not None else None
 
 
 def _attempt_base_queryset(*, user: Any) -> QuerySet[QuizAttempt]:

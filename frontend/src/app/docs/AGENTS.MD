@@ -11,9 +11,11 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 ## Structure
 
 - `layout.tsx`: runtime validation, HTML document, metadata, SessionProvider, and PageShell.
-- `page.tsx`: homepage copy and intentional empty-state composition.
+- `page.tsx`: homepage copy, which differs for signed-in visitors.
 - `globals.css` and `styles/`: Tailwind import, design tokens, fonts, and shared styles.
-- `stories/`, `quizzes/`, `events/`, `businesses/`: placeholders until each section has content.
+- `quizzes/`, `events/`, `businesses/`: paginated lists for signed-in users, built with `ListPage` and a cloth of their own (`WeekLoom`, `QuizBlocks`, `KindRows`). `/businesses` also takes `?search=` and `?kind=`.
+- `quizzes/[quizId]/`, `events/[eventId]/`, `businesses/[businessId]/`: one item each, for signed-in users. A quiz also shows its name and facts to everyone else, and an event or business its public summary.
+- `quizzes/attempts/[attemptId]/`: plays an attempt (`QuizPlayer`) or shows its result (`QuizResult`). Server actions in `quizzes/actions.ts` ask Django for each question; asking starts its timer, so that never happens while a page renders. When the time runs out the player stops and waits: the next question is only asked for when the player goes on. Django hides right answers until the attempt is completed.
 - `not-found.tsx`: the 404 page.
 - `registration/`: account creation and nested email verification.
 - `login/`: password and passkey login.
@@ -36,4 +38,4 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - Keep route-specific state, types, and validation alongside the route.
 - Add client boundaries only for interactions, browser APIs, or client hooks.
 - Server actions, not browser-to-Django fetches, own external mutations.
-- A navigation item does not create a route; the category destinations are not implemented.
+- A navigation item does not create a route; create the route too.

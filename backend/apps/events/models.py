@@ -60,6 +60,8 @@ class Event(models.Model):
     STATE_MAX_LENGTH = 100
     CITY_MAX_LENGTH = 100
     POSTCODE_MAX_LENGTH = 32
+    VENUE_MAX_LENGTH = 200
+    STREET_MAX_LENGTH = 200
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -132,6 +134,18 @@ class Event(models.Model):
         null=True,
         help_text="Postcode or zipcode for physical event locations.",
     )
+    location_venue = models.CharField(
+        max_length=VENUE_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text="Optional name of the venue for physical event locations.",
+    )
+    location_street = models.CharField(
+        max_length=STREET_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text="Optional street and number for physical event locations.",
+    )
     cover_image = models.ImageField(
         upload_to="events/covers/",
         blank=True,
@@ -195,6 +209,8 @@ class Event(models.Model):
         self.location_state = _normalize_optional_text(self.location_state)
         self.location_city = _normalize_optional_text(self.location_city)
         self.location_postcode = _normalize_optional_text(self.location_postcode)
+        self.location_venue = _normalize_optional_text(self.location_venue)
+        self.location_street = _normalize_optional_text(self.location_street)
         self.tickets_url = _normalize_optional_text(self.tickets_url)
 
         errors: dict[str, list[str]] = {}
@@ -216,6 +232,8 @@ class Event(models.Model):
             self.location_state = None
             self.location_city = None
             self.location_postcode = None
+            self.location_venue = None
+            self.location_street = None
             if self.location_web_url is None:
                 errors["location_web_url"] = [
                     "Web address is required for web event locations."

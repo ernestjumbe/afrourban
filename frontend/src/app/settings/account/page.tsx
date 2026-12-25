@@ -13,6 +13,9 @@ export const metadata: Metadata = {
     description: 'Delete your AfroUrban account.',
 };
 
+/** The image is built without `AUTH_SECRET`; prerendering would store the redirect to /login for everyone. */
+export const dynamic = 'force-dynamic';
+
 const LOGIN_REDIRECT = '/login?callbackUrl=%2Fsettings%2Faccount';
 
 /**

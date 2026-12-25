@@ -5,7 +5,7 @@ Standalone organization profiles owned by users, with authenticated browsing and
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) under `/api/v1/organizations/` for collection, detail, logo, and cover operations.
+- Entrypoints: [routes](../urls.py) under `/api/v1/organizations/` for collection, detail, public summary, logo, and cover operations.
 - Patterns: [selectors](../selectors.py) implement browsing; [services](../services.py) enforce mutation permissions and domain invariants.
 
 ## Structure
@@ -24,5 +24,5 @@ Standalone organization profiles owned by users, with authenticated browsing and
 - Organizations are separate from person profiles.
 - Organization names are case-insensitively unique per owner, not globally.
 - Physical organizations require an address; online-only organizations store no address.
-- Any authenticated user can browse; metadata and asset writes require owner or staff/superuser access.
+- Anyone can read an organization's name, description and category; any authenticated user can browse the rest; metadata and asset writes require owner or staff/superuser access.
 - Organization-event creation has stricter ownership rules than organization administration.

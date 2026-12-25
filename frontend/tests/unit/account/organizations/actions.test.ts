@@ -83,6 +83,9 @@ describe('organization actions', () => {
                 organization_type: 'barber',
                 is_online_only: true,
                 physical_address: null,
+                website_url: null,
+                contact_email: null,
+                contact_phone: null,
             },
             expect.anything(),
         );

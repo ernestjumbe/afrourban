@@ -1,0 +1,550 @@
+/* Detail pages: one quiz, event or business, and playing a quiz. */
+.detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+}
+
+.detail__back {
+    justify-self: start;
+    padding-block: 10px;
+    margin-bottom: -28px;
+    font-size: 17px;
+}
+
+.detail__section {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: start;
+    gap: 20px;
+}
+
+/* Lists and cloth in a section take its whole width. */
+.detail__section > ul {
+    width: 100%;
+    justify-self: stretch;
+}
+
+.detail__section > ul.bleed {
+    width: auto;
+}
+
+/* People write these, so keep their line breaks. */
+.detail__text {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.detail__label {
+    margin: 0 0 -14px;
+    font-size: 18px;
+}
+
+.detail__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    gap: 36px 72px;
+}
+
+.detail__band {
+    height: 96px;
+}
+
+.detail__cover {
+    width: auto;
+    min-width: calc(100% + 80px);
+    max-width: none;
+    height: clamp(160px, 28vw, 380px);
+    object-fit: cover;
+}
+
+/* Topic block at the top of a quiz or an event */
+.detail-hero {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--topic);
+    color: var(--on-topic);
+}
+
+.detail-hero__edge {
+    flex: 0 0 48px;
+}
+
+.detail-hero__body {
+    display: flex;
+    min-width: 0;
+    min-height: 320px;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 40px;
+    padding: 44px 36px 40px;
+}
+
+.detail-hero__facts {
+    margin: 0 0 18px;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.detail-hero__facts p {
+    margin: 0;
+}
+
+.detail-hero__facts p + p {
+    margin-top: 4px;
+}
+
+.title + .detail-hero__facts {
+    margin-top: 24px;
+}
+
+.detail-hero__image {
+    width: 100%;
+    min-height: 320px;
+    flex: 0 1 44%;
+    object-fit: cover;
+}
+
+/* The main button on a topic block, where gold could be the ground. */
+.btn-on-topic,
+.btn-on-topic:hover {
+    border-color: var(--on-topic);
+    background: var(--on-topic);
+    color: var(--topic);
+}
+
+.btn-on-topic:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.btn-on-topic:focus-visible {
+    outline-color: var(--on-topic);
+}
+
+/* A link that makes the whole block around it pressable */
+.block-link::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+}
+
+.block-link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+.block-link:focus-visible {
+    outline: none;
+}
+
+.block-link:focus-visible::after {
+    outline: 4px solid currentColor;
+    outline-offset: -8px;
+}
+
+.cloth-block,
+.kind-row__item,
+.event-block,
+.row {
+    position: relative;
+}
+
+/* Facts */
+.facts {
+    margin: 0;
+}
+
+.facts div {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+    color: var(--ink-muted);
+    font-size: 16px;
+}
+
+.facts dd {
+    margin: 4px 0 0;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.facts__line,
+.facts__note {
+    display: block;
+}
+
+.facts__note {
+    margin-top: 4px;
+    color: var(--ink-muted);
+    font-size: 17px;
+    font-weight: 400;
+}
+
+/* Room to press links that stand under each other. */
+.facts__line .text-link {
+    display: inline-block;
+    padding-block: 9px;
+}
+
+/* Keep the first one level with the facts beside it. */
+.facts__line:first-child .text-link {
+    margin-top: -9px;
+}
+
+.facts__link {
+    display: inline-block;
+    padding-block: 10px;
+    font-size: 17px;
+}
+
+.facts--row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 48px;
+}
+
+.facts--row div {
+    flex: 1 1 280px;
+}
+
+/* Rows: a topic mark, a title and a note */
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    min-height: 68px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 20px;
+    padding: 12px 0 12px 34px;
+    border-bottom: 1px solid var(--line);
+}
+
+.row__mark {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 14px;
+    background: var(--topic);
+}
+
+.row__title {
+    min-width: 0;
+    flex: 1 1 240px;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.row__note {
+    color: var(--ink-muted);
+    font-size: 17px;
+}
+
+/* A host's upcoming events */
+.event-blocks {
+    display: grid;
+    gap: var(--gap-weave);
+    margin-block: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.event-block {
+    display: flex;
+    background: var(--topic);
+    color: var(--on-topic);
+}
+
+.event-block__edge {
+    flex: 0 0 48px;
+}
+
+.event-block__body {
+    min-width: 0;
+    padding: 24px 28px 26px;
+}
+
+.event-block__body p {
+    margin: 8px 0 0;
+    font-size: 18px;
+    line-height: 1.35;
+}
+
+/* Business header */
+.host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 32px 48px;
+}
+
+.host__picture {
+    width: clamp(120px, 18vw, 240px);
+    aspect-ratio: 1;
+    font-size: clamp(44px, 7vw, 88px);
+}
+
+.host__name {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 480px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+}
+
+/* Playing a quiz: the question beside the cloth it weaves */
+.start-quiz {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+}
+
+/* Starting again loses the unfinished quiz, so the button only opens the question. */
+.start-again {
+    display: grid;
+    justify-items: start;
+}
+
+.start-again summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.start-again summary::-webkit-details-marker {
+    display: none;
+}
+
+.start-again .reading {
+    margin-block: 20px;
+}
+
+.quiz-play {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 48px 64px;
+}
+
+.quiz-play__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 28px;
+}
+
+.quiz-play__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Number and bar. Low time also shows as a number, so colour is never the only sign. */
+.quiz-play__time {
+    color: var(--ink);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.quiz-play__time.is-low {
+    color: var(--error);
+}
+
+.quiz-play__bar {
+    height: 10px;
+    flex: 0 0 100%;
+    margin-top: 8px;
+    background: var(--line);
+}
+
+.quiz-play__bar > span {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left;
+    transition: transform 1s linear;
+}
+
+.quiz-play__bar.is-low > span {
+    background: var(--error);
+}
+
+/* Headings that take focus from the page, not from the keyboard */
+.quiz-play h1:focus {
+    outline: none;
+}
+
+.answers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.answer {
+    display: flex;
+    width: 100%;
+    min-height: 68px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 24px;
+    border: 2px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+button.answer {
+    cursor: pointer;
+}
+
+button.answer:hover,
+.answer[aria-pressed='true'] {
+    border-color: var(--ink);
+}
+
+.answer[aria-pressed='true'] {
+    background: var(--surface);
+}
+
+.answer[aria-disabled='true'] {
+    cursor: progress;
+}
+
+.answer small {
+    flex-shrink: 0;
+    font-size: 17px;
+}
+
+.answer.is-right {
+    border-color: var(--action);
+    background: var(--action);
+    color: var(--on-action);
+}
+
+.answer.is-missed {
+    border-color: var(--error);
+}
+
+.answer__image {
+    max-width: 100%;
+    max-height: 220px;
+}
+
+/* One strip for each question */
+.quiz-cloth {
+    display: grid;
+    height: 640px;
+    grid-template-columns: repeat(var(--strips), minmax(0, 1fr));
+    gap: var(--gap-weave);
+}
+
+.quiz-strip {
+    display: flex;
+    flex-direction: column;
+}
+
+.quiz-strip > span {
+    flex: 1 1 0;
+}
+
+.quiz-strip--right,
+.quiz-strip--answered {
+    background-color: var(--topic);
+}
+
+.quiz-strip--missed {
+    background: var(--missed);
+}
+
+.review {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+}
+
+.review__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 44px 64px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.review__list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 16px;
+}
+
+@media (max-width: 899px) {
+    .detail__cover {
+        min-width: calc(100% + 40px);
+    }
+
+    .quiz-play {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+    }
+
+    /* While playing the question comes first; when done the cloth does. */
+    .quiz-cloth {
+        height: 160px;
+    }
+
+    .quiz-play--done .quiz-cloth {
+        height: 380px;
+        order: -1;
+    }
+}
+
+@media (max-width: 767px) {
+    .detail-hero__edge,
+    .event-block__edge {
+        flex-basis: 24px;
+    }
+
+    .detail-hero__body {
+        min-height: 260px;
+        padding: 28px 20px;
+    }
+
+    .detail-hero__image {
+        min-height: 0;
+        flex: 1 0 100%;
+    }
+
+    .event-block__body {
+        padding: 20px;
+    }
+}

@@ -1,0 +1,209 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+
+import { FormMessage } from '@/components/account/form-message';
+import { ListSignIn } from '@/components/list-page';
+import { readAccessToken } from '@/lib/api/access-token';
+import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
+import { publicMediaUrl } from '@/lib/api/media';
+import { displayFontClass } from '@/lib/display-font';
+import { parseId } from '@/lib/parse-id';
+import { eventTopic } from '@/lib/topics';
+
+import { EventRows } from '../_components/EventRows';
+import { formatEventHeadline, formatEventTime } from '../_lib/format';
+import { categoryLabel, eventAddress, EventListSchema, eventPlace, EventSchema, EventSummarySchema, mapUrl } from '../_lib/schemas';
+
+export const metadata: Metadata = {
+    title: 'Event',
+    robots: { index: false },
+};
+
+const PAST_SHOWN = 3;
+
+type EventHeroProps = {
+    event: { title: string; category: string; start_at: string; end_at: string };
+    place: string;
+    coverUrl?: string | null;
+    /** The main button. */
+    children?: ReactNode;
+};
+
+/** The event's name, day and place on its topic colour. */
+function EventHero({ event, place, coverUrl, children }: EventHeroProps) {
+    return (
+        <section className={`detail-hero bleed ${eventTopic(event.category)}`}>
+            <div aria-hidden="true" className="detail-hero__edge pattern-bars" />
+            <div className="detail-hero__body">
+                <h1 className={`title ${displayFontClass(event.title)}`}>{event.title}</h1>
+                <div>
+                    <div className="detail-hero__facts">
+                        <p>{formatEventHeadline(event.start_at, event.end_at)}</p>
+                        {place ? <p>{place}</p> : null}
+                        {new Date(event.end_at) <= new Date() ? <p>This event has ended.</p> : null}
+                    </div>
+                    {children}
+                </div>
+            </div>
+            {coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
+                <img src={coverUrl} alt="" className="detail-hero__image" />
+            ) : null}
+        </section>
+    );
+}
+
+/** For visitors who are not signed in: which event this is. The host, address and links need an account. */
+async function SignedOutEvent({ eventId }: { eventId: number }) {
+    const path = `/events/${eventId}`;
+    const result = await djangoPublicGet(`${path}/summary/`, EventSummarySchema);
+
+    if (!result.ok) {
+        if (result.status === 404) {
+            notFound();
+        }
+
+        return <ListSignIn title="Event" body="Log in to see this event." path={path} />;
+    }
+
+    const event = result.data;
+    const isOnline = event.location_type === 'web';
+
+    return (
+        <div className="detail">
+            <Link href="/events" className="text-link detail__back">
+                All events
+            </Link>
+            <EventHero event={event} place={isOnline ? 'Online' : [event.city, event.country].filter(Boolean).join(', ')}>
+                <Link href={`/login?callbackUrl=${encodeURIComponent(path)}`} className="btn btn-on-topic">
+                    Log in to see more
+                </Link>
+            </EventHero>
+            <section className="detail__section">
+                <h2 className="heading">Want to know more?</h2>
+                <p className="reading">
+                    Log in to see what it is about, who hosts it and {isOnline ? 'how to join' : 'where exactly it is'}. You need an account
+                    for that.
+                </p>
+                <Link href="/registration" className="btn btn-line">
+                    Create an account
+                </Link>
+            </section>
+        </div>
+    );
+}
+
+/** `/events/[eventId]`: one event, how to go, and who hosts it. */
+export default async function EventPage({ params }: { params: Promise<{ eventId: string }> }) {
+    const eventId = parseId((await params).eventId);
+
+    if (!eventId) {
+        notFound();
+    }
+
+    if (!(await readAccessToken())) {
+        return SignedOutEvent({ eventId });
+    }
+
+    const result = await djangoGet(`/events/${eventId}/`, EventSchema);
+
+    if (!result.ok) {
+        if (result.status === 404) {
+            notFound();
+        }
+
+        return <FormMessage status="error" message={result.message} />;
+    }
+
+    const event = result.data;
+    const { location } = event;
+    const hostId = event.organization_id;
+    // One more than we show, in case this event is itself one of them.
+    const past = hostId
+        ? await djangoGet(`/events/?organization_id=${hostId}&when=past&page_size=${PAST_SHOWN + 1}`, EventListSchema)
+        : null;
+    const pastEvents = past?.ok ? past.data.results.filter((item) => item.id !== event.id).slice(0, PAST_SHOWN) : [];
+    const hasEnded = new Date(event.end_at) <= new Date();
+    const joinUrl = location.type === 'web' ? location.web_url : null;
+    const address = location.type === 'web' ? [] : eventAddress(event);
+    const coverUrl = publicMediaUrl(event.cover_image_url);
+
+    return (
+        <div className="detail">
+            <Link href="/events" className="text-link detail__back">
+                All events
+            </Link>
+            <EventHero event={event} place={[location.venue, eventPlace(event)].filter(Boolean).join(', ')} coverUrl={coverUrl}>
+                {!hasEnded && (event.tickets_url || joinUrl) ? (
+                    <div className="empty-page__actions">
+                        {event.tickets_url ? (
+                            <a href={event.tickets_url} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
+                                Get tickets
+                            </a>
+                        ) : null}
+                        {joinUrl ? (
+                            <a href={joinUrl} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
+                                Join online
+                            </a>
+                        ) : null}
+                    </div>
+                ) : null}
+            </EventHero>
+            <div className="detail__columns">
+                <section className="detail__section">
+                    <h2 className="heading">About this event</h2>
+                    <p className="reading detail__text">{event.description}</p>
+                </section>
+                <dl className="facts">
+                    <div>
+                        <dt>When</dt>
+                        <dd>{formatEventTime(event.start_at, event.end_at)}</dd>
+                    </div>
+                    <div>
+                        <dt>Where</dt>
+                        {address.length > 0 ? (
+                            <dd>
+                                {address.map((line) => (
+                                    <span key={line} className="facts__line">
+                                        {line}
+                                    </span>
+                                ))}
+                                {location.street ? null : (
+                                    <span className="facts__note">The host has not given a street address.</span>
+                                )}
+                                <a href={mapUrl(address)} rel="noopener noreferrer" className="text-link facts__link">
+                                    Open in Google Maps
+                                </a>
+                            </dd>
+                        ) : (
+                            <dd>Online</dd>
+                        )}
+                    </div>
+                    <div>
+                        <dt>Kind of event</dt>
+                        <dd>{categoryLabel(event.category)}</dd>
+                    </div>
+                </dl>
+            </div>
+            {hostId && event.organization_name ? (
+                <section className="panel detail__columns">
+                    <div className="detail__section">
+                        <p className="detail__label">Hosted by</p>
+                        <h2 className={`heading ${displayFontClass(event.organization_name)}`}>{event.organization_name}</h2>
+                        <Link href={`/businesses/${hostId}`} className="btn btn-line">
+                            See more from this host
+                        </Link>
+                    </div>
+                    {pastEvents.length > 0 ? (
+                        <div className="detail__section">
+                            <h3 className="heading-sm">They have already hosted</h3>
+                            <EventRows events={pastEvents} />
+                        </div>
+                    ) : null}
+                </section>
+            ) : null}
+        </div>
+    );
+}

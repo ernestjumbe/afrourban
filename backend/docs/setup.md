@@ -60,10 +60,12 @@ exists (matched by email, name or title) is left alone.
   `/admin/` and `/cms/`), `editor` ("Legal editors" group), `amara` and `kwame`
   (organization and event owners), and `zainab`, who accepted only Terms `0.9` and is
   sent to `/legal/accept` after signing in.
-- **Organizations:** two owned by Amara (one online-only) and one by Kwame.
-- **Events:** organization and personal events, upcoming and past, in-person and
-  online. Dates are relative to when the seed runs.
-- **Quizzes:** two published quizzes with tags, five questions each, three per attempt.
+- **Organizations:** twelve fictional businesses owned by Amara and Kwame, covering
+  every organization type, three of them online-only.
+- **Events:** 21 organization and personal events in every category, upcoming and
+  past, in-person and online. Dates are relative to when the seed runs.
+- **Quizzes:** seven published quizzes with tags, across all three difficulties, each
+  with more questions than it serves per attempt.
 
 Every account uses one password: `DEV_SEED_PASSWORD` from the environment, or
 `DEFAULT_DEV_PASSWORD` in [apps/users/seeds.py](../apps/users/seeds.py).

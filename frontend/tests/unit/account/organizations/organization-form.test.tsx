@@ -33,12 +33,16 @@ describe('OrganizationForm', () => {
                     organization_type: 'barber',
                     is_online_only: 'on',
                     physical_address: '',
+                    website_url: 'https://example.com',
+                    contact_email: '',
+                    contact_phone: '',
                 }}
             />,
         );
 
         expect(screen.getByLabelText('Name')).toHaveValue('Kente Cuts');
         expect(screen.getByLabelText('Type')).toHaveValue('barber');
+        expect(screen.getByLabelText('Website (optional)')).toHaveValue('https://example.com');
         expect(screen.getByRole('checkbox', { name: /online only/i })).toBeChecked();
         expect(screen.getByLabelText('Address')).not.toBeVisible();
         expect(screen.getAllByRole('option')).toHaveLength(11);
@@ -56,6 +60,9 @@ describe('OrganizationForm', () => {
                 organization_type: String(formData.get('organization_type') ?? ''),
                 is_online_only: '',
                 physical_address: '',
+                website_url: '',
+                contact_email: '',
+                contact_phone: '',
             },
         }));
 

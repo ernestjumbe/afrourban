@@ -7,11 +7,37 @@ from typing import Any
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from apps.organizations.models import Organization, OrganizationType
+from apps.organizations.models import Organization, OrganizationKind, OrganizationType
 from apps.organizations.services import validate_organization_image
 
 
-class OrganizationCreateInputSerializer(serializers.Serializer):
+class OrganizationContactInputSerializer(serializers.Serializer):
+    """Optional contact details, shared by create and patch requests."""
+
+    website_url = serializers.URLField(
+        max_length=Organization.WEBSITE_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Website or social media page. Only http and https.",
+    )
+    contact_email = serializers.EmailField(
+        max_length=254,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Email address people can write to.",
+    )
+    contact_phone = serializers.CharField(
+        max_length=Organization.PHONE_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Phone number people can call.",
+    )
+
+
+class OrganizationCreateInputSerializer(OrganizationContactInputSerializer):
     """Input serializer for organization create requests."""
 
     name = serializers.CharField(
@@ -54,14 +80,25 @@ class OrganizationListQuerySerializer(serializers.Serializer):
         allow_null=True,
         help_text="Filter to one organization type.",
     )
+    kind = serializers.ChoiceField(
+        choices=OrganizationKind.choices,
+        required=False,
+        help_text="Filter to a group of organization types that belong together.",
+    )
+    # allow_null: DRF reads a boolean missing from a query string as False otherwise,
+    # which would hide online-only organizations from the unfiltered list.
     is_online_only = serializers.BooleanField(
         required=False,
+        allow_null=True,
         help_text="Filter by online-only presence mode.",
     )
     search = serializers.CharField(
         required=False,
         allow_blank=True,
-        help_text="Case-insensitive search over organization name and description.",
+        help_text=(
+            "Case-insensitive search. Every word has to be in the name, "
+            "description or address, or name the type or kind of organization."
+        ),
     )
     ordering = serializers.CharField(
         required=False,
@@ -116,6 +153,19 @@ class OrganizationSummarySerializer(serializers.Serializer):
 class OrganizationDetailSerializer(OrganizationSummarySerializer):
     """Output serializer for organization detail and mutation responses."""
 
+    website_url = serializers.CharField(read_only=True, allow_null=True)
+    contact_email = serializers.CharField(read_only=True, allow_null=True)
+    contact_phone = serializers.CharField(read_only=True, allow_null=True)
+
+
+class OrganizationPublicSerializer(serializers.Serializer):
+    """What anyone may see of an organization: no owner, address or contact details."""
+
+    id = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    description = serializers.CharField(read_only=True)
+    organization_type = serializers.CharField(read_only=True)
+
 
 class OrganizationListResponseSerializer(serializers.Serializer):
     """Pagination envelope serializer for organization collection responses."""
@@ -126,7 +176,7 @@ class OrganizationListResponseSerializer(serializers.Serializer):
     results = OrganizationSummarySerializer(many=True, read_only=True)
 
 
-class OrganizationUpdateInputSerializer(serializers.Serializer):
+class OrganizationUpdateInputSerializer(OrganizationContactInputSerializer):
     """Input serializer for organization patch requests."""
 
     name = serializers.CharField(
@@ -215,7 +265,9 @@ def _validate_branding_image(value: Any) -> Any:
         if isinstance(detail, dict) and "file" in detail:
             messages = detail["file"]
             if isinstance(messages, list):
-                raise serializers.ValidationError([str(message) for message in messages]) from exc
+                raise serializers.ValidationError(
+                    [str(message) for message in messages]
+                ) from exc
             raise serializers.ValidationError([str(messages)]) from exc
 
         raise serializers.ValidationError([str(detail)]) from exc

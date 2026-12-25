@@ -5,7 +5,7 @@ Scheduled activities with personal or organization ownership, validated location
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) under `/api/v1/events/` expose create, detail read/update, and cover mutations. There is no collection listing view.
+- Entrypoints: [routes](../urls.py) under `/api/v1/events/` expose a paginated list (upcoming by default, `when=past`, `organization_id`, `category`, `location_type`, `country`, `city`), the places that have events (`places/`), a public summary of one event (`{event_id}/summary/`, never the host, description, address or links), create, detail read/update, and cover mutations.
 - Patterns: [services](../services.py) enforce ownership, invariants, and audit writes; [selectors](../selectors.py) load organizer relations and audit entries.
 
 ## Structure
@@ -13,7 +13,7 @@ Scheduled activities with personal or organization ownership, validated location
 - [models.py](../models.py): event categories, location modes, ownership/schedule constraints, and audit records.
 - [services.py](../services.py) and [permissions.py](../permissions.py): organizer resolution, authorized mutations, audit persistence, and cover lifecycle.
 - [serializers.py](../serializers.py), [apis.py](../apis.py), and [urls.py](../urls.py): structured locations and HTTP orchestration.
-- [tests](../tests/): creation, detail, auditing, cover, selector, routing, and schema behavior.
+- [tests](../tests/): creation, detail, auditing, listing, cover, selector, routing, and schema behavior.
 
 ## Documentation
 

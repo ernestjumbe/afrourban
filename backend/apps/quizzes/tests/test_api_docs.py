@@ -15,13 +15,18 @@ HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 USER_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/quizzes/": {"get"},
     "/api/v1/quizzes/tags/": {"get"},
-    "/api/v1/quizzes/{quiz_id}/": {"get"},
     "/api/v1/quizzes/{quiz_id}/attempts/": {"post"},
     "/api/v1/quizzes/attempts/": {"get"},
     "/api/v1/quizzes/attempts/{attempt_id}/": {"get"},
     "/api/v1/quizzes/attempts/{attempt_id}/next-question/": {"post"},
     "/api/v1/quizzes/attempts/{attempt_id}/answers/": {"post"},
     "/api/v1/quizzes/attempts/{attempt_id}/abandon/": {"post"},
+}
+
+PUBLIC_EXPECTED_OPERATIONS: dict[str, set[str]] = {
+    "/api/v1/quizzes/{quiz_id}/": {"get"},
+    "/api/v1/quizzes/question-of-the-day/": {"get"},
+    "/api/v1/quizzes/question-of-the-day/answers/": {"post"},
 }
 
 STAFF_EXPECTED_OPERATIONS: dict[str, set[str]] = {
@@ -44,7 +49,9 @@ STAFF_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/admin/quizzes/{quiz_id}/questions/{question_id}/": {"delete"},
 }
 
-ALL_EXPECTED_OPERATIONS = USER_EXPECTED_OPERATIONS | STAFF_EXPECTED_OPERATIONS
+ALL_EXPECTED_OPERATIONS = (
+    USER_EXPECTED_OPERATIONS | PUBLIC_EXPECTED_OPERATIONS | STAFF_EXPECTED_OPERATIONS
+)
 
 
 def _operation_methods(schema: dict, path: str) -> set[str]:
@@ -65,13 +72,13 @@ def internal_schema() -> dict:
 
 
 def test_expected_operation_counts():
-    """The expected inventory is 14 staff paths/23 operations and 9 user operations."""
+    """The expected inventory is 14 staff paths/23 operations, 8 user and 3 public."""
 
-    assert len(USER_EXPECTED_OPERATIONS) == 9
+    assert len(USER_EXPECTED_OPERATIONS) == 8
     assert len(STAFF_EXPECTED_OPERATIONS) == 14
-    assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 9
+    assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 8
     assert sum(len(m) for m in STAFF_EXPECTED_OPERATIONS.values()) == 23
-    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 32
+    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 34
 
 
 def test_internal_schema_includes_every_quiz_path_with_exact_methods(
@@ -85,7 +92,7 @@ def test_internal_schema_includes_every_quiz_path_with_exact_methods(
 
 
 def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
-    """Internal schema has no quiz path or operation beyond the 32 expected."""
+    """Internal schema has no quiz path or operation beyond the 34 expected."""
 
     quiz_paths = {
         path
@@ -94,7 +101,7 @@ def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
     }
     assert quiz_paths == set(ALL_EXPECTED_OPERATIONS)
     total = sum(len(_operation_methods(internal_schema, p)) for p in quiz_paths)
-    assert total == 32
+    assert total == 34
 
 
 def test_user_quiz_paths_have_authenticated_scope(internal_schema: dict):
@@ -115,13 +122,12 @@ def test_staff_quiz_paths_have_staff_scope(internal_schema: dict):
             assert operation.get("x-access-scope") == "staff", (path, method)
 
 
-def test_public_schema_excludes_quiz_routes():
-    """Public schema exposes none of the quiz paths."""
+def test_public_schema_has_only_the_public_quiz_paths():
+    """Public schema exposes no other quiz path."""
 
     response = APIClient().get("/api/v1/docs/public/schema/")
     assert response.status_code == 200
     schema = _load_schema(response)
 
-    for path in ALL_EXPECTED_OPERATIONS:
-        assert path not in schema["paths"], path
-    assert not [p for p in schema["paths"] if "quizzes" in p]
+    quiz_paths = {p for p in schema["paths"] if "quizzes" in p}
+    assert quiz_paths == set(PUBLIC_EXPECTED_OPERATIONS)

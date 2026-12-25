@@ -2,7 +2,7 @@
 
 ## Overview
 
-[layout.tsx](../layout.tsx) wraps every route with shared chrome and validates runtime configuration. [page.tsx](../page.tsx) renders a deliberately sparse editorial homepage rather than a listings feed.
+[layout.tsx](../layout.tsx) wraps every route with shared chrome and validates runtime configuration. [page.tsx](../page.tsx) renders the homepage: quizzes and coming events for signed-in visitors, one playable question for everyone else.
 
 ## Key design decisions
 

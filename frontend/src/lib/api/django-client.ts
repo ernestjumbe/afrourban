@@ -5,7 +5,7 @@ import { currentPathname, getAccessToken } from '@/lib/api/access-token';
 import { getReservedServerConfig } from '@/lib/env';
 
 /**
- * Server-only client for authenticated Django API calls (BFF). Never import
+ * Server-only client for Django API calls (BFF). Never import
  * this from a client component: it reads the access token from the session.
  *
  * Paths are relative to `API_URL`, which already ends in `/api/v1`, so callers
@@ -138,6 +138,7 @@ async function request<T>(
     path: string,
     body: Record<string, unknown> | FormData | null,
     schema?: z.ZodType<T>,
+    isPublic = false,
 ): Promise<ApiResult<T>> {
     let apiUrl: string | undefined;
 
@@ -152,10 +153,12 @@ async function request<T>(
         return failure(503, UNAVAILABLE_MESSAGE);
     }
 
-    const headers: Record<string, string> = {
-        Authorization: `Bearer ${await getAccessToken()}`,
-        Accept: 'application/json',
-    };
+    const headers: Record<string, string> = { Accept: 'application/json' };
+
+    if (!isPublic) {
+        headers.Authorization = `Bearer ${await getAccessToken()}`;
+    }
+
     let payload: BodyInit | undefined;
 
     if (body instanceof FormData) {
@@ -205,4 +208,14 @@ export function djangoSend<T = null>(
     schema?: z.ZodType<T>,
 ): Promise<ApiResult<T>> {
     return request(method, path, body, schema);
+}
+
+/** GET a public endpoint. Sends no session, so it also works for signed-out visitors. */
+export function djangoPublicGet<T>(path: string, schema: z.ZodType<T>): Promise<ApiResult<T>> {
+    return request('GET', path, null, schema, true);
+}
+
+/** POST to a public endpoint without a session. */
+export function djangoPublicPost<T>(path: string, body: Record<string, unknown>, schema: z.ZodType<T>): Promise<ApiResult<T>> {
+    return request('POST', path, body, schema, true);
 }

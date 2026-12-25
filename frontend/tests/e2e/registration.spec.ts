@@ -9,7 +9,7 @@ test.describe('Registration page', () => {
 
         const primaryNav = page.getByRole('navigation', { name: 'Primary' });
 
-        for (const label of ['Stories', 'Quizzes', 'Events', 'Businesses', 'Log in']) {
+        for (const label of ['Quizzes', 'Events', 'Businesses', 'Log in']) {
             await expect(primaryNav.getByRole('link', { name: label })).toBeVisible();
         }
 

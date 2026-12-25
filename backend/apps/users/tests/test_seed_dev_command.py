@@ -10,12 +10,12 @@ from django.core.management import CommandError, call_command
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.events.models import Event
+from apps.events.models import Event, EventCategory
 from apps.legal.models import LegalPage, TermsAcceptance, TermsVersion
 from apps.legal.selectors import user_terms_status
 from apps.legal.tests.factories import make_legal_page
-from apps.organizations.models import Organization
-from apps.quizzes.models import Question, Quiz
+from apps.organizations.models import Organization, OrganizationType
+from apps.quizzes.models import Question, Quiz, QuizDifficulty
 from apps.quizzes.selectors import quiz_eligible_question_ids
 from apps.users.models import CustomUser
 from apps.users.seeds import DEFAULT_DEV_PASSWORD, SEED_USERS
@@ -88,20 +88,40 @@ def test_seeds_every_domain(monkeypatch):
     # Verification emails are captured in memory, never handed to the real backend.
     assert len(mail.outbox) == len(SEED_USERS)
 
-    # Organizations and events: owned by the seeded users, both upcoming and past.
-    assert Organization.objects.filter(owner=users["amara@afrourban.test"]).count() == 2
-    assert Organization.objects.filter(is_online_only=True).count() == 1
+    # Organizations and events: owned by the seeded users, covering every type and
+    # category, online and in person, both upcoming and past.
+    assert set(Organization.objects.values_list("owner__email", flat=True)) == {
+        "amara@afrourban.test",
+        "kwame@afrourban.test",
+    }
+    assert set(Organization.objects.values_list("organization_type", flat=True)) == set(
+        OrganizationType.values
+    )
+    assert set(Organization.objects.values_list("is_online_only", flat=True)) == {
+        True,
+        False,
+    }
+    assert set(Event.objects.values_list("category", flat=True)) == set(
+        EventCategory.values
+    )
+    # Every seeded organization runs at least one event.
+    assert not Organization.objects.filter(events__isnull=True).exists()
     now = timezone.now()
     assert Event.objects.filter(start_at__gt=now).exists()
     assert Event.objects.filter(end_at__lt=now).exists()
     assert Event.objects.filter(organization__isnull=True, owner__isnull=False).exists()
 
-    # Quizzes: published, each with a larger active pool than it serves.
+    # Quizzes: every difficulty, published, each with a larger active pool than it
+    # serves and four distinct choices per question.
+    assert set(Quiz.objects.values_list("difficulty", flat=True)) == set(
+        QuizDifficulty.values
+    )
     for quiz in Quiz.objects.all():
         assert quiz.is_published
         assert len(quiz_eligible_question_ids(quiz=quiz)) > quiz.question_count
     for question in Question.objects.all():
         assert question.choices.filter(is_correct=True).count() == 1
+        assert len(set(question.choices.values_list("text", flat=True))) == 4
 
     assert "admin@afrourban.test" in output
     assert DEFAULT_DEV_PASSWORD not in output

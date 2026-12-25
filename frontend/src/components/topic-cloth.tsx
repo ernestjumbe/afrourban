@@ -12,7 +12,7 @@ export type Topic = {
 /** The four topics as woven blocks, plain because pattern is kept for quizzes. */
 export function TopicCloth({ topics }: { topics: Topic[] }) {
     return (
-        <ul className="topic-cloth" aria-label="Topics">
+        <ul className="topic-cloth bleed" aria-label="Topics">
             {topics.map((topic) => (
                 <li key={topic.name} className={`topic-cloth__block ${topic.className}`} style={{ '--span': topic.span } as CSSProperties}>
                     <h2 className="topic-cloth__name">{topic.name}</h2>

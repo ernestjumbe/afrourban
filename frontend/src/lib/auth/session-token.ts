@@ -20,13 +20,15 @@ const SECURE_COOKIE_PREFIX = '__Secure-authjs.session-token';
  * the single-use refresh token is not spent twice.
  */
 export async function getDjangoAccessToken(): Promise<string | null> {
+    // Read the cookies first, even without a secret. The production image is built without one, and
+    // a page that never reads the cookies is prerendered: everyone would get its signed-out version.
+    const cookieStore = await cookies();
     const secret = getReservedServerConfig().authSecret;
 
     if (!secret) {
         return null;
     }
 
-    const cookieStore = await cookies();
     const secureCookie = cookieStore.getAll().some((cookie) => cookie.name.startsWith(SECURE_COOKIE_PREFIX));
     const token = await getToken({
         req: { headers: { cookie: cookieStore.toString() } },

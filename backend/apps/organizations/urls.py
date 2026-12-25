@@ -12,6 +12,7 @@ from apps.organizations.apis import (
     OrganizationDeletionSummaryApi,
     OrganizationDetailApi,
     OrganizationLogoApi,
+    OrganizationSummaryApi,
 )
 
 app_name = "organizations"
@@ -19,6 +20,11 @@ app_name = "organizations"
 api_v1_urlpatterns: list = [
     path("", OrganizationCollectionApi.as_view(), name="collection"),
     path("<int:organization_id>/", OrganizationDetailApi.as_view(), name="detail"),
+    path(
+        "<int:organization_id>/summary/",
+        OrganizationSummaryApi.as_view(),
+        name="summary",
+    ),
     path(
         "<int:organization_id>/deletion-summary/",
         OrganizationDeletionSummaryApi.as_view(),

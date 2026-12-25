@@ -29,6 +29,53 @@ MANCHESTER = {
     "city": "Manchester",
     "postcode": "M1 1JN",
 }
+TIB_STREET = {**MANCHESTER, "postcode": "M4 1LG"}
+BRIXTON = {
+    "type": str(EventLocationType.PHYSICAL),
+    "country": "United Kingdom",
+    "state": "England",
+    "city": "London",
+    "postcode": "SW9 8HY",
+}
+PECKHAM = {
+    "type": str(EventLocationType.PHYSICAL),
+    "country": "United Kingdom",
+    "state": "England",
+    "city": "London",
+    "postcode": "SE15 5EX",
+}
+BRISTOL = {
+    "type": str(EventLocationType.PHYSICAL),
+    "country": "United Kingdom",
+    "state": "England",
+    "city": "Bristol",
+    "postcode": "BS1 3PL",
+}
+BIRMINGHAM = {
+    "type": str(EventLocationType.PHYSICAL),
+    "country": "United Kingdom",
+    "state": "England",
+    "city": "Birmingham",
+    "postcode": "B5 6DY",
+}
+LEEDS = {
+    "type": str(EventLocationType.PHYSICAL),
+    "country": "United Kingdom",
+    "state": "England",
+    "city": "Leeds",
+    "postcode": "LS1 7BT",
+}
+CHAPELTOWN = {
+    "type": str(EventLocationType.PHYSICAL),
+    "country": "United Kingdom",
+    "state": "England",
+    "city": "Leeds",
+    "postcode": "LS7 3DX",
+}
+
+
+def _at(place: dict[str, str], venue: str, street: str) -> dict[str, str]:
+    return {**place, "venue": venue, "street": street}
 
 
 def _online(url: str) -> dict[str, str]:
@@ -59,7 +106,7 @@ SEED_EVENTS = [
         days_from_now=9,
         start_hour=18,
         duration_hours=3,
-        location=LONDON,
+        location=_at(LONDON, "Afro Kitchen Collective", "12 Mare Street"),
         tickets_url="https://example.com/tickets/jollof-cook-off",
     ),
     SeedEvent(
@@ -71,7 +118,7 @@ SEED_EVENTS = [
         days_from_now=-12,
         start_hour=19,
         duration_hours=3,
-        location=LONDON,
+        location=_at(LONDON, "Afro Kitchen Collective", "12 Mare Street"),
     ),
     SeedEvent(
         title="Amapiano Listening Session",
@@ -93,7 +140,7 @@ SEED_EVENTS = [
         days_from_now=16,
         start_hour=10,
         duration_hours=6,
-        location=MANCHESTER,
+        location=_at(MANCHESTER, "Mensah Barber Studio", "40 Oldham Street"),
     ),
     SeedEvent(
         title="Sunday Five-a-Side",
@@ -104,7 +151,7 @@ SEED_EVENTS = [
         days_from_now=6,
         start_hour=11,
         duration_hours=2,
-        location=MANCHESTER,
+        location={**MANCHESTER, "venue": "Astro pitch 2"},
     ),
     SeedEvent(
         title="Black Founders Breakfast",
@@ -115,7 +162,177 @@ SEED_EVENTS = [
         days_from_now=-30,
         start_hour=8,
         duration_hours=2,
-        location=MANCHESTER,
+        location=_at(MANCHESTER, "Upstairs café", "44 Oldham Street"),
+    ),
+    SeedEvent(
+        title="Afro House All-Nighter",
+        description="Two rooms, six DJs and a sunrise set. Over 18s only; bring photo ID.",
+        owner="kwame",
+        organization="club",
+        category=str(EventCategory.MUSIC),
+        days_from_now=2,
+        start_hour=22,
+        duration_hours=6,
+        location=_at(BIRMINGHAM, "Club Sankofa", "22 Digbeth High Street"),
+        tickets_url="https://example.com/tickets/afro-house-all-nighter",
+    ),
+    SeedEvent(
+        title="Highlife on the Terrace",
+        description="A live five-piece band playing highlife classics and requests.",
+        owner="amara",
+        organization="bar",
+        category=str(EventCategory.MUSIC),
+        days_from_now=11,
+        start_hour=17,
+        duration_hours=4,
+        location=_at(BRISTOL, "Palmwine Social", "7 Stokes Croft"),
+    ),
+    SeedEvent(
+        title="Palm Wine and Small Chops Tasting",
+        description="Four pours paired with puff-puff, samosas and peppered snails. Alcohol-free pairing available.",
+        owner="amara",
+        organization="bar",
+        category=str(EventCategory.FOOD_DRINK),
+        days_from_now=20,
+        start_hour=18,
+        duration_hours=2,
+        location=_at(BRISTOL, "Palmwine Social", "7 Stokes Croft"),
+        tickets_url="https://example.com/tickets/palm-wine-tasting",
+    ),
+    SeedEvent(
+        title="Afro Fusion for Beginners",
+        description="Learn a full routine in 90 friendly minutes, then stay for open practice. No partner or experience needed.",
+        owner="amara",
+        organization="dance",
+        category=str(EventCategory.SPORTS_FITNESS),
+        days_from_now=3,
+        start_hour=18,
+        duration_hours=2,
+        location=_at(PECKHAM, "Ankara Steps Crew studio", "31 Rye Lane"),
+        tickets_url="https://example.com/tickets/afro-fusion-beginners",
+    ),
+    SeedEvent(
+        title="Wash Day Workshop",
+        description="Build a simple routine for coils and curls, with product samples to take home.",
+        owner="amara",
+        organization="salon",
+        category=str(EventCategory.EDUCATION_WORKSHOP),
+        days_from_now=13,
+        start_hour=14,
+        duration_hours=2,
+        location=_at(BRIXTON, "Crown & Coil Hair Studio", "18 Atlantic Road"),
+        tickets_url="https://example.com/tickets/wash-day-workshop",
+    ),
+    SeedEvent(
+        title="Learn to Tie a Gele",
+        description="A hands-on headwrap class. Fabric is provided, or bring your own.",
+        owner="kwame",
+        organization="shop",
+        category=str(EventCategory.EDUCATION_WORKSHOP),
+        days_from_now=24,
+        start_hour=13,
+        duration_hours=2,
+        location=_at(TIB_STREET, "Kente & Co.", "64 Tib Street"),
+    ),
+    SeedEvent(
+        title="Makers' Market: Cloth, Clay and Beads",
+        description="Meet twenty independent makers, watch live weaving and shop small.",
+        owner="kwame",
+        organization="shop",
+        category=str(EventCategory.ARTS_CULTURE),
+        days_from_now=30,
+        start_hour=10,
+        duration_hours=7,
+        location=_at(TIB_STREET, "Kente & Co.", "64 Tib Street"),
+    ),
+    SeedEvent(
+        title="Griot Book Club: Things Fall Apart",
+        description="We discuss Chinua Achebe's novel. Come along even if you have not finished it.",
+        owner="amara",
+        organization="books",
+        category=str(EventCategory.ARTS_CULTURE),
+        days_from_now=7,
+        start_hour=19,
+        duration_hours=1,
+        location=_online("https://example.com/live/griot-book-club"),
+    ),
+    SeedEvent(
+        title="Comedy Night: Auntie Said What?",
+        description="Four stand-ups on family, food and growing up between cultures.",
+        owner="kwame",
+        organization="promoter",
+        category=str(EventCategory.ARTS_CULTURE),
+        days_from_now=18,
+        start_hour=19,
+        duration_hours=3,
+        location=_at(LEEDS, "Baobab Live", "5 Call Lane"),
+        tickets_url="https://example.com/tickets/auntie-said-what",
+    ),
+    SeedEvent(
+        title="Community Supper and Open Table",
+        description="A shared meal for neighbours of every background. Free, with vegetarian options.",
+        owner="kwame",
+        organization="hub",
+        category=str(EventCategory.COMMUNITY),
+        days_from_now=40,
+        start_hour=18,
+        duration_hours=3,
+        location=_at(CHAPELTOWN, "Ubuntu Community Hub", "9 Chapeltown Road"),
+    ),
+    SeedEvent(
+        title="Youth Club Open Day",
+        description="Try music production, table tennis and coding. Under 12s need an adult with them.",
+        owner="kwame",
+        organization="hub",
+        category=str(EventCategory.COMMUNITY),
+        days_from_now=-5,
+        start_hour=12,
+        duration_hours=4,
+        location=_at(CHAPELTOWN, "Ubuntu Community Hub", "9 Chapeltown Road"),
+    ),
+    SeedEvent(
+        title="Selling Food Online: Q&A",
+        description="Packaging, labelling and delivery questions answered by a small team that does it every week.",
+        owner="kwame",
+        organization="market",
+        category=str(EventCategory.BUSINESS_NETWORKING),
+        days_from_now=15,
+        start_hour=12,
+        duration_hours=1,
+        location=_online("https://example.com/live/selling-food-online"),
+    ),
+    SeedEvent(
+        title="Creative Freelancers Meetup",
+        description="Swap leads, rates and advice over coffee. Pay for your own drinks.",
+        owner="amara",
+        organization=None,
+        category=str(EventCategory.BUSINESS_NETWORKING),
+        days_from_now=22,
+        start_hour=18,
+        duration_hours=2,
+        location=BRIXTON,
+    ),
+    SeedEvent(
+        title="Clothes Swap and Repair Table",
+        description="Bring up to five clean items and swap them. Volunteers can help with small repairs.",
+        owner="amara",
+        organization=None,
+        category=str(EventCategory.OTHER),
+        days_from_now=27,
+        start_hour=11,
+        duration_hours=3,
+        location=PECKHAM,
+    ),
+    SeedEvent(
+        title="Baobab Live: Day Party",
+        description="Food stalls, a dance floor and three live acts, all before bedtime.",
+        owner="kwame",
+        organization="promoter",
+        category=str(EventCategory.MUSIC),
+        days_from_now=-60,
+        start_hour=13,
+        duration_hours=8,
+        location=_at(LEEDS, "Baobab Live", "5 Call Lane"),
     ),
 ]
 
@@ -125,7 +342,19 @@ def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list
     today = timezone.localtime().replace(minute=0, second=0, microsecond=0)
     created: list[str] = []
     for spec in SEED_EVENTS:
-        if Event.objects.filter(title=spec.title).exists():
+        existing = Event.objects.filter(title=spec.title)
+        if existing.exists():
+            # Events seeded before venues existed get theirs now.
+            if spec.location.get("venue"):
+                existing.filter(
+                    location_venue=None,
+                    location_street=None,
+                    location_city=spec.location["city"],
+                ).update(
+                    location_venue=spec.location["venue"],
+                    location_street=spec.location.get("street"),
+                    location_postcode=spec.location["postcode"],
+                )
             continue
         start_at = (today + timedelta(days=spec.days_from_now)).replace(
             hour=spec.start_hour

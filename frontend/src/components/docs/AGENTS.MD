@@ -16,7 +16,8 @@ This directory contains shared editorial chrome and the homepage's content-only 
 - `auth/auth-method-tabs.tsx`: Passkey/Password tab switcher shared by registration and login.
 - `search-modal.tsx`: full-screen `<dialog>` with local query state; there is no search service yet and it says so.
 - `use-theme.ts` and `logo.tsx`: current theme and switch, and the logo in both themes.
-- `home-hero.tsx`, `topic-cloth.tsx`, `home-sections.tsx` and `home-notice.tsx`: homepage-specific presentation accepting content props.
+- `home-hero.tsx`, `topic-cloth.tsx`, `home-events.tsx`, `home-sections.tsx`, `home-band.tsx` and `home-notice.tsx`: homepage-specific presentation accepting content props.
+- `list-page.tsx`: `ListPage` and `ListSignIn` for the quizzes, events and businesses lists. Each route has its own cloth in `_components/`; topic colours come from [topics.ts](../../lib/topics.ts).
 - `empty-page.tsx`: sections with nothing published yet, and the 404 page.
 
 ## Documentation
@@ -33,5 +34,5 @@ This directory contains shared editorial chrome and the homepage's content-only 
 - The theme is `data-theme` on `<html>`. Dark is the default; the choice is kept in `localStorage`. Colours come from CSS tokens, so components do not need to know the theme.
 - Menu items, tagline and footer links originate in [site-config.ts](../../lib/site-config.ts), while homepage copy belongs to its route.
 - Search accepts text and closes by button or Escape; it performs no search request.
-- The footer has no newsletter form or social links until there is a mailing list and real profiles to link to. `/stories`, `/quizzes`, `/events` and `/businesses` are placeholder pages (a deliberate deviation from spec 011 FR-008).
+- The footer has no newsletter form or social links until there is a mailing list and real profiles to link to. There is no stories section yet (a deliberate deviation from spec 011 FR-008).
 - The gold trim (`data-testid="page-shell-trim"`) is pinned inside the fixed header in `site-navigation.tsx`; the theme toggle floats bottom-right.

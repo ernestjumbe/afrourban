@@ -45,7 +45,7 @@ backend/apps/users/          Accounts, authentication, and roles
 backend/apps/profiles/       User profiles and policy checks
 backend/apps/organizations/  Organization profiles and branding
 backend/apps/events/         Events and change auditing
-backend/apps/quizzes/        Quizzes, question bank, and attempts (backend only)
+backend/apps/quizzes/        Quizzes, question bank, and attempts
 backend/apps/legal/          Legal pages (Wagtail CMS, headless) and Terms acceptance
 backend/apps/emails/         Shared HTML email layout, email sending, and CMS email templates
 backend/apps/health/         Application-process health endpoint
@@ -100,7 +100,7 @@ Python 3.13: Follow standard conventions
 - [Backend](backend/docs/AGENTS.MD): layout, routing, settings, errors, and tests.
 - Domain ownership: [users](backend/apps/users/docs/AGENTS.MD), [profiles](backend/apps/profiles/docs/AGENTS.MD),
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
-  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) (backend only; [design](docs/features/quiz-app/design.md)),
+  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md)),
   [legal](backend/apps/legal/docs/AGENTS.MD) ([design](docs/features/legal-pages/design.md); frontend
   [legal routes](frontend/src/app/legal/docs/AGENTS.MD)),
   [emails](backend/apps/emails/docs/AGENTS.MD) ([design](docs/features/html-emails/design.md)),
@@ -120,8 +120,9 @@ Python 3.13: Follow standard conventions
 
 - Django apps live in `backend/apps/<domain>/` (`AppConfig.name = "apps.<domain>"`,
   label `<domain>`); `backend/config/` is project configuration only.
-- The frontend homepage is an editorial shell, not a populated directory or event
-  calendar. Registration does not sign the user in; `/login` does.
+- The frontend homepage shows the first quizzes and events to signed-in users and one public question of the day to everyone else (the four topics when there is none). `/quizzes`, `/events` and
+  `/businesses` are lists for signed-in users with a page for each item, and quizzes
+  can be played at `/quizzes/attempts/[attemptId]`. Registration does not sign the user in; `/login` does.
 - Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
   cookies and server-side refresh rotation against the Django token endpoints.
 - Health reports application-process availability only, not dependency readiness.

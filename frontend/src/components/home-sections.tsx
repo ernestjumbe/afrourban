@@ -1,18 +1,20 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 export type HomeSection = {
     title: string;
     href: string;
-    status: string;
+    /** What is there, in a few words. */
+    note: string;
 };
 
 type HomeSectionsProps = {
     title: string;
-    body: string;
+    body: ReactNode;
     sections: HomeSection[];
 };
 
-/** Links to each part of the site with its real state. Bare threads mark the empty ones. */
+/** Links to each part of the site with a few words on what is there. */
 export function HomeSections({ title, body, sections }: HomeSectionsProps) {
     return (
         <section className="home-sections" aria-labelledby="home-sections-title">
@@ -26,9 +28,8 @@ export function HomeSections({ title, body, sections }: HomeSectionsProps) {
                 {sections.map((section) => (
                     <li key={section.href}>
                         <Link href={section.href} className="section-row">
-                            <span aria-hidden="true" className="section-row__mark threads" />
                             <span className="section-row__title">{section.title}</span>
-                            <span className="section-row__status">{section.status}</span>
+                            <span className="section-row__note">{section.note}</span>
                         </Link>
                     </li>
                 ))}

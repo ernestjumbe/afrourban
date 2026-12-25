@@ -101,12 +101,6 @@
     border-bottom: 1px solid var(--line);
 }
 
-.section-row__mark {
-    width: 49px;
-    flex-shrink: 0;
-    align-self: stretch;
-}
-
 .section-row__title {
     flex: 1;
     font-size: 24px;
@@ -114,7 +108,7 @@
     line-height: 1.15;
 }
 
-.section-row__status {
+.section-row__note {
     color: var(--ink-muted);
     font-size: 17px;
 }
@@ -129,8 +123,223 @@
         gap: 16px;
     }
 
-    .section-row__mark {
-        width: 25px;
+    .home-events__day,
+    .home-events__list .row__title {
+        width: 100%;
+        flex-basis: 100%;
+    }
+}
+
+.home-sections .text-link {
+    font-weight: 600;
+}
+
+/* Question of the day: one playable question for visitors without an account */
+.daily {
+    background: var(--topic);
+    color: var(--on-topic);
+}
+
+.daily__pattern {
+    height: 92px;
+}
+
+.daily__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 28px 64px;
+    padding: 36px 40px 40px;
+}
+
+/* Beside the question and its result; between them on a phone. */
+.daily .answers {
+    grid-row: span 2;
+    align-content: start;
+}
+
+.daily__label {
+    margin: 0 0 14px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.daily__result {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 20px;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+/* Kept on the page while empty, so screen readers announce the result. */
+.daily__result:empty {
+    margin-top: -28px;
+}
+
+.daily__result p {
+    margin: 0;
+}
+
+.daily .answer,
+.daily .answer:hover,
+.daily .answer[aria-pressed='true'] {
+    border-color: currentColor;
+    background: transparent;
+    color: var(--on-topic);
+}
+
+.daily button.answer:hover:not([aria-disabled='true']) {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.daily .answer[aria-disabled='true'] {
+    cursor: default;
+}
+
+.daily .answer.is-right {
+    border-color: var(--on-topic);
+    background: var(--on-topic);
+    color: var(--topic);
+}
+
+.daily .answer.is-missed {
+    border-style: dashed;
+}
+
+.daily .answer:focus-visible {
+    outline-color: var(--on-topic);
+}
+
+@media (max-width: 899px) {
+    .daily__pattern {
+        height: 48px;
+    }
+
+    .daily__body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        padding: 24px 20px 28px;
+    }
+
+    .daily .answers {
+        grid-row: auto;
+    }
+}
+
+/* What is on next */
+.home-quizzes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 24px;
+}
+
+.home-quizzes > .quiz-list {
+    width: 100%;
+}
+
+.home-events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px 64px;
+}
+
+.home-events__intro {
+    display: grid;
+    flex: 1 1 300px;
+    align-content: start;
+    justify-items: start;
+    gap: 14px;
+}
+
+.home-events__all {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.home-events__list {
+    min-width: 0;
+    flex: 2 1 560px;
+}
+
+.home-events__list .row {
+    min-height: 76px;
+}
+
+.home-events__list .row__title {
+    font-size: 24px;
+    line-height: 1.15;
+}
+
+.home-events__day {
+    width: 104px;
+    flex-shrink: 0;
+    color: var(--ink-muted);
+    font-size: 18px;
+}
+
+/* Runs to the edges of the window and down to the footer; .page clips the width of a scrollbar. */
+.home-band {
+    margin-bottom: -96px;
+    margin-inline: calc(50% - 50vw);
+    background: var(--ink);
+    color: var(--ground);
+}
+
+.home-band__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px 48px;
+    padding-block: 52px;
+}
+
+.home-band__text {
+    flex: 1 1 560px;
+}
+
+.home-band__title {
+    margin: 0;
+    font-size: clamp(30px, 3.4vw, 38px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+.home-band__body {
+    margin: 12px 0 0;
+    max-width: 34em;
+    font-size: 19px;
+    line-height: 1.5;
+}
+
+.home-band .btn {
+    border-color: var(--ground);
+    background: var(--ground);
+    color: var(--ink);
+}
+
+.home-band .btn:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.home-band :focus-visible {
+    outline-color: var(--ground);
+}
+
+@media (max-width: 899px) {
+    .home-band {
+        margin-bottom: -72px;
     }
 }
 
@@ -170,6 +379,7 @@
 
 .empty-page__actions {
     display: flex;
+    width: 100%;
     flex-wrap: wrap;
     gap: 12px;
 }

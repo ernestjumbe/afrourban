@@ -1,6 +1,6 @@
 /*
  * Shared pieces of the AfroUrban design system (Two looms).
- * Quiz, story cloth and week loom styles arrive with the pages that need them.
+ * Styles for the lists (week loom, quiz cloth, kinds of business) are in list.css.
  */
 
 /* Topics: set one on any block, tag or pattern. Colour always means topic. */
@@ -26,6 +26,30 @@
     --topic: var(--topic-history);
     --on-topic: var(--on-topic-history);
     --topic-alt: var(--topic-food);
+}
+
+/* An item that is not clearly one of the four topics: panel colours, no topic. */
+.topic-none {
+    --topic: var(--surface);
+    --on-topic: var(--ink);
+    --topic-alt: var(--thread);
+}
+
+/* Woven patterns in the topic's two colours. A band or an edge, never behind words. */
+.pattern-diamond {
+    background: repeating-conic-gradient(from 45deg, var(--topic) 0 25%, var(--topic-alt) 0 50%) 0 24px / 48px 48px;
+}
+
+.pattern-check {
+    background: repeating-conic-gradient(var(--topic) 0 25%, var(--topic-alt) 0 50%) 0 0 / 48px 48px;
+}
+
+.pattern-weft {
+    background: repeating-linear-gradient(90deg, var(--topic) 0 12px, var(--topic-alt) 12px 24px);
+}
+
+.pattern-bars {
+    background: repeating-linear-gradient(0deg, var(--topic) 0 12px, var(--topic-alt) 12px 24px);
 }
 
 /* Bare threads: nothing here yet. */

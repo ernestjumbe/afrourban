@@ -69,6 +69,9 @@ function readFormValues(formData: FormData): OrganizationFormValues {
         // Normalise the checkbox: present ('on') or absent.
         is_online_only: values.is_online_only ? 'on' : '',
         physical_address: values.physical_address ?? '',
+        website_url: values.website_url ?? '',
+        contact_email: values.contact_email ?? '',
+        contact_phone: values.contact_phone ?? '',
     };
 }
 

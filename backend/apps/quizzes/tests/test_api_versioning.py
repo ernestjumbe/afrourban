@@ -60,6 +60,9 @@ ADMIN_OPERATIONS: list[tuple[str, str, dict[str, int]]] = [
 
 ALL_OPERATIONS = USER_OPERATIONS + ADMIN_OPERATIONS
 
+# Anyone can see what a published quiz is.
+PUBLIC_ROUTE = "quizzes:quiz-detail"
+
 
 def _v1_path(name: str, kwargs: dict[str, int]) -> str:
     return reverse(f"quizzes-v1:{name}", kwargs=kwargs)
@@ -98,9 +101,12 @@ def test_quiz_routes_reverse_under_api_v1(method: str, name: str, kwargs: dict):
     assert match.view_name == f"quizzes-v1:{name}"
 
 
-@pytest.mark.parametrize(("method", "name", "kwargs"), ALL_OPERATIONS)
+@pytest.mark.parametrize(
+    ("method", "name", "kwargs"),
+    [operation for operation in ALL_OPERATIONS if operation[1] != PUBLIC_ROUTE],
+)
 def test_quiz_api_v1_routes_are_registered(method: str, name: str, kwargs: dict):
-    """Every quiz operation resolves under /api/v1/ and requires authentication."""
+    """Every quiz operation but the public one needs authentication."""
 
     response = _call(APIClient(), method, _v1_path(name, kwargs))
 

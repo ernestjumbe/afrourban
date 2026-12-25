@@ -23,6 +23,7 @@ def _call(client: APIClient, method: str, path: str):
     ("method", "path"),
     [
         ("POST", "/api/v1/events/"),
+        ("GET", "/api/v1/events/places/"),
         ("GET", "/api/v1/events/1/"),
         ("PATCH", "/api/v1/events/1/"),
         ("POST", "/api/v1/events/1/cover/"),

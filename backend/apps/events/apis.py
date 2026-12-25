@@ -7,18 +7,22 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.events.models import Event
-from apps.events.selectors import event_get_by_id
+from apps.events.selectors import event_get_by_id, event_list, event_place_list
 from apps.events.serializers import (
     EventCoverOutputSerializer,
     EventCoverUploadSerializer,
     EventCreateInputSerializer,
     EventDetailSerializer,
+    EventListQuerySerializer,
+    EventListResponseSerializer,
+    EventPlaceListSerializer,
+    EventSummarySerializer,
     EventUpdateInputSerializer,
 )
 from apps.events.services import (
@@ -75,11 +79,72 @@ def log_event_cover_api_outcome(
     )
 
 
+class EventPlaceCollectionApi(APIView):
+    """GET /api/v1/events/places/"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = EventPlaceListSerializer
+
+    @extend_schema(
+        operation_id="events_places_list",
+        responses={status.HTTP_200_OK: EventPlaceListSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List the places with events that have not ended, for filtering the list."""
+
+        serializer = EventPlaceListSerializer({"results": event_place_list()})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 class EventCollectionApi(APIView):
     """Authenticated event collection view."""
 
     permission_classes = [IsAuthenticated]
     serializer_class = EventCreateInputSerializer
+
+    @extend_schema(
+        operation_id="events_list",
+        parameters=[EventListQuerySerializer],
+        responses={status.HTTP_200_OK: EventListResponseSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List upcoming events (the default) or past ones."""
+
+        query = EventListQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        page = query.validated_data["page"]
+        page_size = query.validated_data["page_size"]
+
+        queryset = event_list(
+            past=query.validated_data["when"] == "past",
+            organization_id=query.validated_data.get("organization_id"),
+            category=query.validated_data.get("category"),
+            location_type=query.validated_data.get("location_type"),
+            country=query.validated_data.get("country"),
+            city=query.validated_data.get("city"),
+        )
+        count = queryset.count()
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        def page_url(number: int) -> str:
+            params = request.query_params.copy()
+            params["page"] = str(number)
+            params["page_size"] = str(page_size)
+            return f"{request.build_absolute_uri(request.path)}?{params.urlencode()}"
+
+        serializer = EventDetailSerializer(
+            queryset[start:end], many=True, context={"request": request}
+        )
+        return Response(
+            {
+                "count": count,
+                "next": page_url(page + 1) if end < count else None,
+                "previous": page_url(page - 1) if page > 1 else None,
+                "results": serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @extend_schema(
         request=EventCreateInputSerializer,
@@ -137,6 +202,29 @@ class EventCollectionApi(APIView):
             context={"request": request},
         )
         return Response(output_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class EventSummaryApi(APIView):
+    """GET /api/v1/events/{event_id}/summary/"""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    serializer_class = EventSummarySerializer
+
+    @extend_schema(
+        summary="Get what anyone may see of an event",
+        description=(
+            "Public, so a shared link can say which event it is. The host, "
+            "description, address and links need an account."
+        ),
+        operation_id="events_summary_retrieve",
+        responses={status.HTTP_200_OK: EventSummarySerializer},
+    )
+    def get(self, request: Request, event_id: int) -> Response:
+        """Return the name, kind, time and city of one event."""
+
+        serializer = EventSummarySerializer(get_event_or_404(event_id=event_id))
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class EventDetailApi(APIView):

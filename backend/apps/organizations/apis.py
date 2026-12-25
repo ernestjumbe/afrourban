@@ -8,7 +8,7 @@ from django.http import QueryDict
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -24,6 +24,7 @@ from apps.organizations.serializers import (
     OrganizationListQuerySerializer,
     OrganizationListResponseSerializer,
     OrganizationLogoUploadSerializer,
+    OrganizationPublicSerializer,
     OrganizationSummarySerializer,
     OrganizationUpdateInputSerializer,
 )
@@ -110,6 +111,7 @@ class OrganizationCollectionApi(APIView):
             owner=request.user,
             owner_scope=query_serializer.validated_data["owner_scope"],
             organization_type=query_serializer.validated_data.get("organization_type"),
+            kind=query_serializer.validated_data.get("kind"),
             is_online_only=query_serializer.validated_data.get("is_online_only"),
             search=query_serializer.validated_data.get("search"),
             ordering=query_serializer.validated_data["ordering"],
@@ -171,6 +173,9 @@ class OrganizationCollectionApi(APIView):
                 physical_address=input_serializer.validated_data.get(
                     "physical_address"
                 ),
+                website_url=input_serializer.validated_data.get("website_url"),
+                contact_email=input_serializer.validated_data.get("contact_email"),
+                contact_phone=input_serializer.validated_data.get("contact_phone"),
             )
         except ValidationError:
             log_organization_api_outcome(
@@ -312,6 +317,32 @@ class OrganizationDetailApi(APIView):
             organization_id=organization_id,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OrganizationSummaryApi(APIView):
+    """GET /api/v1/organizations/{organization_id}/summary/"""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    serializer_class = OrganizationPublicSerializer
+
+    @extend_schema(
+        summary="Get what anyone may see of an organization",
+        description=(
+            "Public, so a shared link can say which organization it is. The "
+            "address, contact details and events need an account."
+        ),
+        operation_id="organizations_summary_retrieve",
+        responses={status.HTTP_200_OK: OrganizationPublicSerializer},
+    )
+    def get(self, request: Request, organization_id: int) -> Response:
+        """Return the name, description and type of one organization."""
+
+        organization = get_organization_or_404(organization_id=organization_id)
+        return Response(
+            OrganizationPublicSerializer(organization).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class OrganizationDeletionSummaryApi(APIView):

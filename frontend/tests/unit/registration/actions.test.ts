@@ -35,7 +35,7 @@ describe('registerUser — response parsing', () => {
             data: {
                 id: 42,
                 email: 'kwame@example.com',
-                profile: { display_name: 'Kwame', avatar_url: null },
+                profile: { display_name: 'Kwame', avatar: null },
                 created_at: '2026-05-03T12:00:00Z',
             },
         };

@@ -9,7 +9,7 @@ Each visual choice carries one meaning:
 | What you see | What it means |
 | --- | --- |
 | Colour of a block | Its topic |
-| Width of a block | How long it takes, or how many days it lasts |
+| Width of a block | How long it takes (for a quiz, how many questions), or how many days it lasts |
 | Pattern on a block | It is a quiz (on the homepage and in mixed lists) |
 | Bare threads | Nothing here yet |
 | Gold button | The main thing to do on this page |
@@ -24,7 +24,7 @@ Do not use these for decoration. A block that is green because green looked good
 | `frontend/src/app/styles/fonts.css` | Self-hosted font files |
 | `frontend/src/app/styles/base.css` | Page defaults, focus outline, reduced motion |
 | `frontend/src/app/styles/components.css` | Headings, buttons, panels, messages, topics, threads |
-| `shell.css`, `home.css`, `forms.css`, `account.css`, `legal.css` | Styles for those parts |
+| `shell.css`, `home.css`, `list.css`, `detail.css`, `forms.css`, `account.css`, `legal.css` | Styles for those parts |
 
 The token names also work as Tailwind classes: `bg-surface`, `text-ink-muted`, `border-line`, `font-text`. Never write a hex colour in a component.
 
@@ -53,6 +53,8 @@ Topics are the same in both themes. Set one with a class and use `--topic` and `
 | `topic-history` | `#1f6b52` | History and community |
 
 Food is gold, so text on it is dark. The other three take white text.
+
+An item that is not clearly one of these gets `topic-none`, the panel colour. `frontend/src/lib/topics.ts` decides.
 
 ## Themes
 

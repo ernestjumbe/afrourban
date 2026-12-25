@@ -68,6 +68,8 @@ class EventAdmin(admin.ModelAdmin):
                     "location_state",
                     "location_city",
                     "location_postcode",
+                    "location_venue",
+                    "location_street",
                 )
             },
         ),

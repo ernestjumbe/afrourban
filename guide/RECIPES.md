@@ -7,18 +7,43 @@ The root layout already gives every page its header, footer and side margins. Pa
 `frontend/src/app/page.tsx`
 
 1. One large headline, one supporting line, one gold button.
-2. The topic cloth.
-3. Section rows with their real state.
+2. Something to play. Signed in, the cloth: `QuizBlocks` with a `title`. Signed out, `DailyQuestion`: one question anyone can answer, with a new one every day. When there is nothing to play, the topic cloth.
+3. `HomeEvents`: the next four events. Left out when there are none.
+4. For visitors who are not signed in, section rows that say what is in each part. Ask for a login once, not on every row. Signed-in visitors are never asked to log in or sign up.
+5. `HomeBand`: open to every country, and one link. Never describe the site as limited to one region.
 
-When stories and quizzes are published, they replace the topic cloth: rows of blocks where width is minutes and pattern is a quiz.
+Quizzes and events need an account in the API, so signed-out visitors get the question of the day and the section rows. The question's block is plain topic colour with the pattern on its edge, and its buttons take the block's colours. When stories exist they join the quizzes in the cloth: width is minutes, and only quizzes have a pattern.
 
-## List page (stories, quizzes, events, businesses)
+## List page (quizzes, events, businesses, later stories)
 
 1. `title`, and one line that says what is here.
-2. Filters, if there is more than one screen of items.
+2. Filters, if there is more than one screen of items: one `list-filters` form with a labelled field for each. Keep them in the address, and say what was chosen when nothing matches.
 3. The items, edge to edge.
 
-With nothing to list, use `EmptyPage` instead. Example: `frontend/src/app/stories/page.tsx`.
+Signed-out visitors get `ListSignIn`; on the quizzes page it also has the question of the day.
+
+With nothing to list, use `EmptyPage` instead. Example: the empty case in `frontend/src/app/quizzes/page.tsx`. With items, use `ListPage` and the cloth for that kind of item:
+
+| Page | Cloth | Size means |
+| --- | --- | --- |
+| Events | `WeekLoom`, one for each week | Days |
+| Quizzes | `QuizBlocks` | Questions |
+| Businesses | `KindRows` | Nothing: blocks share the row |
+
+Example: `frontend/src/app/events/page.tsx`.
+
+## Detail page (one quiz, event or business)
+
+1. A link back to the list.
+2. The name in a topic block (`detail-hero`) with the facts and the main button (`btn-on-topic`) under it, or for a business its cover or pattern band, picture, name and description, then its main button (`btn`) and, for the owner, an edit link (`btn btn-line`). Example: `frontend/src/app/businesses/[businessId]/page.tsx`.
+3. The facts, as a `facts` list.
+4. What belongs to it: the host, upcoming events, past events, earlier results.
+
+Leave out a part with nothing in it, unless people would look for it ("No events are coming up."). Example: `frontend/src/app/events/[eventId]/page.tsx`.
+
+## Playing a quiz
+
+The question and its answers beside the cloth. On a phone the question comes first while playing, and the cloth comes first when done. Example: `frontend/src/app/quizzes/attempts/[attemptId]/page.tsx`.
 
 ## Sign-up and login
 

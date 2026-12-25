@@ -55,8 +55,8 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                     />
                     <p id="search-status" className="reading" role="status">
                         {query.trim()
-                            ? `Nothing to show for “${query.trim()}”. No stories, quizzes, events or businesses are published yet.`
-                            : 'There is nothing to search yet. Stories, quizzes, events and businesses will show up here once they are published.'}
+                            ? `Nothing to show for “${query.trim()}”. Search does not cover the site yet.`
+                            : 'Search does not cover the site yet. Quizzes, events and businesses each have their own page.'}
                     </p>
                 </div>
             </div>

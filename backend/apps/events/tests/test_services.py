@@ -314,6 +314,8 @@ def test_event_update_switches_location_mode_and_audits_full_location_state():
         "state": None,
         "city": None,
         "postcode": None,
+        "venue": None,
+        "street": None,
     }
     assert json.loads(audit_entry.new_value) == {
         "type": "physical",
@@ -322,6 +324,8 @@ def test_event_update_switches_location_mode_and_audits_full_location_state():
         "state": "Capital Region",
         "city": "Copenhagen",
         "postcode": "2100",
+        "venue": None,
+        "street": None,
     }
 
 

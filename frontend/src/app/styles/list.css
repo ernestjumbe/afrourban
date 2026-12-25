@@ -1,0 +1,479 @@
+/* List pages: quizzes, events and businesses, woven from topic blocks. */
+.list-page {
+    display: grid;
+    /* minmax: long words must not push the page wider than the screen. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+}
+
+.list-page__intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px 48px;
+}
+
+.list-page__heading {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 560px;
+    justify-items: start;
+    gap: 24px;
+}
+
+.list-page__pages {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.list-page__page {
+    color: var(--ink-muted);
+    font-size: 17px;
+}
+
+.list-page__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px 48px;
+}
+
+.list-page__add .heading {
+    margin-bottom: 8px;
+    font-size: 36px;
+}
+
+/* Cloth runs to the edge of the page, past the side margins of .page-width. */
+.bleed {
+    margin-inline: -40px;
+}
+
+/* Search */
+.list-filters {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.list-filters label {
+    display: grid;
+    min-width: 0;
+    flex: 0 1 280px;
+    gap: 8px;
+}
+
+.list-filters input,
+.list-filters select {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 14px;
+    border: 2px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 400;
+}
+
+.list-filters input::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+}
+
+.list-filters .text-link {
+    padding-block: 13px;
+}
+
+@media (max-width: 599px) {
+    .list-filters label {
+        flex-basis: 100%;
+    }
+}
+
+/* Week loom: seven day columns. Events set --column, --days and --row. */
+.week {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.week + .week {
+    margin-top: 24px;
+}
+
+.week__days,
+.week__loom {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.week__days {
+    padding-bottom: 10px;
+    color: var(--ink-muted);
+    font-size: 17px;
+}
+
+.week__days span {
+    padding-left: 30px;
+}
+
+.week__loom {
+    grid-auto-rows: minmax(124px, auto);
+    row-gap: var(--gap-weave);
+}
+
+.week__threads {
+    grid-column: 1 / -1;
+    grid-row: var(--row);
+}
+
+.week-event {
+    display: flex;
+    min-width: 0;
+    grid-column: var(--column) / span var(--days);
+    grid-row: var(--row);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--topic);
+    color: var(--on-topic);
+    text-align: left;
+    cursor: pointer;
+}
+
+.week-event__edge {
+    flex: 0 0 14px;
+}
+
+.week-event__body {
+    min-width: 0;
+    padding: 16px 12px 16px 16px;
+    hyphens: auto;
+    overflow-wrap: break-word;
+}
+
+.week-event__title,
+.week-event__meta {
+    display: block;
+}
+
+.week-event__title {
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.week-event:hover .week-event__title {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+.week-event__meta {
+    margin-top: 7px;
+    font-size: 16px;
+    line-height: 1.25;
+}
+
+.week-event__when {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The column says the day on wide screens, so this is for screen readers there. */
+.week-event__day {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.week-event[aria-expanded='true'] {
+    box-shadow: inset 0 0 0 4px var(--ink);
+}
+
+/* Ink is dark in the day theme, so a second line in the text colour lifts it off the topic colour. */
+[data-theme='light'] .week-event[aria-expanded='true'] {
+    box-shadow:
+        inset 0 0 0 4px var(--ink),
+        inset 0 0 0 7px var(--on-topic);
+}
+
+.week-event:focus-visible {
+    outline: 4px solid currentColor;
+    outline-offset: -10px;
+}
+
+.week__detail {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: var(--row);
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px 48px;
+    padding: 24px 40px 8px;
+}
+
+.week__summary {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 520px;
+    gap: 8px;
+}
+
+.week__summary .reading {
+    overflow-wrap: anywhere;
+}
+
+.week__summary strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* Quiz cloth: twelve parts to a row, and --size is the number of questions.
+   Blocks never stretch to fill a row; what is left over shows as bare threads. */
+.quiz-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+}
+
+.cloth-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 32px;
+}
+
+.cloth-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin: 0;
+    padding: 0;
+    color: var(--ink-muted);
+    font-size: 16px;
+    list-style: none;
+}
+
+.cloth-key li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cloth-key__swatch {
+    width: 24px;
+    height: 14px;
+    background: var(--topic);
+}
+
+.cloth {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: minmax(196px, auto);
+    row-gap: var(--gap-weave);
+    margin-block: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cloth-block {
+    display: flex;
+    min-width: 0;
+    grid-column: span var(--size);
+    flex-direction: column;
+    background: var(--topic);
+    color: var(--on-topic);
+}
+
+.cloth-block__band {
+    height: 92px;
+}
+
+.cloth-block__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 20px;
+}
+
+.cloth-block__title {
+    margin: 0;
+    max-width: 15em;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    overflow-wrap: break-word;
+}
+
+.cloth-block__meta {
+    font-size: 16px;
+    line-height: 1.3;
+}
+
+.cloth-block__meta p {
+    margin: 0;
+}
+
+.cloth-block__meta .cloth-block__progress {
+    margin-bottom: 4px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+/* Businesses: one row for each kind */
+.kind-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap-weave);
+}
+
+.kind-row {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--topic);
+    color: var(--on-topic);
+}
+
+.kind-row__band {
+    flex: 0 0 92px;
+}
+
+.kind-row__name {
+    flex: 0 0 200px;
+    margin: 0;
+    padding: 20px 12px 20px 24px;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.05;
+}
+
+.kind-row__items {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 600px;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.kind-row__item {
+    display: flex;
+    min-width: 0;
+    min-height: 148px;
+    flex: 1 1 220px;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 20px 18px;
+    overflow-wrap: anywhere;
+}
+
+.kind-row__title {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.kind-row__text {
+    margin: 6px 0 0;
+    font-size: 17px;
+    line-height: 1.35;
+}
+
+.kind-row__facts {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+/* Too narrow for seven columns: blocks stack by date, one full-width strip each. */
+@media (max-width: 1199px) {
+    .week__days,
+    .week__threads {
+        display: none;
+    }
+
+    .week__loom {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: minmax(84px, auto);
+    }
+
+    .week-event {
+        grid-column: auto;
+        grid-row: auto;
+    }
+
+    .week-event__day {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
+    }
+
+    .week__detail {
+        grid-row: auto;
+        padding-block: 20px 28px;
+    }
+}
+
+@media (max-width: 899px) {
+    .bleed {
+        margin-inline: -20px;
+    }
+
+    .week__detail {
+        padding-inline: 20px;
+    }
+}
+
+/* On a phone the cloth turns: two columns, and taller has more questions. */
+@media (max-width: 767px) {
+    .cloth {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: minmax(66px, auto);
+        gap: var(--gap-weave);
+    }
+
+    .cloth-block {
+        grid-column: auto;
+        grid-row: span var(--size);
+    }
+
+    .cloth-block__band {
+        min-height: 24px;
+        flex: 1;
+    }
+
+    .cloth-block__body {
+        flex: 0 0 auto;
+        padding: 12px 16px;
+    }
+
+    .cloth-block__title {
+        font-size: 21px;
+    }
+}

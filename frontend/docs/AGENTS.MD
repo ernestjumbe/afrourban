@@ -36,5 +36,4 @@ The Next.js workspace owns the public site shell and registration UI, with serve
 - Auth.js Credentials login, encrypted token storage, and server-side refresh are implemented in `src/auth.ts`; see the [login notes](../src/app/login/docs/implementation.md).
 - Node 24 LTS (`.nvmrc`). Production config rules differ from development: see [setup](setup.md#configuration).
 - Container healthchecks use `/api/live`; only the deploy smoke test uses `/api/health` ([why](architecture.md#health-routes)).
-- `/stories`, `/quizzes`, `/events` and `/businesses` are placeholders that say nothing is published yet.
 - The homepage intentionally has no populated listings or event directory.

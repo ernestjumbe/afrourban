@@ -39,13 +39,15 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 
 ## User API
 
-[urls.py](../urls.py) mounts these routes under `/api/v1/quizzes/` (authenticated users only; anonymous requests get `401`):
+[urls.py](../urls.py) mounts these routes under `/api/v1/quizzes/` (authenticated users only, except the question of the day and one quiz's details; other anonymous requests get `401`):
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `` | List published quizzes (`tags`, `difficulty`, `search`, `ordering`, pagination) |
 | GET | `tags/` | List tags |
-| GET | `<quiz_id>/` | Published quiz detail (`404` if unpublished) |
+| GET | `question-of-the-day/` | Public: today's question, without its answer (`404` if there is none) |
+| POST | `question-of-the-day/answers/` | Public: whether a choice is right, and which one is. Saves nothing |
+| GET | `<quiz_id>/` | Public: one published quiz's title, difficulty, number of questions and tags (`404` if unpublished) |
 | POST | `<quiz_id>/attempts/` | Start an attempt (`201`) |
 | GET | `attempts/` | The caller's attempts (`quiz_id`, `status` filters), newest first |
 | GET | `attempts/<id>/` | Attempt detail |
@@ -53,7 +55,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 | POST | `attempts/<id>/answers/` | Answer the served question |
 | POST | `attempts/<id>/abandon/` | Abandon the attempt |
 
-Browse responses never contain question or choice data. `tags` means "has all of these tags". `tags/` is matched before `<int:quiz_id>/`.
+Browse responses never contain question or choice data. The quiz list adds the caller's own `best_correct_count`, `best_total_questions` and `has_attempt_in_progress` ([quiz_list_with_progress](../selectors.py)). [question_of_the_day_get](../selectors.py) picks one active question from the published quizzes for each UTC day, the same for everyone. Its answer is public, so the answers endpoint refuses any other question with `404`: visitors learn at most one answer a day. `tags` means "has all of these tags". `tags/` is matched before `<int:quiz_id>/`.
 
 ## Attempt lifecycle
 

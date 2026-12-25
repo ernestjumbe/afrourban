@@ -8,8 +8,8 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.http import QueryDict
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import NotFound
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -23,8 +23,10 @@ from apps.quizzes.selectors import (
     choice_get_by_id,
     question_get_by_id,
     question_list,
+    question_of_the_day_get,
     quiz_get_by_id,
     quiz_list,
+    quiz_list_with_progress,
     tag_get_by_id,
     tag_list,
 )
@@ -37,9 +39,12 @@ from apps.quizzes.serializers import (
     AttemptListResponseSerializer,
     AttemptQuestionServedSerializer,
     AttemptStartSerializer,
+    QuestionOfTheDayResultSerializer,
+    QuestionOfTheDaySerializer,
     QuizListItemSerializer,
     QuizListQuerySerializer,
     QuizListResponseSerializer,
+    QuizWithProgressSerializer,
     TagListQuerySerializer,
     TagListResponseSerializer,
     TagSummarySerializer,
@@ -872,7 +877,7 @@ class QuizCollectionApi(APIView):
     """GET /api/v1/quizzes/"""
 
     permission_classes = [IsAuthenticated]
-    serializer_class = QuizListItemSerializer
+    serializer_class = QuizWithProgressSerializer
 
     @extend_schema(
         summary="List published quizzes",
@@ -884,7 +889,7 @@ class QuizCollectionApi(APIView):
         tags=USER_QUIZZES_TAG,
     )
     def get(self, request: Request) -> Response:
-        """List published quizzes with filtering and pagination."""
+        """List published quizzes with the caller's own progress on each."""
 
         query = QuizListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
@@ -898,11 +903,92 @@ class QuizCollectionApi(APIView):
         )
         return _paginated_response(
             request=request,
-            queryset=queryset,
+            queryset=quiz_list_with_progress(queryset=queryset, user=request.user),
             page=data["page"],
             page_size=data["page_size"],
-            serializer_class=QuizListItemSerializer,
+            serializer_class=QuizWithProgressSerializer,
         )
+
+
+def _get_question_of_the_day_or_404() -> tuple[Question, Quiz]:
+    """Load today's public question through the selector."""
+
+    found = question_of_the_day_get()
+    if found is None:
+        raise NotFound("There is no question today.")
+    return found
+
+
+class QuestionOfTheDayApi(APIView):
+    """GET /api/v1/quizzes/question-of-the-day/"""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    serializer_class = QuestionOfTheDaySerializer
+
+    @extend_schema(
+        summary="Get the question of the day",
+        description="Public. Everyone gets the same question for a whole UTC day.",
+        operation_id="quizzes_question_of_the_day_retrieve",
+        responses={
+            status.HTTP_200_OK: QuestionOfTheDaySerializer,
+            NOT_FOUND: OpenApiResponse(description="There is no question today."),
+        },
+        tags=USER_QUIZZES_TAG,
+    )
+    def get(self, request: Request) -> Response:
+        """Return the question with its choices, but not which one is correct."""
+
+        question, quiz = _get_question_of_the_day_or_404()
+        serializer = QuestionOfTheDaySerializer(
+            {"question": question, "quiz": quiz}, context={"request": request}
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class QuestionOfTheDayAnswerApi(APIView):
+    """POST /api/v1/quizzes/question-of-the-day/answers/"""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    serializer_class = QuestionOfTheDayResultSerializer
+
+    @extend_schema(
+        summary="Check an answer to the question of the day",
+        description=(
+            "Public. Nothing is saved. `404` when `question_id` is not today's "
+            "question, so the answers to other questions stay hidden."
+        ),
+        operation_id="quizzes_question_of_the_day_answer",
+        request=AnswerInputSerializer,
+        responses={
+            status.HTTP_200_OK: QuestionOfTheDayResultSerializer,
+            BAD_REQUEST: OpenApiResponse(description="Invalid input."),
+            NOT_FOUND: OpenApiResponse(description="This is not today's question."),
+        },
+        tags=USER_QUIZZES_TAG,
+    )
+    def post(self, request: Request) -> Response:
+        """Say whether the choice is correct, and which one is."""
+
+        input_serializer = AnswerInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        question, _quiz = _get_question_of_the_day_or_404()
+        if input_serializer.validated_data["question_id"] != question.pk:
+            raise NotFound("This is not today's question.")
+
+        choice_id = input_serializer.validated_data["choice_id"]
+        choices = {choice.pk: choice for choice in question.choices.all()}
+        if choice_id not in choices:
+            raise ValidationError(
+                {"choice_id": ["This choice does not belong to the question."]}
+            )
+
+        correct_id = next(pk for pk, choice in choices.items() if choice.is_correct)
+        serializer = QuestionOfTheDayResultSerializer(
+            {"is_correct": choice_id == correct_id, "correct_choice_id": correct_id}
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class QuizTagCollectionApi(APIView):
@@ -938,15 +1024,18 @@ class QuizTagCollectionApi(APIView):
 class QuizDetailApi(APIView):
     """GET /api/v1/quizzes/{quiz_id}/"""
 
-    permission_classes = [IsAuthenticated]
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
     serializer_class = QuizListItemSerializer
 
     @extend_schema(
         summary="Get a published quiz",
+        description="Public, so a shared link can say which quiz it is.",
         operation_id="quizzes_retrieve",
-        responses=_user_responses(
-            {status.HTTP_200_OK: QuizListItemSerializer}, NOT_FOUND
-        ),
+        responses={
+            status.HTTP_200_OK: QuizListItemSerializer,
+            NOT_FOUND: OpenApiResponse(description="Quiz not found."),
+        },
         tags=USER_QUIZZES_TAG,
     )
     def get(self, request: Request, quiz_id: int) -> Response:

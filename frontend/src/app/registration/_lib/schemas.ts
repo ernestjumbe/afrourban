@@ -88,7 +88,7 @@ export const RegisterSuccessSchema = z.object({
     email: z.string().email(),
     profile: z.object({
         display_name: z.string(),
-        avatar_url: z.string().nullable(),
+        avatar: z.string().nullable(),
     }),
     created_at: z.string().datetime(),
 });

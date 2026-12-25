@@ -44,6 +44,8 @@ def test_create_personal_event_returns_201_and_assigns_authenticated_owner():
         "state": "Capital Region",
         "city": "Copenhagen",
         "postcode": "2100",
+        "venue": None,
+        "street": None,
     }
     assert data["cover_image_url"] is None
     assert data["tickets_url"] is None
@@ -82,6 +84,8 @@ def test_create_personal_event_defaults_category_to_other_for_web_location():
         "state": None,
         "city": None,
         "postcode": None,
+        "venue": None,
+        "street": None,
     }
 
 

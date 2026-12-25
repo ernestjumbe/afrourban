@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from apps.organizations.models import OrganizationType
+from apps.organizations.models import (
+    ORGANIZATION_KIND_TYPES,
+    OrganizationKind,
+    OrganizationType,
+)
 from apps.organizations.selectors import organization_list
 from apps.organizations.tests.factories import OrganizationFactory
 from apps.users.tests.factories import UserFactory
@@ -81,3 +85,49 @@ def test_organization_list_supports_ordering_and_invalid_fallback():
 
     assert by_name[:2] == [alpha, bravo]
     assert fallback[:2] == [bravo, alpha]
+
+
+def test_every_type_belongs_to_one_kind():
+    types = [value for group in ORGANIZATION_KIND_TYPES.values() for value in group]
+
+    assert sorted(types) == sorted(OrganizationType.values)
+    assert set(ORGANIZATION_KIND_TYPES) == set(OrganizationKind.values)
+
+
+def test_organization_list_searches_address_and_kind_word_by_word():
+    def create(name: str, organization_type: str, address: str) -> None:
+        OrganizationFactory(
+            name=name,
+            description="Open daily.",
+            organization_type=organization_type,
+            is_online_only=False,
+            physical_address=address,
+        )
+
+    create("Fades", "barber", "1 Main Street, Leeds")
+    create("Coils", "hair_salon", "2 Main Street, Accra")
+    create("Beans", "restaurant", "3 Main Street, Leeds")
+    create("Misc", "other", "4 Main Street, Aarhus")
+
+    def names(search: str) -> list[str]:
+        return [
+            item.name for item in organization_list(search=search, ordering="name")
+        ]
+
+    assert names("leeds") == ["Beans", "Fades"]
+    assert names("hair") == ["Coils", "Fades"]
+    assert names("Barbers in Leeds") == ["Fades"]
+    assert names("hair & style") == ["Coils", "Fades"]
+    assert names("food accra") == []
+    assert names("other") == []
+    assert names("  ") == ["Beans", "Coils", "Fades", "Misc"]
+
+
+def test_organization_list_filters_by_kind():
+    OrganizationFactory(name="Fades", organization_type="barber")
+    OrganizationFactory(name="Coils", organization_type="hair_salon")
+    OrganizationFactory(name="Beans", organization_type="restaurant")
+
+    results = organization_list(kind="hair_style", ordering="name")
+
+    assert [item.name for item in results] == ["Coils", "Fades"]

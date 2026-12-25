@@ -10,8 +10,9 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.quizzes.models import Quiz, QuizDifficulty
+from apps.quizzes.models import AttemptStatus, Quiz, QuizDifficulty
 from apps.quizzes.tests.factories import (
+    QuizAttemptFactory,
     QuizFactory,
     QuizQuestionFactory,
     TagFactory,
@@ -32,6 +33,11 @@ QUIZ_KEYS = {
     "tags",
     "created_at",
     "updated_at",
+}
+PROGRESS_KEYS = {
+    "best_correct_count",
+    "best_total_questions",
+    "has_attempt_in_progress",
 }
 FORBIDDEN_KEYS = {
     "questions",
@@ -85,13 +91,29 @@ def _set_created_at(quiz: Quiz, *, days_ago: int) -> None:
 # --- Authentication (FR-42) -------------------------------------------------
 
 
-def test_anonymous_requests_to_every_browse_endpoint_return_401():
-    quiz = _published()
+def test_anonymous_requests_to_the_lists_return_401():
     client = APIClient()
 
-    for url in (LIST_URL, TAGS_URL, f"{LIST_URL}{quiz.pk}/"):
+    for url in (LIST_URL, TAGS_URL):
         response = client.get(url)
         assert response.status_code == 401, url
+
+
+def test_anyone_can_see_what_a_published_quiz_is():
+    """Shared links work signed out, or with a token that has run out."""
+
+    quiz = _published(title="Capitals")
+    draft = QuizFactory(is_published=False)
+    expired = APIClient()
+    expired.credentials(HTTP_AUTHORIZATION="Bearer expired")
+
+    for client in (APIClient(), expired):
+        response = client.get(f"{LIST_URL}{quiz.pk}/")
+        assert response.status_code == 200
+        assert set(response.json()) == QUIZ_KEYS
+        assert client.get(f"{LIST_URL}{draft.pk}/").status_code == 404
+
+    assert APIClient().post(f"{LIST_URL}{quiz.pk}/attempts/").status_code == 401
 
 
 # --- Quiz list (FR-21) ------------------------------------------------------
@@ -133,7 +155,7 @@ def test_list_item_has_the_documented_shape():
 
     assert set(response.data) == {"count", "next", "previous", "results"}
     item = response.data["results"][0]
-    assert set(item) == QUIZ_KEYS
+    assert set(item) == QUIZ_KEYS | PROGRESS_KEYS
     assert item["id"] == quiz.pk
     assert item["title"] == "Kings"
     assert item["difficulty"] == "difficult"
@@ -471,3 +493,38 @@ def test_no_browse_response_exposes_question_or_choice_data():
     for response in responses:
         assert response.status_code == 200
         assert not _walk_keys(response.json()) & FORBIDDEN_KEYS
+
+
+def test_list_has_the_callers_own_progress():
+    """Best completed score and unfinished attempts, never another user's."""
+
+    user = UserFactory()
+    played, started, untouched = (_published(title=t) for t in ("A", "B", "C"))
+
+    def completed(who: Any, correct: int, total: int) -> None:
+        QuizAttemptFactory(
+            quiz=played,
+            user=who,
+            status=AttemptStatus.COMPLETED,
+            correct_count=correct,
+            total_questions=total,
+        )
+
+    completed(user, 3, 4)
+    completed(user, 4, 10)
+    completed(user, 1, 4)
+    completed(UserFactory(), 4, 4)
+    QuizAttemptFactory(quiz=played, user=user, status=AttemptStatus.ABANDONED)
+    QuizAttemptFactory(quiz=started, user=user)
+    QuizAttemptFactory(quiz=untouched, user=UserFactory())
+
+    results = _client(user).get(LIST_URL, {"ordering": "title"}).json()["results"]
+
+    assert [
+        (
+            item["best_correct_count"],
+            item["best_total_questions"],
+            item["has_attempt_in_progress"],
+        )
+        for item in results
+    ] == [(3, 4, False), (None, None, True), (None, None, False)]

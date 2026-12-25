@@ -53,6 +53,8 @@ def test_authenticated_viewer_can_get_event_detail():
         "state": "Capital Region",
         "city": "Copenhagen",
         "postcode": "2100",
+        "venue": None,
+        "street": None,
     }
     assert data["cover_image_url"] is None
     assert data["tickets_url"] == "https://example.com/tickets"
@@ -109,6 +111,8 @@ def test_owner_can_patch_event_metadata_and_create_audit_entries():
         "state": None,
         "city": None,
         "postcode": None,
+        "venue": None,
+        "street": None,
     }
     assert data["tickets_url"] is None
 
@@ -166,3 +170,65 @@ def test_non_owner_patch_returns_403_for_organization_event():
     assert response.status_code == 403
     data = response.json()
     assert data["detail"] == "You do not have permission to modify this event."
+
+
+def test_owner_sets_and_clears_the_venue_and_street():
+    """Venue and street are optional, saved with the location, and audited."""
+
+    event = EventFactory()
+    client = APIClient()
+    client.force_authenticate(user=event.owner)
+    url = f"/api/v1/events/{event.pk}/"
+    location = {
+        "type": "physical",
+        "country": "Denmark",
+        "state": "Capital Region",
+        "city": "Copenhagen",
+        "postcode": "2100",
+    }
+
+    response = client.patch(
+        url,
+        {"location": {**location, "venue": " Pumpehuset ", "street": "Main Street 1"}},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["location"]["venue"] == "Pumpehuset"
+    assert response.json()["location"]["street"] == "Main Street 1"
+    entry = EventAuditEntry.objects.get(event=event)
+    assert entry.field_name == EventAuditField.LOCATION
+    assert "Pumpehuset" in entry.new_value
+
+    cleared = client.patch(url, {"location": {**location, "venue": ""}}, format="json")
+    assert cleared.json()["location"]["venue"] is None
+    assert cleared.json()["location"]["street"] is None
+
+
+def test_anyone_can_read_the_summary_without_private_details():
+    """The public summary leaves out the host, description, address and links."""
+
+    event = OrganizationEventFactory(
+        location_venue="Pumpehuset",
+        location_street="Main Street 1",
+        tickets_url="https://example.com/tickets",
+    )
+
+    response = APIClient().get(f"/api/v1/events/{event.pk}/summary/")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert set(data) == {
+        "id",
+        "title",
+        "category",
+        "start_at",
+        "end_at",
+        "location_type",
+        "country",
+        "city",
+    }
+    assert data["title"] == event.title
+    assert data["city"] == "Copenhagen"
+    assert APIClient().get(f"/api/v1/events/{event.pk}/").status_code == 401
+    assert APIClient().get("/api/v1/events/999999/summary/").status_code == 404

@@ -445,6 +445,14 @@ class QuizListItemSerializer(serializers.Serializer):
     updated_at = serializers.DateTimeField(read_only=True)
 
 
+class QuizWithProgressSerializer(QuizListItemSerializer):
+    """A published quiz in the caller's list, with the caller's own progress."""
+
+    best_correct_count = serializers.IntegerField(read_only=True, allow_null=True)
+    best_total_questions = serializers.IntegerField(read_only=True, allow_null=True)
+    has_attempt_in_progress = serializers.BooleanField(read_only=True)
+
+
 class QuizSummarySerializer(serializers.Serializer):
     """Quiz reference embedded in attempts."""
 
@@ -478,6 +486,28 @@ class ServedQuestionSerializer(serializers.Serializer):
 
         attempt_question = self.context["attempt_question"]
         return int(attempt_question.time_limit_seconds or obj.time_limit_seconds)
+
+
+class DailyQuestionSerializer(serializers.Serializer):
+    """The question of the day. It never says which choice is correct."""
+
+    id = serializers.IntegerField(read_only=True)
+    text = serializers.CharField(read_only=True)
+    choices = ChoiceOptionSerializer(many=True, read_only=True)
+
+
+class QuestionOfTheDaySerializer(serializers.Serializer):
+    """The question of the day and a quiz it comes from."""
+
+    question = DailyQuestionSerializer(read_only=True)
+    quiz = QuizListItemSerializer(read_only=True)
+
+
+class QuestionOfTheDayResultSerializer(serializers.Serializer):
+    """Whether the answer was right. The correct choice is public for this question."""
+
+    is_correct = serializers.BooleanField(read_only=True)
+    correct_choice_id = serializers.IntegerField(read_only=True)
 
 
 class AttemptQuestionServedSerializer(serializers.Serializer):
@@ -663,7 +693,7 @@ class AttemptStartSerializer(AttemptDetailSerializer):
 
 
 QuizListResponseSerializer = _paginated_response_serializer(
-    "QuizListResponseSerializer", QuizListItemSerializer
+    "QuizListResponseSerializer", QuizWithProgressSerializer
 )
 TagListResponseSerializer = _paginated_response_serializer(
     "TagListResponseSerializer", TagSummarySerializer

@@ -33,7 +33,7 @@ Runtime configuration consists of validated mode, port, site URL, optional API U
 ## Patterns in use
 
 - `resetRuntimeConfigForTests()` clears module state for [configuration tests](../../../tests/unit/lib/env.test.ts).
-- Visible navigation is a category-link list; the separate reserved list overlaps Stories and Events. Neither list verifies routes.
+- Visible navigation is a category-link list; the separate reserved list overlaps Events. Neither list verifies routes.
 - `pathname.startsWith(prefix)` also matches longer names sharing a prefix. It is only an extension marker, not a route-security boundary.
 - The proxy excludes `/api/auth`, Next.js static/image paths, and favicon. It wraps Auth.js so a refreshed session cookie is persisted on the response; server components cannot write cookies, which is why refresh must happen here. `forwardRefreshedSessionCookie` also copies a refreshed session cookie into the forwarded request, so server components and actions in the same request read the new access token rather than the expired one. With no `AUTH_SECRET` it skips Auth.js and always continues.
 - **Signed-in Django calls:** [access-token.ts](../api/access-token.ts) wraps `getDjangoAccessToken` from [session-token.ts](../auth/session-token.ts) and redirects to `/login?callbackUrl=<path>` when there is no usable session. The token is never added to the session sent to the browser. [django-client.ts](../api/django-client.ts) exposes `djangoGet` and `djangoSend`, which return `ApiResult<T>` (`ok` with data, or a failure with `fieldErrors`, `message`, `code`) and redirect on 401. Paths are relative to `API_URL`, which already ends in `/api/v1` (pass `/profiles/me/`). `fieldErrors` keeps Django's field names, including `non_field_errors`.

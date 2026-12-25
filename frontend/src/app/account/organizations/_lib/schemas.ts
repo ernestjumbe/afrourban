@@ -45,6 +45,8 @@ export function organizationTypeLabel(value: string): string {
 }
 
 export const NAME_MAX_LENGTH = 255;
+export const WEBSITE_MAX_LENGTH = 300;
+export const PHONE_MAX_LENGTH = 40;
 
 export const ADDRESS_REQUIRED_MESSAGE = 'Enter an address, or mark the organization as online only.';
 
@@ -55,12 +57,53 @@ export const ORGANIZATION_FORM_FIELDS = [
     'organization_type',
     'is_online_only',
     'physical_address',
+    'website_url',
+    'contact_email',
+    'contact_phone',
 ] as const;
 
 export type OrganizationFormField = (typeof ORGANIZATION_FORM_FIELDS)[number];
 
 /** A checkbox posts `'on'` when ticked and nothing when not. */
 const CheckboxSchema = z.preprocess((value) => value === true || value === 'on' || value === 'true', z.boolean());
+
+/** People type `example.com`, so add the `https://` for them. */
+function webAddress(value: string): string {
+    return /^[a-z]+:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+function isWebAddress(value: string): boolean {
+    try {
+        const url = new URL(value);
+
+        return ['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.');
+    } catch {
+        return false;
+    }
+}
+
+/** Contact details are optional: a blank one is sent as `null`. */
+const optionalText = z
+    .string()
+    .trim()
+    .nullish()
+    .transform((value) => value || null);
+
+const WebsiteSchema = optionalText
+    .transform((value) => (value ? webAddress(value) : null))
+    .refine((value) => value === null || isWebAddress(value), 'Enter a web address, like example.com.')
+    .refine((value) => value === null || value.length <= WEBSITE_MAX_LENGTH, `Use ${WEBSITE_MAX_LENGTH} characters or fewer.`);
+
+const ContactEmailSchema = optionalText.refine(
+    (value) => value === null || z.string().email().max(254).safeParse(value).success,
+    'Enter an email address, like name@example.com.',
+);
+
+/** Mirrors `Organization.contact_phone` in the API. */
+const ContactPhoneSchema = optionalText.refine(
+    (value) => value === null || (value.length <= PHONE_MAX_LENGTH && /^[+(]?[0-9][0-9 ().+-]{4,}$/.test(value)),
+    'Enter a phone number, like +44 20 7946 0000.',
+);
 
 /**
  * Create/edit input. `physical_address` is required when the organization is
@@ -80,6 +123,9 @@ export const OrganizationInputSchema = z
         }),
         is_online_only: CheckboxSchema,
         physical_address: z.string().trim().nullish(),
+        website_url: WebsiteSchema,
+        contact_email: ContactEmailSchema,
+        contact_phone: ContactPhoneSchema,
     })
     .superRefine((data, ctx) => {
         if (!data.is_online_only && !data.physical_address) {
@@ -93,7 +139,7 @@ export const OrganizationInputSchema = z
 
 export type OrganizationInput = z.output<typeof OrganizationInputSchema>;
 
-/** `OrganizationSummarySerializer` / `OrganizationDetailSerializer`. */
+/** `OrganizationSummarySerializer` / `OrganizationDetailSerializer`. Lists leave out the contact details. */
 export const OrganizationSchema = z.object({
     id: z.number().int(),
     owner_id: z.number().int(),
@@ -102,6 +148,9 @@ export const OrganizationSchema = z.object({
     organization_type: z.string(),
     is_online_only: z.boolean(),
     physical_address: z.string().nullable(),
+    website_url: z.string().nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
     logo_url: z.string().nullable(),
     cover_image_url: z.string().nullable(),
     created_at: z.string(),
@@ -109,6 +158,14 @@ export const OrganizationSchema = z.object({
 });
 
 export type Organization = z.infer<typeof OrganizationSchema>;
+
+/** `OrganizationPublicSerializer`: what anyone may see. */
+export const OrganizationPublicSchema = OrganizationSchema.pick({
+    id: true,
+    name: true,
+    description: true,
+    organization_type: true,
+});
 
 /** `OrganizationListResponseSerializer` (page-number pagination envelope). */
 export const OrganizationListSchema = z.object({
@@ -126,18 +183,7 @@ export const OrganizationBrandingSchema = z.object({
     message: z.string(),
 });
 
-/** Parse a route/action id; only positive safe integers are accepted. */
-export function parseOrganizationId(value: unknown): number | null {
-    const text = typeof value === 'number' ? String(value) : value;
-
-    if (typeof text !== 'string' || !/^\d+$/.test(text)) {
-        return null;
-    }
-
-    const id = Number(text);
-
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
+export { parseId as parseOrganizationId } from '@/lib/parse-id';
 
 /** FR-18: only the owner may edit, even when the viewer is staff. */
 export function isOrganizationOwner(organization: Pick<Organization, 'owner_id'>, userId: string | undefined): boolean {
@@ -154,5 +200,8 @@ export function organizationFormValues(organization?: Organization): Organizatio
         organization_type: organization?.organization_type ?? '',
         is_online_only: organization?.is_online_only ? 'on' : '',
         physical_address: organization?.physical_address ?? '',
+        website_url: organization?.website_url ?? '',
+        contact_email: organization?.contact_email ?? '',
+        contact_phone: organization?.contact_phone ?? '',
     };
 }

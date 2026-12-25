@@ -51,6 +51,12 @@ def normalize_physical_address(*, physical_address: str | None) -> str | None:
     return normalized_address or None
 
 
+def normalize_contact_detail(*, value: str | None) -> str | None:
+    """Trim an optional contact detail; a blank one is stored as null."""
+
+    return (value or "").strip() or None
+
+
 def organization_name_is_taken(
     *,
     owner_id: int,
@@ -121,6 +127,9 @@ def organization_create(
     organization_type: str,
     is_online_only: bool,
     physical_address: str | None,
+    website_url: str | None = None,
+    contact_email: str | None = None,
+    contact_phone: str | None = None,
 ) -> Organization:
     """Create an organization for the given owner."""
 
@@ -156,6 +165,9 @@ def organization_create(
         organization_type=organization_type,
         is_online_only=is_online_only,
         physical_address=normalized_address,
+        website_url=normalize_contact_detail(value=website_url),
+        contact_email=normalize_contact_detail(value=contact_email),
+        contact_phone=normalize_contact_detail(value=contact_phone),
     )
 
     try:
@@ -201,6 +213,9 @@ def organization_update(
     organization_type: str | object = _UNSET,
     is_online_only: bool | object = _UNSET,
     physical_address: str | None | object = _UNSET,
+    website_url: str | None | object = _UNSET,
+    contact_email: str | None | object = _UNSET,
+    contact_phone: str | None | object = _UNSET,
 ) -> Organization:
     """Update an organization while enforcing owner-only write rules."""
 
@@ -278,6 +293,18 @@ def organization_update(
     if organization.physical_address != normalized_address:
         organization.physical_address = normalized_address
         fields_to_update.append("physical_address")
+
+    for field, value in (
+        ("website_url", website_url),
+        ("contact_email", contact_email),
+        ("contact_phone", contact_phone),
+    ):
+        if value is _UNSET:
+            continue
+        contact_detail = normalize_contact_detail(value=cast("str | None", value))
+        if getattr(organization, field) != contact_detail:
+            setattr(organization, field, contact_detail)
+            fields_to_update.append(field)
 
     try:
         organization.full_clean()

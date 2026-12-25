@@ -55,6 +55,22 @@ class EventLocationInputSerializer(serializers.Serializer):
         trim_whitespace=True,
         help_text="Postcode or zipcode for physical event locations.",
     )
+    venue = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        max_length=Event.VENUE_MAX_LENGTH,
+        trim_whitespace=True,
+        help_text="Optional name of the venue for physical event locations.",
+    )
+    street = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        max_length=Event.STREET_MAX_LENGTH,
+        trim_whitespace=True,
+        help_text="Optional street and number for physical event locations.",
+    )
 
 
 class EventCreateInputSerializer(serializers.Serializer):
@@ -169,6 +185,12 @@ class EventDetailSerializer(serializers.Serializer):
         allow_null=True,
     )
     organization_id = serializers.IntegerField(read_only=True, allow_null=True)
+    organization_name = serializers.CharField(
+        source="organization.name",
+        default=None,
+        read_only=True,
+        allow_null=True,
+    )
     title = serializers.CharField(read_only=True)
     description = serializers.CharField(read_only=True)
     category = serializers.CharField(read_only=True)
@@ -190,12 +212,109 @@ class EventDetailSerializer(serializers.Serializer):
             "state": obj.location_state,
             "city": obj.location_city,
             "postcode": obj.location_postcode,
+            "venue": obj.location_venue,
+            "street": obj.location_street,
         }
 
     def get_cover_image_url(self, obj: Event) -> str | None:
         """Return the absolute cover-image URL when available."""
 
         return _build_media_url(self.context.get("request"), obj.cover_image)
+
+
+class EventSummarySerializer(serializers.Serializer):
+    """What anyone may see of an event: no host, address or links."""
+
+    id = serializers.IntegerField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    category = serializers.CharField(read_only=True)
+    start_at = serializers.DateTimeField(read_only=True)
+    end_at = serializers.DateTimeField(read_only=True)
+    location_type = serializers.CharField(read_only=True)
+    country = serializers.CharField(
+        source="location_country", read_only=True, allow_null=True
+    )
+    city = serializers.CharField(
+        source="location_city", read_only=True, allow_null=True
+    )
+
+
+class EventListQuerySerializer(serializers.Serializer):
+    """Query serializer for event collection reads."""
+
+    MAX_PAGE_SIZE = 100
+
+    when = serializers.ChoiceField(
+        choices=(("upcoming", "upcoming"), ("past", "past")),
+        required=False,
+        default="upcoming",
+        help_text=(
+            "`upcoming`: events that have not ended, soonest first. "
+            "`past`: events that have ended, latest first."
+        ),
+    )
+    organization_id = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Only events hosted by this organization.",
+    )
+    category = serializers.ChoiceField(
+        choices=EventCategory.choices,
+        required=False,
+        help_text="Only events in this category.",
+    )
+    location_type = serializers.ChoiceField(
+        choices=EventLocationType.choices,
+        required=False,
+        help_text="`web`: only online events. `physical`: only events at a place.",
+    )
+    country = serializers.CharField(
+        required=False,
+        help_text="Only events in this country. Whole name, any letter case.",
+    )
+    city = serializers.CharField(
+        required=False,
+        help_text="Only events in this city or town. Whole name, any letter case.",
+    )
+    page = serializers.IntegerField(
+        required=False,
+        default=1,
+        min_value=1,
+        help_text="Requested page number.",
+    )
+    page_size = serializers.IntegerField(
+        required=False,
+        default=20,
+        min_value=1,
+        help_text="Requested page size. Values above 100 are clamped.",
+    )
+
+    def validate_page_size(self, value: int) -> int:
+        """Clamp page size to the documented maximum."""
+
+        return min(value, self.MAX_PAGE_SIZE)
+
+
+class EventPlaceSerializer(serializers.Serializer):
+    """A country and city with at least one event that has not ended."""
+
+    country = serializers.CharField(read_only=True)
+    city = serializers.CharField(read_only=True)
+
+
+class EventPlaceListSerializer(serializers.Serializer):
+    """Every place with an event that has not ended."""
+
+    results = EventPlaceSerializer(many=True, read_only=True)
+
+
+class EventListResponseSerializer(serializers.Serializer):
+    """Pagination envelope serializer for event collection responses."""
+
+    count = serializers.IntegerField(read_only=True)
+    next = serializers.CharField(read_only=True, allow_null=True)
+    previous = serializers.CharField(read_only=True, allow_null=True)
+    results = EventDetailSerializer(many=True, read_only=True)
 
 
 class EventCoverUploadSerializer(serializers.Serializer):
@@ -241,7 +360,9 @@ def _validate_cover_image(value: Any) -> Any:
         if isinstance(detail, dict) and "file" in detail:
             messages = detail["file"]
             if isinstance(messages, list):
-                raise serializers.ValidationError([str(message) for message in messages]) from exc
+                raise serializers.ValidationError(
+                    [str(message) for message in messages]
+                ) from exc
             raise serializers.ValidationError([str(messages)]) from exc
 
         raise serializers.ValidationError([str(detail)]) from exc
