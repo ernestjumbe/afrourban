@@ -71,6 +71,8 @@ export function quizPattern(topic: TopicClass): PatternClass {
 }
 
 export type BusinessKind = {
+    /** `OrganizationKind` value in the API. */
+    value: string;
     name: string;
     topic: TopicClass;
     pattern: PatternClass;
@@ -78,24 +80,27 @@ export type BusinessKind = {
     types: readonly string[];
 };
 
-/** Rows of the businesses page, in order. */
-const BUSINESS_KINDS: readonly BusinessKind[] = [
-    { name: 'Food and drink', topic: 'topic-food', pattern: 'pattern-diamond', types: ['restaurant', 'bar'] },
-    { name: 'Hair and style', topic: 'topic-style', pattern: 'pattern-check', types: ['barber', 'hair_salon'] },
-    { name: 'Music', topic: 'topic-music', pattern: 'pattern-weft', types: ['night_club'] },
-    { name: 'Community', topic: 'topic-history', pattern: 'pattern-bars', types: ['online_community'] },
+/**
+ * Rows of the businesses page, in order. Mirrors `ORGANIZATION_KIND_TYPES` in
+ * `backend/apps/organizations/models.py`. Shops can sell anything, so they have no topic.
+ */
+export const BUSINESS_KINDS: readonly BusinessKind[] = [
+    { value: 'food_drink', name: 'Food and drink', topic: 'topic-food', pattern: 'pattern-diamond', types: ['restaurant', 'bar'] },
+    { value: 'hair_style', name: 'Hair and style', topic: 'topic-style', pattern: 'pattern-check', types: ['barber', 'hair_salon'] },
+    { value: 'music', name: 'Music', topic: 'topic-music', pattern: 'pattern-weft', types: ['night_club', 'event_organizer', 'dance_crew'] },
+    { value: 'community', name: 'Community', topic: 'topic-history', pattern: 'pattern-bars', types: ['online_community'] },
+    { value: 'shops', name: 'Shops', topic: 'topic-none', pattern: 'pattern-diamond', types: ['retail_store'] },
+    { value: 'other', name: 'Other kinds', topic: 'topic-none', pattern: 'pattern-bars', types: ['other'] },
 ];
 
-/** Event organizers, dance crews, shops and "other" can belong to any topic. */
-const OTHER_KINDS: BusinessKind = { name: 'Other kinds', topic: 'topic-none', pattern: 'pattern-bars', types: [] };
-
 export function businessKind(organizationType: string): BusinessKind {
-    return BUSINESS_KINDS.find((kind) => kind.types.includes(organizationType)) ?? OTHER_KINDS;
+    return BUSINESS_KINDS.find((kind) => kind.types.includes(organizationType)) ?? BUSINESS_KINDS[BUSINESS_KINDS.length - 1]!;
 }
 
 /** Sort businesses into their rows, keeping their order and leaving out empty rows. */
 export function groupByKind<T extends { organization_type: string }>(businesses: T[]): { kind: BusinessKind; items: T[] }[] {
-    return [...BUSINESS_KINDS, OTHER_KINDS]
-        .map((kind) => ({ kind, items: businesses.filter((business) => businessKind(business.organization_type) === kind) }))
-        .filter(({ items }) => items.length > 0);
+    return BUSINESS_KINDS.map((kind) => ({
+        kind,
+        items: businesses.filter((business) => businessKind(business.organization_type) === kind),
+    })).filter(({ items }) => items.length > 0);
 }

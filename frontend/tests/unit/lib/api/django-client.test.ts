@@ -16,7 +16,7 @@ vi.mock('@/lib/api/access-token', () => ({
 }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
-import { djangoGet, djangoSend } from '@/lib/api/django-client';
+import { djangoGet, djangoPublicGet, djangoPublicPost, djangoSend } from '@/lib/api/django-client';
 import { resetRuntimeConfigForTests } from '@/lib/env';
 
 const API_URL = 'http://django.test/api/v1';
@@ -75,6 +75,17 @@ describe('django api client', () => {
             headers: { Authorization: 'Bearer access-token', Accept: 'application/json' },
         });
         expect(init?.body).toBeUndefined();
+    });
+
+    it('calls public endpoints without a session', async () => {
+        fetchMock.mockImplementation(async () => jsonResponse({ display_name: 'Ada' }));
+
+        expect(await djangoPublicGet('/public/', profileSchema)).toMatchObject({ ok: true });
+        expect(await djangoPublicPost('/public/', { id: 1 }, profileSchema)).toMatchObject({ ok: true });
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        fetchMock.mock.calls.forEach(([, init]) => expect(init?.headers).not.toHaveProperty('Authorization'));
+        expect(mocks.getAccessToken).not.toHaveBeenCalled();
     });
 
     it('returns 502 when a 2xx body does not match the schema', async () => {

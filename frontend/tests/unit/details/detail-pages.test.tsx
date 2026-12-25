@@ -5,11 +5,13 @@ import BusinessPage from '@/app/businesses/[businessId]/page';
 import EventPage from '@/app/events/[eventId]/page';
 import QuizPage from '@/app/quizzes/[quizId]/page';
 import AttemptPage from '@/app/quizzes/attempts/[attemptId]/page';
+import { auth } from '@/auth';
 import { readAccessToken } from '@/lib/api/access-token';
-import { djangoGet } from '@/lib/api/django-client';
+import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
 
+vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/lib/api/access-token', () => ({ readAccessToken: vi.fn() }));
-vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn(), djangoSend: vi.fn() }));
+vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn(), djangoPublicGet: vi.fn(), djangoSend: vi.fn() }));
 vi.mock('next/navigation', () => ({
     notFound: () => {
         throw new Error('not found');
@@ -38,7 +40,7 @@ const event = {
     category: 'arts_culture',
     start_at: '2099-01-01T19:00:00Z',
     end_at: '2099-01-01T20:00:00Z',
-    location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: '2300' },
+    location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: '2300', venue: 'Pumpehuset', street: 'Main Street 1' },
     cover_image_url: null,
     tickets_url: 'https://example.com/tickets',
 };
@@ -50,6 +52,9 @@ const business = {
     organization_type: 'online_community',
     is_online_only: true,
     physical_address: null,
+    website_url: null,
+    contact_email: null,
+    contact_phone: null,
     logo_url: null,
     cover_image_url: null,
     created_at: '',
@@ -76,7 +81,9 @@ const pages = [
 
 beforeEach(() => {
     vi.mocked(djangoGet).mockReset();
+    vi.mocked(djangoPublicGet).mockResolvedValue({ ok: false, status: 503, fieldErrors: {}, message: 'The service is unavailable.' });
     vi.mocked(readAccessToken).mockResolvedValue('token');
+    vi.mocked(auth).mockResolvedValue({ user: { id: '2' } } as never);
 });
 
 describe.each(pages)('$path', ({ path, open }) => {
@@ -101,6 +108,26 @@ describe('quiz', () => {
     const started = '/quizzes/attempts/?quiz_id=1&status=in_progress&page_size=1';
     const completed = '/quizzes/attempts/?quiz_id=1&status=completed&page_size=5';
 
+    it('says which quiz it is to signed-out visitors', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+        vi.mocked(djangoPublicGet).mockResolvedValue({ ok: true, status: 200, data: quiz });
+
+        render(await pages[0]!.open('1'));
+
+        expect(djangoPublicGet).toHaveBeenCalledWith('/quizzes/1/', expect.anything());
+        expect(screen.getByRole('heading', { level: 1, name: 'Capitals' })).toBeInTheDocument();
+        expect(screen.getByText('Geography quiz, easy, 2 questions')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Log in to play' })).toHaveAttribute('href', '/login?callbackUrl=%2Fquizzes%2F1');
+        expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/registration');
+    });
+
+    it('is not found for signed-out visitors when there is no such quiz', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+        vi.mocked(djangoPublicGet).mockResolvedValue({ ok: false, status: 404, fieldErrors: {}, message: 'Not found.' });
+
+        await expect(pages[0]!.open('1')).rejects.toThrow('not found');
+    });
+
     it('offers to start', async () => {
         api({ '/quizzes/1/': quiz, [started]: list([]), [completed]: list([]) });
 
@@ -121,7 +148,10 @@ describe('quiz', () => {
         render(await pages[0]!.open('1'));
 
         expect(screen.getByRole('link', { name: 'Carry on' })).toHaveAttribute('href', '/quizzes/attempts/6');
-        expect(screen.getByRole('button', { name: 'Start again' })).toBeInTheDocument();
+        // "Start again" only opens the question; the button inside does it.
+        expect(screen.getByText('Start again').tagName).toBe('SUMMARY');
+        expect(screen.getByText('Start again').closest('details')).not.toHaveAttribute('open');
+        expect(screen.getByRole('button', { name: 'Yes, start again', hidden: true })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: '1 of 2 right' })).toHaveAttribute('href', '/quizzes/attempts/5');
     });
 
@@ -166,9 +196,58 @@ describe('event', () => {
         render(await pages[2]!.open('1'));
 
         expect(screen.getByRole('link', { name: 'Get tickets' })).toHaveAttribute('href', 'https://example.com/tickets');
-        expect(screen.getByText('Copenhagen, 2300, Denmark')).toBeInTheDocument();
+        expect(screen.getByText('Thursday 1 January 2099, 19:00 to 20:00 UTC')).toBeInTheDocument();
+        expect(screen.getByText('Pumpehuset, Copenhagen, Denmark')).toBeInTheDocument();
+        expect(screen.getByText('Main Street 1')).toBeInTheDocument();
+        expect(screen.getByText('Copenhagen 2300, Denmark')).toBeInTheDocument();
+        expect(screen.queryByText(/not given a street address/)).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Open in Google Maps' })).toHaveAttribute(
+            'href',
+            'https://www.google.com/maps/search/?api=1&query=Pumpehuset%2C+Main+Street+1%2C+Copenhagen+2300%2C+Denmark',
+        );
         expect(screen.getByRole('link', { name: 'See more from this host' })).toHaveAttribute('href', '/businesses/7');
         expect(screen.getByRole('link', { name: 'Last book night' })).toHaveAttribute('href', '/events/2');
+    });
+
+    it('says so when there is no street address, and has no map for an online event', async () => {
+        const place = { ...event.location, venue: null, street: null };
+        api({ '/events/1/': { ...event, location: place }, [past]: list([]) });
+        const { unmount } = render(await pages[2]!.open('1'));
+        expect(screen.getByText('The host has not given a street address.')).toBeInTheDocument();
+        unmount();
+
+        api({
+            '/events/1/': { ...event, location: { ...place, type: 'web', web_url: 'https://example.com/live', country: null, city: null, postcode: null } },
+            [past]: list([]),
+        });
+        render(await pages[2]!.open('1'));
+        expect(screen.getByRole('link', { name: 'Join online' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Open in Google Maps' })).not.toBeInTheDocument();
+    });
+
+    it('says which event it is to signed-out visitors', async () => {
+        const { id, title, category, start_at, end_at } = event;
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+        vi.mocked(djangoPublicGet).mockResolvedValue({
+            ok: true,
+            status: 200,
+            data: { id, title, category, start_at, end_at, location_type: 'physical', country: 'Denmark', city: 'Copenhagen' },
+        });
+
+        render(await pages[2]!.open('1'));
+
+        expect(djangoPublicGet).toHaveBeenCalledWith('/events/1/summary/', expect.anything());
+        expect(djangoGet).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { level: 1, name: 'Book night' })).toBeInTheDocument();
+        expect(screen.getByText('Copenhagen, Denmark')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Log in to see more' })).toHaveAttribute('href', '/login?callbackUrl=%2Fevents%2F1');
+    });
+
+    it('is not found for signed-out visitors when there is no such event', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+        vi.mocked(djangoPublicGet).mockResolvedValue({ ok: false, status: 404, fieldErrors: {}, message: 'Not found.' });
+
+        await expect(pages[2]!.open('1')).rejects.toThrow('not found');
     });
 
     it('has no tickets once it has ended, and no host when a person runs it', async () => {
@@ -198,4 +277,65 @@ it('shows a business with its upcoming and past events', async () => {
     const [upcoming, hosted] = screen.getAllByRole('list');
     expect(within(upcoming!).getByRole('link', { name: 'Book night' })).toHaveAttribute('href', '/events/1');
     expect(within(hosted!).getByRole('link', { name: 'Last book night' })).toHaveAttribute('href', '/events/2');
+});
+
+describe('a business', () => {
+    const noEvents = { '/events/?organization_id=7&page_size=20': list([]), '/events/?organization_id=7&page_size=20&when=past': list([]) };
+
+    it('says how to find and contact it', async () => {
+        api({
+            ...noEvents,
+            '/organizations/7/': {
+                ...business,
+                is_online_only: false,
+                physical_address: '1 High Street\r\nLeeds',
+                website_url: 'https://example.com/griot',
+                contact_email: 'hello@example.com',
+                contact_phone: '+44 (0)20 7946 0000',
+            },
+        });
+
+        render(await pages[3]!.open('7'));
+
+        expect(screen.getByRole('link', { name: 'Visit website' })).toHaveAttribute('href', 'https://example.com/griot');
+        expect(screen.getByRole('link', { name: 'hello@example.com' })).toHaveAttribute('href', 'mailto:hello@example.com');
+        expect(screen.getByRole('link', { name: '+44 (0)20 7946 0000' })).toHaveAttribute('href', 'tel:+442079460000');
+        expect(screen.getByRole('link', { name: 'Open in Google Maps' })).toHaveAttribute(
+            'href',
+            'https://www.google.com/maps/search/?api=1&query=1+High+Street%2C+Leeds',
+        );
+        expect(screen.queryByRole('link', { name: 'Edit this business' })).not.toBeInTheDocument();
+    });
+
+    it('has an edit link for its owner, and nothing for details it lacks', async () => {
+        vi.mocked(auth).mockResolvedValue({ user: { id: '1' } } as never);
+        api({ ...noEvents, '/organizations/7/': business });
+
+        render(await pages[3]!.open('7'));
+
+        expect(screen.getByRole('link', { name: 'Edit this business' })).toHaveAttribute('href', '/account/organizations/7/edit');
+        expect(screen.queryByRole('link', { name: 'Visit website' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Contact')).not.toBeInTheDocument();
+    });
+
+    it('shows signed-out visitors which business it is', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+        const { id, name, description, organization_type } = business;
+        vi.mocked(djangoPublicGet).mockResolvedValue({ ok: true, status: 200, data: { id, name, description, organization_type } });
+
+        render(await pages[3]!.open('7'));
+
+        expect(djangoPublicGet).toHaveBeenCalledWith('/organizations/7/summary/', expect.anything());
+        expect(djangoGet).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { level: 1, name: 'Griot Book Club' })).toBeInTheDocument();
+        expect(screen.getByText('Readers.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Log in to see more' })).toHaveAttribute('href', '/login?callbackUrl=%2Fbusinesses%2F7');
+    });
+
+    it('is not found for signed-out visitors when there is no such business', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+        vi.mocked(djangoPublicGet).mockResolvedValue({ ok: false, status: 404, fieldErrors: {}, message: 'Not found.' });
+
+        await expect(pages[3]!.open('7')).rejects.toThrow('not found');
+    });
 });

@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { FormMessage } from '@/components/account/form-message';
 import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
-import { djangoGet } from '@/lib/api/django-client';
+import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
 import { quizPattern, quizTopic } from '@/lib/topics';
 
 import { StartQuizForm } from '../_components/StartQuizForm';
-import { AttemptListSchema, quizFacts, QuizSchema } from '../_lib/schemas';
+import { AttemptListSchema, quizFacts, QuizSchema, type Quiz } from '../_lib/schemas';
 
 export const metadata: Metadata = {
     title: 'Quiz',
@@ -20,6 +21,61 @@ export const metadata: Metadata = {
 
 const RESULTS_SHOWN = 5;
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+const HOW_IT_WORKS =
+    'You get one question at a time, and each one has a time limit. Every right answer weaves a patterned strip into your cloth. You see the right answers at the end.';
+
+/** The quiz's name and facts on its topic colour, with the main button. */
+function QuizHero({ quiz, children }: { quiz: Quiz; children: ReactNode }) {
+    const topic = quizTopic(quiz.tags.map((tag) => tag.name));
+
+    return (
+        <section className={`detail-hero bleed ${topic}`}>
+            <div aria-hidden="true" className={`detail-hero__edge ${quizPattern(topic)}`} />
+            <div className="detail-hero__body">
+                <h1 className={`title ${displayFontClass(quiz.title)}`}>{quiz.title}</h1>
+                <div>
+                    <p className="detail-hero__facts">{quizFacts(quiz)}</p>
+                    {children}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+/** For visitors who are not signed in: which quiz this is, and how to play it. */
+async function SignedOutQuiz({ quizId }: { quizId: number }) {
+    const path = `/quizzes/${quizId}`;
+    const quiz = await djangoPublicGet(`${path}/`, QuizSchema);
+
+    if (!quiz.ok) {
+        if (quiz.status === 404) {
+            notFound();
+        }
+
+        return <ListSignIn title="Quiz" body="Log in to play this quiz." path={path} />;
+    }
+
+    return (
+        <div className="detail">
+            <Link href="/quizzes" className="text-link detail__back">
+                All quizzes
+            </Link>
+            <QuizHero quiz={quiz.data}>
+                <Link href={`/login?callbackUrl=${encodeURIComponent(path)}`} className="btn btn-on-topic">
+                    Log in to play
+                </Link>
+            </QuizHero>
+            <section className="detail__section">
+                <h2 className="heading">How it works</h2>
+                <p className="reading">{HOW_IT_WORKS} You need an account to play.</p>
+                <Link href="/registration" className="btn btn-line">
+                    Create an account
+                </Link>
+            </section>
+        </div>
+    );
+}
 
 /** `/quizzes/[quizId]`: what the quiz is, a way to start or carry on, and the player's own results. */
 export default async function QuizPage({ params }: { params: Promise<{ quizId: string }> }) {
@@ -30,7 +86,7 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
     }
 
     if (!(await readAccessToken())) {
-        return <ListSignIn title="Quiz" body="Log in to play this quiz." path={`/quizzes/${quizId}`} />;
+        return SignedOutQuiz({ quizId });
     }
 
     const [quiz, started, completed] = await Promise.all([
@@ -56,35 +112,34 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
             <Link href="/quizzes" className="text-link detail__back">
                 All quizzes
             </Link>
-            <section className={`detail-hero bleed ${topic}`}>
-                <div aria-hidden="true" className={`detail-hero__edge ${quizPattern(topic)}`} />
-                <div className="detail-hero__body">
-                    <div>
-                        <h1 className={`title ${displayFontClass(quiz.data.title)}`}>{quiz.data.title}</h1>
-                        <p className="detail-hero__facts">{quizFacts(quiz.data)}</p>
-                    </div>
-                </div>
-            </section>
-            <section className="detail__section">
-                <h2 className="heading">{current ? 'You have already started' : 'How it works'}</h2>
-                <p className="reading">
-                    {current
-                        ? `You have done ${current.resolved_count} of ${current.total_questions} questions. The clock on a question you have seen keeps running while you are away.`
-                        : 'You get one question at a time, and each one has a time limit. Every right answer weaves a patterned strip into your cloth. You see the right answers at the end.'}
-                </p>
-                <div className="empty-page__actions">
-                    {current ? (
-                        <Link href={`/quizzes/attempts/${current.id}`} className="btn">
-                            Carry on
-                        </Link>
-                    ) : null}
-                    <StartQuizForm
-                        quizId={quizId}
-                        label={current ? 'Start again' : results.length > 0 ? 'Play again' : 'Start the quiz'}
-                        className={current ? 'btn btn-line' : 'btn'}
-                    />
-                </div>
-            </section>
+            <QuizHero quiz={quiz.data}>
+                {current ? (
+                    <Link href={`/quizzes/attempts/${current.id}`} className="btn btn-on-topic">
+                        Carry on
+                    </Link>
+                ) : (
+                    <StartQuizForm quizId={quizId} label={results.length > 0 ? 'Play again' : 'Start the quiz'} className="btn btn-on-topic" />
+                )}
+            </QuizHero>
+            {current ? (
+                <section className="detail__section">
+                    <h2 className="heading">You have already started</h2>
+                    <p className="reading">
+                        You have done {current.resolved_count} of {current.total_questions} questions. The clock on a question you have seen
+                        keeps running while you are away.
+                    </p>
+                    <details className="start-again">
+                        <summary className="btn btn-line">Start again</summary>
+                        <p className="reading">This ends the quiz you have started. You cannot go back to it, and it does not get a score.</p>
+                        <StartQuizForm quizId={quizId} label="Yes, start again" className="btn btn-danger" />
+                    </details>
+                </section>
+            ) : (
+                <section className="detail__section">
+                    <h2 className="heading">How it works</h2>
+                    <p className="reading">{HOW_IT_WORKS}</p>
+                </section>
+            )}
             {results.length > 0 ? (
                 <section className="detail__section">
                     <h2 className="heading">Your results</h2>

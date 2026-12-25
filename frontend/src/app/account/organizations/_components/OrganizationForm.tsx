@@ -4,7 +4,13 @@ import { useActionState, useState, type ReactNode } from 'react';
 
 import { FieldError, FormMessage, SubmitButton } from '@/components/account';
 
-import { NAME_MAX_LENGTH, ORGANIZATION_TYPES, type OrganizationFormValues } from '../_lib/schemas';
+import {
+    NAME_MAX_LENGTH,
+    ORGANIZATION_TYPES,
+    PHONE_MAX_LENGTH,
+    WEBSITE_MAX_LENGTH,
+    type OrganizationFormValues,
+} from '../_lib/schemas';
 import type { OrganizationFormState } from '../_lib/types';
 
 type OrganizationFormProps = {
@@ -19,6 +25,34 @@ const initialState: OrganizationFormState = { status: 'idle' };
 function shellClassName(hasError: boolean, extra = ''): string {
     return `registration-input-shell${hasError ? ' registration-input-shell--error' : ''}${extra ? ` ${extra}` : ''}`;
 }
+
+/** Ways to reach the organization. All optional. */
+const CONTACT_FIELDS = [
+    {
+        name: 'website_url',
+        label: 'Website (optional)',
+        hint: 'Your own site, or a social media page.',
+        type: 'url',
+        autoComplete: 'url',
+        maxLength: WEBSITE_MAX_LENGTH,
+    },
+    {
+        name: 'contact_email',
+        label: 'Contact email (optional)',
+        hint: 'Everyone who is logged in can see this.',
+        type: 'email',
+        autoComplete: 'off',
+        maxLength: 254,
+    },
+    {
+        name: 'contact_phone',
+        label: 'Phone (optional)',
+        hint: 'Everyone who is logged in can see this.',
+        type: 'tel',
+        autoComplete: 'off',
+        maxLength: PHONE_MAX_LENGTH,
+    },
+] as const;
 
 type FieldProps = {
     id: string;
@@ -180,6 +214,26 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
                     </div>
                 </Field>
             </div>
+
+            {CONTACT_FIELDS.map(({ name, label, hint, ...input }) => {
+                const id = `${idPrefix}-${name}`;
+
+                return (
+                    <Field key={name} id={id} label={label} hint={hint} errors={errors[name]}>
+                        <div className={shellClassName(Boolean(errors[name]))}>
+                            <input
+                                {...input}
+                                id={id}
+                                name={name}
+                                className="registration-input"
+                                defaultValue={values[name]}
+                                aria-invalid={Boolean(errors[name])}
+                                aria-describedby={describedBy(id, errors[name], true)}
+                            />
+                        </div>
+                    </Field>
+                );
+            })}
 
             <div>
                 <SubmitButton pendingLabel={mode === 'create' ? 'Creating…' : 'Saving…'}>

@@ -9,24 +9,35 @@ import { displayFontClass } from '@/lib/display-font';
 import type { TopicClass } from '@/lib/topics';
 
 import { answerQuestionAction, nextQuestionAction, type PlayStep } from '../actions';
+import { markFinished } from '../_lib/just-finished';
 import { ChoiceLabel } from './ChoiceLabel';
 import { QuizCloth, type Strip } from './QuizCloth';
 
 /** Django accepts answers for 2 seconds past the deadline and only then moves on. */
-const TIME_UP_WAIT_MS = 2500;
+const GRACE_MS = 2500;
+/** From here on the countdown stands out. */
+const LOW_SECONDS = 5;
 const CONNECTION_MESSAGE = 'We could not reach the site. Check your connection and try again.';
 
 type Question = Extract<PlayStep, { kind: 'question' }>;
 
-/** Counts down to zero, then calls `onTimeUp` once Django is ready to move on. */
-function Countdown({ seconds, onTimeUp }: { seconds: number; onTimeUp: () => void }) {
+type CountdownProps = {
+    seconds: number;
+    /** Seconds the question started with, for the bar. */
+    limit: number;
+    onTimeUp: () => void;
+};
+
+/** Counts down to zero as a number and a bar, then calls `onTimeUp`. */
+function Countdown({ seconds, limit, onTimeUp }: CountdownProps) {
     const [left, setLeft] = useState(seconds);
+    const isLow = left <= LOW_SECONDS;
 
     useEffect(() => {
         const end = Date.now() + seconds * 1000;
         // Read the clock each time: browsers slow down timers in background tabs.
         const tick = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250);
-        const timeUp = setTimeout(onTimeUp, seconds * 1000 + TIME_UP_WAIT_MS);
+        const timeUp = setTimeout(onTimeUp, seconds * 1000);
 
         return () => {
             clearInterval(tick);
@@ -36,9 +47,14 @@ function Countdown({ seconds, onTimeUp }: { seconds: number; onTimeUp: () => voi
 
     return (
         <>
-            <span role="timer">{left === 0 ? 'Time is up' : `${left} ${left === 1 ? 'second' : 'seconds'} left`}</span>
+            <span role="timer" className={`quiz-play__time ${isLow ? 'is-low' : ''}`}>
+                {left === 0 ? 'Time is up' : `${left} ${left === 1 ? 'second' : 'seconds'} left`}
+            </span>
+            <span aria-hidden="true" className={`quiz-play__bar ${isLow ? 'is-low' : ''}`}>
+                <span style={{ transform: `scaleX(${limit > 0 ? left / limit : 0})` }} />
+            </span>
             <span aria-live="polite" className="sr-only">
-                {left === 0 ? 'Time is up' : seconds > 10 && left <= 10 ? '10 seconds left' : ''}
+                {seconds > 10 && left <= 10 && left > 0 ? '10 seconds left' : ''}
             </span>
         </>
     );
@@ -52,14 +68,21 @@ type QuizPlayerProps = {
     topic: TopicClass;
 };
 
-/** Plays an attempt one question at a time. Results show once every question is done. */
+/**
+ * Plays an attempt one question at a time. When the time runs out it stops and
+ * says so; the next question, and its clock, wait for the player. Results show
+ * once every question is done.
+ */
 export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlayerProps) {
     const router = useRouter();
     const headingRef = useRef<HTMLHeadingElement>(null);
     const busyRef = useRef(false);
+    const timeUpAtRef = useRef(0);
     const [question, setQuestion] = useState<Question | null>(null);
     const [pickedId, setPickedId] = useState<number | null>(null);
     const [isOver, setIsOver] = useState(false);
+    const [isTimeUp, setIsTimeUp] = useState(false);
+    const [isWaiting, setIsWaiting] = useState(false);
     const [error, setError] = useState('');
     /** Counts the questions received, so each one gets a fresh countdown. */
     const [turn, setTurn] = useState(0);
@@ -82,6 +105,7 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
 
             busyRef.current = false;
             setPickedId(null);
+            setIsWaiting(false);
 
             if (next.kind === 'error') {
                 setError(next.message);
@@ -91,18 +115,52 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
             setError('');
 
             if (next.kind === 'over') {
+                markFinished(attemptId);
                 setIsOver(true);
                 router.refresh();
                 return;
             }
 
+            if (next.kind === 'late') {
+                setIsTimeUp(true);
+                return;
+            }
+
+            setIsTimeUp(false);
             setQuestion(next);
             setTurn((value) => value + 1);
         },
-        [router],
+        [attemptId, router],
     );
 
     const loadQuestion = useCallback(() => void run(() => nextQuestionAction(attemptId)), [attemptId, run]);
+
+    const stopQuestion = useCallback(() => {
+        // An answer is on its way. Django decides whether it was in time.
+        if (busyRef.current) {
+            return;
+        }
+
+        timeUpAtRef.current = Date.now();
+        setIsTimeUp(true);
+    }, []);
+
+    const moveOn = () => {
+        if (busyRef.current) {
+            return;
+        }
+
+        setIsWaiting(true);
+        void run(async () => {
+            const grace = timeUpAtRef.current + GRACE_MS - Date.now();
+
+            if (grace > 0) {
+                await new Promise((resolve) => setTimeout(resolve, grace));
+            }
+
+            return nextQuestionAction(attemptId);
+        });
+    };
 
     // Asking for a question starts its timer, so it happens here and not while the page renders.
     useEffect(() => {
@@ -111,10 +169,10 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
         return () => clearTimeout(start);
     }, [loadQuestion]);
 
-    // A new question replaces the old one in place, so move focus to it.
+    // A new question, or the end of its time, replaces what was there, so move focus to it.
     useEffect(() => {
         headingRef.current?.focus();
-    }, [question?.id]);
+    }, [question?.id, isTimeUp]);
 
     const answer = (choiceId: number) => {
         if (!question || busyRef.current) {
@@ -125,6 +183,7 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
         void run(() => answerQuestionAction(attemptId, question.id, choiceId));
     };
 
+    const isLast = question?.position === total;
     const answered = isOver ? total : question ? question.position - 1 : 0;
     const strips = Array.from({ length: total }, (_, index): Strip => (index < answered ? 'answered' : 'open'));
 
@@ -133,13 +192,27 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
             <section className="quiz-play__main">
                 <p className="quiz-play__status">
                     <span>{question ? `Question ${question.position} of ${question.total}` : title}</span>
-                    {question && !isOver && !error ? <Countdown key={turn} seconds={question.secondsLeft} onTimeUp={loadQuestion} /> : null}
+                    {isTimeUp && !isOver ? (
+                        <span className="quiz-play__time is-low">Time is up</span>
+                    ) : question && !isOver && !error ? (
+                        <Countdown key={turn} seconds={question.secondsLeft} limit={question.timeLimit} onTimeUp={stopQuestion} />
+                    ) : null}
                 </p>
                 {isOver ? (
                     <h1 className="heading">Finishing your cloth…</h1>
+                ) : question && isTimeUp ? (
+                    <>
+                        <h1 ref={headingRef} tabIndex={-1} className="heading">
+                            Time ran out on this question
+                        </h1>
+                        <p className="reading">
+                            “{question.text}” counts as a miss. You see the right answer when you finish.
+                            {isLast ? '' : ' Take a break if you like: the next clock starts when you go on.'}
+                        </p>
+                    </>
                 ) : question ? (
                     <>
-                        <h1 ref={headingRef} tabIndex={-1} className={`heading quiz-play__question ${displayFontClass(question.text)}`}>
+                        <h1 ref={headingRef} tabIndex={-1} className={`heading ${displayFontClass(question.text)}`}>
                             {question.text}
                         </h1>
                         <div className="answers">
@@ -167,12 +240,18 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
                         <button type="button" onClick={loadQuestion} className="btn">
                             Try again
                         </button>
+                    ) : isTimeUp && !isOver ? (
+                        <button type="button" onClick={moveOn} aria-disabled={isWaiting} className="btn">
+                            {isWaiting ? 'One moment…' : isLast ? 'See your result' : 'Next question'}
+                        </button>
                     ) : null}
                     <Link href={`/quizzes/${quizId}`} className="btn btn-line">
                         Leave quiz
                     </Link>
                 </div>
-                <p className="reading">You see which answers were right when you finish. If you leave, the clock on this question keeps running.</p>
+                {isTimeUp ? null : (
+                    <p className="reading">You see which answers were right when you finish. If you leave, the clock on this question keeps running.</p>
+                )}
             </section>
             <QuizCloth strips={strips} topic={topic} label={`Your cloth so far: ${answered} of ${total} strips woven`} />
         </div>

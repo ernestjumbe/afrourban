@@ -10,7 +10,7 @@ export function LoginIntro() {
             <h1 className="registration-intro__title">Log in.</h1>
 
             <p className="registration-intro__body">
-                Pick up where you left off: the stories you follow, the events you saved, and the work you have pitched to the editors.
+                Play quizzes, see what is coming up, and look after your business.
             </p>
 
             <p className="registration-intro__login-prompt">New to AfroUrban?</p>

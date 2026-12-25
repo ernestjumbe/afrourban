@@ -7,7 +7,9 @@ import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { parsePage } from '@/lib/pagination';
 
+import { DailyQuestion } from './_components/DailyQuestion';
 import { QuizBlocks } from './_components/QuizBlocks';
+import { getDailyQuestion } from './_lib/daily-question';
 import { QuizListSchema } from './_lib/schemas';
 
 export const metadata: Metadata = {
@@ -21,10 +23,20 @@ type QuizzesPageProps = {
     searchParams: Promise<{ page?: string | string[] }>;
 };
 
-/** `/quizzes`: published quizzes, for signed-in users. */
+/** `/quizzes`: published quizzes for signed-in users, and one question for everyone else. */
 export default async function QuizzesPage({ searchParams }: QuizzesPageProps) {
     if (!(await readAccessToken())) {
-        return <ListSignIn title="Quizzes" body="Log in to see the quizzes." path="/quizzes" />;
+        const daily = await getDailyQuestion();
+
+        return (
+            <ListSignIn
+                title="Quizzes"
+                body={daily ? 'Anyone can answer the question of the day. Log in for all the quizzes.' : 'Log in to see the quizzes.'}
+                path="/quizzes"
+            >
+                {daily ? <DailyQuestion data={daily} /> : null}
+            </ListSignIn>
+        );
     }
 
     const page = parsePage((await searchParams).page);

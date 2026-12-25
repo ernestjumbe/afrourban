@@ -27,8 +27,16 @@ function ListIntro({ title, body, aside, children }: ListIntroProps) {
     );
 }
 
+type ListSignInProps = {
+    title: string;
+    body: string;
+    path: string;
+    /** Something they can do without an account. */
+    children?: ReactNode;
+};
+
 /** Shown instead of a list to visitors who are not signed in. */
-export function ListSignIn({ title, body, path }: { title: string; body: string; path: string }) {
+export function ListSignIn({ title, body, path, children }: ListSignInProps) {
     return (
         <div className="list-page">
             <ListIntro title={title} body={body}>
@@ -41,6 +49,7 @@ export function ListSignIn({ title, body, path }: { title: string; body: string;
                     </Link>
                 </div>
             </ListIntro>
+            {children}
         </div>
     );
 }

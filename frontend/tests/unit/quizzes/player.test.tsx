@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { QuizPlayer } from '@/app/quizzes/_components/QuizPlayer';
+import { ResultTitle } from '@/app/quizzes/_components/ResultTitle';
+import { markFinished, takeFinished } from '@/app/quizzes/_lib/just-finished';
 import { answerQuestionAction, nextQuestionAction, type PlayStep } from '@/app/quizzes/actions';
 
 const refresh = vi.fn();
@@ -20,6 +22,7 @@ const question = (id: number, position: number): PlayStep => ({
     position,
     total: 2,
     secondsLeft: 30,
+    timeLimit: 30,
 });
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -59,19 +62,63 @@ it('asks each question, weaves a strip for each answer and then loads the result
     expect(refresh).toHaveBeenCalledTimes(1);
 });
 
-it('moves on by itself when the time is up', async () => {
+it('stops when the time is up, and starts the next clock only when asked', async () => {
     await play();
     await wait(10_000);
     expect(screen.getByRole('timer')).toHaveTextContent('20 seconds left');
+    expect(screen.getByRole('timer')).not.toHaveClass('is-low');
+    await wait(15_500);
+    expect(screen.getByRole('timer')).toHaveClass('is-low');
 
-    vi.mocked(nextQuestionAction).mockResolvedValue(question(2, 2));
-    await wait(20_500);
-    expect(screen.getByRole('timer')).toHaveTextContent('Time is up');
+    await wait(4_600);
+    expect(screen.getByRole('heading', { name: 'Time ran out on this question' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Accra' })).not.toBeInTheDocument();
+    await wait(600_000);
     expect(nextQuestionAction).toHaveBeenCalledTimes(1);
 
-    await wait(2_500);
-    expect(screen.getByRole('heading', { name: 'Question number 2?' })).toBeInTheDocument();
+    vi.mocked(nextQuestionAction).mockResolvedValue(question(2, 2));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await wait(1);
+    expect(screen.getByRole('heading', { name: 'Question number 2?' })).toHaveFocus();
     expect(screen.getByRole('timer')).toHaveTextContent('30 seconds left');
+});
+
+it('waits for Django to close the question before asking for the next one', async () => {
+    await play();
+    await wait(30_000);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'One moment…' }));
+    await wait(2_000);
+    expect(nextQuestionAction).toHaveBeenCalledTimes(1);
+    await wait(600);
+    expect(nextQuestionAction).toHaveBeenCalledTimes(2);
+});
+
+it('says so when an answer arrives too late, and offers the result after the last question', async () => {
+    vi.mocked(nextQuestionAction).mockResolvedValue(question(2, 2));
+    await play();
+    vi.mocked(answerQuestionAction).mockResolvedValue({ kind: 'late' });
+    fireEvent.click(screen.getByRole('button', { name: 'Accra' }));
+    await wait(1);
+    expect(screen.getByRole('heading', { name: 'Time ran out on this question' })).toBeInTheDocument();
+
+    vi.mocked(nextQuestionAction).mockResolvedValue({ kind: 'over' });
+    fireEvent.click(screen.getByRole('button', { name: 'See your result' }));
+    await wait(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('focuses the score once, right after playing', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const { unmount } = render(<ResultTitle attemptId={9}>1 of 2</ResultTitle>);
+    expect(screen.getByRole('heading', { name: '1 of 2' })).not.toHaveFocus();
+    unmount();
+
+    markFinished(9);
+    render(<ResultTitle attemptId={9}>1 of 2</ResultTitle>);
+    expect(screen.getByRole('heading', { name: '1 of 2' })).toHaveFocus();
+    expect(takeFinished(9)).toBe(false);
 });
 
 it('offers another try when the connection fails', async () => {

@@ -43,6 +43,29 @@ describe('OrganizationInputSchema', () => {
         expect(OrganizationInputSchema.parse({ ...base }).is_online_only).toBe(false);
     });
 
+    it('takes optional contact details and adds https:// to a bare web address', () => {
+        const details = { website_url: ' example.com/kente ', contact_email: 'hello@example.com', contact_phone: '+44 (0)20 7946 0000' };
+
+        expect(OrganizationInputSchema.parse({ ...base, ...details })).toMatchObject({ ...details, website_url: 'https://example.com/kente' });
+        expect(OrganizationInputSchema.parse({ ...base, website_url: ' ', contact_email: '' })).toMatchObject({
+            website_url: null,
+            contact_email: null,
+            contact_phone: null,
+        });
+    });
+
+    it.each([
+        ['website_url', 'javascript:alert(1)'],
+        ['website_url', 'ftp://example.com'],
+        ['website_url', 'our site'],
+        ['contact_email', 'hello'],
+        ['contact_phone', 'call us'],
+    ])('rejects %s "%s"', (field, value) => {
+        const result = OrganizationInputSchema.safeParse({ ...base, [field]: value });
+
+        expect(Object.keys(result.error?.flatten().fieldErrors ?? {})).toEqual([field]);
+    });
+
     it('rejects unknown organization types', () => {
         const result = OrganizationInputSchema.safeParse({ ...base, organization_type: 'spaceship' });
 

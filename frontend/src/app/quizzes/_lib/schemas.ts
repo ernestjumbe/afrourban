@@ -17,6 +17,10 @@ export const QuizSchema = z.object({
     difficulty: z.string(),
     question_count: z.number().int(),
     tags: z.array(z.object({ id: z.number().int(), name: z.string() })),
+    // The player's own progress. Only the quiz list has it.
+    best_correct_count: z.number().int().nullish(),
+    best_total_questions: z.number().int().nullish(),
+    has_attempt_in_progress: z.boolean().optional(),
 });
 
 export type Quiz = z.infer<typeof QuizSchema>;
@@ -34,6 +38,17 @@ export function quizFacts(quiz: Quiz): string {
     const questions = `${quiz.question_count} ${quiz.question_count === 1 ? 'question' : 'questions'}`;
 
     return `${kind}, ${difficultyLabel(quiz.difficulty).toLowerCase()}, ${questions}`;
+}
+
+/** How the player has done on a quiz, such as `Your best: 3 of 4`, or null when they have not played it. */
+export function quizProgress(quiz: Quiz): string | null {
+    const best = quiz.best_total_questions ? `Your best: ${quiz.best_correct_count ?? 0} of ${quiz.best_total_questions}` : null;
+
+    if (quiz.has_attempt_in_progress) {
+        return best ? `Not finished. ${best}` : 'Not finished';
+    }
+
+    return best;
 }
 
 const AttemptSummarySchema = z.object({
@@ -83,8 +98,21 @@ export const ServedQuestionSchema = z.object({
     position: z.number().int().nullable(),
     total_questions: z.number().int(),
     seconds_remaining: z.number().nullable(),
+    served_at: z.string().nullish(),
+    deadline_at: z.string().nullish(),
     question: z.object({ id: z.number().int(), text: z.string(), choices: z.array(ChoiceSchema) }).nullable(),
 });
 
 /** `AttemptAnswerResultSerializer`. */
 export const AnswerResultSchema = z.object({ status: z.string(), result: z.enum(['recorded', 'timed_out']) });
+
+/** `QuestionOfTheDaySerializer`. Public: it does not say which choice is right. */
+export const DailyQuestionSchema = z.object({
+    question: z.object({ id: z.number().int(), text: z.string(), choices: z.array(ChoiceSchema) }),
+    quiz: QuizSchema,
+});
+
+export type DailyQuestionData = z.infer<typeof DailyQuestionSchema>;
+
+/** `QuestionOfTheDayResultSerializer`. */
+export const DailyResultSchema = z.object({ is_correct: z.boolean(), correct_choice_id: z.number().int() });

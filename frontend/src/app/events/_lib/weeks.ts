@@ -9,6 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const utc = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
 const COLUMN_DAY = utc({ weekday: 'short', day: 'numeric' });
 const EVENT_DAY = utc({ weekday: 'short', day: 'numeric', month: 'short' });
+const START_TIME = utc({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const DAY_ONLY = utc({ day: 'numeric' });
 const DAY_MONTH = utc({ day: 'numeric', month: 'long' });
 const DAY_MONTH_YEAR = utc({ day: 'numeric', month: 'long', year: 'numeric' });
@@ -22,6 +23,8 @@ export type LoomEvent = {
     category: string;
     place: string;
     day: string;
+    /** Start time in UTC, such as `19:00`. */
+    time: string;
     when: string;
     description: string;
     host: string | null;
@@ -101,6 +104,7 @@ export function weaveWeeks(events: EventItem[]): LoomWeek[] {
             category: categoryLabel(event.category),
             place: eventPlace(event),
             day: EVENT_DAY.format(firstDay),
+            time: START_TIME.format(Date.parse(event.start_at)),
             when: formatEventTime(event.start_at, event.end_at),
             description: event.description,
             host: event.organization_name,

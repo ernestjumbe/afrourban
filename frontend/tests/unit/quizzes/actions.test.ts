@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { answerQuestionAction, nextQuestionAction, startQuizAction } from '@/app/quizzes/actions';
-import { djangoSend } from '@/lib/api/django-client';
+import { answerQuestionAction, checkDailyAnswerAction, nextQuestionAction, startQuizAction } from '@/app/quizzes/actions';
+import { djangoPublicPost, djangoSend } from '@/lib/api/django-client';
 import { initialFormState } from '@/lib/forms/form-state';
 
-vi.mock('@/lib/api/django-client', () => ({ djangoSend: vi.fn() }));
+vi.mock('@/lib/api/django-client', () => ({ djangoSend: vi.fn(), djangoPublicPost: vi.fn() }));
 vi.mock('next/navigation', () => ({
     redirect: vi.fn((url: string) => {
         throw new Error(`redirect:${url}`);
@@ -54,6 +54,14 @@ describe('nextQuestionAction', () => {
         expect(await nextQuestionAction(5)).toMatchObject({ kind: 'question', id: 9, position: 2, total: 3, secondsLeft: 20 });
     });
 
+    it('works out the time limit, also when the clock has been running', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(
+            ok({ ...served, seconds_remaining: 7, served_at: '2026-12-25T10:00:00.250Z', deadline_at: '2026-12-25T10:00:20.250Z' }),
+        );
+
+        expect(await nextQuestionAction(5)).toMatchObject({ secondsLeft: 7, timeLimit: 20 });
+    });
+
     it.each([ok({ ...served, question: null, position: null }), fail(409, 'attempt_not_in_progress')])('says when the attempt is over', async (result) => {
         vi.mocked(djangoSend).mockResolvedValue(result);
 
@@ -62,6 +70,13 @@ describe('nextQuestionAction', () => {
 });
 
 describe('answerQuestionAction', () => {
+    it('stops at a question answered too late', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(ok({ status: 'in_progress', result: 'timed_out' }));
+
+        expect(await answerQuestionAction(5, 9, 1)).toEqual({ kind: 'late' });
+        expect(djangoSend).toHaveBeenCalledTimes(1);
+    });
+
     it('records the answer and gets the next question', async () => {
         vi.mocked(djangoSend)
             .mockResolvedValueOnce(ok({ status: 'in_progress', result: 'recorded' }))
@@ -92,5 +107,23 @@ describe('answerQuestionAction', () => {
         vi.mocked(djangoSend).mockResolvedValue(fail(503));
 
         expect(await answerQuestionAction(5, 8, 1)).toEqual({ kind: 'error', message: 'No.' });
+    });
+});
+
+describe('checkDailyAnswerAction', () => {
+    it('sends the answer without a session and returns the right choice', async () => {
+        vi.mocked(djangoPublicPost).mockResolvedValue(ok({ is_correct: false, correct_choice_id: 78 }));
+
+        expect(await checkDailyAnswerAction(20, 77)).toEqual({ ok: true, isCorrect: false, correctChoiceId: 78 });
+        expect(vi.mocked(djangoPublicPost).mock.calls[0]?.slice(0, 2)).toEqual([
+            '/quizzes/question-of-the-day/answers/',
+            { question_id: 20, choice_id: 77 },
+        ]);
+    });
+
+    it('says there is a new question when the day has changed', async () => {
+        vi.mocked(djangoPublicPost).mockResolvedValue(fail(404));
+
+        expect(await checkDailyAnswerAction(20, 77)).toEqual({ ok: false, message: expect.stringContaining('new question') });
     });
 });

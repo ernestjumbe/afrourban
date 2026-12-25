@@ -1,14 +1,26 @@
+import Link from 'next/link';
+import type { z } from 'zod';
+
+import { HomeBand } from '@/components/home-band';
+import { HomeEvents } from '@/components/home-events';
 import { HomeHero } from '@/components/home-hero';
 import { HomeNotice } from '@/components/home-notice';
 import { HomeSections } from '@/components/home-sections';
 import { TopicCloth, type Topic } from '@/components/topic-cloth';
-import { siteShell } from '@/lib/site-config';
+import { readAccessToken } from '@/lib/api/access-token';
+import { djangoGet } from '@/lib/api/django-client';
 
-const heroContent = {
-    title: siteShell.tagline,
-    body: 'Stories to read, quizzes to play, events to go to and businesses to visit. We are starting in Scandinavia.',
-    action: { label: 'Create an account', href: '/registration' },
-};
+import { EventListSchema } from './events/_lib/schemas';
+import { DailyQuestion } from './quizzes/_components/DailyQuestion';
+import { QuizBlocks } from './quizzes/_components/QuizBlocks';
+import { getDailyQuestion } from './quizzes/_lib/daily-question';
+import { QuizListSchema } from './quizzes/_lib/schemas';
+
+const HERO_TITLE = '54 countries. How many do you know?';
+const HERO_BODY = 'Quizzes to play, events to go to and businesses to visit, from African lives wherever they are lived.';
+
+const QUIZ_COUNT = 8;
+const EVENT_COUNT = 4;
 
 const topics: Topic[] = [
     { name: 'Music', text: 'Who made it, where it came from and where it is played now.', className: 'topic-music', span: 7 },
@@ -17,12 +29,11 @@ const topics: Topic[] = [
     { name: 'History and community', text: 'Countries, languages, and the people next door.', className: 'topic-history', span: 8 },
 ];
 
-// Real states only. Change a line when its section has something published.
+/** For visitors who are not signed in. The lists need an account; the section says so once. */
 const sections = [
-    { title: 'Stories', href: '/stories', status: 'None published yet' },
-    { title: 'Quizzes', href: '/quizzes', status: 'Log in to browse' },
-    { title: 'Events', href: '/events', status: 'Log in to browse' },
-    { title: 'Businesses', href: '/businesses', status: 'Log in to browse' },
+    { title: 'Quizzes', href: '/quizzes', note: 'Music, food, style and history' },
+    { title: 'Events', href: '/events', note: 'Nights out, classes and meet-ups' },
+    { title: 'Businesses', href: '/businesses', note: 'Places to eat, shop and get your hair done' },
 ];
 
 const NOTICES: Record<string, string> = {
@@ -34,20 +45,85 @@ type HomePageProps = {
     searchParams: Promise<{ notice?: string | string[] }>;
 };
 
+/**
+ * The first items of a list, or none when it cannot be loaded. `djangoGet`
+ * throws a redirect to the login page when Django rejects the session; nobody
+ * should be locked out of the homepage, so that counts as none too.
+ */
+async function firstItems<T>(path: string, schema: z.ZodType<{ results: T[] }>, count: number): Promise<T[]> {
+    try {
+        const result = await djangoGet(path, schema);
+
+        return result.ok ? result.data.results.slice(0, count) : [];
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * `/`: open to everyone. Signed-in visitors see real quizzes and events. The
+ * lists need an account, so everyone else gets one question to play and where to
+ * go next. The four topics stand in when there is nothing to play.
+ */
 export default async function HomePage({ searchParams }: HomePageProps) {
-    const { notice } = await searchParams;
+    const [{ notice }, accessToken] = await Promise.all([searchParams, readAccessToken()]);
+    const isSignedIn = accessToken !== null;
     const noticeText = typeof notice === 'string' ? NOTICES[notice] : undefined;
+    const [quizzes, events] = isSignedIn
+        ? await Promise.all([
+              firstItems('/quizzes/', QuizListSchema, QUIZ_COUNT),
+              firstItems('/events/', EventListSchema, EVENT_COUNT),
+          ])
+        : [[], []];
+    const daily = isSignedIn ? null : await getDailyQuestion();
 
     return (
         <div className="home">
             {noticeText && <HomeNotice message={noticeText} />}
-            <HomeHero content={heroContent} />
-            <TopicCloth topics={topics} />
-            <HomeSections
-                title="Still on the loom"
-                body="These are the four parts we are building. No stories are published yet. You can look through quizzes, events and businesses once you log in."
-                sections={sections}
+            <HomeHero
+                content={{
+                    title: HERO_TITLE,
+                    body: HERO_BODY,
+                    action: isSignedIn
+                        ? { label: 'Play a quiz', href: '/quizzes' }
+                        : { label: 'Create an account to play', href: '/registration' },
+                }}
             />
+            {quizzes.length > 0 ? (
+                <div className="home-quizzes">
+                    <QuizBlocks quizzes={quizzes} title="Got a few minutes? Pick a block." />
+                    <Link href="/quizzes" className="btn btn-line">
+                        See all quizzes
+                    </Link>
+                </div>
+            ) : daily ? (
+                <DailyQuestion data={daily} />
+            ) : (
+                <TopicCloth topics={topics} />
+            )}
+            {events.length > 0 ? <HomeEvents events={events} /> : null}
+            {isSignedIn ? null : (
+                <HomeSections
+                    title="Look around"
+                    body={
+                        <>
+                            You need a free account to look through these. Have one?{' '}
+                            <Link href="/login" className="text-link">
+                                Log in
+                            </Link>
+                        </>
+                    }
+                    sections={sections}
+                />
+            )}
+            <HomeBand
+                title="Play from anywhere. Host from anywhere."
+                body="Events and businesses from every country are welcome here, listed by the people who run them."
+            >
+                <Link href="/account/organizations/new" className="btn">
+                    Add your business
+                </Link>
+            </HomeBand>
         </div>
     );
 }

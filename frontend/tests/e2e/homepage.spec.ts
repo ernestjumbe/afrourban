@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-test('homepage says what AfroUrban is and what is published', async ({ page }) => {
+test('homepage says what AfroUrban is and asks for a login once', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'African lives, wherever they are lived' })).toBeVisible();
-    await expect(page.getByText(/No stories are published yet/i)).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Topics' }).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('heading', { level: 1, name: '54 countries. How many do you know?' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveCount(1);
+    // The question comes from Django; without one the topics stand in.
+    await expect(page.getByText('Question of the day').or(page.getByRole('list', { name: 'Topics' }))).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'AfroUrban' })).toHaveAttribute('href', '/');
-    await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Stories' })).toHaveAttribute('href', '/stories');
+    await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Quizzes' })).toHaveAttribute('href', '/quizzes');
 });
 
 test('homepage stays usable on a mobile viewport', async ({ page }) => {
@@ -28,14 +29,14 @@ test('homepage remains usable without backend content requests', async ({ page }
 
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'African lives, wherever they are lived' })).toBeVisible();
-    await expect(page.getByText(/No stories are published yet/i)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '54 countries. How many do you know?' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveCount(1);
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Organizations' })).toHaveCount(0);
 });
 
 test('every main menu link opens its page', async ({ page }) => {
-    for (const name of ['Stories', 'Quizzes', 'Events', 'Businesses']) {
+    for (const name of ['Quizzes', 'Events', 'Businesses']) {
         await page.goto('/');
         await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }).click();
 

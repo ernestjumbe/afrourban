@@ -6,11 +6,10 @@ export type SiteNavigationItem = {
 export const siteShell = {
     wordmark: 'AfroUrban',
     tagline: 'African lives, wherever they are lived',
-    description: 'Stories to read, quizzes to play, events to go to and businesses to visit, from African lives wherever they are lived.',
+    description: 'Quizzes to play, events to go to and businesses to visit, from African lives wherever they are lived.',
 };
 
 const mainNavigation: SiteNavigationItem[] = [
-    { label: 'Stories', href: '/stories' },
     { label: 'Quizzes', href: '/quizzes' },
     { label: 'Events', href: '/events' },
     { label: 'Businesses', href: '/businesses' },

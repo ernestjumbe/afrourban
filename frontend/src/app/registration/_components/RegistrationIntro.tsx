@@ -14,8 +14,8 @@ export function RegistrationIntro() {
             </h1>
 
             <p className="registration-intro__body">
-                One account to follow stories, RSVP to events, and pitch your
-                own work to the editors. Free, takes a minute, no algorithm.
+                One account to play quizzes, find events, and add your own
+                business. Free, takes a minute, no algorithm.
             </p>
 
             <ul className="registration-intro__list" role="list">

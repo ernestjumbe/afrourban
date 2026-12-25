@@ -8,7 +8,7 @@ import { RegistrationIntro } from './_components/RegistrationIntro';
 export const metadata: Metadata = {
     title: 'Create your account',
     description:
-        'Join AfroUrban to follow stories, RSVP to events, and pitch your work. Free, takes a minute.',
+        'Join AfroUrban to play quizzes, find events and add your business. Free, takes a minute.',
 };
 
 /**

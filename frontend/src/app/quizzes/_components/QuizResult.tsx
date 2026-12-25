@@ -7,6 +7,7 @@ import type { TopicClass } from '@/lib/topics';
 import type { Attempt, ReviewQuestion } from '../_lib/schemas';
 import { ChoiceLabel } from './ChoiceLabel';
 import { QuizCloth } from './QuizCloth';
+import { ResultTitle } from './ResultTitle';
 import { StartQuizForm } from './StartQuizForm';
 
 function ReviewedQuestion({ question }: { question: ReviewQuestion }) {
@@ -47,9 +48,9 @@ export function QuizResult({ attempt, topic }: { attempt: Attempt; topic: TopicC
                     <p className="quiz-play__status">
                         <span>{attempt.quiz.title}</span>
                     </p>
-                    <h1 className="title">
+                    <ResultTitle attemptId={attempt.id}>
                         {score} of {total}. This cloth is yours.
-                    </h1>
+                    </ResultTitle>
                     <p className="reading">
                         {score === total
                             ? 'Every right answer wove a patterned strip, and you got them all.'

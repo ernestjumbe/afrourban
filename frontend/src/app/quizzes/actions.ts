@@ -2,12 +2,12 @@
 
 import { redirect } from 'next/navigation';
 
-import { djangoSend, type ApiFailure } from '@/lib/api/django-client';
+import { djangoPublicPost, djangoSend, type ApiFailure } from '@/lib/api/django-client';
 import { publicMediaUrl } from '@/lib/api/media';
 import { formError, type FormState } from '@/lib/forms/form-state';
 import { parseId } from '@/lib/parse-id';
 
-import { AnswerResultSchema, AttemptSchema, ServedQuestionSchema, type Choice } from './_lib/schemas';
+import { AnswerResultSchema, AttemptSchema, DailyResultSchema, ServedQuestionSchema, type Choice } from './_lib/schemas';
 
 /**
  * Quiz Server Actions. Django owns the questions, the timer and the score; it
@@ -15,7 +15,9 @@ import { AnswerResultSchema, AttemptSchema, ServedQuestionSchema, type Choice } 
  */
 
 export type PlayStep =
-    | { kind: 'question'; id: number; text: string; choices: Choice[]; position: number; total: number; secondsLeft: number }
+    | { kind: 'question'; id: number; text: string; choices: Choice[]; position: number; total: number; secondsLeft: number; timeLimit: number }
+    /** The answer reached Django too late, so the question counts as a miss. */
+    | { kind: 'late' }
     /** The attempt is over, or is no longer in progress. Reload the page to see how it ended. */
     | { kind: 'over' }
     | { kind: 'error'; message: string };
@@ -59,11 +61,14 @@ export async function nextQuestionAction(attemptId: number): Promise<PlayStep> {
         return failedStep(result);
     }
 
-    const { question, position, total_questions: total, seconds_remaining: secondsLeft } = result.data;
+    const { question, position, total_questions: total, seconds_remaining, served_at, deadline_at } = result.data;
 
     if (!question) {
         return { kind: 'over' };
     }
+
+    const secondsLeft = seconds_remaining ?? 0;
+    const timeLimit = served_at && deadline_at ? Math.round((Date.parse(deadline_at) - Date.parse(served_at)) / 1000) : 0;
 
     return {
         kind: 'question',
@@ -72,11 +77,12 @@ export async function nextQuestionAction(attemptId: number): Promise<PlayStep> {
         choices: question.choices.map((choice) => ({ ...choice, image_url: publicMediaUrl(choice.image_url) })),
         position: position ?? 1,
         total,
-        secondsLeft: secondsLeft ?? 0,
+        secondsLeft,
+        timeLimit: Math.max(timeLimit, secondsLeft),
     };
 }
 
-/** Record an answer, then get the next question. */
+/** Record an answer, then get the next question. A late answer stops there, so the player can see what happened. */
 export async function answerQuestionAction(attemptId: number, questionId: number, choiceId: number): Promise<PlayStep> {
     const [id, question, choice] = [parseId(attemptId), parseId(questionId), parseId(choiceId)];
 
@@ -102,5 +108,35 @@ export async function answerQuestionAction(attemptId: number, questionId: number
         return { kind: 'over' };
     }
 
+    if (result.ok && result.data.result === 'timed_out') {
+        return { kind: 'late' };
+    }
+
     return nextQuestionAction(id);
+}
+
+export type DailyAnswer = { ok: true; isCorrect: boolean; correctChoiceId: number } | { ok: false; message: string };
+
+/** Check an answer to the public question of the day. Needs no account and saves nothing. */
+export async function checkDailyAnswerAction(questionId: number, choiceId: number): Promise<DailyAnswer> {
+    const [question, choice] = [parseId(questionId), parseId(choiceId)];
+
+    if (!question || !choice) {
+        return { ok: false, message: NOT_FOUND_MESSAGE };
+    }
+
+    const result = await djangoPublicPost(
+        '/quizzes/question-of-the-day/answers/',
+        { question_id: question, choice_id: choice },
+        DailyResultSchema,
+    );
+
+    if (!result.ok) {
+        return {
+            ok: false,
+            message: result.status === 404 ? 'There is a new question now. Reload the page to see it.' : result.message,
+        };
+    }
+
+    return { ok: true, isCorrect: result.data.is_correct, correctChoiceId: result.data.correct_choice_id };
 }

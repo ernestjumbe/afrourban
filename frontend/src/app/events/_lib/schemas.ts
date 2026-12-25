@@ -12,6 +12,9 @@ const CATEGORY_LABELS: Record<string, string> = {
     other: 'Other',
 };
 
+/** Every category, in the order it is offered as a filter. */
+export const CATEGORIES = Object.entries(CATEGORY_LABELS);
+
 export function categoryLabel(value: string): string {
     return CATEGORY_LABELS[value] ?? value;
 }
@@ -33,12 +36,38 @@ export const EventSchema = z.object({
         state: z.string().nullable(),
         city: z.string().nullable(),
         postcode: z.string().nullable(),
+        venue: z.string().nullable(),
+        street: z.string().nullable(),
     }),
     cover_image_url: z.string().nullable(),
     tickets_url: z.string().nullable(),
 });
 
 export type EventItem = z.infer<typeof EventSchema>;
+
+/** `EventSummarySerializer`: what visitors who are not signed in may see. */
+export const EventSummarySchema = z.object({
+    id: z.number().int(),
+    title: z.string(),
+    category: z.string(),
+    start_at: z.string().datetime({ offset: true }),
+    end_at: z.string().datetime({ offset: true }),
+    location_type: z.string(),
+    country: z.string().nullable(),
+    city: z.string().nullable(),
+});
+
+/** The full address of an event at a place, a line each: venue, street, then town. */
+export function eventAddress({ location }: EventItem): string[] {
+    const town = [[location.city, location.postcode].filter(Boolean).join(' '), location.state, location.country];
+
+    return [location.venue, location.street, town.filter(Boolean).join(', ')].filter((line): line is string => Boolean(line));
+}
+
+/** A map search for the address. Nothing is sent to the map site until the link is pressed. */
+export function mapUrl(address: string[]): string {
+    return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: address.join(', ') })}`;
+}
 
 /** Where an event is, in one line. */
 export function eventPlace({ location }: EventItem): string {
@@ -51,3 +80,10 @@ export const EventListSchema = z.object({
     previous: z.string().nullable(),
     results: z.array(EventSchema),
 });
+
+/** `EventPlaceListSerializer`. */
+export const EventPlaceListSchema = z.object({
+    results: z.array(z.object({ country: z.string(), city: z.string() })),
+});
+
+export type EventPlace = z.infer<typeof EventPlaceListSchema>['results'][number];

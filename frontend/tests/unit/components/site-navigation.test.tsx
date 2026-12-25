@@ -33,17 +33,17 @@ describe('SiteNavigation', () => {
 
         expect(brandLink.getAttribute('href')).toBe('/');
         const businessLinks = screen.getAllByRole('link', { name: /businesses/i });
-        const storyLinks = screen.getAllByRole('link', { name: /stories/i });
+        const quizLinks = screen.getAllByRole('link', { name: /quizzes/i });
         const eventLinks = screen.getAllByRole('link', { name: /events/i });
 
         expect(businessLinks).toHaveLength(2);
         expect(businessLinks.every((link) => link.getAttribute('href') === '/businesses')).toBe(true);
-        expect(storyLinks).toHaveLength(2);
+        expect(quizLinks).toHaveLength(2);
         expect(eventLinks).toHaveLength(2);
         expect(screen.getAllByRole('button', { name: 'Switch to light theme' })).toHaveLength(1);
         expect(screen.getAllByRole('button', { name: 'Open search' })).toHaveLength(1);
         expect(eventLinks.every((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
-        expect(storyLinks.some((link) => link.hasAttribute('aria-current'))).toBe(false);
+        expect(quizLinks.some((link) => link.hasAttribute('aria-current'))).toBe(false);
         expect(screen.getAllByRole('link', { name: /log in/i })).toHaveLength(2);
         expect(screen.getByRole('button', { name: 'Open navigation menu' })).not.toBeNull();
     });
