@@ -7,6 +7,8 @@
 @import './styles/home.css' layer(components);
 @import './styles/list.css' layer(components);
 @import './styles/detail.css' layer(components);
+@import './styles/search.css' layer(components);
+@import './styles/search-results.css' layer(components);
 @import './styles/forms.css' layer(components);
 @import './styles/account.css' layer(components);
 @import './styles/legal.css' layer(components);

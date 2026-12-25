@@ -14,10 +14,11 @@ This directory contains shared editorial chrome and the homepage's content-only 
 - `site-navigation.tsx`: main menu, phone menu, search and theme buttons, and login links (Account link and log out buttons when signed in).
 - `account/`: shared building blocks for `/account` pages: `IdentityHeader` (cover, avatar or logo, name), `AccountSection`, `ImageUploadField` (client; preview, validate, upload, confirm-remove), `SubmitButton` (client; `useFormStatus`), `FormMessage`, `FieldError`. Import from `@/components/account`. Images use plain `<img>` because media comes from the Django host and previews are `blob:` URLs.
 - `auth/auth-method-tabs.tsx`: Passkey/Password tab switcher shared by registration and login.
-- `search-modal.tsx`: full-screen `<dialog>` with local query state; there is no search service yet and it says so.
+- `search-modal.tsx`: full-screen `<dialog>` with the search fields. It is a GET form to [`/search`](../../app/search/docs/AGENTS.MD) and closes when it is sent.
+- `search-fields.tsx`: Words, place, When and the from and to dates, shared by the dialog and the results page. The dates show only for "Choose dates", with CSS alone.
 - `use-theme.ts` and `logo.tsx`: current theme and switch, and the logo in both themes.
 - `home-hero.tsx`, `topic-cloth.tsx`, `home-events.tsx`, `home-sections.tsx`, `home-band.tsx` and `home-notice.tsx`: homepage-specific presentation accepting content props.
-- `list-page.tsx`: `ListPage` and `ListSignIn` for the quizzes, events and businesses lists. Each route has its own cloth in `_components/`; topic colours come from [topics.ts](../../lib/topics.ts).
+- `list-page.tsx`: `ListPage`, `ListIntro` and `ListSignIn` for the quizzes, events and businesses lists and the search results. `empty` replaces the text shown when nothing matches. Each route has its own cloth in `_components/`; topic colours come from [topics.ts](../../lib/topics.ts).
 - `empty-page.tsx`: sections with nothing published yet, and the 404 page.
 
 ## Documentation
@@ -33,6 +34,7 @@ This directory contains shared editorial chrome and the homepage's content-only 
 - PageShell is installed once by the root layout; routes supply its children. It reads `useSession()` and must render inside `SessionProvider`.
 - The theme is `data-theme` on `<html>`. Dark is the default; the choice is kept in `localStorage`. Colours come from CSS tokens, so components do not need to know the theme.
 - Menu items, tagline and footer links originate in [site-config.ts](../../lib/site-config.ts), while homepage copy belongs to its route.
-- Search accepts text and closes by button or Escape; it performs no search request.
+- The search dialog sends nothing to Django itself: it opens `/search`, and that page asks on the server. Escape and the close button close it.
+- The footer credits GeoNames for the place names, with a link to the licence. CC BY 4.0 requires it, so keep it.
 - The footer has no newsletter form or social links until there is a mailing list and real profiles to link to. There is no stories section yet (a deliberate deviation from spec 011 FR-008).
 - The gold trim (`data-testid="page-shell-trim"`) is pinned inside the fixed header in `site-navigation.tsx`; the theme toggle floats bottom-right.

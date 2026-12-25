@@ -49,6 +49,11 @@ function SiteFooter({ wordmark, items, releaseId }: { wordmark: string; items: S
                         </ul>
                     </nav>
                     <span>&copy; {new Date().getFullYear()} AfroUrban</span>
+                    {/* The licence of the place list asks for this. */}
+                    <span className="site-footer__credit">
+                        Place names from <a href="https://www.geonames.org/">GeoNames</a>,{' '}
+                        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+                    </span>
                     <span data-testid="release-id">Release {releaseId}</span>
                 </div>
             </div>

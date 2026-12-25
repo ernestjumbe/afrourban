@@ -5,7 +5,7 @@ import { AccountSection } from '@/components/account';
 
 import { OrganizationForm } from '../_components/OrganizationForm';
 import { organizationFormValues } from '../_lib/schemas';
-import { createOrganization } from '../actions';
+import { createOrganization, searchPlaces } from '../actions';
 
 export const metadata: Metadata = {
     title: 'New organization',
@@ -30,7 +30,12 @@ export default function NewOrganizationPage() {
                 title="New organization"
                 description="Start with the essentials. You can add a logo and cover image once it's created."
             >
-                <OrganizationForm mode="create" action={createOrganization} initialValues={organizationFormValues()} />
+                <OrganizationForm
+                    mode="create"
+                    action={createOrganization}
+                    searchPlaces={searchPlaces}
+                    initialValues={organizationFormValues()}
+                />
             </AccountSection>
         </div>
     );

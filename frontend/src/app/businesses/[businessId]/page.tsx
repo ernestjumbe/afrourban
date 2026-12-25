@@ -16,8 +16,11 @@ import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
 import { businessKind } from '@/lib/topics';
 
+import { TownPrompt } from '../../account/organizations/_components/TownPrompt';
 import {
     isOrganizationOwner,
+    needsTown,
+    organizationAddress,
     OrganizationPublicSchema,
     OrganizationSchema,
     organizationTypeLabel,
@@ -147,8 +150,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
     }
 
     const business = result.data;
-    // Addresses are written on one line or several.
-    const address = business.is_online_only ? [] : (business.physical_address ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const address = organizationAddress(business);
 
     return (
         <div className="detail">
@@ -164,6 +166,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
                     </Link>
                 ) : null}
             </BusinessHeader>
+            {needsTown(business, session?.user?.id) ? <TownPrompt organization={business} /> : null}
             <dl className="facts facts--row">
                 <div>
                     <dt>Kind of business</dt>

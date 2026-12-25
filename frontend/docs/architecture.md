@@ -47,5 +47,5 @@ footer (`Release sha-…`), so the running version is visible on every page.
 
 - [Proxy](../src/proxy.ts) forwards pathname context, runs Auth.js so rotated refresh tokens are written back to the session cookie, and redirects signed-out visitors on `/account`, `/saved`, and `/settings` to `/login?callbackUrl=...`. Without `AUTH_SECRET` it only annotates requests.
 - [Auth.js v5](../src/auth.ts) provides Credentials login (email + password, and passkey assertion) against Django through [the server-only auth client](../src/lib/auth/django.ts), with refresh rotation in the `jwt` callback and Django logout on sign-out.
-- Shared configuration supplies category links, including destinations without pages. Search and newsletter controls are presentation only.
+- Shared configuration supplies category links, including destinations without pages. The header search opens [`/search`](../src/app/search/docs/AGENTS.MD).
 - Passkey *registration* is still not a working WebAuthn flow; the [registration implementation notes](../src/app/registration/docs/implementation.md) describe the gap. Passkey *login* is implemented but has no accounts to work with until that gap is closed.

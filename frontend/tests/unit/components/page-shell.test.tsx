@@ -56,6 +56,15 @@ describe('PageShell', () => {
         expect(within(releasedShell.container).getByTestId('release-id').textContent).toBe('Release sha-abc123');
     });
 
+    it('credits the source of the place names', () => {
+        render(<PageShell>content</PageShell>);
+
+        const footer = within(screen.getByRole('contentinfo'));
+
+        expect(footer.getByRole('link', { name: 'GeoNames' })).toHaveAttribute('href', 'https://www.geonames.org/');
+        expect(footer.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+    });
+
     it('has no links that go nowhere', () => {
         render(<PageShell>content</PageShell>);
 

@@ -1,0 +1,50 @@
+/* Results on /search */
+.type-filter {
+    min-width: 0;
+    flex: 1 0 100%;
+}
+
+.type-filter ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.type-filter a {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 18px;
+    border: 2px solid var(--line-strong);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.type-filter a:hover {
+    border-color: var(--ink);
+}
+
+.type-filter a[aria-current] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--ground);
+}
+
+.type-filter__count {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.result-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+}
+
+.result-section__all {
+    justify-self: start;
+}

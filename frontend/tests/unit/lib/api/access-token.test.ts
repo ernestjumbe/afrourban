@@ -28,6 +28,15 @@ describe('access token', () => {
         await expect(getAccessToken()).resolves.toBe('live');
     });
 
+    it('keeps the query of the current page through login', async () => {
+        mocks.getDjangoAccessToken.mockResolvedValue(null);
+        mocks.headers.mockResolvedValue(new Headers({ 'x-afrourban-pathname': '/search', 'x-afrourban-search': '?q=jollof&place=Leeds' }));
+
+        await expect(getAccessToken()).rejects.toThrow(
+            `NEXT_REDIRECT /login?callbackUrl=${encodeURIComponent('/search?q=jollof&place=Leeds')}`,
+        );
+    });
+
     it('redirects to login with the current path when there is no usable session', async () => {
         mocks.getDjangoAccessToken.mockResolvedValue(null);
 

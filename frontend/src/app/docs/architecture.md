@@ -17,6 +17,7 @@
 - The homepage feeds content props to [HomeHero](../../components/home-hero.tsx), [TopicCloth](../../components/topic-cloth.tsx) and [HomeSections](../../components/home-sections.tsx), which reside in shared components despite their homepage-specific role.
 - [RegistrationPage](../registration/page.tsx) composes an introduction with a client form backed by a server action.
 - [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, ISR every 5 minutes) render Wagtail CMS content fetched server-side. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
+- [Search](../search/docs/implementation.md) reads the whole search from its address and reuses the lists' `WeekLoom`, `KindRows` and `QuizBlocks`. The header dialog is only a form that opens it.
 - [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
 
 ## Patterns in use

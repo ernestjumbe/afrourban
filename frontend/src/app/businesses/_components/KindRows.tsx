@@ -1,11 +1,11 @@
 import Link from 'next/link';
 
-import { organizationTypeLabel, type Organization } from '@/app/account/organizations/_lib/schemas';
+import { organizationAddress, organizationTypeLabel, type Organization } from '@/app/account/organizations/_lib/schemas';
 import { displayFontClass } from '@/lib/display-font';
 import { groupByKind } from '@/lib/topics';
 
 function businessFacts(business: Organization): string {
-    const place = business.is_online_only ? 'online only' : business.physical_address;
+    const place = business.is_online_only ? 'online only' : organizationAddress(business).join(', ');
 
     return [organizationTypeLabel(business.organization_type), place].filter(Boolean).join(', ');
 }

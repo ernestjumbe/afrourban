@@ -11,12 +11,15 @@ import {
     WEBSITE_MAX_LENGTH,
     type OrganizationFormValues,
 } from '../_lib/schemas';
-import type { OrganizationFormState } from '../_lib/types';
+import type { OrganizationFormState, PlaceSearchResult } from '../_lib/types';
+import { PlacePicker } from './PlacePicker';
 
 type OrganizationFormProps = {
     mode: 'create' | 'edit';
     /** `createOrganization`, or `updateOrganization` bound to the organization id. */
     action: (prev: OrganizationFormState, formData: FormData) => Promise<OrganizationFormState>;
+    /** Server action behind the town field. */
+    searchPlaces: (text: string) => Promise<PlaceSearchResult>;
     initialValues: OrganizationFormValues;
 };
 
@@ -93,7 +96,7 @@ function describedBy(id: string, errors?: string[], hint = false): string | unde
  * action echoes the submitted `values`, which feed `defaultValue` so input
  * survives React's post-action form reset.
  */
-export function OrganizationForm({ mode, action, initialValues }: OrganizationFormProps) {
+export function OrganizationForm({ mode, action, searchPlaces, initialValues }: OrganizationFormProps) {
     const [state, formAction] = useActionState(action, initialState);
     const values = state.values ?? initialValues;
     const errors = state.fieldErrors ?? {};
@@ -117,6 +120,7 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
         description: `${idPrefix}-description`,
         type: `${idPrefix}-type`,
         online: `${idPrefix}-online`,
+        place: `${idPrefix}-place`,
         address: `${idPrefix}-address`,
     };
 
@@ -193,26 +197,44 @@ export function OrganizationForm({ mode, action, initialValues }: OrganizationFo
                 <FieldError id={`${ids.online}-error`} messages={errors.is_online_only} />
             </div>
 
+            {/* `hidden` does nothing on a grid, so the grid is inside. */}
             <div hidden={isOnlineOnly}>
-                <Field
-                    id={ids.address}
-                    label="Address"
-                    hint="Where members can find you."
-                    errors={errors.physical_address}
-                >
-                    <div className={shellClassName(Boolean(errors.physical_address), 'items-stretch')}>
-                        <textarea
-                            id={ids.address}
-                            name="physical_address"
-                            rows={3}
-                            className="registration-input min-h-[4.5rem] resize-y"
-                            defaultValue={values.physical_address}
-                            autoComplete="street-address"
-                            aria-invalid={Boolean(errors.physical_address)}
-                            aria-describedby={describedBy(ids.address, errors.physical_address, true)}
+                <div className="grid gap-6">
+                    <Field
+                        id={ids.place}
+                        label="Town or city"
+                        hint="Used to find you in search. If yours is not listed, pick the nearest one."
+                        errors={errors.place_id}
+                    >
+                        <PlacePicker
+                            id={ids.place}
+                            initialId={values.place_id}
+                            initialLabel={values.place_label}
+                            hasError={Boolean(errors.place_id)}
+                            describedBy={describedBy(ids.place, errors.place_id, true)}
+                            search={searchPlaces}
                         />
-                    </div>
-                </Field>
+                    </Field>
+                    <Field
+                        id={ids.address}
+                        label="Address"
+                        hint="Where members can find you."
+                        errors={errors.physical_address}
+                    >
+                        <div className={shellClassName(Boolean(errors.physical_address), 'items-stretch')}>
+                            <textarea
+                                id={ids.address}
+                                name="physical_address"
+                                rows={3}
+                                className="registration-input min-h-[4.5rem] resize-y"
+                                defaultValue={values.physical_address}
+                                autoComplete="street-address"
+                                aria-invalid={Boolean(errors.physical_address)}
+                                aria-describedby={describedBy(ids.address, errors.physical_address, true)}
+                            />
+                        </div>
+                    </Field>
+                </div>
             </div>
 
             {CONTACT_FIELDS.map(({ name, label, hint, ...input }) => {

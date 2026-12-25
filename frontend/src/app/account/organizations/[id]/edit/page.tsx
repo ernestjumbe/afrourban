@@ -15,7 +15,7 @@ import {
     organizationTypeLabel,
     parseOrganizationId,
 } from '../../_lib/schemas';
-import { removeCover, removeLogo, updateOrganization, uploadCover, uploadLogo } from '../../actions';
+import { removeCover, removeLogo, searchPlaces, updateOrganization, uploadCover, uploadLogo } from '../../actions';
 import { publicMediaUrl } from '@/lib/api/media';
 
 export const metadata: Metadata = {
@@ -99,6 +99,7 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
             <AccountSection title="Details" description="How your organization appears in the directory.">
                 <OrganizationForm
                     mode="edit"
+                    searchPlaces={searchPlaces}
                     action={updateOrganization.bind(null, organization.id)}
                     initialValues={organizationFormValues(organization)}
                 />

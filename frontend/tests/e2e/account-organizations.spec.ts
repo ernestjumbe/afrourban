@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, tinyPng } from './support/django';
+import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, tinyPng, waitForHydration } from './support/django';
 
 test.describe('account organizations', () => {
     test.skip(!djangoManage, djangoSkipReason);
@@ -17,16 +17,27 @@ test.describe('account organizations', () => {
         await page.getByLabel('Type').selectOption('event_organizer');
         await page.getByRole('button', { name: 'Create organization' }).click();
 
-        // A physical organization needs an address; the typed values survive the error.
+        // A physical organization needs a town and an address; the typed values survive the error.
+        await expect(page.getByText('Choose your town or city from the list.')).toBeVisible();
         await expect(page.getByText(/enter an address/i)).toBeVisible();
         await expect(page.getByLabel('Type')).toHaveValue('event_organizer');
 
+        await page.getByRole('combobox', { name: 'Town or city' }).pressSequentially('lagos');
+        await page.getByRole('option', { name: /^Lagos, .*Nigeria$/ }).click();
         await page.getByLabel('Address', { exact: true }).fill('12 Broad Street, Lagos');
         await page.getByRole('button', { name: 'Create organization' }).click();
 
         await expect(page).toHaveURL(/\/account\/organizations\/\d+\/edit\?created=1$/);
         await expect(page.getByRole('heading', { level: 2, name: 'Lagos Sound Collective' })).toBeVisible();
         const editPath = new URL(page.url()).pathname;
+        await expect(page.getByRole('combobox', { name: 'Town or city' })).toHaveValue(/^Lagos, .*Nigeria$/);
+
+        // The owner has a town, so nothing asks for one.
+        await page.goto('/account/organizations');
+        await expect(page.getByRole('heading', { name: 'Lagos Sound Collective' })).toBeVisible();
+        await expect(page.getByText(/Add your town or city/)).toHaveCount(0);
+        await page.goto(editPath);
+        await waitForHydration(page);
 
         await page.getByRole('checkbox', { name: /online only/i }).check();
         await expect(page.getByLabel('Address', { exact: true })).toBeHidden();

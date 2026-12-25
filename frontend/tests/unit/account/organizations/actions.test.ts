@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 import {
     createOrganization,
     removeCover,
+    searchPlaces,
     updateOrganization,
     uploadLogo,
 } from '@/app/account/organizations/actions';
@@ -57,6 +58,7 @@ const validFields = {
     name: 'Kente Cuts',
     description: 'Fades and braids.',
     organization_type: 'barber',
+    place_id: '4',
     physical_address: '1 High Street',
 };
 
@@ -82,6 +84,7 @@ describe('organization actions', () => {
                 description: 'Fades and braids.',
                 organization_type: 'barber',
                 is_online_only: true,
+                place_id: null,
                 physical_address: null,
                 website_url: null,
                 contact_email: null,
@@ -109,6 +112,33 @@ describe('organization actions', () => {
         expect(mocks.redirect).not.toHaveBeenCalled();
     });
 
+    it('keeps the chosen town after an error', async () => {
+        const state = await createOrganization(
+            idle,
+            formData({ ...validFields, name: '', place_label: 'Leeds, England, United Kingdom' }),
+        );
+
+        expect(state.values).toMatchObject({ place_id: '4', place_label: 'Leeds, England, United Kingdom' });
+    });
+
+    it('looks up towns and names them in full', async () => {
+        const place = { id: 4, name: 'Leeds', region: 'England', country: 'United Kingdom' };
+        mocks.djangoGet.mockResolvedValue({ ok: true, status: 200, data: { results: [place] } });
+
+        expect(await searchPlaces(' Leeds & ')).toEqual({ ok: true, places: [{ id: 4, label: 'Leeds, England, United Kingdom' }] });
+        expect(mocks.djangoGet).toHaveBeenCalledWith('/places/?search=Leeds+%26', expect.anything());
+    });
+
+    it('does not ask Django for text that cannot match, and reports a failure', async () => {
+        for (const text of ['L ', 'x'.repeat(101), null as unknown as string]) {
+            expect(await searchPlaces(text)).toEqual({ ok: true, places: [] });
+        }
+
+        expect(mocks.djangoGet).not.toHaveBeenCalled();
+        mocks.djangoGet.mockResolvedValue({ ok: false, status: 503, fieldErrors: {}, message: '' });
+        expect(await searchPlaces('Leeds')).toEqual({ ok: false });
+    });
+
     it('returns field errors without calling Django when input is invalid', async () => {
         const state = await createOrganization(idle, formData({ ...validFields, physical_address: '' }));
 
@@ -125,7 +155,7 @@ describe('organization actions', () => {
         expect(mocks.djangoSend).toHaveBeenCalledWith(
             'PATCH',
             '/organizations/12/',
-            expect.objectContaining({ name: 'Kente Cuts', is_online_only: false, physical_address: '1 High Street' }),
+            expect.objectContaining({ name: 'Kente Cuts', is_online_only: false, place_id: 4, physical_address: '1 High Street' }),
             expect.anything(),
         );
         expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/organizations/12/edit');

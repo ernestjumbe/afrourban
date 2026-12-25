@@ -1,25 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import Form from 'next/form';
 import { X } from 'lucide-react';
+
+import { SearchFields } from '@/components/search-fields';
 
 type SearchModalProps = {
     isOpen: boolean;
     onClose: () => void;
 };
 
-/**
- * Full-screen search. There is no search service yet, so it says that instead
- * of leaving someone waiting for results.
- */
+/** Full-screen search. The results are on `/search`. */
 export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     return isOpen ? <SearchDialog onClose={onClose} /> : null;
 }
 
 function SearchDialog({ onClose }: { onClose: () => void }) {
-    const [query, setQuery] = useState('');
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         const dialog = dialogRef.current;
@@ -29,7 +27,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             dialog.showModal?.();
         }
 
-        inputRef.current?.focus();
+        dialog?.querySelector<HTMLInputElement>('input[name="q"]')?.focus();
     }, []);
 
     return (
@@ -40,25 +38,14 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                         <X size={28} aria-hidden="true" />
                     </button>
                 </div>
-                <div className="search-dialog__body">
-                    <input
-                        ref={inputRef}
-                        type="text"
-                        inputMode="search"
-                        enterKeyHint="search"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        aria-label="Search AfroUrban"
-                        aria-describedby="search-status"
-                        placeholder="Search"
-                        className="search-dialog__input"
-                    />
-                    <p id="search-status" className="reading" role="status">
-                        {query.trim()
-                            ? `Nothing to show for “${query.trim()}”. Search does not cover the site yet.`
-                            : 'Search does not cover the site yet. Quizzes, events and businesses each have their own page.'}
-                    </p>
-                </div>
+                {/* The dialog tells us it closed a moment later, so the form is still here to be read and sent. */}
+                <Form action="/search" className="search-dialog__body list-filters search-form" onSubmit={() => dialogRef.current?.close()}>
+                    <h2 className="title search-dialog__title">Search</h2>
+                    <SearchFields />
+                    <button type="submit" className="btn">
+                        Search
+                    </button>
+                </Form>
             </div>
         </dialog>
     );

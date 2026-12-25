@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 
 import { auth } from '@/auth';
 import { djangoGet, djangoSend, type ApiFailure } from '@/lib/api/django-client';
@@ -15,9 +16,11 @@ import {
     OrganizationInputSchema,
     OrganizationSchema,
     parseOrganizationId,
+    placeLabel,
+    PlaceListSchema,
     type OrganizationFormValues,
 } from './_lib/schemas';
-import type { OrganizationFormState } from './_lib/types';
+import type { OrganizationFormState, PlaceSearchResult } from './_lib/types';
 
 /**
  * Organization Server Actions. They run on the Next.js server (BFF) and call
@@ -68,6 +71,8 @@ function readFormValues(formData: FormData): OrganizationFormValues {
         organization_type: values.organization_type ?? '',
         // Normalise the checkbox: present ('on') or absent.
         is_online_only: values.is_online_only ? 'on' : '',
+        place_id: values.place_id ?? '',
+        place_label: values.place_label ?? '',
         physical_address: values.physical_address ?? '',
         website_url: values.website_url ?? '',
         contact_email: values.contact_email ?? '',
@@ -89,6 +94,23 @@ async function ownershipError(id: number): Promise<FormState | null> {
     }
 
     return isOrganizationOwner(result.data, session?.user?.id) ? null : formError(NOT_OWNER_MESSAGE);
+}
+
+const PlaceSearchSchema = z.string().trim().min(2).max(100);
+
+/** Towns whose name starts with the text, for the town field. */
+export async function searchPlaces(text: string): Promise<PlaceSearchResult> {
+    const search = PlaceSearchSchema.safeParse(text);
+
+    if (!search.success) {
+        return { ok: true, places: [] };
+    }
+
+    const result = await djangoGet(`/places/?${new URLSearchParams({ search: search.data })}`, PlaceListSchema);
+
+    return result.ok
+        ? { ok: true, places: result.data.results.map((place) => ({ id: place.id, label: placeLabel(place) })) }
+        : { ok: false };
 }
 
 /** Create an organization, then open its edit page so the owner can add images (FR-17). */
