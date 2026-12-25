@@ -45,9 +45,13 @@ Styled by the `registration-*` classes in `app/styles/forms.css`, which every fo
 
 `TopicCloth` (`components/topic-cloth.tsx`): the four topics as woven blocks. `span` sets each block's share of the row. Choose spans so the seams of two rows do not line up. The blocks are plain, because pattern means quiz.
 
+## Homepage events and band
+
+`HomeEvents` (`components/home-events.tsx`): the next few events as rows with topic colour, day, title and place. `HomeBand` (`components/home-band.tsx`): a full-width band in the opposite of the current theme, once, at the end of the homepage. A `btn` inside it takes the band's colours, so gold stays with the main button.
+
 ## Section rows
 
-`HomeSections` (`components/home-sections.tsx`): one row per part of the site with its real state. Update the state in `app/page.tsx` when a section opens.
+`HomeSections` (`components/home-sections.tsx`): one row per part of the site, with a few words on what is there.
 
 ## Empty page
 
@@ -67,15 +71,15 @@ Styled by the `registration-*` classes in `app/styles/forms.css`, which every fo
 
 ## Week loom
 
-`WeekLoom` (`app/events/_components/WeekLoom.tsx`): one week of events, a column a day. `weaveWeeks()` in `app/events/_lib/weeks.ts` sorts events into weeks and rows. Width is how many days an event runs, and bare threads are free days. Pressing an event shows its details below the week. Under 1200px the blocks stack in date order and name their day.
+`WeekLoom` (`app/events/_components/WeekLoom.tsx`): one week of events, a column a day. `weaveWeeks()` in `app/events/_lib/weeks.ts` sorts events into weeks and rows. Width is how many days an event runs, and bare threads are free days. Each block starts with its start time. Nothing is open at first: pressing an event opens its details below the week, and pressing it again closes them. Under 1200px the blocks stack in date order, name their day, and open their details right below themselves.
 
 ## Quiz blocks
 
-`QuizBlocks` (`app/quizzes/_components/QuizBlocks.tsx`): quizzes with a patterned band. Width is the number of questions, from 3 to 12 parts of a twelve-part row, and what is left of a row shows bare threads. On a phone the cloth turns: two columns, and height is the number of questions. The whole block is a link (`block-link`).
+`QuizBlocks` (`app/quizzes/_components/QuizBlocks.tsx`): quizzes with a patterned band. Give it a `title` when it is one part of a page. Width is the number of questions, from 3 to 12 parts of a twelve-part row, and what is left of a row shows bare threads. On a phone the cloth turns: two columns, and height is the number of questions. The whole block is a link (`block-link`). It shows the player's best score, or that they have not finished. `weaveQuizzes()` fills the rows and puts the quizzes in the order they are drawn: never reorder blocks with CSS (`order`, `dense`), because the keyboard does not follow.
 
 ## Kind rows
 
-`KindRows` (`app/businesses/_components/KindRows.tsx`): one row for each kind of business, with a pattern band, the kind, then its businesses. Kinds with no business on the page are left out.
+`KindRows` (`app/businesses/_components/KindRows.tsx`): one row for each kind of business, with a pattern band, the kind, then its businesses. Kinds with no business on the page are left out. `BUSINESS_KINDS` in `lib/topics.ts` says which types share a row: organizers and dance crews are Music, and shops have a row without a topic colour. It mirrors `ORGANIZATION_KIND_TYPES` in the API, so change both.
 
 ## Block link
 
@@ -84,6 +88,10 @@ Styled by the `registration-*` classes in `app/styles/forms.css`, which every fo
 ## Button on a topic block
 
 `btn btn-on-topic` for the main action on a topic colour, because gold would vanish on a food block.
+
+## Start again
+
+When a second button would lose someone's work, use `<details className="start-again">` with the button as its `summary`: pressing it says what is lost and shows a `btn btn-danger` to go ahead. Keep it away from the main button. Example: `app/quizzes/[quizId]/page.tsx`.
 
 ## Event blocks and rows
 
@@ -96,6 +104,8 @@ Styled by the `registration-*` classes in `app/styles/forms.css`, which every fo
 ## Quiz answers and cloth
 
 `answer`: a real `button` while playing. In the review add `is-right` or `is-missed`, and always write "Right answer" or "Your answer" too.
+
+`quiz-play__time` and `quiz-play__bar`: the countdown as a number and a bar. Add `is-low` for the last 5 seconds. When the time runs out, stop and say so; never start the next clock without the player.
 
 `QuizCloth` (`app/quizzes/_components/QuizCloth.tsx`): one strip for each question, in the quiz's topic colours. Patterned is right, plain grey is missed, plain topic colour is answered but not marked yet, and bare threads are still to come. Describe it in `label`.
 

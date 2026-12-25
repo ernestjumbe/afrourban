@@ -36,7 +36,10 @@ their documentation visibility.
 | POST | `/api/v1/auth/account/deletion/` | authenticated | non-staff user (staff get `403`) | no | yes |
 | GET | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/events/places/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/events/{event_id}/summary/` | public | none | yes | yes |
+| GET | `/api/v1/organizations/{organization_id}/summary/` | public | none | yes | yes |
 | PATCH | `/api/v1/events/{event_id}/` | authenticated | personal owner or organization owner | no | yes |
 | POST | `/api/v1/events/{event_id}/cover/` | authenticated | personal owner or organization owner | no | yes |
 | DELETE | `/api/v1/events/{event_id}/cover/` | authenticated | personal owner or organization owner | no | yes |
@@ -62,7 +65,9 @@ their documentation visibility.
 | DELETE | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
 | GET | `/api/v1/quizzes/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/tags/` | authenticated | authenticated user | no | yes |
-| GET | `/api/v1/quizzes/{quiz_id}/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/question-of-the-day/` | public | none | yes | yes |
+| POST | `/api/v1/quizzes/question-of-the-day/answers/` | public | none | yes | yes |
+| GET | `/api/v1/quizzes/{quiz_id}/` | public | none | yes | yes |
 | POST | `/api/v1/quizzes/{quiz_id}/attempts/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/attempts/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/attempts/{attempt_id}/` | authenticated | authenticated user | no | yes |
@@ -214,10 +219,12 @@ their documentation visibility.
 ## Organization Profiles
 
 - Namespace: `/api/v1/organizations/`
-- Auth scope: all organizations endpoints are authenticated in `v1`
+- Auth scope: all organizations endpoints are authenticated in `v1`, except the
+  public summary of one organization
 - Active routes:
   `GET`/`POST /api/v1/organizations/`,
   `GET`/`PATCH`/`DELETE /api/v1/organizations/{organization_id}/`,
+  `GET /api/v1/organizations/{organization_id}/summary/`,
   `GET /api/v1/organizations/{organization_id}/deletion-summary/`,
   `POST`/`DELETE /api/v1/organizations/{organization_id}/logo/`, and
   `POST`/`DELETE /api/v1/organizations/{organization_id}/cover/`
@@ -227,7 +234,9 @@ their documentation visibility.
   `owner_scope=all|mine`,
   `organization_type=<choice>`,
   `is_online_only=true|false`,
-  `search=<fragment>`,
+  `kind=food_drink|hair_style|music|community|shops|other`,
+  `search=<words>` (every word in the name, description or address, or naming
+  the type or kind),
   `ordering=name|-name|created_at|-created_at`,
   `page`,
   and `page_size` (clamped to `100`)
@@ -235,6 +244,11 @@ their documentation visibility.
   `id`, `owner_id`, `name`, `description`, `organization_type`,
   `is_online_only`, `physical_address`, `logo_url`, `cover_image_url`,
   `created_at`, and `updated_at`
+- The detail payload adds `website_url`, `contact_email` and `contact_phone`. Each is
+  optional on create and `PATCH`, and a blank one is stored as `null`. A website must
+  start with `http://` or `https://`. Collections leave these three out
+- `summary/` needs no account and returns only `id`, `name`, `description` and
+  `organization_type`
 - Online-only organizations always return `physical_address: null`
 - Metadata writes and branding mutations are owner-only; non-owner attempts
   return `403` Problem Details responses
@@ -247,33 +261,42 @@ their documentation visibility.
 - `GET /api/v1/organizations/{organization_id}/deletion-summary/` returns
   `{"event_count": int, "upcoming_event_count": int}` (upcoming means
   `start_at` in the future) to the owner or a superuser; others get `403`
-- Organizations endpoints appear in the internal schema only and remain absent
-  from the public schema because all reads and writes require authentication
+- Only the summary appears in the public schema; every other organizations endpoint
+  requires authentication and is in the internal schema only
 
 ## Events App
 
 - Namespace: `/api/v1/events/`
-- Auth scope: all events endpoints are authenticated in `v1`
+- Auth scope: all events endpoints are authenticated in `v1`, except the public
+  summary of one event
 - Active routes:
   `GET`/`POST /api/v1/events/`,
-  `GET`/`PATCH /api/v1/events/{event_id}/`, and
+  `GET /api/v1/events/places/`,
+  `GET`/`PATCH /api/v1/events/{event_id}/`,
+  `GET /api/v1/events/{event_id}/summary/`, and
   `POST`/`DELETE /api/v1/events/{event_id}/cover/`
 - `GET /api/v1/events/` lists events that have not ended (`end_at` in the
   future), soonest first, with `page` and `page_size` (default 20, maximum 100).
   `when=past` lists ended events instead, latest first, and `organization_id`
-  keeps only one host's events. Items are the detail payload, where
+  keeps only one host's events. `category`, `location_type`, `country` and
+  `city` narrow it further, and `places/` lists the countries and cities that
+  have events which have not ended. Items are the detail payload, where
   `organization_name` is `null` for personal events
 - Create requests support both personal events and organization-owned events
   when the authenticated actor owns the selected organization
-- Detail reads are available to any authenticated viewer
+- Detail reads are available to any authenticated viewer. `summary/` needs no
+  account and returns only the title, category, times, location type, country and
+  city
+- A physical `location` takes an optional `venue` and `street`. A `PATCH` replaces
+  the whole location, so leaving them out clears them
 - Metadata writes are limited to the personal event owner or the current owner
   of the event's organization
 - Successful updates to `title`, `start_at`, `end_at`, and `location` create
   immutable audit rows; organizer context remains immutable after creation
 - Cover-image uploads accept JPEG, PNG, and WebP files up to 5MB and follow the
   same write-permission rules as metadata updates
-- Events endpoints appear in the internal schema only and remain absent from
-  the public schema because all reads and writes require authentication
+- Only the summary appears in the public schema; every other events endpoint
+  requires authentication and is in the internal schema only
 
 ## Quiz App Notes
 

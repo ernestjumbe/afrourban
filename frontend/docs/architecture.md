@@ -2,7 +2,7 @@
 
 ## Overview
 
-[Next.js configuration](../next.config.ts) selects standalone output. The workspace currently provides `/`, the placeholder page `/stories`, the signed-in lists `/quizzes`, `/events` and `/businesses` with a page for each item, quiz playing at `/quizzes/attempts/[attemptId]`, `/registration`, `/registration/email-verification`, `/login`, `/settings/account` and `/account-deletion/cancel`; it has no frontend database or populated content directory.
+[Next.js configuration](../next.config.ts) selects standalone output. The workspace currently provides `/`, the signed-in lists `/quizzes`, `/events` and `/businesses` with a page for each item, quiz playing at `/quizzes/attempts/[attemptId]`, `/registration`, `/registration/email-verification`, `/login`, `/settings/account` and `/account-deletion/cancel`; it has no frontend database or populated content directory.
 
 ## Key design decisions
 
@@ -15,7 +15,7 @@
 
 The [root layout](../src/app/layout.tsx) validates configuration and passes route children through the client [PageShell](../src/components/page-shell.tsx). Server-rendered children remain composed by their routes; the shell owns navigation and footer. The theme is `data-theme` on `<html>`, read and changed through [useTheme](../src/components/use-theme.ts) and restored from `localStorage` by a small [head script](../src/lib/theme.ts) before the first paint. `useTheme` restores it again on mount, because a `notFound()` in a dynamic route makes React rebuild `<html>` in the browser without running that script.
 
-The [homepage](../src/app/page.tsx) supplies copy to presentation modules without fetching backend content, and shows a notice for `?notice=account-deletion-scheduled`. [Account settings](../src/app/settings/account/docs/implementation.md) lets a signed-in user delete owned organizations and schedule account deletion; `/account-deletion/cancel` is the public page behind the emailed cancel link. Registration owns its form state and calls Next.js server actions, which validate inputs and Django responses with Zod. See [route architecture](../src/app/docs/architecture.md) and [registration implementation](../src/app/registration/docs/implementation.md).
+The [homepage](../src/app/page.tsx) loads the first quizzes and events for signed-in visitors and the public question of the day for everyone else, falls back to the four topics when there is nothing to play or Django is unreachable, and shows a notice for `?notice=account-deletion-scheduled`. [Account settings](../src/app/settings/account/docs/implementation.md) lets a signed-in user delete owned organizations and schedule account deletion; `/account-deletion/cancel` is the public page behind the emailed cancel link. Registration owns its form state and calls Next.js server actions, which validate inputs and Django responses with Zod. See [route architecture](../src/app/docs/architecture.md) and [registration implementation](../src/app/registration/docs/implementation.md).
 
 ## Data model
 

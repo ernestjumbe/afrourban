@@ -432,6 +432,30 @@ paths:
                 $ref: '#/components/schemas/TokenVerify'
           description: ''
       x-access-scope: public
+  /api/v1/events/{event_id}/summary/:
+    get:
+      operationId: events_summary_retrieve
+      description: Public, so a shared link can say which event it is. The host, description,
+        address and links need an account.
+      summary: Get what anyone may see of an event
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - events
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSummary'
+          description: ''
+      x-access-scope: public
   /api/v1/health/:
     get:
       operationId: health_retrieve
@@ -505,6 +529,108 @@ paths:
           description: ''
         '404':
           description: Not published.
+      x-access-scope: public
+  /api/v1/organizations/{organization_id}/summary/:
+    get:
+      operationId: organizations_summary_retrieve
+      description: Public, so a shared link can say which organization it is. The
+        address, contact details and events need an account.
+      summary: Get what anyone may see of an organization
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - organizations
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationPublic'
+          description: ''
+      x-access-scope: public
+  /api/v1/quizzes/{quiz_id}/:
+    get:
+      operationId: quizzes_retrieve
+      description: Public, so a shared link can say which quiz it is.
+      summary: Get a published quiz
+      parameters:
+      - in: path
+        name: quiz_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quizzes
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizListItem'
+          description: ''
+        '404':
+          description: Quiz not found.
+      x-access-scope: public
+  /api/v1/quizzes/question-of-the-day/:
+    get:
+      operationId: quizzes_question_of_the_day_retrieve
+      description: Public. Everyone gets the same question for a whole UTC day.
+      summary: Get the question of the day
+      tags:
+      - Quizzes
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionOfTheDay'
+          description: ''
+        '404':
+          description: There is no question today.
+      x-access-scope: public
+  /api/v1/quizzes/question-of-the-day/answers/:
+    post:
+      operationId: quizzes_question_of_the_day_answer
+      description: Public. Nothing is saved. `404` when `question_id` is not today's
+        question, so the answers to other questions stay hidden.
+      summary: Check an answer to the question of the day
+      tags:
+      - Quizzes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionOfTheDayResult'
+          description: ''
+        '400':
+          description: Invalid input.
+        '404':
+          description: This is not today's question.
       x-access-scope: public
 components:
   schemas:
@@ -1426,6 +1552,26 @@ components:
         * `business_networking` - Business & Networking
         * `education_workshop` - Education & Workshop
         * `other` - Other
+    ChoiceOption:
+      type: object
+      description: 'A choice as shown to a user: text or image only.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+          nullable: true
+        image_url:
+          type: string
+          nullable: true
+          description: Return the absolute image URL when the choice has an image.
+          readOnly: true
+      required:
+      - id
+      - image_url
+      - text
     CodeEnum:
       enum:
       - owns_organizations
@@ -1472,6 +1618,25 @@ components:
       required:
       - access
       - refresh
+    DailyQuestion:
+      type: object
+      description: The question of the day. It never says which choice is correct.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoiceOption'
+          readOnly: true
+      required:
+      - choices
+      - id
+      - text
     DeletionStatusEnum:
       enum:
       - pending
@@ -1718,6 +1883,16 @@ components:
           type: string
           nullable: true
           description: Postcode or zipcode for physical event locations.
+        venue:
+          type: string
+          nullable: true
+          description: Optional name of the venue for physical event locations.
+          maxLength: 200
+        street:
+          type: string
+          nullable: true
+          description: Optional street and number for physical event locations.
+          maxLength: 200
       required:
       - type
     EventLocationInputTypeEnum:
@@ -1728,6 +1903,71 @@ components:
       description: |-
         * `physical` - Physical
         * `web` - Web
+    EventPlace:
+      type: object
+      description: A country and city with at least one event that has not ended.
+      properties:
+        country:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+      required:
+      - city
+      - country
+    EventPlaceList:
+      type: object
+      description: Every place with an event that has not ended.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventPlace'
+          readOnly: true
+      required:
+      - results
+    EventSummary:
+      type: object
+      description: 'What anyone may see of an event: no host, address or links.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        start_at:
+          type: string
+          format: date-time
+          readOnly: true
+        end_at:
+          type: string
+          format: date-time
+          readOnly: true
+        location_type:
+          type: string
+          readOnly: true
+        country:
+          type: string
+          readOnly: true
+          nullable: true
+        city:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - category
+      - city
+      - country
+      - end_at
+      - id
+      - location_type
+      - start_at
+      - title
     HealthReady:
       type: object
       description: Serializer for the readiness endpoint response contract.
@@ -1866,6 +2106,23 @@ components:
       type: object
       description: Input serializer for organization create requests.
       properties:
+        website_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Website or social media page. Only http and https.
+          maxLength: 300
+        contact_email:
+          type: string
+          format: email
+          nullable: true
+          description: Email address people can write to.
+          maxLength: 254
+        contact_phone:
+          type: string
+          nullable: true
+          description: Phone number people can call.
+          maxLength: 40
         name:
           type: string
           description: Public organization name.
@@ -1958,7 +2215,21 @@ components:
           type: string
           format: date-time
           readOnly: true
+        website_url:
+          type: string
+          readOnly: true
+          nullable: true
+        contact_email:
+          type: string
+          readOnly: true
+          nullable: true
+        contact_phone:
+          type: string
+          readOnly: true
+          nullable: true
       required:
+      - contact_email
+      - contact_phone
       - cover_image_url
       - created_at
       - description
@@ -1970,6 +2241,7 @@ components:
       - owner_id
       - physical_address
       - updated_at
+      - website_url
     OrganizationListResponse:
       type: object
       description: Pagination envelope serializer for organization collection responses.
@@ -2005,6 +2277,28 @@ components:
           description: Organization logo (JPEG, PNG, or WebP, max 5MB).
       required:
       - logo
+    OrganizationPublic:
+      type: object
+      description: 'What anyone may see of an organization: no owner, address or contact
+        details.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        organization_type:
+          type: string
+          readOnly: true
+      required:
+      - description
+      - id
+      - name
+      - organization_type
     OrganizationSummary:
       type: object
       description: Output serializer for organization collection and detail payloads.
@@ -2417,6 +2711,23 @@ components:
       type: object
       description: Input serializer for organization patch requests.
       properties:
+        website_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Website or social media page. Only http and https.
+          maxLength: 300
+        contact_email:
+          type: string
+          format: email
+          nullable: true
+          description: Email address people can write to.
+          maxLength: 254
+        contact_phone:
+          type: string
+          nullable: true
+          description: Phone number people can call.
+          maxLength: 40
         name:
           type: string
           description: Updated public organization name.
@@ -2760,6 +3071,35 @@ components:
       - display_name
       - email
       - user_id
+    QuestionOfTheDay:
+      type: object
+      description: The question of the day and a quiz it comes from.
+      properties:
+        question:
+          allOf:
+          - $ref: '#/components/schemas/DailyQuestion'
+          readOnly: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/QuizListItem'
+          readOnly: true
+      required:
+      - question
+      - quiz
+    QuestionOfTheDayResult:
+      type: object
+      description: Whether the answer was right. The correct choice is public for
+        this question.
+      properties:
+        is_correct:
+          type: boolean
+          readOnly: true
+        correct_choice_id:
+          type: integer
+          readOnly: true
+      required:
+      - correct_choice_id
+      - is_correct
     QuizListItem:
       type: object
       description: User output serializer for a published quiz. No question data.
@@ -2813,7 +3153,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/QuizListItem'
+            $ref: '#/components/schemas/QuizWithProgress'
       required:
       - count
       - next
@@ -2832,6 +3172,57 @@ components:
       required:
       - id
       - title
+    QuizWithProgress:
+      type: object
+      description: A published quiz in the caller's list, with the caller's own progress.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        difficulty:
+          type: string
+          readOnly: true
+        question_count:
+          type: integer
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagSummary'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        best_correct_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        best_total_questions:
+          type: integer
+          readOnly: true
+          nullable: true
+        has_attempt_in_progress:
+          type: boolean
+          readOnly: true
+      required:
+      - best_correct_count
+      - best_total_questions
+      - created_at
+      - difficulty
+      - has_attempt_in_progress
+      - id
+      - question_count
+      - tags
+      - title
+      - updated_at
     RegisterInput:
       type: object
       description: |-

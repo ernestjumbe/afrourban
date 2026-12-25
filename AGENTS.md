@@ -120,7 +120,7 @@ Python 3.13: Follow standard conventions
 
 - Django apps live in `backend/apps/<domain>/` (`AppConfig.name = "apps.<domain>"`,
   label `<domain>`); `backend/config/` is project configuration only.
-- The frontend homepage is an editorial shell. `/quizzes`, `/events` and
+- The frontend homepage shows the first quizzes and events to signed-in users and one public question of the day to everyone else (the four topics when there is none). `/quizzes`, `/events` and
   `/businesses` are lists for signed-in users with a page for each item, and quizzes
   can be played at `/quizzes/attempts/[attemptId]`. Registration does not sign the user in; `/login` does.
 - Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
