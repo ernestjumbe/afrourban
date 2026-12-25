@@ -126,18 +126,7 @@ export const OrganizationBrandingSchema = z.object({
     message: z.string(),
 });
 
-/** Parse a route/action id; only positive safe integers are accepted. */
-export function parseOrganizationId(value: unknown): number | null {
-    const text = typeof value === 'number' ? String(value) : value;
-
-    if (typeof text !== 'string' || !/^\d+$/.test(text)) {
-        return null;
-    }
-
-    const id = Number(text);
-
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
+export { parseId as parseOrganizationId } from '@/lib/parse-id';
 
 /** FR-18: only the owner may edit, even when the viewer is staff. */
 export function isOrganizationOwner(organization: Pick<Organization, 'owner_id'>, userId: string | undefined): boolean {

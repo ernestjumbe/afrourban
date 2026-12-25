@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { answerQuestionAction, nextQuestionAction, startQuizAction } from '@/app/quizzes/actions';
+import { djangoSend } from '@/lib/api/django-client';
+import { initialFormState } from '@/lib/forms/form-state';
+
+vi.mock('@/lib/api/django-client', () => ({ djangoSend: vi.fn() }));
+vi.mock('next/navigation', () => ({
+    redirect: vi.fn((url: string) => {
+        throw new Error(`redirect:${url}`);
+    }),
+}));
+
+const ok = (data: unknown) => ({ ok: true as const, status: 200, data });
+const fail = (status: number, code?: string) => ({ ok: false as const, status, fieldErrors: {}, message: 'No.', code });
+const served = {
+    position: 2,
+    total_questions: 3,
+    seconds_remaining: 20,
+    question: { id: 9, text: 'Which?', choices: [{ id: 1, text: 'This', image_url: null }] },
+};
+
+beforeEach(() => {
+    vi.mocked(djangoSend).mockReset();
+});
+
+function form(quizId: string) {
+    const data = new FormData();
+    data.set('quiz_id', quizId);
+    return data;
+}
+
+describe('startQuizAction', () => {
+    it('starts an attempt and goes to it', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(ok({ id: 5 }));
+
+        await expect(startQuizAction(initialFormState, form('3'))).rejects.toThrow('redirect:/quizzes/attempts/5');
+        expect(vi.mocked(djangoSend).mock.calls[0]?.slice(0, 2)).toEqual(['POST', '/quizzes/3/attempts/']);
+    });
+
+    it('reports a quiz that cannot start, and rejects a bad id without calling the API', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(fail(409, 'quiz_unavailable'));
+
+        expect(await startQuizAction(initialFormState, form('3'))).toMatchObject({ status: 'error', message: 'No.' });
+        expect(await startQuizAction(initialFormState, form('../1'))).toMatchObject({ status: 'error' });
+        expect(djangoSend).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('nextQuestionAction', () => {
+    it('returns the question', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(ok(served));
+
+        expect(await nextQuestionAction(5)).toMatchObject({ kind: 'question', id: 9, position: 2, total: 3, secondsLeft: 20 });
+    });
+
+    it.each([ok({ ...served, question: null, position: null }), fail(409, 'attempt_not_in_progress')])('says when the attempt is over', async (result) => {
+        vi.mocked(djangoSend).mockResolvedValue(result);
+
+        expect(await nextQuestionAction(5)).toEqual({ kind: 'over' });
+    });
+});
+
+describe('answerQuestionAction', () => {
+    it('records the answer and gets the next question', async () => {
+        vi.mocked(djangoSend)
+            .mockResolvedValueOnce(ok({ status: 'in_progress', result: 'recorded' }))
+            .mockResolvedValueOnce(ok(served));
+
+        expect(await answerQuestionAction(5, 8, 1)).toMatchObject({ kind: 'question', id: 9 });
+        expect(vi.mocked(djangoSend).mock.calls[0]?.slice(0, 3)).toEqual([
+            'POST',
+            '/quizzes/attempts/5/answers/',
+            { question_id: 8, choice_id: 1 },
+        ]);
+    });
+
+    it('stops after the last answer', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(ok({ status: 'completed', result: 'recorded' }));
+
+        expect(await answerQuestionAction(5, 8, 1)).toEqual({ kind: 'over' });
+        expect(djangoSend).toHaveBeenCalledTimes(1);
+    });
+
+    it('carries on when the question was already dealt with elsewhere', async () => {
+        vi.mocked(djangoSend).mockResolvedValueOnce(fail(409, 'not_current_question')).mockResolvedValueOnce(ok(served));
+
+        expect(await answerQuestionAction(5, 8, 1)).toMatchObject({ kind: 'question' });
+    });
+
+    it('reports other failures', async () => {
+        vi.mocked(djangoSend).mockResolvedValue(fail(503));
+
+        expect(await answerQuestionAction(5, 8, 1)).toEqual({ kind: 'error', message: 'No.' });
+    });
+});
