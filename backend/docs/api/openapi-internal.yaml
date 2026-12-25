@@ -1985,6 +1985,56 @@ paths:
           description: ''
       x-access-scope: authenticated
   /api/v1/events/:
+    get:
+      operationId: events_list
+      description: List upcoming events (the default) or past ones.
+      parameters:
+      - in: query
+        name: organization_id
+        schema:
+          type: integer
+          minimum: 1
+        description: Only events hosted by this organization.
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+        description: Requested page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+        description: Requested page size. Values above 100 are clamped.
+      - in: query
+        name: when
+        schema:
+          enum:
+          - upcoming
+          - past
+          type: string
+          default: upcoming
+          minLength: 1
+        description: |-
+          `upcoming`: events that have not ended, soonest first. `past`: events that have ended, latest first.
+
+          * `upcoming` - upcoming
+          * `past` - past
+      tags:
+      - events
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+          description: ''
+      x-access-scope: authenticated
     post:
       operationId: events_create
       description: Create a new personal or organization-owned event.
@@ -4152,6 +4202,10 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        organization_name:
+          type: string
+          readOnly: true
+          nullable: true
         title:
           type: string
           readOnly: true
@@ -4203,12 +4257,38 @@ components:
       - id
       - location
       - organization_id
+      - organization_name
       - organizer_type
       - owner_user_id
       - start_at
       - tickets_url
       - title
       - updated_at
+    EventListResponse:
+      type: object
+      description: Pagination envelope serializer for event collection responses.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     EventLocationInput:
       type: object
       description: Nested input serializer for event location payloads.

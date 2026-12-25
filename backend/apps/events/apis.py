@@ -13,12 +13,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.events.models import Event
-from apps.events.selectors import event_get_by_id
+from apps.events.selectors import event_get_by_id, event_list
 from apps.events.serializers import (
     EventCoverOutputSerializer,
     EventCoverUploadSerializer,
     EventCreateInputSerializer,
     EventDetailSerializer,
+    EventListQuerySerializer,
+    EventListResponseSerializer,
     EventUpdateInputSerializer,
 )
 from apps.events.services import (
@@ -80,6 +82,46 @@ class EventCollectionApi(APIView):
 
     permission_classes = [IsAuthenticated]
     serializer_class = EventCreateInputSerializer
+
+    @extend_schema(
+        operation_id="events_list",
+        parameters=[EventListQuerySerializer],
+        responses={status.HTTP_200_OK: EventListResponseSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List upcoming events (the default) or past ones."""
+
+        query = EventListQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        page = query.validated_data["page"]
+        page_size = query.validated_data["page_size"]
+
+        queryset = event_list(
+            past=query.validated_data["when"] == "past",
+            organization_id=query.validated_data.get("organization_id"),
+        )
+        count = queryset.count()
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        def page_url(number: int) -> str:
+            params = request.query_params.copy()
+            params["page"] = str(number)
+            params["page_size"] = str(page_size)
+            return f"{request.build_absolute_uri(request.path)}?{params.urlencode()}"
+
+        serializer = EventDetailSerializer(
+            queryset[start:end], many=True, context={"request": request}
+        )
+        return Response(
+            {
+                "count": count,
+                "next": page_url(page + 1) if end < count else None,
+                "previous": page_url(page - 1) if page > 1 else None,
+                "results": serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @extend_schema(
         request=EventCreateInputSerializer,

@@ -1598,6 +1598,10 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        organization_name:
+          type: string
+          readOnly: true
+          nullable: true
         title:
           type: string
           readOnly: true
@@ -1649,12 +1653,38 @@ components:
       - id
       - location
       - organization_id
+      - organization_name
       - organizer_type
       - owner_user_id
       - start_at
       - tickets_url
       - title
       - updated_at
+    EventListResponse:
+      type: object
+      description: Pagination envelope serializer for event collection responses.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     EventLocationInput:
       type: object
       description: Nested input serializer for event location payloads.

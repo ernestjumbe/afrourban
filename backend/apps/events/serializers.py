@@ -169,6 +169,12 @@ class EventDetailSerializer(serializers.Serializer):
         allow_null=True,
     )
     organization_id = serializers.IntegerField(read_only=True, allow_null=True)
+    organization_name = serializers.CharField(
+        source="organization.name",
+        default=None,
+        read_only=True,
+        allow_null=True,
+    )
     title = serializers.CharField(read_only=True)
     description = serializers.CharField(read_only=True)
     category = serializers.CharField(read_only=True)
@@ -196,6 +202,53 @@ class EventDetailSerializer(serializers.Serializer):
         """Return the absolute cover-image URL when available."""
 
         return _build_media_url(self.context.get("request"), obj.cover_image)
+
+
+class EventListQuerySerializer(serializers.Serializer):
+    """Query serializer for event collection reads."""
+
+    MAX_PAGE_SIZE = 100
+
+    when = serializers.ChoiceField(
+        choices=(("upcoming", "upcoming"), ("past", "past")),
+        required=False,
+        default="upcoming",
+        help_text=(
+            "`upcoming`: events that have not ended, soonest first. "
+            "`past`: events that have ended, latest first."
+        ),
+    )
+    organization_id = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Only events hosted by this organization.",
+    )
+    page = serializers.IntegerField(
+        required=False,
+        default=1,
+        min_value=1,
+        help_text="Requested page number.",
+    )
+    page_size = serializers.IntegerField(
+        required=False,
+        default=20,
+        min_value=1,
+        help_text="Requested page size. Values above 100 are clamped.",
+    )
+
+    def validate_page_size(self, value: int) -> int:
+        """Clamp page size to the documented maximum."""
+
+        return min(value, self.MAX_PAGE_SIZE)
+
+
+class EventListResponseSerializer(serializers.Serializer):
+    """Pagination envelope serializer for event collection responses."""
+
+    count = serializers.IntegerField(read_only=True)
+    next = serializers.CharField(read_only=True, allow_null=True)
+    previous = serializers.CharField(read_only=True, allow_null=True)
+    results = EventDetailSerializer(many=True, read_only=True)
 
 
 class EventCoverUploadSerializer(serializers.Serializer):

@@ -34,6 +34,7 @@ their documentation visibility.
 | POST | `/api/v1/legal/terms/accept/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/auth/account/deletion/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/auth/account/deletion/` | authenticated | non-staff user (staff get `403`) | no | yes |
+| GET | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/events/{event_id}/` | authenticated | personal owner or organization owner | no | yes |
@@ -254,9 +255,14 @@ their documentation visibility.
 - Namespace: `/api/v1/events/`
 - Auth scope: all events endpoints are authenticated in `v1`
 - Active routes:
-  `POST /api/v1/events/`,
+  `GET`/`POST /api/v1/events/`,
   `GET`/`PATCH /api/v1/events/{event_id}/`, and
   `POST`/`DELETE /api/v1/events/{event_id}/cover/`
+- `GET /api/v1/events/` lists events that have not ended (`end_at` in the
+  future), soonest first, with `page` and `page_size` (default 20, maximum 100).
+  `when=past` lists ended events instead, latest first, and `organization_id`
+  keeps only one host's events. Items are the detail payload, where
+  `organization_name` is `null` for personal events
 - Create requests support both personal events and organization-owned events
   when the authenticated actor owns the selected organization
 - Detail reads are available to any authenticated viewer

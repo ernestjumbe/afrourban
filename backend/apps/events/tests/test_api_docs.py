@@ -11,7 +11,7 @@ from apps.users.tests.factories import UserFactory
 pytestmark = pytest.mark.django_db
 
 EVENT_EXPECTED_OPERATIONS: dict[str, set[str]] = {
-    "/api/v1/events/": {"post"},
+    "/api/v1/events/": {"get", "post"},
     "/api/v1/events/{event_id}/": {"get", "patch"},
     "/api/v1/events/{event_id}/cover/": {"post", "delete"},
 }

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Events represent scheduled activities belonging to a person or organization. [Routes](../urls.py), mounted by [project URLs](../../../config/urls.py), expose authenticated creation, detail reads/PATCH, and cover POST/DELETE at `/api/v1/events/`. There is no collection GET or event DELETE implementation. See [project architecture](../../../../docs/architecture.md) for system context and the [endpoint inventory](../../../docs/api/endpoints.md) for contracts.
+Events represent scheduled activities belonging to a person or organization. [Routes](../urls.py), mounted by [project URLs](../../../config/urls.py), expose an authenticated list (events that have not ended, or past ones with `when=past`, optionally for one `organization_id`), creation, detail reads/PATCH, and cover POST/DELETE at `/api/v1/events/`. There is no event DELETE implementation. See [project architecture](../../../../docs/architecture.md) for system context and the [endpoint inventory](../../../docs/api/endpoints.md) for contracts.
 
 ## Key design decisions
 
