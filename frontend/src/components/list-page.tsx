@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+
+import { FormMessage } from '@/components/account/form-message';
+import type { ApiResult } from '@/lib/api/django-client';
+import { pageHref } from '@/lib/pagination';
+
+type ListIntroProps = {
+    title: string;
+    /** One line that says what is here. */
+    body: string;
+    /** Beside the title on wide screens, below it on a phone. */
+    aside?: ReactNode;
+    children?: ReactNode;
+};
+
+function ListIntro({ title, body, aside, children }: ListIntroProps) {
+    return (
+        <div className="list-page__intro">
+            <div className="list-page__heading">
+                <h1 className="title">{title}</h1>
+                <p className="reading">{body}</p>
+                {children}
+            </div>
+            {aside}
+        </div>
+    );
+}
+
+/** Shown instead of a list to visitors who are not signed in. */
+export function ListSignIn({ title, body, path }: { title: string; body: string; path: string }) {
+    return (
+        <div className="list-page">
+            <ListIntro title={title} body={body}>
+                <div className="empty-page__actions">
+                    <Link href={`/login?callbackUrl=${encodeURIComponent(path)}`} className="btn">
+                        Log in
+                    </Link>
+                    <Link href="/registration" className="btn btn-line">
+                        Create an account
+                    </Link>
+                </div>
+            </ListIntro>
+        </div>
+    );
+}
+
+type ListPageProps<T> = {
+    title: string;
+    body: string;
+    /** Path of the page, used for the previous and next links. */
+    path: string;
+    page: number;
+    /** Query values the previous and next links must keep. */
+    filters?: Record<string, string>;
+    result: ApiResult<{ next: string | null; previous: string | null; results: T[] }>;
+    aside?: ReactNode;
+    /** Draws the items. Only called when there are some. */
+    renderItems: (items: T[]) => ReactNode;
+    /** Below the list and its page links. */
+    children?: ReactNode;
+};
+
+/** A titled, paginated list: the woven items, or what went wrong. */
+export function ListPage<T>({ title, body, path, page, filters, result, aside, renderItems, children }: ListPageProps<T>) {
+    return (
+        <div className="list-page">
+            <ListIntro title={title} body={body} aside={aside} />
+            {!result.ok ? (
+                <FormMessage status="error" message={result.message} />
+            ) : result.data.results.length === 0 ? (
+                <p className="reading">
+                    There is nothing on this page.{' '}
+                    <Link href={pageHref(path, 1, filters)} className="text-link">
+                        Back to the first page
+                    </Link>
+                </p>
+            ) : (
+                <>
+                    {renderItems(result.data.results)}
+                    {result.data.previous || result.data.next ? (
+                        <nav aria-label="Pages" className="list-page__pages">
+                            {result.data.previous ? (
+                                <Link href={pageHref(path, page - 1, filters)} rel="prev" className="btn btn-line">
+                                    Previous
+                                </Link>
+                            ) : (
+                                <span />
+                            )}
+                            <span className="list-page__page">Page {page}</span>
+                            {result.data.next ? (
+                                <Link href={pageHref(path, page + 1, filters)} rel="next" className="btn btn-line">
+                                    Next
+                                </Link>
+                            ) : (
+                                <span />
+                            )}
+                        </nav>
+                    ) : null}
+                </>
+            )}
+            {children}
+        </div>
+    );
+}

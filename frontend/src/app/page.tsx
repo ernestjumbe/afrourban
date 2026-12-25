@@ -20,9 +20,9 @@ const topics: Topic[] = [
 // Real states only. Change a line when its section has something published.
 const sections = [
     { title: 'Stories', href: '/stories', status: 'None published yet' },
-    { title: 'Quizzes', href: '/quizzes', status: 'Not open yet' },
-    { title: 'Events', href: '/events', status: 'None listed yet' },
-    { title: 'Businesses', href: '/businesses', status: 'Not open yet' },
+    { title: 'Quizzes', href: '/quizzes', status: 'Log in to browse' },
+    { title: 'Events', href: '/events', status: 'Log in to browse' },
+    { title: 'Businesses', href: '/businesses', status: 'Log in to browse' },
 ];
 
 const NOTICES: Record<string, string> = {
@@ -45,7 +45,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             <TopicCloth topics={topics} />
             <HomeSections
                 title="Still on the loom"
-                body="Nothing is published yet, and we would rather show you that than fill the page with made-up listings. These are the four parts we are building."
+                body="These are the four parts we are building. No stories are published yet. You can look through quizzes, events and businesses once you log in."
                 sections={sections}
             />
         </div>

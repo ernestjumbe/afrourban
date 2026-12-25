@@ -5,6 +5,7 @@
 @import './styles/components.css' layer(components);
 @import './styles/shell.css' layer(components);
 @import './styles/home.css' layer(components);
+@import './styles/list.css' layer(components);
 @import './styles/forms.css' layer(components);
 @import './styles/account.css' layer(components);
 @import './styles/legal.css' layer(components);

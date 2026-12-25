@@ -1,0 +1,203 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import BusinessesPage from '@/app/businesses/page';
+import { formatEventTime } from '@/app/events/_lib/format';
+import { weaveWeeks, type LoomWeek } from '@/app/events/_lib/weeks';
+import EventsPage from '@/app/events/page';
+import QuizzesPage from '@/app/quizzes/page';
+import { readAccessToken } from '@/lib/api/access-token';
+import { djangoGet } from '@/lib/api/django-client';
+import { parsePage } from '@/lib/pagination';
+
+vi.mock('@/lib/api/access-token', () => ({ readAccessToken: vi.fn() }));
+vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn() }));
+
+const pages = [
+    { name: 'Quizzes', path: '/quizzes', Page: QuizzesPage },
+    { name: 'Events', path: '/events', Page: EventsPage },
+    { name: 'Businesses', path: '/businesses', Page: BusinessesPage },
+];
+
+const props = (page?: string) => ({ searchParams: Promise.resolve({ page }) });
+
+function answer(results: unknown[], extra: Record<string, unknown> = {}) {
+    vi.mocked(djangoGet).mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: { count: results.length, next: null, previous: null, results, ...extra },
+    });
+}
+
+const quiz = { id: 1, title: 'Around the Continent', difficulty: 'easy', question_count: 5, tags: [{ id: 2, name: 'Geography' }] };
+
+const event = {
+    id: 1,
+    organization_id: 7,
+    organization_name: 'Griot Book Club',
+    title: 'Book night',
+    description: 'We read together.',
+    category: 'arts_culture',
+    start_at: '2027-01-01T19:00:00Z',
+    end_at: '2027-01-01T20:00:00Z',
+    location: { type: 'web', web_url: 'https://example.com/live', country: null, state: null, city: null, postcode: null },
+    cover_image_url: null,
+    tickets_url: null,
+};
+
+beforeEach(() => {
+    vi.mocked(djangoGet).mockReset();
+    vi.mocked(readAccessToken).mockResolvedValue('token');
+});
+
+describe.each(pages)('$name', ({ name, path, Page }) => {
+    it('asks signed-out visitors to log in without calling the API', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+
+        render(await Page(props()));
+
+        expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', `/login?callbackUrl=${encodeURIComponent(path)}`);
+        expect(djangoGet).not.toHaveBeenCalled();
+    });
+
+    it('says so when there is nothing to list', async () => {
+        answer([]);
+
+        render(await Page(props()));
+
+        expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument();
+        expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    });
+
+    it('shows the error when the API fails', async () => {
+        vi.mocked(djangoGet).mockResolvedValue({ ok: false, status: 503, fieldErrors: {}, message: 'The service is unavailable.' });
+
+        render(await Page(props()));
+
+        expect(screen.getByRole('alert')).toHaveTextContent('The service is unavailable.');
+    });
+
+    it('links back from a page past the end', async () => {
+        answer([], { count: 3 });
+
+        render(await Page(props('9')));
+
+        expect(screen.getByRole('link', { name: 'Back to the first page' })).toHaveAttribute('href', path);
+    });
+});
+
+it('weaves quizzes by topic and number of questions, with page links', async () => {
+    answer([quiz, { ...quiz, id: 2, title: 'Riddles', question_count: 1, tags: [] }], { count: 60, next: 'x', previous: 'x' });
+
+    render(await QuizzesPage(props('2')));
+
+    const [tagged, untagged] = within(screen.getByRole('list', { name: 'Quizzes' })).getAllByRole('listitem');
+    expect(tagged).toHaveTextContent('Around the Continent');
+    expect(tagged).toHaveTextContent('Geography quiz, easy, 5 questions');
+    expect(tagged).toHaveClass('topic-history');
+    expect(tagged).toHaveStyle({ '--size': '5' });
+    expect(untagged).toHaveTextContent('Quiz, easy, 1 question');
+    expect(untagged).toHaveClass('topic-none');
+    expect(within(tagged!).getByRole('link', { name: 'Around the Continent' })).toHaveAttribute('href', '/quizzes/1');
+    expect(vi.mocked(djangoGet).mock.calls[0]?.[0]).toBe('/quizzes/?page=2');
+    expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/quizzes');
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/quizzes?page=3');
+});
+
+it('shows the details of the pressed event', async () => {
+    answer([
+        event,
+        {
+            ...event,
+            id: 2,
+            title: 'Football',
+            description: 'All levels.',
+            category: 'sports_fitness',
+            organization_name: null,
+            start_at: '2027-01-02T11:00:00Z',
+            end_at: '2027-01-02T13:00:00Z',
+            location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: null },
+            tickets_url: 'https://example.com/tickets',
+        },
+    ]);
+
+    render(await EventsPage(props()));
+
+    expect(screen.getByRole('heading', { level: 1, name: '2 things coming up' })).toBeInTheDocument();
+    const week = within(screen.getByRole('region', { name: '28 December 2026 to 3 January 2027' }));
+    expect(week.getByRole('heading', { level: 3, name: 'Book night' })).toBeInTheDocument();
+    expect(week.getByText('Griot Book Club')).toBeInTheDocument();
+    expect(week.getByRole('link', { name: 'Join online for Book night' })).toHaveAttribute('href', 'https://example.com/live');
+
+    const football = week.getByRole('button', { name: /Football/ });
+    expect(football).toHaveClass('topic-history');
+    expect(football).toHaveTextContent('Sports and fitness, Copenhagen, Denmark');
+    await userEvent.click(football);
+
+    expect(football).toHaveAttribute('aria-pressed', 'true');
+    expect(week.getByRole('heading', { level: 3, name: 'Football' })).toBeInTheDocument();
+    expect(week.queryByText(/Hosted by/)).not.toBeInTheDocument();
+    expect(week.getByRole('link', { name: 'Get tickets for Football' })).toBeInTheDocument();
+});
+
+it('places events by day, and on another row when they share one', () => {
+    const at = (id: number, start_at: string, end_at: string) => ({ ...event, id, start_at, end_at });
+    const [first, second] = weaveWeeks([
+        // Friday to Sunday, then one that shares Sunday, then one that ends at midnight.
+        at(1, '2027-01-01T19:00:00Z', '2027-01-03T10:00:00Z'),
+        at(2, '2027-01-03T22:00:00Z', '2027-01-04T04:00:00Z'),
+        at(3, '2027-01-04T20:00:00Z', '2027-01-05T00:00:00Z'),
+        at(4, '2027-01-05T09:00:00Z', '2027-01-05T10:00:00Z'),
+    ]);
+
+    const places = (week?: LoomWeek) => week?.events.map(({ id, column, span, row }) => [id, column, span, row]);
+    expect(places(first)).toEqual([[1, 5, 3, 1], [2, 7, 1, 2]]);
+    expect(first?.rows).toBe(2);
+    expect(second?.label).toBe('4 to 10 January 2027');
+    expect(places(second)).toEqual([[3, 1, 1, 1], [4, 2, 1, 1]]);
+});
+
+const business = { id: 1, name: 'Club Sankofa', description: 'Two rooms.', organization_type: 'night_club', is_online_only: false, physical_address: '22 High Street' };
+
+it('puts businesses in a row for their kind', async () => {
+    answer([business, { ...business, id: 2, name: 'Pantry', organization_type: 'retail_store', is_online_only: true, physical_address: null }]);
+
+    render(await BusinessesPage(props()));
+
+    const music = screen.getByRole('region', { name: 'Music' });
+    expect(music).toHaveClass('topic-music');
+    expect(within(music).getByRole('listitem')).toHaveTextContent('Night Club, 22 High Street');
+    const other = screen.getByRole('region', { name: 'Other kinds' });
+    expect(other).toHaveClass('topic-none');
+    expect(within(other).getByRole('listitem')).toHaveTextContent('Retail Store, online only');
+    expect(screen.queryByRole('region', { name: 'Hair and style' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add your business' })).toHaveAttribute('href', '/account/organizations/new');
+});
+
+it('searches businesses and keeps the search in the page links', async () => {
+    const searchProps = { searchParams: Promise.resolve({ search: ' hair & beauty ' }) };
+    answer([business], { count: 30, next: 'x' });
+
+    const { unmount } = render(await BusinessesPage(searchProps));
+
+    expect(vi.mocked(djangoGet).mock.calls[0]?.[0]).toBe('/organizations/?ordering=name&page=1&search=hair+%26+beauty');
+    expect(screen.getByRole('searchbox', { name: 'Search businesses' })).toHaveValue('hair & beauty');
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/businesses?search=hair+%26+beauty&page=2');
+    unmount();
+
+    answer([]);
+    render(await BusinessesPage(searchProps));
+
+    expect(screen.getByText(/No business matches “hair & beauty”/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See all businesses' })).toHaveAttribute('href', '/businesses');
+});
+
+it('formats event times in UTC, naming the end day only when it differs', () => {
+    expect(formatEventTime('2027-01-01T19:00:00Z', '2027-01-01T21:30:00Z')).toBe('Fri, 1 Jan 2027, 19:00 to 21:30 UTC');
+    expect(formatEventTime('2027-01-01T22:00:00Z', '2027-01-02T04:00:00Z')).toBe('Fri, 1 Jan 2027, 22:00 to Sat, 2 Jan 2027, 04:00 UTC');
+});
+
+it('falls back to page 1 for a bad page number', () => {
+    expect(['3', undefined, '0', '-1', 'abc', ['2', '5']].map(parsePage)).toEqual([3, 1, 1, 1, 1, 2]);
+});

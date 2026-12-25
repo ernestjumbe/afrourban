@@ -2,21 +2,52 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EmptyPage } from '@/components/empty-page';
+import { ListPage, ListSignIn } from '@/components/list-page';
+import { readAccessToken } from '@/lib/api/access-token';
+import { djangoGet } from '@/lib/api/django-client';
+import { parsePage } from '@/lib/pagination';
+
+import { QuizBlocks } from './_components/QuizBlocks';
+import { QuizListSchema } from './_lib/schemas';
 
 export const metadata: Metadata = {
     title: 'Quizzes',
     description: 'Short quizzes about Africa and African lives around the world.',
-    // Nothing to find here yet; remove when the first items are published.
+    // The list needs an account, so there is nothing here for a search engine.
     robots: { index: false },
 };
 
-/** `/quizzes`: placeholder until this section has content. */
-export default function QuizzesPage() {
+type QuizzesPageProps = {
+    searchParams: Promise<{ page?: string | string[] }>;
+};
+
+/** `/quizzes`: published quizzes, for signed-in users. */
+export default async function QuizzesPage({ searchParams }: QuizzesPageProps) {
+    if (!(await readAccessToken())) {
+        return <ListSignIn title="Quizzes" body="Log in to see the quizzes." path="/quizzes" />;
+    }
+
+    const page = parsePage((await searchParams).page);
+    const result = await djangoGet(`/quizzes/?page=${page}`, QuizListSchema);
+
+    if (result.ok && result.data.count === 0) {
+        return (
+            <EmptyPage title="Quizzes" body="No quizzes are published yet.">
+                <Link href="/" className="btn btn-line">
+                    Back to the homepage
+                </Link>
+            </EmptyPage>
+        );
+    }
+
     return (
-        <EmptyPage title="Quizzes" body="The quizzes are not open yet. They will be short, and cover the same topics as the stories.">
-            <Link href="/registration" className="btn">
-                Create an account
-            </Link>
-        </EmptyPage>
+        <ListPage
+            title="Quizzes"
+            body="Short quizzes about Africa and African lives around the world. The bigger the block, the more questions it has."
+            path="/quizzes"
+            page={page}
+            result={result}
+            renderItems={(quizzes) => <QuizBlocks quizzes={quizzes} />}
+        />
     );
 }

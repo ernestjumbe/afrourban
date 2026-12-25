@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test('homepage says what AfroUrban is and that nothing is published yet', async ({ page }) => {
+test('homepage says what AfroUrban is and what is published', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { level: 1, name: 'African lives, wherever they are lived' })).toBeVisible();
-    await expect(page.getByText(/Nothing is published yet/i)).toBeVisible();
+    await expect(page.getByText(/No stories are published yet/i)).toBeVisible();
     await expect(page.getByRole('list', { name: 'Topics' }).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'AfroUrban' })).toHaveAttribute('href', '/');
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Stories' })).toHaveAttribute('href', '/stories');
@@ -29,18 +29,28 @@ test('homepage remains usable without backend content requests', async ({ page }
     await page.goto('/');
 
     await expect(page.getByRole('heading', { level: 1, name: 'African lives, wherever they are lived' })).toBeVisible();
-    await expect(page.getByText(/Nothing is published yet/i)).toBeVisible();
+    await expect(page.getByText(/No stories are published yet/i)).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Organizations' })).toHaveCount(0);
 });
 
-test('every main menu link opens a page that says it is empty', async ({ page }) => {
+test('every main menu link opens its page', async ({ page }) => {
     for (const name of ['Stories', 'Quizzes', 'Events', 'Businesses']) {
         await page.goto('/');
         await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }).click();
 
         await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-        await expect(page.getByRole('main').getByText(/yet/)).toBeVisible();
+    }
+});
+
+test('the lists ask signed-out visitors to log in', async ({ page }) => {
+    for (const path of ['/quizzes', '/events', '/businesses']) {
+        await page.goto(path);
+
+        await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveAttribute(
+            'href',
+            `/login?callbackUrl=${encodeURIComponent(path)}`,
+        );
     }
 });
 
