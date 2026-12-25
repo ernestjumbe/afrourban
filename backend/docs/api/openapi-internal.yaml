@@ -2241,6 +2241,7 @@ paths:
         name: is_online_only
         schema:
           type: boolean
+          nullable: true
         description: Filter by online-only presence mode.
       - in: query
         name: ordering

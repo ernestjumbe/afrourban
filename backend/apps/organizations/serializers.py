@@ -54,8 +54,11 @@ class OrganizationListQuerySerializer(serializers.Serializer):
         allow_null=True,
         help_text="Filter to one organization type.",
     )
+    # allow_null: DRF reads a boolean missing from a query string as False otherwise,
+    # which would hide online-only organizations from the unfiltered list.
     is_online_only = serializers.BooleanField(
         required=False,
+        allow_null=True,
         help_text="Filter by online-only presence mode.",
     )
     search = serializers.CharField(

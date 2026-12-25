@@ -201,3 +201,21 @@ def test_list_organizations_returns_paginated_filtered_results():
     assert "page=1" in page_2["previous"]
     assert page_2["next"] is None
     assert page_2["results"][0]["id"] == bravo.pk
+
+
+def test_online_only_organizations_are_listed_unless_filtered_out():
+    """Leaving out ``is_online_only`` must not act as ``is_online_only=false``."""
+
+    client = APIClient()
+    client.force_authenticate(user=UserFactory())
+    online = OrganizationFactory(is_online_only=True, physical_address=None)
+    storefront = OrganizationFactory(is_online_only=False)
+
+    def listed(**params: str) -> set[int]:
+        response = client.get("/api/v1/organizations/", params)
+        assert response.status_code == 200
+        return {item["id"] for item in response.json()["results"]}
+
+    assert listed() == {online.pk, storefront.pk}
+    assert listed(is_online_only="true") == {online.pk}
+    assert listed(is_online_only="false") == {storefront.pk}
