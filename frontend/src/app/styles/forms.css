@@ -199,6 +199,69 @@ textarea.registration-input {
     line-height: 1.4;
 }
 
+/* Town field: a text field with a list of choices under it. */
+.place-picker {
+    position: relative;
+}
+
+/* Links lead here: keep the label clear of the fixed header. */
+.place-picker input {
+    scroll-margin-top: 150px;
+}
+
+.place-picker__list {
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    right: 0;
+    left: 0;
+    overflow-y: auto;
+    max-height: 320px;
+    margin: 0;
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-top: 0;
+    background: var(--surface);
+    list-style: none;
+}
+
+.place-picker__option {
+    min-height: 48px;
+    padding: 11px 16px;
+    font-size: 18px;
+    line-height: 1.35;
+    cursor: pointer;
+}
+
+.place-picker__option:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.place-picker__option[aria-selected='true'] {
+    background: var(--ink);
+    color: var(--ground);
+}
+
+.place-picker [role='status']:not(:empty):not(.sr-only) {
+    margin-top: 8px;
+}
+
+/* The message says what to do, so the hint steps aside. */
+.place-picker:has([role='status']:not(:empty, .sr-only)) ~ .registration-field__hint {
+    display: none;
+}
+
+.town-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.4;
+}
+
 .registration-field__hint,
 .registration-field__error {
     margin: 0;

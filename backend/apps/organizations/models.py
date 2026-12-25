@@ -99,6 +99,14 @@ class Organization(models.Model):
         null=True,
         help_text="Physical organization address when not online-only.",
     )
+    place = models.ForeignKey(
+        "places.Place",
+        on_delete=models.PROTECT,
+        related_name="organizations",
+        blank=True,
+        null=True,
+        help_text="Town or city from the standard list. Empty when online-only.",
+    )
     website_url = models.URLField(
         max_length=WEBSITE_MAX_LENGTH,
         blank=True,
@@ -165,7 +173,9 @@ class Organization(models.Model):
 
         super().clean()
 
-        if not self.is_online_only and not (self.physical_address or "").strip():
+        if self.is_online_only:
+            self.place = None
+        elif not (self.physical_address or "").strip():
             raise ValidationError(
                 {
                     "physical_address": [

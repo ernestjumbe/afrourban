@@ -339,3 +339,38 @@ describe('a business', () => {
         await expect(pages[3]!.open('7')).rejects.toThrow('not found');
     });
 });
+
+describe('town of a business', () => {
+    const physical = { ...business, is_online_only: false, physical_address: '1 High Street', place: null as unknown };
+    const prompt = /Choose your town from the list so people can find you in search/;
+
+    async function open(data: unknown, userId: string) {
+        vi.mocked(readAccessToken).mockResolvedValue('token');
+        vi.mocked(auth).mockResolvedValue({ user: { id: userId } } as never);
+        const events = '/events/?organization_id=7&page_size=20';
+        api({ '/organizations/7/': data, [events]: list([]), [`${events}&when=past`]: list([]) });
+
+        return render(await BusinessPage({ params: Promise.resolve({ businessId: '7' }) }));
+    }
+
+    it('asks the owner for a missing town, and nobody else', async () => {
+        const { unmount } = await open(physical, '1');
+
+        expect(screen.getByText(prompt)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Choose town for Griot Book Club' })).toHaveAttribute(
+            'href',
+            '/account/organizations/7/edit#organization-edit-place',
+        );
+        unmount();
+
+        await open(physical, '2');
+        expect(screen.queryByText(prompt)).toBeNull();
+    });
+
+    it('shows the saved town with the address instead', async () => {
+        await open({ ...physical, place: { id: 4, name: 'Leeds', region: 'England', country: 'United Kingdom' } }, '1');
+
+        expect(screen.queryByText(prompt)).toBeNull();
+        expect(screen.getByText('Leeds, United Kingdom')).toBeInTheDocument();
+    });
+});

@@ -16,8 +16,11 @@ import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
 import { businessKind } from '@/lib/topics';
 
+import { TownPrompt } from '../../account/organizations/_components/TownPrompt';
 import {
     isOrganizationOwner,
+    needsTown,
+    organizationAddress,
     OrganizationPublicSchema,
     OrganizationSchema,
     organizationTypeLabel,
@@ -41,10 +44,12 @@ type BusinessHeaderProps = {
     logoUrl?: string | null;
     /** The main button, and any beside it. */
     children?: ReactNode;
+    /** Below the buttons. */
+    note?: ReactNode;
 };
 
 /** The business's cover or pattern, picture, name and description. */
-function BusinessHeader({ business, coverUrl, logoUrl, children }: BusinessHeaderProps) {
+function BusinessHeader({ business, coverUrl, logoUrl, children, note }: BusinessHeaderProps) {
     const kind = businessKind(business.organization_type);
 
     return (
@@ -71,6 +76,7 @@ function BusinessHeader({ business, coverUrl, logoUrl, children }: BusinessHeade
                     <h1 className={`title ${displayFontClass(business.name)}`}>{business.name}</h1>
                     <p className="reading detail__text">{business.description}</p>
                     {children ? <div className="empty-page__actions">{children}</div> : null}
+                    {note}
                 </div>
             </section>
         </>
@@ -147,12 +153,16 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
     }
 
     const business = result.data;
-    // Addresses are written on one line or several.
-    const address = business.is_online_only ? [] : (business.physical_address ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const address = organizationAddress(business);
 
     return (
         <div className="detail">
-            <BusinessHeader business={business} coverUrl={publicMediaUrl(business.cover_image_url)} logoUrl={publicMediaUrl(business.logo_url)}>
+            <BusinessHeader
+                business={business}
+                coverUrl={publicMediaUrl(business.cover_image_url)}
+                logoUrl={publicMediaUrl(business.logo_url)}
+                note={needsTown(business, session?.user?.id) ? <TownPrompt organization={business} /> : null}
+            >
                 {business.website_url ? (
                     <a href={business.website_url} rel="noopener noreferrer nofollow" className="btn">
                         Visit website

@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
+from apps.common.search import label_has_word, search_words
 from apps.organizations.models import (
     ORGANIZATION_KIND_TYPES,
     Organization,
     OrganizationKind,
     OrganizationType,
 )
+from apps.places.selectors import is_online, places_resolve_or_error
 
 if TYPE_CHECKING:
     from apps.users.models import CustomUser
@@ -23,60 +26,75 @@ VALID_ORGANIZATION_ORDERINGS = {
     "created_at",
     "-created_at",
 }
-# Words that say nothing about a business, as in "barber in Leeds".
-_SKIPPED_SEARCH_WORDS = {"&", "and", "in", "of", "the"}
-_MAX_SEARCH_WORDS = 10
-_MIN_KIND_WORD_LENGTH = 3
+# What may stand on either side of a town's name in an address. Not `\b`, which
+# means something else in PostgreSQL.
+_ADDRESS_SEPARATOR = r"[\s,;.()/-]"
 
 
 def organization_get_by_id(*, organization_id: int) -> Organization:
-    """Return one organization with its owner loaded."""
+    """Return one organization with its owner and town loaded."""
 
-    return Organization.objects.select_related("owner").get(pk=organization_id)
+    return Organization.objects.select_related("owner", "place__country").get(
+        pk=organization_id
+    )
 
 
 def _types_named(word: str) -> set[str]:
-    """Return the types whose own name, or whose kind's name, has the word.
-
-    The word has to start a word of the name, so "art" is not a "Bar". A final
-    "s" does not count: "barbers" finds the barbers.
-    """
-
-    stem = word.casefold().removesuffix("s")
-    if len(stem) < _MIN_KIND_WORD_LENGTH:
-        return set()
-
-    def is_named(label: str) -> bool:
-        return any(part.startswith(stem) for part in label.casefold().split())
+    """Return the types whose own name, or whose kind's name, has the word."""
 
     named = {
         str(value)
         for value, label in OrganizationType.choices
-        if value != OrganizationType.OTHER and is_named(label)
+        if value != OrganizationType.OTHER and label_has_word(label, word)
     }
     for kind, types in ORGANIZATION_KIND_TYPES.items():
-        if kind != OrganizationKind.OTHER and is_named(OrganizationKind(kind).label):
+        if kind != OrganizationKind.OTHER and label_has_word(
+            OrganizationKind(kind).label, word
+        ):
             named.update(str(value) for value in types)
     return named
 
 
 def _search_filter(search: str) -> Q:
-    """Match every word against the name, description, address or kind."""
-
-    words = search.split()
-    words = [
-        word for word in words if word.casefold() not in _SKIPPED_SEARCH_WORDS
-    ] or words
+    """Match every word against the name, description, address, town or kind."""
 
     condition = Q()
-    for word in words[:_MAX_SEARCH_WORDS]:
+    for word in search_words(search):
         condition &= (
             Q(name__icontains=word)
             | Q(description__icontains=word)
             | Q(physical_address__icontains=word)
+            | Q(place__name__icontains=word)
+            | Q(place__country__name__icontains=word)
             | Q(organization_type__in=_types_named(word))
         )
     return condition
+
+
+def _place_filter(place: str) -> Q:
+    """Match the saved town or country, or the address of older organizations.
+
+    An organization with no saved place matches when its address has every typed
+    part as whole words. That is less exact, and does not try other spellings.
+    """
+
+    if is_online(place):
+        return Q(is_online_only=True)
+
+    match = places_resolve_or_error(place)
+    in_address = Q(place__isnull=True, is_online_only=False)
+    for part in match.parts:
+        words = re.escape(" ".join(part.split()))
+        in_address &= Q(
+            physical_address__iregex=(
+                f"(^|{_ADDRESS_SEPARATOR}){words}($|{_ADDRESS_SEPARATOR})"
+            )
+        )
+    return (
+        Q(place_id__in=match.place_ids)
+        | Q(place__country_id__in=match.country_codes)
+        | in_address
+    )
 
 
 def organization_list(
@@ -87,11 +105,15 @@ def organization_list(
     kind: str | None = None,
     is_online_only: bool | None = None,
     search: str | None = None,
+    place: str | None = None,
     ordering: str = "-created_at",
 ) -> QuerySet[Organization]:
-    """List organizations with the planned filter and ordering options."""
+    """List organizations with the planned filter and ordering options.
 
-    queryset = Organization.objects.select_related("owner")
+    ``place`` is a town, a country, both separated by a comma, or "online".
+    """
+
+    queryset = Organization.objects.select_related("owner", "place__country")
     normalized_owner_scope = owner_scope.strip().lower() if owner_scope else "all"
 
     if normalized_owner_scope == "mine" and owner is not None:
@@ -109,10 +131,25 @@ def organization_list(
     if search:
         queryset = queryset.filter(_search_filter(search))
 
+    if place:
+        queryset = queryset.filter(_place_filter(place))
+
     if ordering not in VALID_ORGANIZATION_ORDERINGS:
         ordering = "-created_at"
 
     return queryset.order_by(ordering, "pk")
+
+
+def organization_place_list() -> list[dict[str, str]]:
+    """Return each country and town that an organization saved, from A to Z."""
+
+    rows = (
+        Organization.objects.filter(place__isnull=False)
+        .order_by("place__country__name", "place__name")
+        .values_list("place__country__name", "place__name")
+        .distinct()
+    )
+    return [{"country": country, "city": city} for country, city in rows if country]
 
 
 def organization_deletion_summary(*, organization: Organization) -> dict[str, int]:

@@ -3,23 +3,25 @@ import Link from 'next/link';
 
 import { FormMessage } from '@/components/account/form-message';
 import type { ApiResult } from '@/lib/api/django-client';
+import { displayFontClass } from '@/lib/display-font';
 import { pageHref } from '@/lib/pagination';
 
 type ListIntroProps = {
     title: string;
-    /** One line that says what is here. */
+    /** One line that says what is here. May be empty. */
     body: string;
     /** Beside the title on wide screens, below it on a phone. */
     aside?: ReactNode;
     children?: ReactNode;
 };
 
-function ListIntro({ title, body, aside, children }: ListIntroProps) {
+/** Title, one line, and whatever goes beside or below them. */
+export function ListIntro({ title, body, aside, children }: ListIntroProps) {
     return (
         <div className="list-page__intro">
             <div className="list-page__heading">
-                <h1 className="title">{title}</h1>
-                <p className="reading">{body}</p>
+                <h1 className={`title ${displayFontClass(title)}`}>{title}</h1>
+                {body ? <p className="reading">{body}</p> : null}
                 {children}
             </div>
             {aside}
@@ -62,8 +64,10 @@ type ListPageProps<T> = {
     page: number;
     /** Query values the previous and next links must keep. */
     filters?: Record<string, string>;
-    result: ApiResult<{ next: string | null; previous: string | null; results: T[] }>;
+    result: ApiResult<{ count: number; next: string | null; previous: string | null; results: T[] }>;
     aside?: ReactNode;
+    /** Shown when nothing matches at all. */
+    empty?: ReactNode;
     /** Draws the items. Only called when there are some. */
     renderItems: (items: T[]) => ReactNode;
     /** Below the list and its page links. */
@@ -71,12 +75,14 @@ type ListPageProps<T> = {
 };
 
 /** A titled, paginated list: the woven items, or what went wrong. */
-export function ListPage<T>({ title, body, path, page, filters, result, aside, renderItems, children }: ListPageProps<T>) {
+export function ListPage<T>({ title, body, path, page, filters, result, aside, empty, renderItems, children }: ListPageProps<T>) {
     return (
         <div className="list-page">
             <ListIntro title={title} body={body} aside={aside} />
             {!result.ok ? (
                 <FormMessage status="error" message={result.message} />
+            ) : result.data.count === 0 && empty ? (
+                empty
             ) : result.data.results.length === 0 ? (
                 <p className="reading">
                     There is nothing on this page.{' '}

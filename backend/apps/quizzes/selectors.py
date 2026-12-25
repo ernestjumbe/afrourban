@@ -16,6 +16,7 @@ from django.db.models import (
 )
 from django.utils import timezone
 
+from apps.common.search import search_words
 from apps.quizzes.models import (
     AttemptStatus,
     Choice,
@@ -161,7 +162,10 @@ def quiz_list(
 
     search = _clean_search(search)
     if search:
-        queryset = queryset.filter(title__icontains=search)
+        for word in search_words(search):
+            # A subquery, because a join would repeat quizzes and change the counts.
+            has_tag = Tag.objects.filter(quizzes=OuterRef("pk"), name__icontains=word)
+            queryset = queryset.filter(Q(title__icontains=word) | Exists(has_tag))
 
     if ordering not in VALID_QUIZ_ORDERINGS:
         ordering = "-created_at"

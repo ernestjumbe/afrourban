@@ -2,13 +2,22 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 
+import { auth } from '@/auth';
 import { FormMessage } from '@/components/account';
 import { deriveInitials } from '@/components/account/identity-header';
 import { buttonClassName } from '@/components/account/styles';
 import { djangoGet } from '@/lib/api/django-client';
 import { displayFontClass } from '@/lib/display-font';
 
-import { OrganizationListSchema, organizationTypeLabel, parseOrganizationId, type Organization } from './_lib/schemas';
+import { TownPrompt } from './_components/TownPrompt';
+import {
+    needsTown,
+    organizationAddress,
+    OrganizationListSchema,
+    organizationTypeLabel,
+    parseOrganizationId,
+    type Organization,
+} from './_lib/schemas';
 import { publicMediaUrl } from '@/lib/api/media';
 
 export const metadata: Metadata = {
@@ -23,8 +32,8 @@ function pageHref(page: number): string {
     return page <= 1 ? '/account/organizations' : `/account/organizations?page=${page}`;
 }
 
-function OrganizationRow({ organization }: { organization: Organization }) {
-    const location = organization.is_online_only ? 'Online only' : (organization.physical_address ?? '');
+function OrganizationRow({ organization, askForTown }: { organization: Organization; askForTown: boolean }) {
+    const location = organization.is_online_only ? 'Online only' : organizationAddress(organization).join(', ');
     const logoUrl = publicMediaUrl(organization.logo_url);
 
     return (
@@ -44,6 +53,7 @@ function OrganizationRow({ organization }: { organization: Organization }) {
                     {organizationTypeLabel(organization.organization_type)}
                     {location ? <span className="block truncate">{location}</span> : null}
                 </p>
+                {askForTown ? <TownPrompt organization={organization} /> : null}
             </div>
 
             <Link href={`/account/organizations/${organization.id}/edit`} className={`${buttonClassName('secondary')} shrink-0`}>
@@ -63,7 +73,10 @@ function OrganizationRow({ organization }: { organization: Organization }) {
 export default async function OrganizationsPage({ searchParams }: OrganizationsPageProps) {
     const rawPage = (await searchParams).page;
     const page = parseOrganizationId(Array.isArray(rawPage) ? rawPage[0] : rawPage) ?? 1;
-    const result = await djangoGet(`/organizations/?owner_scope=mine&page=${page}`, OrganizationListSchema);
+    const [session, result] = await Promise.all([
+        auth(),
+        djangoGet(`/organizations/?owner_scope=mine&page=${page}`, OrganizationListSchema),
+    ]);
 
     return (
         <section aria-labelledby="organizations-heading" className="flex flex-col gap-8">
@@ -107,7 +120,11 @@ export default async function OrganizationsPage({ searchParams }: OrganizationsP
                 <>
                     <ul className="m-0 flex list-none flex-col gap-[3px] p-0">
                         {result.data.results.map((organization) => (
-                            <OrganizationRow key={organization.id} organization={organization} />
+                            <OrganizationRow
+                                key={organization.id}
+                                organization={organization}
+                                askForTown={needsTown(organization, session?.user?.id)}
+                            />
                         ))}
                     </ul>
 

@@ -55,7 +55,7 @@ Stop it (data volumes are kept): `task down`. Delete the local database too:
 | `db` | `postgres:17-alpine` | named volume `postgres_data` |
 | `valkey` | `valkey/valkey:8.1-alpine` | append-only, `noeviction`; cache db 0, Celery db 5 |
 | `mailpit` | `axllent/mailpit` | catches every email the backend sends |
-| `backend` | `backend/Dockerfile` `dev` | `start`: migrate, `legal_bootstrap`, optional superuser, `runserver_plus` |
+| `backend` | `backend/Dockerfile` `dev` | `start`: migrate, `places_load`, `legal_bootstrap`, optional superuser, `runserver_plus` |
 | `celery-worker` | same image | `celery worker` |
 | `celery-beat` | same image | `start-celerybeat`; runs `CELERY_BEAT_SCHEDULE` |
 | `flower` | same image | local only |

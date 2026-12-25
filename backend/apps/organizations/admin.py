@@ -21,6 +21,7 @@ class OrganizationAdmin(admin.ModelAdmin):
     search_fields = ("name", "description", "owner__email")
     ordering = ("-created_at", "name")
     raw_id_fields = ("owner",)
+    autocomplete_fields = ("place",)
     readonly_fields = ("created_at", "updated_at")
 
     fieldsets = (
@@ -41,6 +42,7 @@ class OrganizationAdmin(admin.ModelAdmin):
                 "fields": (
                     "is_online_only",
                     "physical_address",
+                    "place",
                 )
             },
         ),

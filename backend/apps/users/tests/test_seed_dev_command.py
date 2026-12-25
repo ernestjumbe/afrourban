@@ -163,3 +163,18 @@ def test_keeps_legal_pages_that_already_have_real_content():
     amara = CustomUser.objects.get(email="amara@afrourban.test")
     assert user_terms_status(user=amara)["accepted_version"] == "3.2"
     assert user_terms_status(user=zainab)["accepted_version"] is None
+
+
+@override_settings(DEBUG=True)
+def test_seeded_events_and_businesses_have_a_town_from_the_standard_list():
+    """Also when they were seeded before the list existed."""
+
+    _seed()
+    Event.objects.update(place=None)
+    Organization.objects.update(place=None)
+
+    _seed()
+
+    assert not Event.objects.filter(location_type="physical", place=None).exists()
+    assert not Organization.objects.filter(is_online_only=False, place=None).exists()
+    assert not Organization.objects.filter(is_online_only=True).exclude(place=None)

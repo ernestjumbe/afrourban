@@ -9,10 +9,21 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.organizations.models import Organization, OrganizationKind, OrganizationType
 from apps.organizations.services import validate_organization_image
+from apps.places.serializers import PlaceSerializer
 
 
-class OrganizationContactInputSerializer(serializers.Serializer):
-    """Optional contact details, shared by create and patch requests."""
+class OrganizationOptionalInputSerializer(serializers.Serializer):
+    """Optional town and contact details, shared by create and patch requests."""
+
+    place_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=1,
+        help_text=(
+            "Town or city, from `GET /api/v1/places/`. Cleared when the "
+            "organization is online-only."
+        ),
+    )
 
     website_url = serializers.URLField(
         max_length=Organization.WEBSITE_MAX_LENGTH,
@@ -37,7 +48,7 @@ class OrganizationContactInputSerializer(serializers.Serializer):
     )
 
 
-class OrganizationCreateInputSerializer(OrganizationContactInputSerializer):
+class OrganizationCreateInputSerializer(OrganizationOptionalInputSerializer):
     """Input serializer for organization create requests."""
 
     name = serializers.CharField(
@@ -97,7 +108,18 @@ class OrganizationListQuerySerializer(serializers.Serializer):
         allow_blank=True,
         help_text=(
             "Case-insensitive search. Every word has to be in the name, "
-            "description or address, or name the type or kind of organization."
+            "description, address, town or country, or name the type or kind of "
+            "organization."
+        ),
+    )
+    place = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=200,
+        help_text=(
+            "Town, country, or both separated by a comma, in any spelling in the "
+            "standard list. `online`: only online-only organizations. An unknown "
+            "place is an error."
         ),
     )
     ordering = serializers.CharField(
@@ -134,6 +156,7 @@ class OrganizationSummarySerializer(serializers.Serializer):
     organization_type = serializers.CharField(read_only=True)
     is_online_only = serializers.BooleanField(read_only=True)
     physical_address = serializers.CharField(read_only=True, allow_null=True)
+    place = PlaceSerializer(read_only=True, allow_null=True)
     logo_url = serializers.SerializerMethodField()
     cover_image_url = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(read_only=True)
@@ -167,6 +190,19 @@ class OrganizationPublicSerializer(serializers.Serializer):
     organization_type = serializers.CharField(read_only=True)
 
 
+class OrganizationPlaceSerializer(serializers.Serializer):
+    """A town with at least one organization."""
+
+    country = serializers.CharField(read_only=True)
+    city = serializers.CharField(read_only=True)
+
+
+class OrganizationPlaceListSerializer(serializers.Serializer):
+    """Every town with an organization."""
+
+    results = OrganizationPlaceSerializer(many=True, read_only=True)
+
+
 class OrganizationListResponseSerializer(serializers.Serializer):
     """Pagination envelope serializer for organization collection responses."""
 
@@ -176,7 +212,7 @@ class OrganizationListResponseSerializer(serializers.Serializer):
     results = OrganizationSummarySerializer(many=True, read_only=True)
 
 
-class OrganizationUpdateInputSerializer(OrganizationContactInputSerializer):
+class OrganizationUpdateInputSerializer(OrganizationOptionalInputSerializer):
     """Input serializer for organization patch requests."""
 
     name = serializers.CharField(

@@ -25,6 +25,8 @@ from apps.events.permissions import can_write_event
 from apps.organizations.models import Organization
 from apps.organizations.permissions import is_organization_owner
 from apps.organizations.selectors import organization_get_by_id
+from apps.places.models import Place
+from apps.places.services import place_for_event, place_get_active
 
 if TYPE_CHECKING:
     from apps.organizations.models import Organization as OrganizationModel
@@ -103,8 +105,13 @@ def validate_event_location(
     location_postcode: str | None,
     location_venue: str | None,
     location_street: str | None,
-) -> dict[str, str | None]:
-    """Validate and normalize the mutually exclusive event location payload."""
+    place_id: int | None = None,
+) -> dict[str, Any]:
+    """Validate and normalize the mutually exclusive event location payload.
+
+    A physical location is saved with a place from the standard list, and with that
+    place's standard names. ``place_id`` picks it; otherwise the names do.
+    """
 
     normalized_location_type = normalize_location_type(location_type=location_type)
     normalized_web_url = normalize_optional_text(value=location_web_url)
@@ -126,9 +133,17 @@ def validate_event_location(
             "location_postcode": None,
             "location_venue": None,
             "location_street": None,
+            "place_id": None,
         }
 
     if normalized_location_type == EventLocationType.PHYSICAL:
+        place: Place | None = None
+        if place_id is not None:
+            place = place_get_active(place_id=place_id)
+            normalized_country = place.country.name
+            normalized_city = place.name
+            normalized_state = normalized_state or place.region or place.name
+
         errors = {
             field_name: [message]
             for field_name, value, message in (
@@ -159,15 +174,23 @@ def validate_event_location(
         if errors:
             raise ValidationError(errors)
 
+        if place is None:
+            place = place_for_event(
+                city=cast("str", normalized_city),
+                country=cast("str", normalized_country),
+                state=normalized_state,
+            )
+
         return {
             "location_type": str(EventLocationType.PHYSICAL),
             "location_web_url": None,
-            "location_country": normalized_country,
+            "location_country": place.country.name,
             "location_state": normalized_state,
-            "location_city": normalized_city,
+            "location_city": place.name,
             "location_postcode": normalized_postcode,
             "location_venue": normalize_optional_text(value=location_venue),
             "location_street": normalize_optional_text(value=location_street),
+            "place_id": place.pk,
         }
 
     raise ValidationError({"location_type": [INVALID_LOCATION_TYPE_ERROR]})
@@ -259,7 +282,7 @@ def event_create(
     description: str,
     start_at: datetime,
     end_at: datetime,
-    location: Mapping[str, str | None],
+    location: Mapping[str, Any],
     category: str | None = None,
     tickets_url: str | None = None,
 ) -> Event:
@@ -286,6 +309,7 @@ def event_create(
             location_postcode=location.get("postcode"),
             location_venue=location.get("venue"),
             location_street=location.get("street"),
+            place_id=location.get("place_id"),
         )
     except ValidationError:
         log_event_outcome(
@@ -345,7 +369,7 @@ def event_update(
     category: str | object = _UNSET,
     start_at: datetime | object = _UNSET,
     end_at: datetime | object = _UNSET,
-    location: Mapping[str, str | None] | object = _UNSET,
+    location: Mapping[str, Any] | object = _UNSET,
     tickets_url: str | None | object = _UNSET,
     organization_id: int | None | object = _UNSET,
 ) -> Event:
@@ -403,9 +427,10 @@ def event_update(
                 "location_postcode": event.location_postcode,
                 "location_venue": event.location_venue,
                 "location_street": event.location_street,
+                "place_id": event.place_id,
             }
         else:
-            location_data = cast("Mapping[str, str | None]", location)
+            location_data = cast("Mapping[str, Any]", location)
             normalized_location = validate_event_location(
                 location_type=str(location_data.get("type", "")),
                 location_web_url=location_data.get("web_url"),
@@ -415,6 +440,7 @@ def event_update(
                 location_postcode=location_data.get("postcode"),
                 location_venue=location_data.get("venue"),
                 location_street=location_data.get("street"),
+                place_id=location_data.get("place_id"),
             )
     except ValidationError:
         log_event_outcome(

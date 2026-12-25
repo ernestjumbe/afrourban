@@ -98,17 +98,32 @@ test('the phone menu opens, closes with Escape and leads to a page', async ({ pa
     await expect(menu).toBeHidden();
 });
 
-test('search opens on the text field and says there is nothing to find yet', async ({ page }) => {
+test('search opens on the words field, goes to the results page and keeps the search through login', async ({ page }) => {
     await page.goto('/');
 
-    await expect(async () => {
-        await page.getByRole('button', { name: 'Open search' }).click({ timeout: 1000 });
-        await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible({ timeout: 1000 });
-    }).toPass();
+    const dialog = page.getByRole('dialog', { name: 'Search' });
+    const open = () =>
+        expect(async () => {
+            await page.getByRole('button', { name: 'Open search' }).click({ timeout: 1000 });
+            await expect(dialog).toBeVisible({ timeout: 1000 });
+        }).toPass();
 
-    await page.keyboard.type('jollof');
-    await expect(page.getByText(/Nothing to show for “jollof”/)).toBeVisible();
-
+    await open();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Search' })).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+
+    await open();
+    await expect(dialog.getByLabel('From')).toBeHidden();
+    await page.keyboard.type('jollof');
+    await dialog.getByLabel('Town, city or country').fill('Leeds');
+    await dialog.getByLabel('When').selectOption('Choose dates');
+    await dialog.getByLabel('From').fill('2099-01-10');
+    await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/search\?q=jollof&place=Leeds&date=custom&from=2099-01-10/);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveAttribute(
+        'href',
+        `/login?callbackUrl=${encodeURIComponent('/search?q=jollof&place=Leeds&date=custom&from=2099-01-10')}`,
+    );
 });

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { parseId } from '@/lib/parse-id';
+
 // Organization form + API response schemas (client + server safe).
 
 /** Mirrors `OrganizationType` in `backend/apps/organizations/models.py`. */
@@ -49,6 +51,7 @@ export const WEBSITE_MAX_LENGTH = 300;
 export const PHONE_MAX_LENGTH = 40;
 
 export const ADDRESS_REQUIRED_MESSAGE = 'Enter an address, or mark the organization as online only.';
+export const PLACE_REQUIRED_MESSAGE = 'Choose your town or city from the list.';
 
 /** FormData keys submitted by `OrganizationForm`. */
 export const ORGANIZATION_FORM_FIELDS = [
@@ -56,6 +59,8 @@ export const ORGANIZATION_FORM_FIELDS = [
     'description',
     'organization_type',
     'is_online_only',
+    'place_id',
+    'place_label',
     'physical_address',
     'website_url',
     'contact_email',
@@ -106,9 +111,10 @@ const ContactPhoneSchema = optionalText.refine(
 );
 
 /**
- * Create/edit input. `physical_address` is required when the organization is
- * not online-only and forced to `null` when it is (FR-15, mirroring
- * `Organization.clean`).
+ * Create/edit input. `place_id` and `physical_address` are required when the
+ * organization is not online-only and forced to `null` when it is (FR-15,
+ * mirroring `Organization.clean`). The API takes an organization without a
+ * place; asking for it is a rule of this form.
  */
 export const OrganizationInputSchema = z
     .object({
@@ -122,22 +128,46 @@ export const OrganizationInputSchema = z
             errorMap: () => ({ message: 'Choose an organization type.' }),
         }),
         is_online_only: CheckboxSchema,
+        place_id: z.union([z.string(), z.number()]).nullish().transform((value) => parseId(value ?? undefined)),
         physical_address: z.string().trim().nullish(),
         website_url: WebsiteSchema,
         contact_email: ContactEmailSchema,
         contact_phone: ContactPhoneSchema,
     })
     .superRefine((data, ctx) => {
+        if (!data.is_online_only && !data.place_id) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['place_id'], message: PLACE_REQUIRED_MESSAGE });
+        }
+
         if (!data.is_online_only && !data.physical_address) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['physical_address'], message: ADDRESS_REQUIRED_MESSAGE });
         }
     })
     .transform((data) => ({
         ...data,
+        place_id: data.is_online_only ? null : data.place_id,
         physical_address: data.is_online_only ? null : (data.physical_address ?? null),
     }));
 
 export type OrganizationInput = z.output<typeof OrganizationInputSchema>;
+
+/** `PlaceSerializer`: a town or city from the standard list. */
+export const PlaceSchema = z.object({
+    id: z.number().int(),
+    name: z.string(),
+    /** Blank for places without one. */
+    region: z.string(),
+    country: z.string(),
+});
+
+export type Place = z.infer<typeof PlaceSchema>;
+
+export const PlaceListSchema = z.object({ results: z.array(PlaceSchema) });
+
+/** `Leeds, England, United Kingdom`. A city that is its own country is named once. */
+export function placeLabel({ name, region, country }: Place): string {
+    return [...new Set([name, region, country])].filter(Boolean).join(', ');
+}
 
 /** `OrganizationSummarySerializer` / `OrganizationDetailSerializer`. Lists leave out the contact details. */
 export const OrganizationSchema = z.object({
@@ -148,6 +178,7 @@ export const OrganizationSchema = z.object({
     organization_type: z.string(),
     is_online_only: z.boolean(),
     physical_address: z.string().nullable(),
+    place: PlaceSchema.nullish(),
     website_url: z.string().nullish(),
     contact_email: z.string().nullish(),
     contact_phone: z.string().nullish(),
@@ -190,6 +221,23 @@ export function isOrganizationOwner(organization: Pick<Organization, 'owner_id'>
     return userId !== undefined && String(organization.owner_id) === userId;
 }
 
+/** FR-35: ask the owner for the town of an organization saved before towns were. */
+export function needsTown(organization: Pick<Organization, 'owner_id' | 'is_online_only' | 'place'>, userId: string | undefined): boolean {
+    return isOrganizationOwner(organization, userId) && !organization.is_online_only && organization.place === null;
+}
+
+/** The address a line at a time, ending with the town when the owner did not write it in the address. */
+export function organizationAddress({ is_online_only, physical_address, place }: Organization): string[] {
+    if (is_online_only) {
+        return [];
+    }
+
+    const lines = (physical_address ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const hasTown = !place || lines.join(' ').toLowerCase().includes(place.name.toLowerCase());
+
+    return hasTown ? lines : [...lines, [place.name, place.country].join(', ')];
+}
+
 /** Values the form shows; strings (checkbox as `'on'`/`''`) so they round-trip through FormData. */
 export type OrganizationFormValues = Record<OrganizationFormField, string>;
 
@@ -199,6 +247,8 @@ export function organizationFormValues(organization?: Organization): Organizatio
         description: organization?.description ?? '',
         organization_type: organization?.organization_type ?? '',
         is_online_only: organization?.is_online_only ? 'on' : '',
+        place_id: organization?.place ? String(organization.place.id) : '',
+        place_label: organization?.place ? placeLabel(organization.place) : '',
         physical_address: organization?.physical_address ?? '',
         website_url: organization?.website_url ?? '',
         contact_email: organization?.contact_email ?? '',

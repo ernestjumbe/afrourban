@@ -5,7 +5,7 @@ Scheduled activities with personal or organization ownership, validated location
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) under `/api/v1/events/` expose a paginated list (upcoming by default, `when=past`, `organization_id`, `category`, `location_type`, `country`, `city`), the places that have events (`places/`), a public summary of one event (`{event_id}/summary/`, never the host, description, address or links), create, detail read/update, and cover mutations.
+- Entrypoints: [routes](../urls.py) under `/api/v1/events/` expose a paginated list (upcoming by default, `when=past`, `organization_id`, `category`, `location_type`, `country`, `city`, `search`, `place`, `date_from`, `date_to`), the places that have events (`places/`), a public summary of one event (`{event_id}/summary/`, never the host, description, address or links), create, detail read/update, and cover mutations.
 - Patterns: [services](../services.py) enforce ownership, invariants, and audit writes; [selectors](../selectors.py) load organizer relations and audit entries.
 
 ## Structure
@@ -25,5 +25,6 @@ Scheduled activities with personal or organization ownership, validated location
 - Organization event creation requires the actual organization owner.
 - End time must be strictly later than start time.
 - Physical and web locations have mutually exclusive stored fields.
+- A physical event's town must be in the [standard list of places](../../places/docs/AGENTS.MD). `manage.py places_link` links events saved before that rule and lists those that do not match.
 - Audit entries track selected changed fields, not every mutation.
 - Organizer context cannot be changed through the update API.

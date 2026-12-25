@@ -8,15 +8,17 @@ afterEach(cleanup);
 
 describe('OrganizationForm', () => {
     it('hides the address field while online-only is ticked', () => {
-        render(<OrganizationForm mode="create" action={vi.fn()} initialValues={organizationFormValues()} />);
+        render(<OrganizationForm mode="create" action={vi.fn()} searchPlaces={vi.fn()} initialValues={organizationFormValues()} />);
 
         const address = screen.getByLabelText('Address');
         const onlineOnly = screen.getByRole('checkbox', { name: /online only/i });
 
         expect(address).toBeVisible();
+        expect(screen.getByLabelText('Town or city')).toBeVisible();
 
         fireEvent.click(onlineOnly);
         expect(address).not.toBeVisible();
+        expect(screen.getByLabelText('Town or city')).not.toBeVisible();
 
         fireEvent.click(onlineOnly);
         expect(address).toBeVisible();
@@ -27,11 +29,14 @@ describe('OrganizationForm', () => {
             <OrganizationForm
                 mode="edit"
                 action={vi.fn()}
+                searchPlaces={vi.fn()}
                 initialValues={{
                     name: 'Kente Cuts',
                     description: 'Fades.',
                     organization_type: 'barber',
                     is_online_only: 'on',
+                    place_id: '',
+                    place_label: '',
                     physical_address: '',
                     website_url: 'https://example.com',
                     contact_email: '',
@@ -59,6 +64,8 @@ describe('OrganizationForm', () => {
                 description: String(formData.get('description') ?? ''),
                 organization_type: String(formData.get('organization_type') ?? ''),
                 is_online_only: '',
+                place_id: String(formData.get('place_id') ?? ''),
+                place_label: String(formData.get('place_label') ?? ''),
                 physical_address: '',
                 website_url: '',
                 contact_email: '',
@@ -66,7 +73,7 @@ describe('OrganizationForm', () => {
             },
         }));
 
-        render(<OrganizationForm mode="create" action={action} initialValues={organizationFormValues()} />);
+        render(<OrganizationForm mode="create" action={action} searchPlaces={vi.fn()} initialValues={{ ...organizationFormValues(), place_id: '4', place_label: 'Leeds' }} />);
 
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Lagos Sound Collective' } });
         fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'event_organizer' } });
@@ -75,5 +82,7 @@ describe('OrganizationForm', () => {
         await waitFor(() => expect(screen.getByText(/Enter an address/)).toBeInTheDocument());
         expect(screen.getByLabelText('Type')).toHaveValue('event_organizer');
         expect(screen.getByLabelText('Name')).toHaveValue('Lagos Sound Collective');
+        expect(screen.getByLabelText('Town or city')).toHaveValue('Leeds');
+        expect(new FormData(document.querySelector('form')!).get('place_id')).toBe('4');
     });
 });

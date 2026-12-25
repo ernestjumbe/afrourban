@@ -57,7 +57,8 @@ paths:
         name: search
         schema:
           type: string
-        description: Case-insensitive search over the quiz title.
+        description: Case-insensitive search. Every word has to be in the title or
+          a tag name.
       - in: query
         name: tags
         schema:
@@ -2027,6 +2028,18 @@ paths:
           minLength: 1
         description: Only events in this country. Whole name, any letter case.
       - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: Only events that end after the start of this day (UTC).
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Only events that start before the end of this day (UTC).
+      - in: query
         name: location_type
         schema:
           enum:
@@ -2059,6 +2072,21 @@ paths:
           minimum: 1
           default: 20
         description: Requested page size. Values above 100 are clamped.
+      - in: query
+        name: place
+        schema:
+          type: string
+          maxLength: 200
+        description: 'Town, country, or both separated by a comma, in any spelling
+          in the standard list. `online`: only online events. An unknown place is
+          an error.'
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 200
+        description: Case-insensitive search. Every word has to be in the title, description,
+          host name, venue, city or country, or name the category.
       - in: query
         name: when
         schema:
@@ -2472,11 +2500,19 @@ paths:
           default: 20
         description: Requested page size. Values above 100 are clamped.
       - in: query
+        name: place
+        schema:
+          type: string
+          maxLength: 200
+        description: 'Town, country, or both separated by a comma, in any spelling
+          in the standard list. `online`: only online-only organizations. An unknown
+          place is an error.'
+      - in: query
         name: search
         schema:
           type: string
-        description: Case-insensitive search. Every word has to be in the name, description
-          or address, or name the type or kind of organization.
+        description: Case-insensitive search. Every word has to be in the name, description,
+          address, town or country, or name the type or kind of organization.
       tags:
       - organizations
       security:
@@ -2725,6 +2761,47 @@ paths:
                 $ref: '#/components/schemas/OrganizationPublic'
           description: ''
       x-access-scope: public
+  /api/v1/organizations/places/:
+    get:
+      operationId: organizations_places_list
+      description: List the towns that have organizations, for suggesting places.
+      tags:
+      - organizations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationPlaceList'
+          description: ''
+      x-access-scope: authenticated
+  /api/v1/places/:
+    get:
+      operationId: places_list
+      description: 'Find towns by name: whole-name matches first, then the largest.'
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+          maxLength: 200
+        description: Start of a town's name, in any language in the list. Add a comma
+          and a country or region to narrow it. Fewer than 2 characters finds nothing.
+      tags:
+      - places
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSearchResponse'
+          description: ''
+      x-access-scope: authenticated
   /api/v1/profiles/{user_id}/:
     get:
       operationId: profiles_retrieve
@@ -2935,7 +3012,8 @@ paths:
         name: search
         schema:
           type: string
-        description: Case-insensitive search over the quiz title.
+        description: Case-insensitive search. Every word has to be in the title or
+          a tag name.
       - in: query
         name: tags
         schema:
@@ -4559,6 +4637,13 @@ components:
           nullable: true
           description: Optional street and number for physical event locations.
           maxLength: 200
+        place_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Town or city, from `GET /api/v1/places/`. With it, country,
+            state and city may be left out. Without it, they must name one place in
+            the standard list.
       required:
       - type
     EventLocationInputTypeEnum:
@@ -4772,6 +4857,12 @@ components:
       type: object
       description: Input serializer for organization create requests.
       properties:
+        place_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Town or city, from `GET /api/v1/places/`. Cleared when the
+            organization is online-only.
         website_url:
           type: string
           format: uri
@@ -4863,6 +4954,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
         logo_url:
           type: string
           nullable: true
@@ -4906,6 +5002,7 @@ components:
       - organization_type
       - owner_id
       - physical_address
+      - place
       - updated_at
       - website_url
     OrganizationListResponse:
@@ -4943,6 +5040,30 @@ components:
           description: Organization logo (JPEG, PNG, or WebP, max 5MB).
       required:
       - logo
+    OrganizationPlace:
+      type: object
+      description: A town with at least one organization.
+      properties:
+        country:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+      required:
+      - city
+      - country
+    OrganizationPlaceList:
+      type: object
+      description: Every town with an organization.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationPlace'
+          readOnly: true
+      required:
+      - results
     OrganizationPublic:
       type: object
       description: 'What anyone may see of an organization: no owner, address or contact
@@ -4991,6 +5112,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
         logo_url:
           type: string
           nullable: true
@@ -5020,6 +5146,7 @@ components:
       - organization_type
       - owner_id
       - physical_address
+      - place
       - updated_at
     OrganizationTypeEnum:
       enum:
@@ -5377,6 +5504,12 @@ components:
       type: object
       description: Input serializer for organization patch requests.
       properties:
+        place_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Town or city, from `GET /api/v1/places/`. Cleared when the
+            organization is online-only.
         website_url:
           type: string
           format: uri
@@ -5568,6 +5701,39 @@ components:
       - message
       - role_permissions
       - user_id
+    Place:
+      type: object
+      description: A town or city from the standard list.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        region:
+          type: string
+          readOnly: true
+          description: State or region. Blank when it has none.
+        country:
+          type: string
+          readOnly: true
+      required:
+      - country
+      - id
+      - name
+      - region
+    PlaceSearchResponse:
+      type: object
+      description: The places that match, at most 10.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Place'
+          readOnly: true
+      required:
+      - results
     PolicyCheckOutput:
       type: object
       description: |-

@@ -14,6 +14,7 @@ from apps.quizzes.tests.factories import (
     QuizFactory,
     QuizQuestionFactory,
     TagFactory,
+    make_published_quiz,
     make_ready_question,
 )
 
@@ -239,6 +240,23 @@ class TestQuizList:
         result = selectors.quiz_list(published_only=False, difficulty="easy")
 
         assert list(result) == [easy]
+
+    def test_every_word_must_be_in_the_title_or_a_tag(self) -> None:
+        quiz = make_published_quiz(pool_size=5)
+        quiz.title = "Kings of Mali"
+        quiz.save()
+        quiz.tags.add(
+            TagFactory(name="West Africa"), TagFactory(name="African history")
+        )
+        QuizFactory(title="Kings of England")
+
+        for search in ("mali kings", "KINGS africa", "history of mali", "afric"):
+            (found,) = selectors.quiz_list(published_only=False, search=search)
+            assert found == quiz
+            # Matching two tags must not repeat the quiz or its questions.
+            assert found.active_question_count == 5
+
+        assert not selectors.quiz_list(published_only=False, search="mali england")
 
     def test_search_is_trimmed_and_case_insensitive(self) -> None:
         match = QuizFactory(title="Pan-African History")

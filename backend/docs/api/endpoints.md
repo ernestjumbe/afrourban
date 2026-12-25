@@ -37,6 +37,8 @@ their documentation visibility.
 | GET | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/places/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/organizations/places/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/places/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/summary/` | public | none | yes | yes |
 | GET | `/api/v1/organizations/{organization_id}/summary/` | public | none | yes | yes |
@@ -223,6 +225,7 @@ their documentation visibility.
   public summary of one organization
 - Active routes:
   `GET`/`POST /api/v1/organizations/`,
+  `GET /api/v1/organizations/places/`,
   `GET`/`PATCH`/`DELETE /api/v1/organizations/{organization_id}/`,
   `GET /api/v1/organizations/{organization_id}/summary/`,
   `GET /api/v1/organizations/{organization_id}/deletion-summary/`,
@@ -235,21 +238,27 @@ their documentation visibility.
   `organization_type=<choice>`,
   `is_online_only=true|false`,
   `kind=food_drink|hair_style|music|community|shops|other`,
-  `search=<words>` (every word in the name, description or address, or naming
-  the type or kind),
+  `search=<words>` (every word in the name, description, address, town or
+  country, or naming the type or kind),
+  `place=<town, country or both>` (see [Places](#places)),
   `ordering=name|-name|created_at|-created_at`,
   `page`,
   and `page_size` (clamped to `100`)
 - Collection and detail payloads expose organization-only fields:
   `id`, `owner_id`, `name`, `description`, `organization_type`,
-  `is_online_only`, `physical_address`, `logo_url`, `cover_image_url`,
+  `is_online_only`, `physical_address`, `place`, `logo_url`, `cover_image_url`,
   `created_at`, and `updated_at`
 - The detail payload adds `website_url`, `contact_email` and `contact_phone`. Each is
   optional on create and `PATCH`, and a blank one is stored as `null`. A website must
   start with `http://` or `https://`. Collections leave these three out
 - `summary/` needs no account and returns only `id`, `name`, `description` and
   `organization_type`
-- Online-only organizations always return `physical_address: null`
+- `place` is `{"id", "name", "region", "country"}` or `null`. Create and `PATCH` take
+  an optional `place_id`; an unknown one returns `400`
+- An organization with no `place` matches the `place` filter when its address has
+  every typed part as whole words
+- `places/` lists the towns that organizations saved
+- Online-only organizations always return `physical_address: null` and `place: null`
 - Metadata writes and branding mutations are owner-only; non-owner attempts
   return `403` Problem Details responses
 - `DELETE /api/v1/organizations/{organization_id}/` takes JSON
@@ -263,6 +272,18 @@ their documentation visibility.
   `start_at` in the future) to the owner or a superuser; others get `403`
 - Only the summary appears in the public schema; every other organizations endpoint
   requires authentication and is in the internal schema only
+
+## Places
+
+- `GET /api/v1/places/?search=<text>` (authenticated) returns at most 10 towns with a
+  name that starts with the text, as `{"results": [{"id", "name", "region",
+  "country"}]}`. Whole-name matches come first, then standard
+  names before other names, then the largest. A country or region
+  after a comma narrows it. Fewer than 2 characters finds nothing
+- The `place` filter on events and organizations takes a town, a country, or both
+  separated by a comma ("London, Canada"), in any spelling in the standard list.
+  `online` finds online events and online-only organizations. An unknown place
+  returns `400` on `place`
 
 ## Events App
 
@@ -280,13 +301,21 @@ their documentation visibility.
   `when=past` lists ended events instead, latest first, and `organization_id`
   keeps only one host's events. `category`, `location_type`, `country` and
   `city` narrow it further, and `places/` lists the countries and cities that
-  have events which have not ended. Items are the detail payload, where
+  have events which have not ended. `search` matches every word against the
+  title, description, host, category, venue, city and country. `place` is a town,
+  a country or both (see [Places](#places)). `date_from` and `date_to` are UTC days,
+  both included, and match events that are on during any part of them. Items are the detail payload, where
   `organization_name` is `null` for personal events
 - Create requests support both personal events and organization-owned events
   when the authenticated actor owns the selected organization
 - Detail reads are available to any authenticated viewer. `summary/` needs no
   account and returns only the title, category, times, location type, country and
   city
+- The city and country of a physical `location` must name one place in the standard
+  list, in any known spelling, and are saved under their standard names. When
+  several towns in the country share the name, `state` decides. Send
+  `location.place_id` instead to pick the place directly; then country, state and
+  city may be left out. A town that is not listed returns `400`
 - A physical `location` takes an optional `venue` and `street`. A `PATCH` replaces
   the whole location, so leaving them out clears them
 - Metadata writes are limited to the personal event owner or the current owner

@@ -24,6 +24,7 @@ from apps.organizations.serializers import (
     OrganizationListQuerySerializer,
     OrganizationListResponseSerializer,
     OrganizationLogoUploadSerializer,
+    OrganizationPlaceListSerializer,
     OrganizationPublicSerializer,
     OrganizationSummarySerializer,
     OrganizationUpdateInputSerializer,
@@ -33,6 +34,7 @@ from apps.organizations.selectors import (
     organization_deletion_summary,
     organization_get_by_id,
     organization_list,
+    organization_place_list,
 )
 from apps.organizations.services import (
     organization_branding_delete,
@@ -89,6 +91,25 @@ def log_organization_branding_api_outcome(
     )
 
 
+class OrganizationPlaceCollectionApi(APIView):
+    """GET /api/v1/organizations/places/"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = OrganizationPlaceListSerializer
+
+    @extend_schema(
+        operation_id="organizations_places_list",
+        responses={status.HTTP_200_OK: OrganizationPlaceListSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List the towns that have organizations, for suggesting places."""
+
+        serializer = OrganizationPlaceListSerializer(
+            {"results": organization_place_list()}
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 class OrganizationCollectionApi(APIView):
     """Authenticated organization collection view."""
 
@@ -114,6 +135,7 @@ class OrganizationCollectionApi(APIView):
             kind=query_serializer.validated_data.get("kind"),
             is_online_only=query_serializer.validated_data.get("is_online_only"),
             search=query_serializer.validated_data.get("search"),
+            place=query_serializer.validated_data.get("place"),
             ordering=query_serializer.validated_data["ordering"],
         )
 
@@ -176,6 +198,7 @@ class OrganizationCollectionApi(APIView):
                 website_url=input_serializer.validated_data.get("website_url"),
                 contact_email=input_serializer.validated_data.get("contact_email"),
                 contact_phone=input_serializer.validated_data.get("contact_phone"),
+                place_id=input_serializer.validated_data.get("place_id"),
             )
         except ValidationError:
             log_organization_api_outcome(

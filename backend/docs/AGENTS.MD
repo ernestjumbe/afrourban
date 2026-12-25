@@ -49,7 +49,8 @@ Run every native command from this `backend/` directory.
 - Domain docs: [users](../apps/users/docs/AGENTS.MD),
   [profiles](../apps/profiles/docs/AGENTS.MD),
   [organizations](../apps/organizations/docs/AGENTS.MD),
-  [events](../apps/events/docs/AGENTS.MD), [quizzes](../apps/quizzes/docs/AGENTS.MD)
+  [events](../apps/events/docs/AGENTS.MD), [places](../apps/places/docs/AGENTS.MD)
+  (standard place names), [quizzes](../apps/quizzes/docs/AGENTS.MD)
   (backend-only; [feature design](../../docs/features/quiz-app/design.md)), and
   [emails](../apps/emails/docs/AGENTS.MD),
   [health](../apps/health/docs/AGENTS.MD).

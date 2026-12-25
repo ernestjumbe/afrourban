@@ -122,6 +122,10 @@ class EventCollectionApi(APIView):
             location_type=query.validated_data.get("location_type"),
             country=query.validated_data.get("country"),
             city=query.validated_data.get("city"),
+            search=query.validated_data.get("search"),
+            place=query.validated_data.get("place"),
+            date_from=query.validated_data.get("date_from"),
+            date_to=query.validated_data.get("date_to"),
         )
         count = queryset.count()
         start = (page - 1) * page_size

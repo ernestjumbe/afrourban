@@ -3,16 +3,22 @@ import { describe, expect, it } from 'vitest';
 import {
     ADDRESS_REQUIRED_MESSAGE,
     isOrganizationOwner,
+    needsTown,
+    organizationAddress,
     ORGANIZATION_TYPES,
     OrganizationInputSchema,
     organizationTypeLabel,
     parseOrganizationId,
+    PLACE_REQUIRED_MESSAGE,
+    placeLabel,
+    type Organization,
 } from '@/app/account/organizations/_lib/schemas';
 
 const base = {
     name: '  Kente Cuts  ',
     description: 'Fades and braids.',
     organization_type: 'barber',
+    place_id: '4',
     physical_address: '1 High Street',
 };
 
@@ -24,11 +30,25 @@ describe('OrganizationInputSchema', () => {
         expect(result.error?.flatten().fieldErrors.physical_address).toEqual([ADDRESS_REQUIRED_MESSAGE]);
     });
 
-    it('forces the address to null when the organization is online-only', () => {
+    it.each(['', '0', 'Leeds', undefined])('requires a place from the list, not "%s"', (place_id) => {
+        const result = OrganizationInputSchema.safeParse({ ...base, place_id, place_label: 'Leeds' });
+
+        expect(result.error?.flatten().fieldErrors).toEqual({ place_id: [PLACE_REQUIRED_MESSAGE] });
+    });
+
+    it('sends the place as a number and never its label', () => {
+        const data = OrganizationInputSchema.parse({ ...base, place_label: 'Leeds, England, United Kingdom' });
+
+        expect(data.place_id).toBe(4);
+        expect(data).not.toHaveProperty('place_label');
+    });
+
+    it('forces the address and place to null when the organization is online-only', () => {
         const result = OrganizationInputSchema.safeParse({ ...base, is_online_only: 'on' });
 
         expect(result.success).toBe(true);
-        expect(result.data).toMatchObject({ is_online_only: true, physical_address: null });
+        expect(result.data).toMatchObject({ is_online_only: true, physical_address: null, place_id: null });
+        expect(OrganizationInputSchema.safeParse({ ...base, place_id: '', is_online_only: 'on' }).success).toBe(true);
     });
 
     it('keeps a trimmed address and name for physical organizations', () => {
@@ -105,5 +125,33 @@ describe('ids and ownership', () => {
         expect(isOrganizationOwner({ owner_id: 7 }, '7')).toBe(true);
         expect(isOrganizationOwner({ owner_id: 7 }, '8')).toBe(false);
         expect(isOrganizationOwner({ owner_id: 7 }, undefined)).toBe(false);
+    });
+});
+
+describe('places', () => {
+    const leeds = { id: 4, name: 'Leeds', region: 'England', country: 'United Kingdom' };
+    const organization = { owner_id: 7, is_online_only: false, place: null, physical_address: '1 High Street\n LS1 4AP ' } as Organization;
+
+    it('names a place without blanks or repeats', () => {
+        expect(placeLabel(leeds)).toBe('Leeds, England, United Kingdom');
+        expect(placeLabel({ ...leeds, region: '' })).toBe('Leeds, United Kingdom');
+        expect(placeLabel({ id: 1, name: 'Singapore', region: '', country: 'Singapore' })).toBe('Singapore');
+    });
+
+    it('asks only the owner of a physical organization that has no town', () => {
+        expect(needsTown(organization, '7')).toBe(true);
+        expect(needsTown(organization, '8')).toBe(false);
+        expect(needsTown(organization, undefined)).toBe(false);
+        expect(needsTown({ ...organization, is_online_only: true }, '7')).toBe(false);
+        expect(needsTown({ ...organization, place: leeds }, '7')).toBe(false);
+        // An API release from before places does not say.
+        expect(needsTown({ ...organization, place: undefined }, '7')).toBe(false);
+    });
+
+    it('adds the town to an address that does not name it', () => {
+        expect(organizationAddress(organization)).toEqual(['1 High Street', 'LS1 4AP']);
+        expect(organizationAddress({ ...organization, place: leeds })).toEqual(['1 High Street', 'LS1 4AP', 'Leeds, United Kingdom']);
+        expect(organizationAddress({ ...organization, place: leeds, physical_address: '1 High Street, LEEDS' })).toEqual(['1 High Street, LEEDS']);
+        expect(organizationAddress({ ...organization, is_online_only: true })).toEqual([]);
     });
 });

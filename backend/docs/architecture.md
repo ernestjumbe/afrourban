@@ -6,6 +6,8 @@
 Following the HackSoft styleguide, `*Api` classes in each app's `apis.py`
 coordinate serializers, selectors for reads, and services for mutations.
 Shared framework behavior lives in `config/`; domain rules stay in their owning apps.
+Helpers that several apps use are in `apps/common/`, a plain package with no models
+(for now, `search.py` splits a search into words).
 
 ## Key design decisions
 

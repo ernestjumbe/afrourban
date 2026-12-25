@@ -120,6 +120,13 @@
     text-decoration-thickness: 2px;
 }
 
+/* A link that stands alone: 44px high to press. */
+.text-link--tall {
+    display: inline-block;
+    padding-block: 10px;
+    line-height: 24px;
+}
+
 /* Buttons */
 .btn {
     display: inline-flex;

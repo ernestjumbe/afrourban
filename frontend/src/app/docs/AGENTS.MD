@@ -16,6 +16,7 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - `quizzes/`, `events/`, `businesses/`: paginated lists for signed-in users, built with `ListPage` and a cloth of their own (`WeekLoom`, `QuizBlocks`, `KindRows`). `/businesses` also takes `?search=` and `?kind=`.
 - `quizzes/[quizId]/`, `events/[eventId]/`, `businesses/[businessId]/`: one item each, for signed-in users. A quiz also shows its name and facts to everyone else, and an event or business its public summary.
 - `quizzes/attempts/[attemptId]/`: plays an attempt (`QuizPlayer`) or shows its result (`QuizResult`). Server actions in `quizzes/actions.ts` ask Django for each question; asking starts its timer, so that never happens while a page renders. When the time runs out the player stops and waits: the next question is only asked for when the player goes on. Django hides right answers until the attempt is completed.
+- `search/`: results for events, businesses and quizzes by word, place and date, for signed-in users ([docs](../search/docs/AGENTS.MD)).
 - `not-found.tsx`: the 404 page.
 - `registration/`: account creation and nested email verification.
 - `login/`: password and passkey login.
@@ -29,6 +30,7 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - [Registration implementation](../registration/docs/implementation.md)
 - [Login implementation](../login/docs/implementation.md)
 - [Account area](../account/docs/AGENTS.MD)
+- [Search](../search/docs/AGENTS.MD)
 - [Frontend architecture](../../../docs/architecture.md)
 - [Canonical page recipes](../../../../guide/RECIPES.md)
 

@@ -13,6 +13,7 @@ function continueRequest(request: NextRequest) {
     const requestHeaders = new Headers(request.headers);
 
     requestHeaders.set('x-afrourban-pathname', request.nextUrl.pathname);
+    requestHeaders.set('x-afrourban-search', request.nextUrl.search);
 
     if (isReservedProtectedPath(request.nextUrl.pathname)) {
         requestHeaders.set('x-afrourban-auth-mode', 'reserved');

@@ -7,6 +7,7 @@ from typing import Any
 
 from apps.organizations.models import Organization, OrganizationType
 from apps.organizations.services import organization_create
+from apps.places.services import place_for_event
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,8 @@ class SeedOrganization:
     description: str
     organization_type: str
     physical_address: str | None
+    # A town in the United Kingdom, unless the organization is online only.
+    town: str | None = None
     # Reserved example domains and phone numbers, so nobody real is contacted.
     website_url: str | None = None
     contact_email: str | None = None
@@ -31,6 +34,7 @@ SEED_ORGANIZATIONS = [
         description="West African supper clubs and cooking classes in Hackney.",
         organization_type=str(OrganizationType.RESTAURANT),
         physical_address="12 Mare Street, London E8 4RP, United Kingdom",
+        town="London",
         website_url="https://example.com/afro-kitchen",
         contact_email="afro-kitchen@example.com",
         contact_phone="020 7946 0112",
@@ -51,6 +55,7 @@ SEED_ORGANIZATIONS = [
         description="Fades, line-ups and hot towel shaves in the Northern Quarter.",
         organization_type=str(OrganizationType.BARBER),
         physical_address="40 Oldham Street, Manchester M1 1JN, United Kingdom",
+        town="Manchester",
         website_url="https://example.com/mensah-barber",
         contact_phone="0161 496 0140",
     ),
@@ -61,6 +66,7 @@ SEED_ORGANIZATIONS = [
         description="Braids, locs, silk presses and natural hair care, by appointment.",
         organization_type=str(OrganizationType.HAIR_SALON),
         physical_address="18 Atlantic Road, London SW9 8HY, United Kingdom",
+        town="London",
         website_url="https://example.com/crown-and-coil",
         contact_email="crown-and-coil@example.com",
         contact_phone="020 7946 0118",
@@ -72,6 +78,7 @@ SEED_ORGANIZATIONS = [
         description="A neighbourhood bar pouring palm wine, hibiscus cocktails and alcohol-free chapman.",
         organization_type=str(OrganizationType.BAR),
         physical_address="7 Stokes Croft, Bristol BS1 3PL, United Kingdom",
+        town="Bristol",
         website_url="https://example.com/palmwine-social",
         contact_email="palmwine-social@example.com",
         contact_phone="0117 496 0107",
@@ -83,6 +90,7 @@ SEED_ORGANIZATIONS = [
         description="Late-night Afrobeats, dancehall and Afro house across two rooms.",
         organization_type=str(OrganizationType.NIGHT_CLUB),
         physical_address="22 Digbeth High Street, Birmingham B5 6DY, United Kingdom",
+        town="Birmingham",
         website_url="https://example.com/club-sankofa",
         contact_email="club-sankofa@example.com",
     ),
@@ -93,6 +101,7 @@ SEED_ORGANIZATIONS = [
         description="Independent promoter of concerts, comedy nights and day parties in the North.",
         organization_type=str(OrganizationType.EVENT_ORGANIZER),
         physical_address="5 Call Lane, Leeds LS1 7BT, United Kingdom",
+        town="Leeds",
         website_url="https://example.com/baobab-live",
         contact_email="baobab-live@example.com",
     ),
@@ -103,6 +112,7 @@ SEED_ORGANIZATIONS = [
         description="A dance crew teaching Afro fusion and Azonto to beginners and performers.",
         organization_type=str(OrganizationType.DANCE_CREW),
         physical_address="31 Rye Lane, London SE15 5EX, United Kingdom",
+        town="London",
         website_url="https://example.com/ankara-steps",
         contact_email="ankara-steps@example.com",
     ),
@@ -113,6 +123,7 @@ SEED_ORGANIZATIONS = [
         description="Wax prints, handwoven cloth and homeware from independent makers.",
         organization_type=str(OrganizationType.RETAIL_STORE),
         physical_address="64 Tib Street, Manchester M4 1LG, United Kingdom",
+        town="Manchester",
         website_url="https://example.com/kente-and-co",
         contact_email="kente-and-co@example.com",
         contact_phone="0161 496 0164",
@@ -145,6 +156,7 @@ SEED_ORGANIZATIONS = [
         description="Low-cost rooms, a youth club and advice sessions run by volunteers.",
         organization_type=str(OrganizationType.OTHER),
         physical_address="9 Chapeltown Road, Leeds LS7 3DX, United Kingdom",
+        town="Leeds",
         contact_phone="0113 496 0109",
     ),
 ]
@@ -158,6 +170,11 @@ def seed_organizations(
     created: list[str] = []
     for spec in SEED_ORGANIZATIONS:
         organization = Organization.objects.filter(name__iexact=spec.name).first()
+        place = (
+            place_for_event(city=spec.town, country="United Kingdom", state=None)
+            if spec.town
+            else None
+        )
         if organization is None:
             organization = organization_create(
                 owner=users[spec.owner],
@@ -169,6 +186,7 @@ def seed_organizations(
                 website_url=spec.website_url,
                 contact_email=spec.contact_email,
                 contact_phone=spec.contact_phone,
+                place_id=place.pk if place else None,
             )
             created.append(spec.name)
         else:
@@ -184,5 +202,12 @@ def seed_organizations(
                 contact_email=spec.contact_email,
                 contact_phone=spec.contact_phone,
             )
+            # The same goes for those seeded before towns existed.
+            Organization.objects.filter(
+                pk=organization.pk,
+                owner=users[spec.owner],
+                place=None,
+                is_online_only=False,
+            ).update(place=place)
         organizations[spec.key] = organization
     return organizations, created

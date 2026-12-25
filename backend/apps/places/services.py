@@ -1,0 +1,56 @@
+"""Services that turn what people save into places from the standard list."""
+
+from __future__ import annotations
+
+from rest_framework.exceptions import ValidationError
+
+from apps.places.models import Place
+from apps.places.names import normalize_place_name
+from apps.places.selectors import country_codes_named, places_named
+
+UNKNOWN_PLACE_ERROR = "This place is not in our list."
+UNKNOWN_COUNTRY_ERROR = "We do not know a country with this name."
+UNKNOWN_TOWN_ERROR = (
+    "This town is not in our list. Use the nearest larger town; the venue and "
+    "street keep the exact address."
+)
+AMBIGUOUS_TOWN_ERROR = (
+    "Several towns in this country have this name. Send the place_id of the right one."
+)
+
+
+def place_get_active(*, place_id: int, error_field: str = "place_id") -> Place:
+    """Return a place that content may use, or raise a validation error."""
+
+    place = (
+        Place.objects.select_related("country")
+        .filter(pk=place_id, is_active=True)
+        .first()
+    )
+    if place is None:
+        raise ValidationError({error_field: [UNKNOWN_PLACE_ERROR]})
+    return place
+
+
+def place_for_event(*, city: str, country: str, state: str | None) -> Place:
+    """Find the one place an event's address means.
+
+    The state decides only when several towns in the country share the name.
+    """
+
+    codes = country_codes_named(country)
+    if not codes:
+        raise ValidationError({"location_country": [UNKNOWN_COUNTRY_ERROR]})
+
+    places = places_named(city, country_codes=codes)
+    if not places:
+        raise ValidationError({"location_city": [UNKNOWN_TOWN_ERROR]})
+
+    if len(places) > 1 and state:
+        region = normalize_place_name(state)
+        places = [
+            place for place in places if normalize_place_name(place.region) == region
+        ]
+    if len(places) != 1:
+        raise ValidationError({"location_city": [AMBIGUOUS_TOWN_ERROR]})
+    return places[0]

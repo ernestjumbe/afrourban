@@ -20,6 +20,8 @@ from apps.organizations.permissions import (
     can_delete_organization,
     is_organization_owner,
 )
+from apps.places.models import Place
+from apps.places.services import place_get_active
 
 if TYPE_CHECKING:
     from apps.users.models import CustomUser
@@ -104,6 +106,24 @@ def validate_presence_mode(
     return normalized_address
 
 
+def validate_place(
+    *,
+    is_online_only: bool,
+    place_id: int | None,
+    current: Place | None = None,
+) -> Place | None:
+    """Return the town to save. An online-only organization has none.
+
+    A place that staff hid later may stay on the organizations that have it.
+    """
+
+    if is_online_only or place_id is None:
+        return None
+    if current is not None and current.pk == place_id:
+        return current
+    return place_get_active(place_id=place_id)
+
+
 def validate_organization_image(*, uploaded_file: UploadedFile) -> UploadedFile:
     """Validate image type and size for organization branding assets."""
 
@@ -130,6 +150,7 @@ def organization_create(
     website_url: str | None = None,
     contact_email: str | None = None,
     contact_phone: str | None = None,
+    place_id: int | None = None,
 ) -> Organization:
     """Create an organization for the given owner."""
 
@@ -140,12 +161,13 @@ def organization_create(
             is_online_only=is_online_only,
             physical_address=physical_address,
         )
+        place = validate_place(is_online_only=is_online_only, place_id=place_id)
     except ValidationError:
         log_organization_outcome(
             outcome="create_validation_failed",
             owner_id=owner.pk,
             organization_name=normalized_name,
-            reason="presence_mode_invalid",
+            reason="presence_or_place_invalid",
         )
         raise
 
@@ -165,6 +187,7 @@ def organization_create(
         organization_type=organization_type,
         is_online_only=is_online_only,
         physical_address=normalized_address,
+        place=place,
         website_url=normalize_contact_detail(value=website_url),
         contact_email=normalize_contact_detail(value=contact_email),
         contact_phone=normalize_contact_detail(value=contact_phone),
@@ -216,6 +239,7 @@ def organization_update(
     website_url: str | None | object = _UNSET,
     contact_email: str | None | object = _UNSET,
     contact_phone: str | None | object = _UNSET,
+    place_id: int | None | object = _UNSET,
 ) -> Organization:
     """Update an organization while enforcing owner-only write rules."""
 
@@ -258,6 +282,15 @@ def organization_update(
             is_online_only=resulting_is_online_only,
             physical_address=address_candidate,
         )
+        place = validate_place(
+            is_online_only=resulting_is_online_only,
+            place_id=(
+                organization.place_id
+                if place_id is _UNSET
+                else cast("int | None", place_id)
+            ),
+            current=organization.place,
+        )
     except ValidationError:
         log_organization_outcome(
             outcome="update_validation_failed",
@@ -265,7 +298,7 @@ def organization_update(
             actor_user_id=getattr(actor, "pk", None),
             organization_name=normalized_name,
             organization_id=organization.pk,
-            reason="presence_mode_invalid",
+            reason="presence_or_place_invalid",
         )
         raise
 
@@ -293,6 +326,10 @@ def organization_update(
     if organization.physical_address != normalized_address:
         organization.physical_address = normalized_address
         fields_to_update.append("physical_address")
+
+    if organization.place != place:
+        organization.place = place
+        fields_to_update.append("place")
 
     for field, value in (
         ("website_url", website_url),

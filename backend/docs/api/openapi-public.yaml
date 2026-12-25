@@ -1893,6 +1893,13 @@ components:
           nullable: true
           description: Optional street and number for physical event locations.
           maxLength: 200
+        place_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Town or city, from `GET /api/v1/places/`. With it, country,
+            state and city may be left out. Without it, they must name one place in
+            the standard list.
       required:
       - type
     EventLocationInputTypeEnum:
@@ -2106,6 +2113,12 @@ components:
       type: object
       description: Input serializer for organization create requests.
       properties:
+        place_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Town or city, from `GET /api/v1/places/`. Cleared when the
+            organization is online-only.
         website_url:
           type: string
           format: uri
@@ -2197,6 +2210,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
         logo_url:
           type: string
           nullable: true
@@ -2240,6 +2258,7 @@ components:
       - organization_type
       - owner_id
       - physical_address
+      - place
       - updated_at
       - website_url
     OrganizationListResponse:
@@ -2277,6 +2296,30 @@ components:
           description: Organization logo (JPEG, PNG, or WebP, max 5MB).
       required:
       - logo
+    OrganizationPlace:
+      type: object
+      description: A town with at least one organization.
+      properties:
+        country:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+      required:
+      - city
+      - country
+    OrganizationPlaceList:
+      type: object
+      description: Every town with an organization.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationPlace'
+          readOnly: true
+      required:
+      - results
     OrganizationPublic:
       type: object
       description: 'What anyone may see of an organization: no owner, address or contact
@@ -2325,6 +2368,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
         logo_url:
           type: string
           nullable: true
@@ -2354,6 +2402,7 @@ components:
       - organization_type
       - owner_id
       - physical_address
+      - place
       - updated_at
     OrganizationTypeEnum:
       enum:
@@ -2711,6 +2760,12 @@ components:
       type: object
       description: Input serializer for organization patch requests.
       properties:
+        place_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Town or city, from `GET /api/v1/places/`. Cleared when the
+            organization is online-only.
         website_url:
           type: string
           format: uri
@@ -2902,6 +2957,39 @@ components:
       - message
       - role_permissions
       - user_id
+    Place:
+      type: object
+      description: A town or city from the standard list.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        region:
+          type: string
+          readOnly: true
+          description: State or region. Blank when it has none.
+        country:
+          type: string
+          readOnly: true
+      required:
+      - country
+      - id
+      - name
+      - region
+    PlaceSearchResponse:
+      type: object
+      description: The places that match, at most 10.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Place'
+          readOnly: true
+      required:
+      - results
     PolicyCheckOutput:
       type: object
       description: |-
