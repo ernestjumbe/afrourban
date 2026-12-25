@@ -18,7 +18,28 @@ When stories and quizzes are published, they replace the topic cloth: rows of bl
 2. Filters, if there is more than one screen of items.
 3. The items, edge to edge.
 
-With nothing to list, use `EmptyPage` instead. Example: `frontend/src/app/stories/page.tsx`.
+With nothing to list, use `EmptyPage` instead. Example: `frontend/src/app/stories/page.tsx`. With items, use `ListPage` and the cloth for that kind of item:
+
+| Page | Cloth | Size means |
+| --- | --- | --- |
+| Events | `WeekLoom`, one for each week | Days |
+| Quizzes | `QuizBlocks` | Questions |
+| Businesses | `KindRows` | Nothing: blocks share the row |
+
+Example: `frontend/src/app/events/page.tsx`.
+
+## Detail page (one quiz, event or business)
+
+1. A link back to the list.
+2. The name in a topic block (`detail-hero`), or for a business its cover or pattern band, picture and name.
+3. The facts, as a `facts` list.
+4. What belongs to it: the host, upcoming events, past events, earlier results.
+
+Leave out a part with nothing in it, unless people would look for it ("No events are coming up."). Example: `frontend/src/app/events/[eventId]/page.tsx`.
+
+## Playing a quiz
+
+The question and its answers beside the cloth. On a phone the question comes first while playing, and the cloth comes first when done. Example: `frontend/src/app/quizzes/attempts/[attemptId]/page.tsx`.
 
 ## Sign-up and login
 

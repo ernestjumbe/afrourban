@@ -1,11 +1,11 @@
 # Quizzes
 
-Backend-only quiz app: staff author quizzes from a shared question bank, and authenticated users take them. See the [project orientation](../../../../docs/AGENTS.MD) and the [feature design](../../../../docs/features/quiz-app/design.md).
+Staff author quizzes from a shared question bank, and authenticated users take them. See the [project orientation](../../../../docs/AGENTS.MD) and the [feature design](../../../../docs/features/quiz-app/design.md).
 
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse published quizzes and tags, start, resume, answer and abandon attempts, review results). Both are authenticated; there is no quiz frontend.
+- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse published quizzes and tags, start, resume, answer and abandon attempts, review results). Both are authenticated; the frontend plays quizzes in [`/quizzes`](../../../../frontend/src/app/docs/AGENTS.MD).
 - Patterns: HackSoft layout (`apis.py`, `services.py`, `selectors.py`, `serializers.py`) as in the [events app](../../events/docs/AGENTS.MD).
 
 ## Structure

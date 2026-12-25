@@ -48,10 +48,11 @@ Sources and details: [account deletion design](features/account-deletion/design.
 [organizations](../backend/apps/organizations/docs/architecture.md) and
 [events](../backend/apps/events/docs/architecture.md).
 
-## Quizzes (backend only)
+## Quizzes
 
-- **There is no quiz frontend.** The quizzes app is implemented only in Django;
-  no page, server action, or BFF integration in `frontend/` uses it.
+- Signed-in users play at `/quizzes/[quizId]` and `/quizzes/attempts/[attemptId]`.
+  Each answer weaves a strip; right and wrong answers show when the quiz is done.
+  Results cannot be shared, and there are no explanations of the answers.
 - Staff build multiple-choice quizzes from a shared question bank with tags,
   text or image choices, question activation, and quiz publishing, through
   `/api/v1/admin/quizzes/` or the Django admin site. Staff access needs
@@ -84,8 +85,13 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
 ## Frontend surfaces
 
 - The homepage shows the tagline, the four topics, and the real state of each
-  section. `/stories`, `/quizzes`, `/events` and `/businesses` are placeholder
-  pages that say nothing is published yet. Search opens but has no results.
+  section. `/stories` is a placeholder page. Search opens but has no results.
+- `/quizzes`, `/events` and `/businesses` list published quizzes, events that have
+  not ended and all organizations for signed-in users; other visitors are asked to
+  log in. Colour is the topic, set in `frontend/src/lib/topics.ts`. `/businesses` can be
+  searched by name and description. There are no other filters.
+- Each quiz, event and business has its own page. An event page names its host, and a
+  business page lists its upcoming and past events. Events cannot be saved or followed.
 - Night and day themes; the choice is kept in the browser.
 - Registration and email verification routes use Zod and Next.js server actions
   to call Django. This is current working-tree implementation, not a verified

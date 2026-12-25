@@ -17,7 +17,6 @@ checkout, not a complete city-guide application.
    browser code.
 3. **Domain-oriented backend**: accounts, profiles, organizations, events,
    quizzes, and process health have separate apps and local documentation.
-   Quizzes are backend-only: there is no quiz frontend.
 5. **Headless CMS for legal content**: Wagtail (admin at `/cms/`) stores legal
    pages; Django serves them as JSON at `/api/v1/legal/` and Next.js renders
    them. Wagtail never renders public HTML. See the
