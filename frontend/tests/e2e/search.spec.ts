@@ -37,7 +37,8 @@ test.describe('search', () => {
         // Another place, and the type is kept.
         await page.getByLabel('Town, city or country').fill('Leeds');
         await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
-        await expect(page.getByText(/^Nothing found for .* in Leeds\./)).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: / in Leeds$/ })).toBeVisible();
+        await expect(page.getByText(/^Nothing found\./)).toBeVisible();
         await expect(page).toHaveURL(/type=businesses/);
 
         await page.getByRole('link', { name: 'Clear search' }).click();
@@ -57,6 +58,14 @@ test.describe('search', () => {
         await page.getByLabel('To', { exact: true }).fill('2099-01-09');
         await page.keyboard.press('Enter');
         await expect(page.getByText('The end date is before the start date.')).toBeVisible();
+
+        // The dialog starts with the same search, and one Escape closes it.
+        await page.goto('/search?q=jollof&place=Leeds');
+        await waitForHydration(page);
+        await page.getByRole('button', { name: 'Open search' }).click();
+        await expect(page.getByRole('dialog').getByLabel('Words')).toHaveValue('jollof');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
 
         await page.goto('/search?place=Nosuchplace');
         await expect(page.getByText(/We do not know a place called “Nosuchplace”/)).toBeVisible();

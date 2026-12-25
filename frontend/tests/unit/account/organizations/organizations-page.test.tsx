@@ -29,8 +29,8 @@ it('asks for a town only where one is missing', async () => {
 
     render(await OrganizationsPage({ searchParams: Promise.resolve({}) }));
 
-    const asking = screen.getAllByRole('listitem').filter((row) => within(row).queryByText(/Add your town or city/));
+    const asking = screen.getAllByRole('listitem').filter((row) => within(row).queryByText(/Choose your town from the list/));
 
     expect(asking).toHaveLength(1);
-    expect(within(asking[0]!).getByRole('link', { name: 'Add it now for No town' })).toBeInTheDocument();
+    expect(within(asking[0]!).getByRole('link', { name: 'Choose town for No town' })).toBeInTheDocument();
 });

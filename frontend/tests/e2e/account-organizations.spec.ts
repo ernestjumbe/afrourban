@@ -35,7 +35,7 @@ test.describe('account organizations', () => {
         // The owner has a town, so nothing asks for one.
         await page.goto('/account/organizations');
         await expect(page.getByRole('heading', { name: 'Lagos Sound Collective' })).toBeVisible();
-        await expect(page.getByText(/Add your town or city/)).toHaveCount(0);
+        await expect(page.getByText(/Choose your town from the list/)).toHaveCount(0);
         await page.goto(editPath);
         await waitForHydration(page);
 

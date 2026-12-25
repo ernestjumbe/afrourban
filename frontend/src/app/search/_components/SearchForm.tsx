@@ -47,7 +47,6 @@ export function SearchForm({ params, places, placeError, datesError }: SearchFor
                     {datesError}
                 </p>
             ) : null}
-            <p className="search-form__message">Days are in UTC.</p>
         </Form>
     );
 }

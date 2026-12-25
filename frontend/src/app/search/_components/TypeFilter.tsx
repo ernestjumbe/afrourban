@@ -18,7 +18,8 @@ export function TypeFilter({ params, counts, current }: TypeFilterProps) {
     const choices = [
         // A total that leaves a type out would be wrong.
         { type: null, name: 'All', count: known.length === counts.length ? known.reduce((sum, count) => sum + count, 0) : null },
-        ...counts.map(({ type, count }) => ({ type, name: TYPE_NAMES[type], count })),
+        // A type without results leads nowhere, but the chosen one has to stay to be seen.
+        ...counts.filter(({ type, count }) => count !== 0 || type === current).map(({ type, count }) => ({ type, name: TYPE_NAMES[type], count })),
     ];
 
     return (

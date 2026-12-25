@@ -8,9 +8,9 @@ type TownPromptProps = {
 export function TownPrompt({ organization }: TownPromptProps) {
     return (
         <p className="town-prompt">
-            Add your town or city so people nearby can find you.{' '}
-            <Link href={`/account/organizations/${organization.id}/edit#organization-edit-place`} className="text-link">
-                Add it now
+            Choose your town from the list so people can find you in search.
+            <Link href={`/account/organizations/${organization.id}/edit#organization-edit-place`} className="text-link text-link--tall">
+                Choose town
                 <span className="sr-only"> for {organization.name}</span>
             </Link>
         </p>

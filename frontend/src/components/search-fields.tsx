@@ -11,7 +11,8 @@ type SearchFieldsProps = {
 
 /**
  * The fields of a search: words, place and when. Used by the search dialog and
- * the form on `/search`. The from and to dates only show for "Choose dates";
+ * the form on `/search`. The from and to dates only show for "Choose dates",
+ * and the time zone only when a date is set;
  * that is done in CSS (`.search-form`), so it works before the page's code loads.
  */
 export function SearchFields({ values, placeErrorId, datesErrorId, placeListId }: SearchFieldsProps) {
@@ -50,23 +51,27 @@ export function SearchFields({ values, placeErrorId, datesErrorId, placeListId }
                     ))}
                 </select>
             </label>
-            {(
-                [
-                    ['from', 'From', from],
-                    ['to', 'To', to],
-                ] as const
-            ).map(([name, label, value]) => (
-                <label key={`${name} ${value}`} className="search-form__date">
-                    <span>{label}</span>
-                    <input
-                        name={name}
-                        type="date"
-                        defaultValue={value}
-                        aria-invalid={datesErrorId && name === 'to' ? true : undefined}
-                        aria-describedby={name === 'to' ? datesErrorId : undefined}
-                    />
-                </label>
-            ))}
+            {/* From and to stay side by side. */}
+            <div className="search-form__dates">
+                {(
+                    [
+                        ['from', 'From', from],
+                        ['to', 'To', to],
+                    ] as const
+                ).map(([name, label, value]) => (
+                    <label key={`${name} ${value}`} >
+                        <span>{label}</span>
+                        <input
+                            name={name}
+                            type="date"
+                            defaultValue={value}
+                            aria-invalid={datesErrorId && name === 'to' ? true : undefined}
+                            aria-describedby={name === 'to' ? datesErrorId : undefined}
+                        />
+                    </label>
+                ))}
+            </div>
+            <p className="search-form__message search-form__utc">Days are in UTC.</p>
         </>
     );
 }

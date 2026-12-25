@@ -17,7 +17,14 @@
 
 ## Which types can match
 
-A date leaves only events. A place leaves events and businesses. The page says why the others are missing. When only one type can match, it is shown in full and there is no type filter.
+A date leaves only events. A place leaves events and businesses. The line under the title says why the others are missing. When only one type can match, it is shown in full and there is no type filter.
+
+## What the page says
+
+- The title is the search in words (`describeSearch()`), such as "Events and businesses in Ghana". Without a search it is "Search".
+- With no results, the line under the title says so once and suggests what to change. Types with no results are left out of the filter, except the chosen one.
+- Rows leave out the country when the search is for that country (`_lib/places.ts`). A search for a town keeps it, because "London" alone does not say which one.
+- On a phone, the form above results is one "Change search" button (`CollapsibleSearch`). It stays open when there is an error or nothing is found.
 
 ## Requests
 
@@ -27,13 +34,17 @@ A date leaves only events. A place leaves events and businesses. The page says w
 - Django answers an unknown place with a `place` field error. The page shows it once beside the form, with no results.
 - One type that fails shows its error in its own section; the others stay.
 
+## Header dialog
+
+`SearchModal` shares the fields. On `/search` it starts with the search in the address. It asks for place suggestions with the `suggestPlaces` server action, which returns none to signed-out visitors.
+
 ## Login
 
 Signed-out visitors get `ListSignIn` with the full address. When a session ends while a page loads, `currentPathname()` in [access-token.ts](../../../lib/api/access-token.ts) adds the query string from the `x-afrourban-search` header that the [proxy](../../../proxy.ts) sets.
 
 ## Styles
 
-`styles/search.css` has the form and `styles/search-results.css` the type filter and sections. The from and to fields show only for "Choose dates", with `:has()`.
+`styles/search.css` has the form and `styles/search-results.css` the type filter and sections. With `:has()`, the from and to fields show only for "Choose dates", side by side, and "Days are in UTC" only when a date is set.
 
 ## Tests
 

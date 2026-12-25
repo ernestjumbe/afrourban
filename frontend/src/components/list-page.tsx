@@ -3,11 +3,12 @@ import Link from 'next/link';
 
 import { FormMessage } from '@/components/account/form-message';
 import type { ApiResult } from '@/lib/api/django-client';
+import { displayFontClass } from '@/lib/display-font';
 import { pageHref } from '@/lib/pagination';
 
 type ListIntroProps = {
     title: string;
-    /** One line that says what is here. */
+    /** One line that says what is here. May be empty. */
     body: string;
     /** Beside the title on wide screens, below it on a phone. */
     aside?: ReactNode;
@@ -19,8 +20,8 @@ export function ListIntro({ title, body, aside, children }: ListIntroProps) {
     return (
         <div className="list-page__intro">
             <div className="list-page__heading">
-                <h1 className="title">{title}</h1>
-                <p className="reading">{body}</p>
+                <h1 className={`title ${displayFontClass(title)}`}>{title}</h1>
+                {body ? <p className="reading">{body}</p> : null}
                 {children}
             </div>
             {aside}

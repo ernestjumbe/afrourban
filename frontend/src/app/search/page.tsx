@@ -9,9 +9,10 @@ import { QuizBlocks } from '@/app/quizzes/_components/QuizBlocks';
 import { ListIntro, ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 
+import { CollapsibleSearch } from './_components/CollapsibleSearch';
 import { ResultSections } from './_components/ResultSections';
 import { SearchForm } from './_components/SearchForm';
-import { TypeFilter } from './_components/TypeFilter';
+import { TYPE_NAMES, TypeFilter } from './_components/TypeFilter';
 import {
     chosenType,
     describeSearch,
@@ -25,6 +26,7 @@ import {
     type SearchParams,
     type SearchType,
 } from './_lib/params';
+import { eventsWithoutCountry } from './_lib/places';
 import { isUnknownPlace, loadPlaces, loadResults, type SearchResults } from './_lib/results';
 
 export const metadata: Metadata = {
@@ -34,28 +36,32 @@ export const metadata: Metadata = {
     robots: { index: false },
 };
 
-/** What the search found nothing for, and what to change. */
-function NothingFound({ params }: { params: SearchParams }) {
+/** Says that nothing was found, and what to change. */
+function nothingFound(params: SearchParams, type: SearchType | null): string {
     const changes = [params.q && 'other words', params.place && 'another place', params.date && 'other dates'].filter(Boolean);
 
-    return (
-        <p className="reading">
-            Nothing found {describeSearch(params)}. Try {changes.join(' or ')}, or remove a filter.
-            {params.date ? ' Events that have ended are not included.' : ''}
-        </p>
-    );
+    return [
+        type ? `No ${TYPE_NAMES[type].toLowerCase()} found.` : 'Nothing found.',
+        `Try ${changes.join(' or ')}${changes.length > 1 ? ', or search with less' : ''}.`,
+        params.date ? 'Events that have ended are not included.' : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
 }
 
+type OneTypeProps = { type: SearchType; params: SearchParams; results: SearchResults; title: string; body: string; aside: ReactNode };
+
 /** Every result of one type, a page at a time, drawn as on that type's own page. */
-function OneType({ type, params, results, aside }: { type: SearchType; params: SearchParams; results: SearchResults; aside: ReactNode }) {
+function OneType({ type, params, results, title, body, aside }: OneTypeProps) {
     const shared = {
-        title: 'Search',
-        body: `Results ${describeSearch(params)}.`,
+        title,
+        body,
         path: '/search',
         page: params.page,
         filters: searchFilters(params),
         aside,
-        empty: <NothingFound params={params} />,
+        // The line under the title says it.
+        empty: <></>,
     };
 
     if (type === 'events' && results.events) {
@@ -63,7 +69,9 @@ function OneType({ type, params, results, aside }: { type: SearchType; params: S
             <ListPage
                 {...shared}
                 result={results.events}
-                renderItems={(events) => weaveWeeks(events).map((week) => <WeekLoom key={week.id} week={week} />)}
+                renderItems={(events) =>
+                    weaveWeeks(eventsWithoutCountry(params.place, events)).map((week) => <WeekLoom key={week.id} week={week} />)
+                }
             />
         );
     }
@@ -131,22 +139,32 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
         return { type, count: result?.ok ? result.data.count : null };
     });
+    const hasResults = counts.some(({ count }) => count !== 0);
+    const isEmpty = current ? counts.find(({ type }) => type === current)?.count === 0 : !hasResults;
+    const title = describeSearch(params);
+    // Without results from any type, it is not about the chosen one.
+    const body = [isEmpty ? nothingFound(params, hasResults ? current : null) : '', note].filter(Boolean).join(' ');
     const aside = (
         <>
-            {form}
-            {note ? <p className="search-form__message">{note}</p> : null}
-            {types.length > 1 ? <TypeFilter params={params} counts={counts} current={current} /> : null}
+            {isEmpty ? form : <CollapsibleSearch search={searchHref(params)}>{form}</CollapsibleSearch>}
+            {hasResults && types.length > 1 ? <TypeFilter params={params} counts={counts} current={current} /> : null}
         </>
     );
 
     if (current) {
-        return <OneType type={current} params={params} results={results} aside={aside} />;
+        return (
+            <div className="search-results">
+                <OneType type={current} params={params} results={results} title={title} body={body} aside={aside} />
+            </div>
+        );
     }
 
     return (
-        <div className="list-page">
-            <ListIntro title="Search" body={`Results ${describeSearch(params)}.`} aside={aside} />
-            {counts.every(({ count }) => count === 0) ? <NothingFound params={params} /> : <ResultSections params={params} results={results} />}
+        <div className="search-results">
+            <div className="list-page">
+                <ListIntro title={title} body={body} aside={aside} />
+                {isEmpty ? null : <ResultSections params={params} results={results} />}
+            </div>
         </div>
     );
 }

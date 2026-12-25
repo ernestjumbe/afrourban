@@ -233,6 +233,11 @@ textarea.registration-input {
     cursor: pointer;
 }
 
+.place-picker__option:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
 .place-picker__option[aria-selected='true'] {
     background: var(--ink);
     color: var(--ground);
@@ -242,7 +247,16 @@ textarea.registration-input {
     margin-top: 8px;
 }
 
+/* The message says what to do, so the hint steps aside. */
+.place-picker:has([role='status']:not(:empty, .sr-only)) ~ .registration-field__hint {
+    display: none;
+}
+
 .town-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
     margin: 0;
     font-size: 17px;
     line-height: 1.4;

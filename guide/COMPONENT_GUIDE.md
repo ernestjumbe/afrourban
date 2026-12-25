@@ -20,6 +20,7 @@ Paths are from `frontend/src/`. Use these before making something new.
 | `heading-sm` | Panel headings and row titles |
 | `reading` | Running text |
 | `text-link` | A link on its own or inside text |
+| `text-link--tall` | Added to a `text-link` that stands alone, so it is 44px high to press |
 
 Add `displayFontClass(text)` when a heading holds a name or CMS text.
 
@@ -119,11 +120,13 @@ When a second button would lose someone's work, use `<details className="start-a
 
 ## Search fields
 
-`SearchFields` (`components/search-fields.tsx`): Words, "Town, city or country", When, and the from and to dates. Use it for every form that opens `/search`. Every field has a visible label. The dates show only for "Choose dates".
+`SearchFields` (`components/search-fields.tsx`): Words, "Town, city or country", When, and the from and to dates. Use it for every form that opens `/search`. Every field has a visible label. The dates show only for "Choose dates", as a pair.
+
+`CollapsibleSearch` (`app/search/_components/CollapsibleSearch.tsx`): wraps the form when there are results. On a phone it is one "Change search" button until it is pressed.
 
 ## Type filter
 
-`TypeFilter` (`app/search/_components/TypeFilter.tsx`): the content types as links with their counts. The current one is filled and has `aria-current="page"`. Use links, not buttons, because each choice has its own address. Leave out a type that cannot match, and say why in a sentence.
+`TypeFilter` (`app/search/_components/TypeFilter.tsx`): the content types as links with their counts. The current one is filled and has `aria-current="page"`. Use links, not buttons, because each choice has its own address. Leave out a type that cannot match, and say why in a sentence. Leave out a type with no results too, unless it is the chosen one.
 
 ## Result sections
 
@@ -131,7 +134,7 @@ When a second button would lose someone's work, use `<details className="start-a
 
 ## Place picker
 
-`PlacePicker` (`app/account/organizations/_components/PlacePicker.tsx`): type a few letters, then choose a town from the standard list. Use it wherever a town is saved. Typing something else clears the choice. It says how many towns were found, and says so when there are none or the search failed.
+`PlacePicker` (`app/account/organizations/_components/PlacePicker.tsx`): type a few letters, then choose a town from the standard list. Use it wherever a town is saved. Typing something else clears the choice. Nothing is marked by itself unless only one town matches. It says how many towns were found, and says so when there are none or the search failed.
 
 ## Still to come
 

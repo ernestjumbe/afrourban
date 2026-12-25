@@ -342,7 +342,7 @@ describe('a business', () => {
 
 describe('town of a business', () => {
     const physical = { ...business, is_online_only: false, physical_address: '1 High Street', place: null as unknown };
-    const prompt = /Add your town or city so people nearby can find you/;
+    const prompt = /Choose your town from the list so people can find you in search/;
 
     async function open(data: unknown, userId: string) {
         vi.mocked(readAccessToken).mockResolvedValue('token');
@@ -357,7 +357,7 @@ describe('town of a business', () => {
         const { unmount } = await open(physical, '1');
 
         expect(screen.getByText(prompt)).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Add it now for Griot Book Club' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: 'Choose town for Griot Book Club' })).toHaveAttribute(
             'href',
             '/account/organizations/7/edit#organization-edit-place',
         );

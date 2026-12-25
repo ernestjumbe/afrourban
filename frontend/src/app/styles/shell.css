@@ -308,6 +308,9 @@
 }
 
 .site-footer__credit a {
+    display: inline-block;
+    padding-block: 10px;
+    line-height: 24px;
     text-decoration: underline;
     text-underline-offset: 3px;
 }

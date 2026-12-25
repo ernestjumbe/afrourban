@@ -110,12 +110,14 @@ describe('links and requests', () => {
 });
 
 it.each([
-    [{ q: 'jollof', place: 'Leeds', date: 'weekend' }, 'for “jollof” in Leeds this weekend'],
-    [{ place: 'Online', date: '7-days' }, 'online in the next 7 days'],
-    [{ date: 'custom', from: '2027-01-10' }, 'from 10 January 2027'],
-    [{ date: 'custom', to: '2027-01-10' }, 'until 10 January 2027'],
-    [{ date: 'custom', from: '2027-01-10', to: '2027-02-01' }, 'from 10 January 2027 to 1 February 2027'],
-    [{ date: 'custom', from: '2027-01-10', to: '2027-01-10' }, 'on 10 January 2027'],
+    [{ q: 'jollof', place: 'Leeds', date: 'weekend' }, '“jollof” in Leeds this weekend'],
+    [{ place: 'Online', date: '7-days' }, 'Events online in the next 7 days'],
+    [{ date: 'custom', from: '2027-01-10' }, 'Events from 10 January 2027'],
+    [{ date: 'custom', to: '2027-01-10' }, 'Events until 10 January 2027'],
+    [{ date: 'custom', from: '2027-01-10', to: '2027-02-01' }, 'Events from 10 January 2027 to 1 February 2027'],
+    [{ date: 'custom', from: '2027-01-10', to: '2027-01-10' }, 'Events on 10 January 2027'],
+    [{ place: 'Ghana' }, 'Events and businesses in Ghana'],
+    [{ place: 'Ghana', type: 'businesses' }, 'Businesses in Ghana'],
 ])('describes %o', (raw, words) => {
     expect(describeSearch(parseSearchParams(raw))).toBe(words);
 });

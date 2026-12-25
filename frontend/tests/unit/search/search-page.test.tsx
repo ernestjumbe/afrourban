@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SearchPage from '@/app/search/page';
@@ -185,27 +186,58 @@ describe('/search', () => {
 
         expect(within(screen.getByRole('region', { name: 'Events' })).getByRole('alert')).toHaveTextContent('The service is unavailable.');
         expect(screen.getByRole('link', { name: 'Kente & Co.' })).toBeInTheDocument();
-        expect(within(typeFilter()!).getAllByRole('link').map((link) => link.textContent)).toEqual(['All', 'Events', 'Businesses 1', 'Quizzes 0']);
+        expect(within(typeFilter()!).getAllByRole('link').map((link) => link.textContent)).toEqual(['All', 'Events', 'Businesses 1']);
     });
 
     it('repeats a search that finds nothing, keeps the form and mentions ended events only with a date', async () => {
         api({});
         const { unmount } = await open({ q: 'zzz', place: 'Accra' });
 
-        expect(screen.getByText('Nothing found for “zzz” in Accra. Try other words or another place, or remove a filter.')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: '“zzz” in Accra' })).toBeInTheDocument();
+        expect(screen.getByText(/^Nothing found\. Try other words or another place, or search with less\./)).toBeInTheDocument();
+        expect(typeFilter()).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Change search' })).toBeNull();
         expect(screen.getByRole('search')).toBeInTheDocument();
         unmount();
 
         await open({ date: 'today' });
-        expect(screen.getByText(/Nothing found today\. .*Events that have ended are not included\./)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Events today' })).toBeInTheDocument();
+        expect(screen.getByText(/Nothing found\. Try other dates\. Events that have ended are not included\./)).toBeInTheDocument();
     });
 
     it('says so when the chosen type has nothing but another has', async () => {
         api({ events: {}, organizations: { results: [business] }, quizzes: {} });
         await open({ q: 'cloth', type: 'events' });
 
-        expect(screen.getByText(/Nothing found for “cloth”/)).toBeInTheDocument();
+        expect(screen.getByText('No events found. Try other words.')).toBeInTheDocument();
         expect(within(typeFilter()!).getByRole('link', { name: 'Businesses 1' })).toBeInTheDocument();
+    });
+
+    it('has one button for the form above results, which starts on the words and closes for a new search', async () => {
+        api({ events: { results: [event(1)] } });
+        const { container, rerender } = await open({ q: 'music' });
+        const isOpen = () => container.querySelector('.search-collapse')!.getAttribute('data-open');
+
+        expect(isOpen()).toBe('false');
+        await userEvent.click(screen.getByRole('button', { name: 'Change search' }));
+        expect(isOpen()).toBe('true');
+        expect(screen.getByRole('searchbox', { name: 'Words' })).toHaveFocus();
+
+        rerender(await SearchPage({ searchParams: Promise.resolve({ q: 'dance' }) }));
+        expect(isOpen()).toBe('false');
+    });
+
+    it('leaves the country out only when the search is for it', async () => {
+        api({ events: { results: [event(1)] }, organizations: { results: [business] } });
+        const { unmount } = await open({ place: 'GH' });
+
+        expect(screen.getByText('Retail Store, Accra')).toBeInTheDocument();
+        expect(screen.getByText(/^Music, .*, Accra$/)).toBeInTheDocument();
+        unmount();
+
+        await open({ place: 'accra' });
+        expect(screen.getByText('Retail Store, Accra, Ghana')).toBeInTheDocument();
+        expect(screen.getByText(/^Music, .*, Accra, Ghana$/)).toBeInTheDocument();
     });
 
     it('suggests places that have something, each once', async () => {

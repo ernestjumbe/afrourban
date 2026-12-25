@@ -203,9 +203,11 @@ export function isOnline(place: string): boolean {
     return place.toLowerCase() === ONLINE;
 }
 
-/** The search in words, such as `for “jollof” in Leeds this weekend`. */
+/** The search in words, such as `“jollof” in Leeds this weekend` or `Events and businesses in Ghana`. */
 export function describeSearch(params: SearchParams): string {
     const { q, place } = params;
+    const chosen = chosenType(params);
+    const types = (chosen ? [chosen] : searchableTypes(params).types).join(' and ');
 
-    return [q && `for “${q}”`, place && (isOnline(place) ? 'online' : `in ${place}`), describeDate(params)].filter(Boolean).join(' ');
+    return [q ? `“${q}”` : types.charAt(0).toUpperCase() + types.slice(1), place && (isOnline(place) ? 'online' : `in ${place}`), describeDate(params)].filter(Boolean).join(' ');
 }

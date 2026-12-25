@@ -36,6 +36,8 @@ describe('PlacePicker', () => {
         expect(search.mock.calls).toEqual([['Lond']]);
         expect(screen.getByRole('status')).toHaveTextContent('2 towns found.');
         expect(field).toHaveAttribute('aria-expanded', 'true');
+        expect(field).not.toHaveAttribute('aria-activedescendant');
+        await user.keyboard('{ArrowDown}');
         expect(field).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[0]!.id);
     });
 
@@ -68,10 +70,36 @@ describe('PlacePicker', () => {
 
         await user.type(field, 'Lond');
         await screen.findAllByRole('option');
+        await user.keyboard('{ArrowDown}');
         await user.tab();
 
         expect(placeId()).toBe('1');
         expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('picks nothing by itself when several towns match', async () => {
+        const { user, field } = setup();
+        const submit = vi.fn((event: Event) => event.preventDefault());
+        document.querySelector('form')!.addEventListener('submit', submit);
+
+        await user.type(field, 'Lond');
+        await screen.findAllByRole('option');
+        await user.keyboard('{Enter}');
+        expect(submit).not.toHaveBeenCalled();
+        await user.tab();
+
+        expect(placeId()).toBe('');
+        expect(field).toHaveValue('Lond');
+    });
+
+    it('marks the only town that matches', async () => {
+        const { user, field } = setup(vi.fn(async (_text: string) => found(london)));
+
+        await user.type(field, 'Lond');
+        await screen.findByRole('option');
+        await user.tab();
+
+        expect(placeId()).toBe('1');
     });
 
     it('chooses with the mouse', async () => {

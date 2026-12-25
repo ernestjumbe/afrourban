@@ -6,6 +6,8 @@ import type { PlaceOption, PlaceSearchResult } from '../_lib/types';
 
 const MIN_LENGTH = 2;
 const TYPING_PAUSE_MS = 250;
+/** No choice is marked. */
+const NONE = -1;
 
 type PlacePickerProps = {
     id: string;
@@ -22,14 +24,15 @@ type PlacePickerProps = {
  * so the text is still there after an error.
  *
  * `'use client'` boundary: a combobox that asks the server for choices as
- * someone types. The first choice is marked, and Enter or Tab takes the marked
- * one. Typing again clears the chosen place, so text and place never disagree.
+ * someone types. The arrow keys mark a choice, and Enter or Tab takes the marked
+ * one. Only a single choice is marked by itself, so nobody saves a town they did
+ * not pick. Typing again clears the chosen place, so text and place never disagree.
  */
 export function PlacePicker({ id, initialId, initialLabel, hasError, describedBy, search }: PlacePickerProps) {
     const [text, setText] = useState(initialLabel);
     const [placeId, setPlaceId] = useState(initialId);
     const [options, setOptions] = useState<PlaceOption[]>([]);
-    const [active, setActive] = useState(0);
+    const [active, setActive] = useState(NONE);
     const [isOpen, setIsOpen] = useState(false);
     const [status, setStatus] = useState('');
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -67,7 +70,7 @@ export function PlacePicker({ id, initialId, initialLabel, hasError, describedBy
         const found = result.ok ? result.places : [];
 
         setOptions(found);
-        setActive(0);
+        setActive(found.length === 1 ? 0 : NONE);
         setIsOpen(found.length > 0);
 
         if (!result.ok) {
@@ -103,21 +106,25 @@ export function PlacePicker({ id, initialId, initialLabel, hasError, describedBy
     }
 
     function handleKey(event: KeyboardEvent) {
-        const marked = isOpen ? options[active] : undefined;
-
-        if (!marked) {
+        if (!isOpen) {
             return;
         }
 
+        const marked = options[active];
+
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            const step = event.key === 'ArrowDown' ? 1 : options.length - 1;
+            const next = event.key === 'ArrowDown' ? active + 1 : active - 1;
 
             event.preventDefault();
-            setActive((active + step) % options.length);
+            setActive(next < 0 ? options.length - 1 : next % options.length);
         } else if (event.key === 'Enter') {
+            // Never send the form while someone is still choosing.
             event.preventDefault();
-            choose(marked);
-        } else if (event.key === 'Tab' && !event.shiftKey) {
+
+            if (marked) {
+                choose(marked);
+            }
+        } else if (event.key === 'Tab' && !event.shiftKey && marked) {
             choose(marked);
         } else if (event.key === 'Escape') {
             event.preventDefault();
@@ -143,7 +150,7 @@ export function PlacePicker({ id, initialId, initialLabel, hasError, describedBy
                     aria-autocomplete="list"
                     aria-expanded={isOpen}
                     aria-controls={listId}
-                    aria-activedescendant={isOpen ? `${listId}-${active}` : undefined}
+                    aria-activedescendant={isOpen && active !== NONE ? `${listId}-${active}` : undefined}
                     aria-invalid={hasError}
                     aria-describedby={describedBy}
                     onChange={(event) => change(event.target.value)}
@@ -162,7 +169,6 @@ export function PlacePicker({ id, initialId, initialLabel, hasError, describedBy
                         className="place-picker__option"
                         // Keep the focus in the field, or it would close the list before the click.
                         onMouseDown={(event) => event.preventDefault()}
-                        onMouseMove={() => setActive(index)}
                         onClick={() => choose(option)}
                     >
                         {option.label}

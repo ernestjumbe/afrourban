@@ -11,6 +11,7 @@ import { displayFontClass } from '@/lib/display-font';
 import { businessKind, eventTopic, type TopicClass } from '@/lib/topics';
 
 import { searchHref, type SearchParams, type SearchType } from '../_lib/params';
+import { businessesWithoutCountry, eventsWithoutCountry } from '../_lib/places';
 import type { SearchResults } from '../_lib/results';
 import { TYPE_NAMES } from './TypeFilter';
 
@@ -39,7 +40,7 @@ function eventRow(event: EventItem): RowProps {
 
 function businessRow(business: Organization): RowProps {
     const { is_online_only, place, physical_address } = business;
-    const where = is_online_only ? 'online only' : place ? [...new Set([place.name, place.country])].join(', ') : physical_address;
+    const where = is_online_only ? 'online only' : place ? [...new Set([place.name, place.country])].filter(Boolean).join(', ') : physical_address;
 
     return {
         href: `/businesses/${business.id}`,
@@ -71,7 +72,7 @@ function ResultSection<T>({ type, params, result, renderItems, hasOwnHeading = f
             {result.ok && hasOwnHeading ? null : <h2 className="heading">{name}</h2>}
             {result.ok ? renderItems(result.data.results) : <FormMessage status="error" message={result.message} />}
             {result.ok && result.data.count > result.data.results.length ? (
-                <Link href={searchHref(params, { type })} className="text-link result-section__all">
+                <Link href={searchHref(params, { type })} className="text-link text-link--tall result-section__all">
                     See all {result.data.count} {name.toLowerCase()}
                 </Link>
             ) : null}
@@ -94,12 +95,17 @@ export function ResultSections({ params, results }: { params: SearchParams; resu
 
     return (
         <>
-            <ResultSection type="events" params={params} result={results.events} renderItems={(events) => rows(events.map(eventRow))} />
+            <ResultSection
+                type="events"
+                params={params}
+                result={results.events}
+                renderItems={(events) => rows(eventsWithoutCountry(params.place, events).map(eventRow))}
+            />
             <ResultSection
                 type="businesses"
                 params={params}
                 result={results.businesses}
-                renderItems={(businesses) => rows(businesses.map(businessRow))}
+                renderItems={(businesses) => rows(businessesWithoutCountry(params.place, businesses).map(businessRow))}
             />
             <ResultSection
                 type="quizzes"

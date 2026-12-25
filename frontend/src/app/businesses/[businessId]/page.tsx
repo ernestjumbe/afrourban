@@ -44,10 +44,12 @@ type BusinessHeaderProps = {
     logoUrl?: string | null;
     /** The main button, and any beside it. */
     children?: ReactNode;
+    /** Below the buttons. */
+    note?: ReactNode;
 };
 
 /** The business's cover or pattern, picture, name and description. */
-function BusinessHeader({ business, coverUrl, logoUrl, children }: BusinessHeaderProps) {
+function BusinessHeader({ business, coverUrl, logoUrl, children, note }: BusinessHeaderProps) {
     const kind = businessKind(business.organization_type);
 
     return (
@@ -74,6 +76,7 @@ function BusinessHeader({ business, coverUrl, logoUrl, children }: BusinessHeade
                     <h1 className={`title ${displayFontClass(business.name)}`}>{business.name}</h1>
                     <p className="reading detail__text">{business.description}</p>
                     {children ? <div className="empty-page__actions">{children}</div> : null}
+                    {note}
                 </div>
             </section>
         </>
@@ -154,7 +157,12 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
 
     return (
         <div className="detail">
-            <BusinessHeader business={business} coverUrl={publicMediaUrl(business.cover_image_url)} logoUrl={publicMediaUrl(business.logo_url)}>
+            <BusinessHeader
+                business={business}
+                coverUrl={publicMediaUrl(business.cover_image_url)}
+                logoUrl={publicMediaUrl(business.logo_url)}
+                note={needsTown(business, session?.user?.id) ? <TownPrompt organization={business} /> : null}
+            >
                 {business.website_url ? (
                     <a href={business.website_url} rel="noopener noreferrer nofollow" className="btn">
                         Visit website
@@ -166,7 +174,6 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
                     </Link>
                 ) : null}
             </BusinessHeader>
-            {needsTown(business, session?.user?.id) ? <TownPrompt organization={business} /> : null}
             <dl className="facts facts--row">
                 <div>
                     <dt>Kind of business</dt>
