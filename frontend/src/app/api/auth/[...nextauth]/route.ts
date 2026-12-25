@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { handlers, isAuthConfigured } from '@/auth';
+import { withoutUnchangedSessionCookie } from '@/lib/auth/session-writes';
 
 /*
  * Without AUTH_SECRET the public site still runs: session lookups report
@@ -14,8 +15,10 @@ function unconfiguredResponse(request: NextRequest): Response {
     return Response.json({ message: 'Authentication is not configured.' }, { status: 503 });
 }
 
-export function GET(request: NextRequest) {
-    return isAuthConfigured() ? handlers.GET(request) : unconfiguredResponse(request);
+export async function GET(request: NextRequest) {
+    return isAuthConfigured()
+        ? withoutUnchangedSessionCookie(() => handlers.GET(request))
+        : unconfiguredResponse(request);
 }
 
 export function POST(request: NextRequest) {

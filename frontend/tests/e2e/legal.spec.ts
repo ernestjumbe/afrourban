@@ -78,6 +78,19 @@ test.describe('Terms re-accept gate', () => {
         expect(logo.headers()['content-type']).toContain('image/svg+xml');
     });
 
+    // Otherwise a read answered just after "I accept" puts the old session back and the gate asks again.
+    test('reading a page leaves the session cookie as it was', async ({ page, context, baseURL }) => {
+        const value = await sessionCookie(true);
+
+        await context.addCookies([{ name: SESSION_COOKIE, value, url: baseURL! }]);
+        const sessionLoaded = page.waitForResponse('**/api/auth/session');
+        await page.goto('/events');
+        expect(await (await sessionLoaded).json()).toMatchObject({ termsNeedsAcceptance: true });
+
+        const cookies = await context.cookies();
+        expect(cookies.find((cookie) => cookie.name === SESSION_COOKIE)?.value).toBe(value);
+    });
+
     test('leaves users who already accepted alone', async ({ page, context, baseURL }) => {
         await context.addCookies([{ name: SESSION_COOKIE, value: await sessionCookie(false), url: baseURL! }]);
 

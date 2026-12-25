@@ -51,6 +51,9 @@ npm run test:watch
 
   `PLAYWRIGHT_BASE_URL=https://localhost:<port>` also works (self-signed certificates are accepted for `https://localhost`). An nginx in front of Next.js needs `proxy_buffer_size`/`proxy_buffers` large enough for Auth.js session cookies (16k or more), or server actions that update the session fail with 502 "upstream sent too big header".
 
+- [Session cookie tests](../tests/unit/lib/auth/session-cookie-writes.test.ts) run the real Auth.js through the proxy, `/api/auth/session` and `unstable_update`. `vitest.config.ts` inlines `next-auth` for them, because it imports `next/server` without an extension.
+- To check for session races, publish a Terms version in the test backend and repeat the account specs against a production build, where links are prefetched: `npx playwright test account-profile account-organizations --repeat-each=5 --workers=2`.
+
 If Chromium is missing, install the configured browser with `npx playwright install chromium` before rerunning. Select a single file with `npm run test:e2e -- tests/e2e/registration.spec.ts`.
 
 ## CI
