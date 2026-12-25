@@ -26,7 +26,7 @@ Comments describe a generated server-side password, but `registerUser` actually 
 ## Integration points
 
 - Both server actions read `API_URL` through [getReservedServerConfig](../../../lib/env.ts). It must include Django's `/api/v1` base prefix without a trailing slash.
-- Registration posts JSON to `/auth/register/` and expects `id`, `email`, `profile.display_name`, nullable `profile.avatar_url`, and `created_at`.
+- Registration posts JSON to `/auth/register/` and expects `id`, `email`, `profile.display_name`, nullable `profile.avatar`, and `created_at`.
 - [Verification content](../email-verification/_components/EmailVerificationContent.tsx), rendered under Suspense, reads the `token` query parameter and calls [verifyEmail](../email-verification/actions.ts). The action posts `{ token }` to `/auth/email-verification/verify/` and accepts `{ status: "ok" }`.
 - Missing tokens show instructions; other states show loading, success, or an error. Verification and registration do not establish sessions.
 - Backend routes, including separate passkey endpoints not used by this frontend, are in [backend/apps/users/urls.py](../../../../../backend/apps/users/urls.py). Consult [API documentation](../../../../../backend/docs/api/endpoints.md) rather than duplicating backend contracts here.
