@@ -23,7 +23,8 @@ class OrganizationFactory(factory.django.DjangoModelFactory):
 
     owner = factory.SubFactory(UserFactory)
     name = factory.Sequence(lambda n: f"Organization {n}")
-    description = factory.Faker("text", max_nb_chars=200)
+    # Fixed: random words can match what a search test looks for.
+    description = "Lorem ipsum dolor sit amet."
     organization_type = OrganizationType.RESTAURANT
     is_online_only = False
     physical_address = factory.Sequence(lambda n: f"{n} Example Street")
