@@ -8,7 +8,7 @@ Paths are from `frontend/src/`. Use these before making something new.
 | --- | --- | --- |
 | `PageShell` | `components/page-shell.tsx` | Header, main area and footer around every page. Used once, in the root layout. |
 | `SiteNavigation` | `components/site-navigation.tsx` | Menu items come from `lib/site-config.ts`. Below 900px they move into a full-width menu. |
-| `SearchModal` | `components/search-modal.tsx` | A native `<dialog>`. Says there is nothing to search until search exists. |
+| `SearchModal` | `components/search-modal.tsx` | A native `<dialog>` with a form that opens `/search`. It shares its fields with the results page through `SearchFields`. |
 | `Logo` | `components/logo.tsx` | `lockup` in the header, `stacked` in the footer. Holds both the white and ink file; the theme shows one. Do not recolour, outline or stretch it. |
 
 ## Headings and text
@@ -117,6 +117,22 @@ When a second button would lose someone's work, use `<details className="start-a
 
 `ImageUploadField` (`components/account/image-upload-field.tsx`): choose, preview, then upload.
 
+## Search fields
+
+`SearchFields` (`components/search-fields.tsx`): Words, "Town, city or country", When, and the from and to dates. Use it for every form that opens `/search`. Every field has a visible label. The dates show only for "Choose dates".
+
+## Type filter
+
+`TypeFilter` (`app/search/_components/TypeFilter.tsx`): the content types as links with their counts. The current one is filled and has `aria-current="page"`. Use links, not buttons, because each choice has its own address. Leave out a type that cannot match, and say why in a sentence.
+
+## Result sections
+
+`ResultSections` (`app/search/_components/ResultSections.tsx`): up to four items of each type that matches, and one "See all" link when there are more. Events and businesses are `rows` with a topic mark; quizzes are `QuizBlocks`. A type that failed to load says so in its own section.
+
+## Place picker
+
+`PlacePicker` (`app/account/organizations/_components/PlacePicker.tsx`): type a few letters, then choose a town from the standard list. Use it wherever a town is saved. Typing something else clears the choice. It says how many towns were found, and says so when there are none or the search failed.
+
 ## Still to come
 
-Story blocks and filter chips are designed but not built. Add each with the page that first needs it.
+Story blocks are designed but not built. Add them with the page that first needs them.

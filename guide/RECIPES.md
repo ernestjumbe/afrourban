@@ -32,6 +32,17 @@ With nothing to list, use `EmptyPage` instead. Example: the empty case in `front
 
 Example: `frontend/src/app/events/page.tsx`.
 
+## Search results
+
+`frontend/src/app/search/page.tsx`
+
+1. `title`, and one line that repeats the search in words.
+2. The search form, with one gold button. Errors stand under the fields.
+3. A sentence that says which types are left out and why, then the type filter.
+4. All: a section for each type with up to four items. One type: the same cloth as that type's own page, with previous and next links.
+
+Keep the whole search in the address. With nothing to search for, show the form and links to the three lists. With no results, repeat the search and suggest what to change.
+
 ## Detail page (one quiz, event or business)
 
 1. A link back to the list.

@@ -39,8 +39,12 @@ Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
   An event has either a personal owner or an organization organizer, a validated
   schedule, and a physical or web location. A physical location can name its venue
   and street; both are optional.
-- Selected event changes have audit entries. The current event collection view
-  has creation only, not an implemented event-list/calendar API.
+- Selected event changes have audit entries. The event list has upcoming events only,
+  and can be narrowed by words, topic, place and date.
+- Towns come from one standard list ([places app](../backend/apps/places/docs/AGENTS.MD)):
+  GeoNames cities with over 15,000 people, worldwide. An event's town must be in it.
+  Owners choose their business's town from it, and are asked to when it is missing.
+  Staff can add towns and other spellings in the Django admin.
 - The owner or a superuser can delete an organization at once by typing its name.
   Its events, their audit entries and its media files go with it. Plain staff
   cannot.
@@ -88,12 +92,17 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
 - The homepage shows signed-in visitors the first quizzes and the next events.
   Signed-out visitors can answer one public question, with a new one every UTC day.
   They also see links to each section, with one login hint. The four topics stand in
-  when there is nothing to play. There is no stories section yet. Search opens but has
-  no results.
+  when there is nothing to play. There is no stories section yet.
 - `/quizzes`, `/events` and `/businesses` list published quizzes, events that have
   not ended and all organizations for signed-in users; other visitors are asked to
   log in. Colour is the topic, set in `frontend/src/lib/topics.ts`. `/businesses` can be
   searched by name, description, address and kind, and narrowed to one kind. `/events` can be narrowed by topic and place.
+- `/search`, opened from the header on every page, finds events, businesses and quizzes
+  by words, by town, city or country, and by date, for signed-in users. Results can be
+  narrowed to one type. Quizzes have no place, and only events have a date, so the page
+  says when a type is left out. Other spellings of a place work too
+  ([search routes](../frontend/src/app/search/docs/AGENTS.MD),
+  [design](features/site-search/design.md)).
 - Each quiz, event and business has its own page. An event page names its host and
   venue; signed-out visitors see only its name, kind, time and city. A
   business page has its website, contact details, address with a map link, and upcoming
