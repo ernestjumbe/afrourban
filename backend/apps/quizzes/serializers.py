@@ -136,7 +136,9 @@ class AdminQuizListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer
     search = serializers.CharField(
         required=False,
         allow_blank=True,
-        help_text="Case-insensitive search over the quiz title.",
+        help_text=(
+            "Case-insensitive search. Every word has to be in the title or a tag name."
+        ),
     )
     ordering = serializers.CharField(
         required=False,
@@ -381,7 +383,9 @@ class QuizListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer):
     search = serializers.CharField(
         required=False,
         allow_blank=True,
-        help_text="Case-insensitive search over the quiz title.",
+        help_text=(
+            "Case-insensitive search. Every word has to be in the title or a tag name."
+        ),
     )
     ordering = serializers.CharField(
         required=False,

@@ -70,8 +70,11 @@ passed, so **a failed deploy leaves the live colour untouched**.
    Swarm leaves it running.
 4. **Pick the idle colour.** The colour the gateway does not serve. On the very first
    deploy that is blue.
-5. **Release job.** A one-off container runs `python manage.py migrate --noinput` with
-   the **new** backend image and settings, while the live colour keeps serving. See
+5. **Release job.** A one-off container runs `python manage.py migrate --noinput` and then
+   `python manage.py places_load` with the **new** backend image and settings, while the
+   live colour keeps serving. `places_load` reads the
+   [standard place names](../../backend/apps/places/docs/setup.md) from a file in the image
+   and does nothing when they are up to date; a new list takes about 15 seconds. See
    [expand/contract](#what-is-and-isnt-bluegreen): the old code must still work after it.
 6. **Deploy the idle colour** with the new images. Workers and beat start at 0 replicas.
    The script waits until every backend and frontend task is running and healthy.

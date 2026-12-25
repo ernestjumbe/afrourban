@@ -1,13 +1,75 @@
 """Admin registration for events models."""
 
-from django.contrib import admin
+from typing import Any
 
-from apps.events.models import Event, EventAuditEntry
+from django import forms
+from django.contrib import admin
+from rest_framework.exceptions import ValidationError
+
+from apps.events.models import Event, EventAuditEntry, EventLocationType
+from apps.events.services import validate_event_location
+from apps.places.models import Place
+
+
+class EventAdminForm(forms.ModelForm):
+    """Find the town in the standard list, as the API does."""
+
+    _LOCATION_FIELDS = (
+        "location_type",
+        "location_web_url",
+        "location_country",
+        "location_state",
+        "location_city",
+        "location_postcode",
+        "location_venue",
+        "location_street",
+    )
+    _NAME_FIELDS = {"location_country", "location_state", "location_city"}
+
+    class Meta:
+        model = Event
+        fields = "__all__"
+
+    def clean(self) -> dict[str, Any]:
+        """Use the chosen place, or the typed names when only those changed."""
+
+        super().clean()
+        data = self.cleaned_data
+        if data.get("location_type") != EventLocationType.PHYSICAL or self.errors:
+            return data
+
+        place = data.get("place")
+        names_changed = self._NAME_FIELDS & set(self.changed_data)
+        if names_changed and "place" not in self.changed_data:
+            place = None
+        elif place is not None and "place" not in self.changed_data:
+            return data
+
+        location = {field: data.get(field) for field in self._LOCATION_FIELDS}
+        if place is not None and "location_state" not in self.changed_data:
+            # The old state may belong to the old town.
+            location["location_state"] = None
+        try:
+            location = validate_event_location(
+                **location, place_id=place.pk if place else None
+            )
+        except ValidationError as exc:
+            for field, messages in exc.detail.items():  # type: ignore[union-attr]
+                name = "place" if field == "place_id" else field
+                self.add_error(name, [str(message) for message in messages])
+            return data
+
+        data["place"] = Place.objects.get(pk=location.pop("place_id"))
+        data.update(location)
+        return data
 
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     """Admin interface for event records."""
+
+    form = EventAdminForm
+    autocomplete_fields = ("place",)
 
     list_display = (
         "title",
@@ -70,6 +132,7 @@ class EventAdmin(admin.ModelAdmin):
                     "location_postcode",
                     "location_venue",
                     "location_street",
+                    "place",
                 )
             },
         ),

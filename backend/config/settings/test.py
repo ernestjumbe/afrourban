@@ -48,3 +48,8 @@ USERS_USERNAME_CHANGE_COOLDOWN_DAYS = 7
 # Run Celery tasks in the test process: no broker needed.
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+
+# A small list, so tests that load places stay quick.
+PLACES_DATA_FILE = (
+    BASE_DIR / "apps" / "places" / "tests" / "data" / "places_sample.jsonl.gz"  # noqa: F405
+)

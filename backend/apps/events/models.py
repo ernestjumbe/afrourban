@@ -146,6 +146,17 @@ class Event(models.Model):
         null=True,
         help_text="Optional street and number for physical event locations.",
     )
+    place = models.ForeignKey(
+        "places.Place",
+        on_delete=models.PROTECT,
+        related_name="events",
+        blank=True,
+        null=True,
+        help_text=(
+            "Town or city from the standard list. Its names are also in the country "
+            "and city fields. Empty for online events."
+        ),
+    )
     cover_image = models.ImageField(
         upload_to="events/covers/",
         blank=True,
@@ -234,6 +245,7 @@ class Event(models.Model):
             self.location_postcode = None
             self.location_venue = None
             self.location_street = None
+            self.place = None
             if self.location_web_url is None:
                 errors["location_web_url"] = [
                     "Web address is required for web event locations."

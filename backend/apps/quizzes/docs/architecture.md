@@ -43,7 +43,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `` | List published quizzes (`tags`, `difficulty`, `search`, `ordering`, pagination) |
+| GET | `` | List published quizzes (`tags`, `difficulty`, `search`, `ordering`, pagination). `search` needs every word in the title or a tag name |
 | GET | `tags/` | List tags |
 | GET | `question-of-the-day/` | Public: today's question, without its answer (`404` if there is none) |
 | POST | `question-of-the-day/answers/` | Public: whether a choice is right, and which one is. Saves nothing |

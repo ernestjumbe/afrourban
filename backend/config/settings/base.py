@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.health",
     "apps.users",
     "apps.profiles",
+    "apps.places",
     "apps.organizations",
     "apps.events",
     "apps.quizzes",
@@ -285,6 +286,11 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": False,
         },
+        "apps.places": {
+            "handlers": ["console"],
+            "level": "DEBUG",
+            "propagate": False,
+        },
         "apps.organizations": {
             "handlers": ["console"],
             "level": "DEBUG",
@@ -307,6 +313,13 @@ LOGGING = {
         },
     },
 }
+
+# ==============================================================================
+# STANDARD PLACE NAMES
+# ==============================================================================
+
+# The list that `manage.py places_load` reads. See apps/places/docs/setup.md.
+PLACES_DATA_FILE = BASE_DIR.parent / "apps" / "places" / "data" / "places.jsonl.gz"
 
 # ==============================================================================
 # CACHE CONFIGURATION (Redis)

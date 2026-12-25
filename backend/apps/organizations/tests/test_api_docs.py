@@ -12,6 +12,7 @@ pytestmark = pytest.mark.django_db
 
 ORGANIZATION_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/organizations/": {"get", "post"},
+    "/api/v1/organizations/places/": {"get"},
     "/api/v1/organizations/{organization_id}/": {"get", "patch", "delete"},
     "/api/v1/organizations/{organization_id}/deletion-summary/": {"get"},
     "/api/v1/organizations/{organization_id}/logo/": {"post", "delete"},

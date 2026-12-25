@@ -71,6 +71,16 @@ class EventLocationInputSerializer(serializers.Serializer):
         trim_whitespace=True,
         help_text="Optional street and number for physical event locations.",
     )
+    place_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=1,
+        help_text=(
+            "Town or city, from `GET /api/v1/places/`. With it, country, state and "
+            "city may be left out. Without it, they must name one place in the "
+            "standard list."
+        ),
+    )
 
 
 class EventCreateInputSerializer(serializers.Serializer):
@@ -276,6 +286,33 @@ class EventListQuerySerializer(serializers.Serializer):
         required=False,
         help_text="Only events in this city or town. Whole name, any letter case.",
     )
+    search = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=200,
+        help_text=(
+            "Case-insensitive search. Every word has to be in the title, "
+            "description, host name, venue, city or country, or name the category."
+        ),
+    )
+    place = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=200,
+        help_text=(
+            "Town, country, or both separated by a comma, in any spelling in the "
+            "standard list. `online`: only online events. An unknown place is an "
+            "error."
+        ),
+    )
+    date_from = serializers.DateField(
+        required=False,
+        help_text="Only events that end after the start of this day (UTC).",
+    )
+    date_to = serializers.DateField(
+        required=False,
+        help_text="Only events that start before the end of this day (UTC).",
+    )
     page = serializers.IntegerField(
         required=False,
         default=1,
@@ -293,6 +330,16 @@ class EventListQuerySerializer(serializers.Serializer):
         """Clamp page size to the documented maximum."""
 
         return min(value, self.MAX_PAGE_SIZE)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Refuse a range that ends before it starts."""
+
+        date_from, date_to = attrs.get("date_from"), attrs.get("date_to")
+        if date_from and date_to and date_to < date_from:
+            raise serializers.ValidationError(
+                {"date_to": ["The end date is before the start date."]}
+            )
+        return attrs
 
 
 class EventPlaceSerializer(serializers.Serializer):

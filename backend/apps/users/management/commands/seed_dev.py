@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.test.utils import override_settings
@@ -46,8 +47,12 @@ class Command(BaseCommand):
                 current_terms=legal.current_terms,
                 previous_terms=legal.previous_terms,
             )
+            # Businesses and events need their towns to exist.
+            call_command("places_load", stdout=self.stdout)
             organizations, created_orgs = seed_organizations(users=users)
             created_events = seed_events(users=users, organizations=organizations)
+            # Events seeded before towns had standard names get theirs now.
+            call_command("places_link", stdout=self.stdout)
             created_quizzes = seed_quizzes(author=users["admin"])
 
         self._report("Legal pages published", legal.published)

@@ -5,6 +5,9 @@ set -eu
 
 python manage.py migrate --noinput
 
+# The standard place names (quick when they are already loaded).
+python manage.py places_load
+
 # Draft legal pages for the Wagtail CMS at /cms/ (idempotent; nothing is published).
 python manage.py legal_bootstrap
 
