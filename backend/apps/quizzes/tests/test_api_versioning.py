@@ -6,8 +6,8 @@ from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
-# (method, route name, kwargs) for all 9 user operations.
-USER_OPERATIONS: list[tuple[str, str, dict[str, int]]] = [
+# (method, route name, kwargs) for all 18 user operations.
+USER_OPERATIONS: list[tuple[str, str, dict[str, int | str]]] = [
     ("GET", "quizzes:quiz-list", {}),
     ("GET", "quizzes:tag-list", {}),
     ("GET", "quizzes:quiz-detail", {"quiz_id": 1}),
@@ -17,6 +17,23 @@ USER_OPERATIONS: list[tuple[str, str, dict[str, int]]] = [
     ("POST", "quizzes:attempt-next-question", {"attempt_id": 1}),
     ("POST", "quizzes:attempt-answer", {"attempt_id": 1}),
     ("POST", "quizzes:attempt-abandon", {"attempt_id": 1}),
+    ("POST", "quizzes:game-create", {"quiz_id": 1}),
+    ("GET", "quizzes:game-detail", {"code": "K7MPQ4"}),
+    ("POST", "quizzes:game-join", {"code": "K7MPQ4"}),
+    ("POST", "quizzes:game-sync", {"code": "K7MPQ4"}),
+    ("POST", "quizzes:game-start", {"code": "K7MPQ4"}),
+    ("POST", "quizzes:game-answer", {"code": "K7MPQ4"}),
+    ("POST", "quizzes:game-leave", {"code": "K7MPQ4"}),
+    (
+        "POST",
+        "quizzes:game-player-remove",
+        {"code": "K7MPQ4", "player_id": 1},
+    ),
+    (
+        "POST",
+        "quizzes:game-player-report-name",
+        {"code": "K7MPQ4", "player_id": 1},
+    ),
 ]
 
 # (method, route name, kwargs) for all 23 staff operations.
@@ -81,12 +98,12 @@ def _call(client: APIClient, method: str, path: str):
     raise ValueError(f"Unsupported method: {method}")
 
 
-def test_operation_inventory_totals_32():
+def test_operation_inventory_totals_41():
     """The quiz API exposes 9 user and 23 staff operations."""
 
-    assert len(USER_OPERATIONS) == 9
+    assert len(USER_OPERATIONS) == 18
     assert len(ADMIN_OPERATIONS) == 23
-    assert len(ALL_OPERATIONS) == 32
+    assert len(ALL_OPERATIONS) == 41
 
 
 @pytest.mark.parametrize(("method", "name", "kwargs"), ALL_OPERATIONS)

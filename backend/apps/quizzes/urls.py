@@ -33,6 +33,17 @@ from apps.quizzes.apis import (
     AdminTagCollectionApi,
     AdminTagDetailApi,
 )
+from apps.quizzes.game_apis import (
+    GameAnswerApi,
+    GameCreateApi,
+    GameDetailApi,
+    GameJoinApi,
+    GameLeaveApi,
+    GamePlayerRemoveApi,
+    GamePlayerReportNameApi,
+    GameStartApi,
+    GameSyncApi,
+)
 
 app_name = "quizzes"
 
@@ -76,6 +87,23 @@ user_urlpatterns: list = [
         "<int:quiz_id>/attempts/",
         QuizAttemptStartApi.as_view(),
         name="quiz-attempt-start",
+    ),
+    path("<int:quiz_id>/games/", GameCreateApi.as_view(), name="game-create"),
+    path("games/<str:code>/", GameDetailApi.as_view(), name="game-detail"),
+    path("games/<str:code>/join/", GameJoinApi.as_view(), name="game-join"),
+    path("games/<str:code>/sync/", GameSyncApi.as_view(), name="game-sync"),
+    path("games/<str:code>/start/", GameStartApi.as_view(), name="game-start"),
+    path("games/<str:code>/answers/", GameAnswerApi.as_view(), name="game-answer"),
+    path("games/<str:code>/leave/", GameLeaveApi.as_view(), name="game-leave"),
+    path(
+        "games/<str:code>/players/<int:player_id>/remove/",
+        GamePlayerRemoveApi.as_view(),
+        name="game-player-remove",
+    ),
+    path(
+        "games/<str:code>/players/<int:player_id>/report-name/",
+        GamePlayerReportNameApi.as_view(),
+        name="game-player-report-name",
     ),
 ]
 

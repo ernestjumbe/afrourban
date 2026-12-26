@@ -1,6 +1,6 @@
 # Quizzes
 
-Staff author quizzes from a shared question bank, and authenticated users take them. See the [project orientation](../../../../docs/AGENTS.MD) and the [feature design](../../../../docs/features/quiz-app/design.md).
+Staff author quizzes from a shared question bank, and authenticated users take them, alone or in a live game of up to six players. See the [project orientation](../../../../docs/AGENTS.MD) the [feature design](../../../../docs/features/quiz-app/design.md) and the [multiplayer design](../../../../docs/features/multiplayer-quiz/design.md).
 
 ## Quick reference
 
@@ -14,15 +14,21 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - [services.py](../services.py): tag, question, choice and quiz writes, image validation, outcome logging, and the attempt services (`attempt_start`, `attempt_serve_next_question`, `attempt_answer`, `attempt_abandon`).
 - [selectors.py](../selectors.py): filtered, prefetched reads for tags, questions, quizzes and attempts.
 - [serializers.py](../serializers.py), [apis.py](../apis.py), [urls.py](../urls.py): the staff API (`Admin*Api` views, `Admin*` serializers) and the user API (`Quiz*Api` and `Attempt*Api` views).
+- Multiplayer games:
+  - [game_rules.py](../game_rules.py): limits, code letters, locking, expiry and closing.
+  - [game_services.py](../game_services.py): create, join, leave and remove. It also exports every other game service, so import from here.
+  - [game_play.py](../game_play.py): start, sync, answer, advance and finish. [game_reports.py](../game_reports.py): name reports.
+  - [game_selectors.py](../game_selectors.py): names, lookups and `game_state()`, the only place that decides what a player may see.
+  - [game_serializers.py](../game_serializers.py), [game_apis.py](../game_apis.py): the API under `/api/v1/quizzes/games/`.
 - [admin.py](../admin.py): Django admin site for every model.
 - [exceptions.py](../exceptions.py): `Conflict`, the `409` API exception.
 - [permissions.py](../permissions.py): `StaffModelPermissionMixin` and `STAFF_PERMISSION_CLASSES`.
-- [migrations](../migrations/): `0001_initial.py`.
+- [migrations](../migrations/): `0001_initial.py`, `0002_multiplayer_games.py`.
 - [tests](../tests/): factories, model, permission-helper, service, selector, admin-site, question-selection, attempt service and selector, staff API, and user API (browse, attempt flow, attempt rules) tests.
 
 ## Documentation
 
-- [Architecture](architecture.md): data model, authoring rules, permissions, Django admin behavior, and the attempt lifecycle, selection, timing and result visibility.
+- [Architecture](architecture.md): data model, authoring rules, permissions, Django admin behavior, and the attempt lifecycle, selection, timing and result visibility, and multiplayer games.
 
 ## Key concepts
 
@@ -34,4 +40,6 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - A user has at most one in-progress attempt per quiz. Starting again abandons the old one; the new attempt uses the same question set in a different order. A new attempt after completion draws a fresh random set.
 - Questions are served one at a time with a server-enforced time limit. Correct answers and scores are hidden until the attempt is completed.
 - Users only ever see their own attempts; another user's attempt is a `404`.
+- A multiplayer game gives every player an attempt with the same questions. Solo endpoints refuse those attempts (`409 attempt_in_game`), and solo rules ignore them.
+- Nothing moves a game forward by itself: a player's sync or answer does.
 - Staff access needs `is_staff` plus the Django model permission for the method. An HTTP method without a mapped permission is denied.

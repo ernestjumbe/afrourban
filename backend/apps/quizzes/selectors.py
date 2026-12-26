@@ -178,8 +178,9 @@ def quiz_list_with_progress(*, queryset: QuerySet[Quiz], user: Any) -> QuerySet[
     """Annotate quizzes with how the user has done on them.
 
     Adds ``best_correct_count`` and ``best_total_questions`` from the completed
-    attempt with the highest share of right answers (``None`` when there is none),
-    and ``has_attempt_in_progress``.
+    attempt with the highest share of right answers (``None`` when there is none).
+    Completed attempts in multiplayer games count too. ``has_attempt_in_progress``
+    only looks at solo attempts, because a game cannot be carried on alone.
     """
 
     attempts = QuizAttempt.objects.filter(user=user, quiz=OuterRef("pk"))
@@ -191,7 +192,7 @@ def quiz_list_with_progress(*, queryset: QuerySet[Quiz], user: Any) -> QuerySet[
         best_correct_count=Subquery(best.values("correct_count")[:1]),
         best_total_questions=Subquery(best.values("total_questions")[:1]),
         has_attempt_in_progress=Exists(
-            attempts.filter(status=AttemptStatus.IN_PROGRESS)
+            attempts.filter(status=AttemptStatus.IN_PROGRESS, game__isnull=True)
         ),
     )
 
@@ -245,11 +246,11 @@ def question_of_the_day_get() -> tuple[Question, Quiz] | None:
 
 
 def _attempt_base_queryset(*, user: Any) -> QuerySet[QuizAttempt]:
-    """The user's attempts with ``quiz`` loaded and ``resolved_count`` annotated."""
+    """The user's attempts with ``quiz``, ``game`` and ``resolved_count`` loaded."""
 
     return (
         QuizAttempt.objects.filter(user=user)
-        .select_related("quiz")
+        .select_related("quiz", "game")
         .annotate(
             resolved_count=Count(
                 "attempt_questions",
@@ -268,10 +269,14 @@ def attempt_list_for_user(
 ) -> QuerySet[QuizAttempt]:
     """Return the user's attempts, newest first, with ``resolved_count``.
 
-    Results select ``quiz`` and are annotated with ``resolved_count``.
+    Attempts in multiplayer games are only listed once they are completed, so a
+    running or abandoned game never looks like an unfinished solo quiz. Results
+    select ``quiz`` and ``game`` and are annotated with ``resolved_count``.
     """
 
-    queryset = _attempt_base_queryset(user=user)
+    queryset = _attempt_base_queryset(user=user).filter(
+        Q(game__isnull=True) | Q(status=AttemptStatus.COMPLETED)
+    )
 
     if quiz_id is not None:
         queryset = queryset.filter(quiz_id=quiz_id)
@@ -285,9 +290,10 @@ def attempt_list_for_user(
 def attempt_get_for_user(*, user: Any, attempt_id: int) -> QuizAttempt:
     """Return one of the user's attempts or raise ``QuizAttempt.DoesNotExist``.
 
-    The attempt selects ``quiz``, is annotated with ``resolved_count`` and
-    prefetches ``attempt_questions`` (ordered by position) with their
-    ``question`` (and its ``choices``) and ``selected_choice``.
+    Attempts in multiplayer games are returned in every state. The attempt selects
+    ``quiz`` and ``game``, is annotated with ``resolved_count`` and prefetches
+    ``attempt_questions`` (ordered by position) with their ``question`` (and its
+    ``choices``) and ``selected_choice``.
     """
 
     attempt_questions = QuizAttemptQuestion.objects.select_related(
@@ -307,10 +313,14 @@ def attempt_get_for_user(*, user: Any, attempt_id: int) -> QuizAttempt:
 
 
 def attempt_get_latest_for_user(*, user: Any, quiz: Quiz) -> QuizAttempt | None:
-    """Return the user's newest attempt on the quiz, or ``None``."""
+    """Return the user's newest solo attempt on the quiz, or ``None``.
+
+    Attempts in multiplayer games are ignored, so they do not affect which
+    questions the next solo attempt gets.
+    """
 
     return (
-        QuizAttempt.objects.filter(user=user, quiz=quiz)
+        QuizAttempt.objects.filter(user=user, quiz=quiz, game__isnull=True)
         .order_by("-started_at", "-id")
         .first()
     )

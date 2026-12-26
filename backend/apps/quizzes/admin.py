@@ -14,6 +14,9 @@ from django.contrib import admin, messages
 from django.db.models import Count, QuerySet
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpRequest
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.text import slugify
 from rest_framework.exceptions import APIException
 
@@ -24,6 +27,9 @@ from apps.quizzes.models import (
     Quiz,
     QuizAttempt,
     QuizAttemptQuestion,
+    QuizGame,
+    QuizGamePlayer,
+    QuizNameReport,
     QuizQuestion,
     Tag,
 )
@@ -420,6 +426,7 @@ class QuizAttemptAdmin(admin.ModelAdmin):
         "id",
         "quiz",
         "user",
+        "game",
         "status",
         "correct_count",
         "total_questions",
@@ -429,12 +436,12 @@ class QuizAttemptAdmin(admin.ModelAdmin):
     list_filter = ("status", "started_at")
     search_fields = ("quiz__title", "user__email")
     ordering = ("-started_at", "-id")
-    list_select_related = ("quiz", "user")
+    list_select_related = ("quiz", "user", "game")
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[QuizAttempt]:
         """Load the related objects shown on the change page."""
 
-        return super().get_queryset(request).select_related("quiz", "user")
+        return super().get_queryset(request).select_related("quiz", "user", "game")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Attempts are created only by users taking quizzes."""
@@ -448,5 +455,157 @@ class QuizAttemptAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
         """Attempts are kept as a record."""
+
+        return False
+
+
+class QuizGamePlayerInline(admin.TabularInline):
+    """Read-only players of a game."""
+
+    model = QuizGamePlayer
+    extra = 0
+    can_delete = False
+    fields = (
+        "seat",
+        "user",
+        "status",
+        "place",
+        "correct_count",
+        "answer_time_ms",
+        "joined_at",
+        "last_seen_at",
+    )
+    readonly_fields = fields
+
+    def has_add_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Players join through the site."""
+
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Players are never changed by hand."""
+
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Players are kept as a record."""
+
+        return False
+
+
+@admin.register(QuizGame)
+class QuizGameAdmin(admin.ModelAdmin):
+    """Read-only admin interface for multiplayer games."""
+
+    inlines = (QuizGamePlayerInline,)
+    list_display = (
+        "id",
+        "quiz",
+        "host",
+        "status",
+        "closed_reason",
+        "created_at",
+        "started_at",
+        "ended_at",
+    )
+    list_filter = ("status", "closed_reason", "created_at")
+    search_fields = ("quiz__title", "host__email", "code")
+    ordering = ("-created_at", "-id")
+    list_select_related = ("quiz", "host")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Games are created only by users."""
+
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Games are immutable in the admin site."""
+
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Games are kept as a record."""
+
+        return False
+
+
+class OpenReportFilter(admin.SimpleListFilter):
+    """Filter name reports by whether staff have handled them."""
+
+    title = "state"
+    parameter_name = "state"
+
+    def lookups(self, request: HttpRequest, model_admin: Any) -> list[tuple[str, str]]:
+        """Offer open and handled reports."""
+
+        return [("open", "Open"), ("handled", "Handled")]
+
+    def queryset(
+        self, request: HttpRequest, queryset: QuerySet[QuizNameReport]
+    ) -> QuerySet[QuizNameReport]:
+        """Apply the chosen state."""
+
+        if self.value() == "open":
+            return queryset.filter(handled_at__isnull=True)
+        if self.value() == "handled":
+            return queryset.filter(handled_at__isnull=False)
+        return queryset
+
+
+@admin.register(QuizNameReport)
+class QuizNameReportAdmin(admin.ModelAdmin):
+    """Names that hosts reported. Staff can only mark them as handled."""
+
+    actions = ("mark_as_handled",)
+    fields = (
+        "reported_name",
+        "reported_user",
+        "profile",
+        "reported_by",
+        "game",
+        "created_at",
+        "handled_at",
+        "handled_by",
+    )
+    readonly_fields = fields
+    list_display = (
+        "id",
+        "reported_name",
+        "profile",
+        "game",
+        "created_at",
+        "handled_at",
+        "handled_by",
+    )
+    list_filter = (OpenReportFilter, "created_at")
+    search_fields = ("reported_name", "reported_user__email")
+    ordering = ("-created_at", "-id")
+    list_select_related = ("reported_user", "game", "handled_by")
+
+    @admin.display(description="Change the name")
+    def profile(self, obj: QuizNameReport) -> str:
+        """Link to the profile, where staff can change the display name."""
+
+        url = reverse("admin:profiles_profile_change", args=[obj.reported_user_id])
+        return format_html('<a href="{}">Open the profile</a>', url)
+
+    @admin.action(description="Mark as handled", permissions=["change"])
+    def mark_as_handled(
+        self, request: HttpRequest, queryset: QuerySet[QuizNameReport]
+    ) -> None:
+        """Store who handled the open reports, and when."""
+
+        count = queryset.filter(handled_at__isnull=True).update(
+            handled_at=timezone.now(), handled_by=request.user
+        )
+        self.message_user(request, f"Reports marked as handled: {count}.")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Reports are made only by hosts."""
+
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Reports go only when the reported account or the game is deleted."""
 
         return False

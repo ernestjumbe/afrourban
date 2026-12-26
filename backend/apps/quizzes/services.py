@@ -639,7 +639,7 @@ def quiz_update(
 
 
 def quiz_delete(*, quiz: Quiz) -> None:
-    """Delete a quiz that has no attempts."""
+    """Delete a quiz that has no attempts and no games."""
 
     quiz_id = quiz.pk
     try:
@@ -650,7 +650,7 @@ def quiz_delete(*, quiz: Quiz) -> None:
             outcome="quiz_delete_rejected", quiz_id=quiz_id, reason="in_use"
         )
         raise Conflict(
-            "The quiz has attempts. Unpublish it instead.", code="in_use"
+            "The quiz has attempts or games. Unpublish it instead.", code="in_use"
         ) from exc
 
     log_quiz_outcome(outcome="quiz_deleted", quiz_id=quiz_id)
@@ -830,6 +830,24 @@ def _attempt_load_for_update(*, user: CustomUser, attempt_id: int) -> QuizAttemp
     return QuizAttempt.objects.select_for_update().get(pk=attempt_id, user=user)
 
 
+def _attempt_require_solo(*, attempt: QuizAttempt, action: str) -> None:
+    """Raise ``attempt_in_game`` when the attempt belongs to a multiplayer game.
+
+    The game decides when its questions open and close. Without this check, a
+    player could use the solo endpoints to see later questions early.
+    """
+
+    if attempt.game_id is not None:
+        log_quiz_outcome(
+            outcome=f"attempt_{action}_rejected",
+            attempt_id=attempt.pk,
+            reason="attempt_in_game",
+        )
+        raise Conflict(
+            "The attempt belongs to a multiplayer game.", code="attempt_in_game"
+        )
+
+
 def _attempt_require_in_progress(*, attempt: QuizAttempt, action: str) -> None:
     """Raise ``attempt_not_in_progress`` unless the attempt can still change."""
 
@@ -893,7 +911,12 @@ def _attempt_start_once(
         abandoned_attempt_id: int | None = None
         in_progress = (
             QuizAttempt.objects.select_for_update()
-            .filter(user=user, quiz=quiz, status=AttemptStatus.IN_PROGRESS)
+            .filter(
+                user=user,
+                quiz=quiz,
+                status=AttemptStatus.IN_PROGRESS,
+                game__isnull=True,
+            )
             .first()
         )
         if in_progress is not None:
@@ -950,7 +973,10 @@ def _attempt_start_once(
 def attempt_start(
     *, user: CustomUser, quiz: Quiz, rng: random.Random | None = None
 ) -> AttemptStartResult:
-    """Start an attempt, abandoning any in-progress attempt on the quiz."""
+    """Start a solo attempt, abandoning any in-progress solo attempt on the quiz.
+
+    Attempts in multiplayer games are left alone and do not affect the questions.
+    """
 
     try:
         return _attempt_start_once(user=user, quiz_id=quiz.pk, rng=rng)
@@ -979,6 +1005,7 @@ def attempt_serve_next_question(
     with transaction.atomic():
         now = timezone.now()
         attempt = _attempt_load_for_update(user=user, attempt_id=attempt_id)
+        _attempt_require_solo(attempt=attempt, action="serve")
         _attempt_require_in_progress(attempt=attempt, action="serve")
 
         grace = _answer_grace()
@@ -1047,6 +1074,7 @@ def attempt_answer(
     with transaction.atomic():
         now = timezone.now()
         attempt = _attempt_load_for_update(user=user, attempt_id=attempt_id)
+        _attempt_require_solo(attempt=attempt, action="answer")
         _attempt_require_in_progress(attempt=attempt, action="answer")
 
         attempt_questions = list(
@@ -1131,6 +1159,7 @@ def attempt_abandon(*, user: CustomUser, attempt_id: int) -> QuizAttempt:
     with transaction.atomic():
         now = timezone.now()
         attempt = _attempt_load_for_update(user=user, attempt_id=attempt_id)
+        _attempt_require_solo(attempt=attempt, action="abandon")
         _attempt_require_in_progress(attempt=attempt, action="abandon")
 
         attempt.status = AttemptStatus.ABANDONED

@@ -76,6 +76,15 @@ their documentation visibility.
 | POST | `/api/v1/quizzes/attempts/{attempt_id}/next-question/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/attempts/{attempt_id}/answers/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/attempts/{attempt_id}/abandon/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/{quiz_id}/games/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/games/{code}/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/join/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/sync/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/start/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/answers/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/leave/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/players/{player_id}/remove/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/players/{player_id}/report-name/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/admin/quizzes/tags/` | staff | staff user + `quizzes.view_tag` | no | yes |
 | POST | `/api/v1/admin/quizzes/tags/` | staff | staff user + `quizzes.add_tag` | no | yes |
 | PATCH | `/api/v1/admin/quizzes/tags/{tag_id}/` | staff | staff user + `quizzes.change_tag` | no | yes |
@@ -339,7 +348,14 @@ their documentation visibility.
   codes: `400` `question_not_ready` and `quiz_pool_too_small`; `409`
   `quiz_structure_frozen`, `question_in_published_quiz` and `in_use`. Attempt `409`
   codes: `quiz_unavailable`, `not_current_question`, `no_question_served`,
-  `attempt_not_in_progress`.
+  `attempt_not_in_progress`, `attempt_in_game`.
+- Multiplayer games: `create`, `join`, `sync`, `start`, `answers` and `remove` return
+  the player's view of the game; `leave` and `report-name` return `204`. `GET` returns a
+  preview to anyone who is not playing. `403` codes: `not_host`, `removed_from_game`.
+  `409` codes: `quiz_unavailable`, `game_full`, `game_already_started`, `game_closed`,
+  `game_not_in_lobby`, `not_enough_players`, `not_current_question`, `already_answered`,
+  `left_game`, `report_not_available`. `GET` and `join` share a limit of 20 a minute for
+  each user (`429`). Only the host may start, remove and report.
 
 ## Legal and Terms of Service notes
 

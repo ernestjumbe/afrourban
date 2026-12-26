@@ -21,6 +21,15 @@ USER_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/quizzes/attempts/{attempt_id}/next-question/": {"post"},
     "/api/v1/quizzes/attempts/{attempt_id}/answers/": {"post"},
     "/api/v1/quizzes/attempts/{attempt_id}/abandon/": {"post"},
+    "/api/v1/quizzes/{quiz_id}/games/": {"post"},
+    "/api/v1/quizzes/games/{code}/": {"get"},
+    "/api/v1/quizzes/games/{code}/join/": {"post"},
+    "/api/v1/quizzes/games/{code}/sync/": {"post"},
+    "/api/v1/quizzes/games/{code}/start/": {"post"},
+    "/api/v1/quizzes/games/{code}/answers/": {"post"},
+    "/api/v1/quizzes/games/{code}/leave/": {"post"},
+    "/api/v1/quizzes/games/{code}/players/{player_id}/remove/": {"post"},
+    "/api/v1/quizzes/games/{code}/players/{player_id}/report-name/": {"post"},
 }
 
 PUBLIC_EXPECTED_OPERATIONS: dict[str, set[str]] = {
@@ -72,13 +81,13 @@ def internal_schema() -> dict:
 
 
 def test_expected_operation_counts():
-    """The expected inventory is 14 staff paths/23 operations, 8 user and 3 public."""
+    """The expected inventory is 14 staff paths/23 operations, 17 user and 3 public."""
 
-    assert len(USER_EXPECTED_OPERATIONS) == 8
+    assert len(USER_EXPECTED_OPERATIONS) == 17
     assert len(STAFF_EXPECTED_OPERATIONS) == 14
-    assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 8
+    assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 17
     assert sum(len(m) for m in STAFF_EXPECTED_OPERATIONS.values()) == 23
-    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 34
+    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 43
 
 
 def test_internal_schema_includes_every_quiz_path_with_exact_methods(
@@ -92,7 +101,7 @@ def test_internal_schema_includes_every_quiz_path_with_exact_methods(
 
 
 def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
-    """Internal schema has no quiz path or operation beyond the 34 expected."""
+    """Internal schema has no quiz path or operation beyond the 43 expected."""
 
     quiz_paths = {
         path
@@ -101,7 +110,7 @@ def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
     }
     assert quiz_paths == set(ALL_EXPECTED_OPERATIONS)
     total = sum(len(_operation_methods(internal_schema, p)) for p in quiz_paths)
-    assert total == 34
+    assert total == 43
 
 
 def test_user_quiz_paths_have_authenticated_scope(internal_schema: dict):
