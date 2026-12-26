@@ -61,7 +61,8 @@ NODE_ENV=production FRONTEND_PORT=3030 SITE_URL=http://localhost:3030 npm run st
 used by the local Compose stack with a bind mount) and `prod` targets. `prod` copies
 the standalone output, `.next/static` and `public/` onto `node:24-alpine` and runs
 `node server.js` as user `node` on port 3000. Pass `RELEASE_ID` as a build argument:
-prerendered pages bake it in at build time.
+prerendered pages bake it in at build time. They also bake in `SITE_URL`, which link previews
+need; the build argument defaults to `https://afrourban.co`, so change it when the domain changes.
 
 ```bash
 docker build --target prod --build-arg RELEASE_ID=sha-local -t afrourban-frontend:local frontend

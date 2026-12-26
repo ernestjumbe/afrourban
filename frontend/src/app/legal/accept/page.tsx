@@ -1,18 +1,15 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { auth } from '@/auth';
 import { getSafeRedirectPath } from '@/app/login/_lib/redirect';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { fetchLegalPage } from '../_lib/fetch-legal-page';
 import { formatLegalDate } from '../_lib/format';
 import { AcceptForm } from './_components/AcceptForm';
 
-export const metadata: Metadata = {
-    title: 'Updated Terms of Service',
-    robots: { index: false },
-};
+export const metadata = pageMetadata('accept-terms', { robots: { index: false } });
 
 // Depends on the session, so never cache.
 export const dynamic = 'force-dynamic';

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 
@@ -19,10 +18,9 @@ import {
     type Organization,
 } from './_lib/schemas';
 import { publicMediaUrl } from '@/lib/api/media';
+import { pageMetadata } from '@/lib/share/metadata';
 
-export const metadata: Metadata = {
-    title: 'Organizations',
-};
+export const metadata = pageMetadata('organizations');
 
 type OrganizationsPageProps = {
     searchParams: Promise<{ page?: string | string[] }>;

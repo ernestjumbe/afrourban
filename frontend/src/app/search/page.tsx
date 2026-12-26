@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 
@@ -8,6 +7,7 @@ import { weaveWeeks } from '@/app/events/_lib/weeks';
 import { QuizBlocks } from '@/app/quizzes/_components/QuizBlocks';
 import { ListIntro, ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { CollapsibleSearch } from './_components/CollapsibleSearch';
 import { ResultSections } from './_components/ResultSections';
@@ -29,12 +29,10 @@ import {
 import { eventsWithoutCountry } from './_lib/places';
 import { isUnknownPlace, loadPlaces, loadResults, type SearchResults } from './_lib/results';
 
-export const metadata: Metadata = {
-    title: 'Search',
-    description: 'Find events, businesses and quizzes by word, place or date.',
+export const metadata = pageMetadata('search', {
     // Results need an account, so there is nothing here for a search engine.
     robots: { index: false },
-};
+});
 
 /** Says that nothing was found, and what to change. */
 function nothingFound(params: SearchParams, type: SearchType | null): string {

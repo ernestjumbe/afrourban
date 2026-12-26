@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -8,16 +7,14 @@ import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { parseId } from '@/lib/parse-id';
+import { pageMetadata } from '@/lib/share/metadata';
 import { quizTopic } from '@/lib/topics';
 
 import { QuizPlayer } from '../../_components/QuizPlayer';
 import { QuizResult } from '../../_components/QuizResult';
 import { AttemptSchema, QuizSchema } from '../../_lib/schemas';
 
-export const metadata: Metadata = {
-    title: 'Play a quiz',
-    robots: { index: false },
-};
+export const metadata = pageMetadata('quiz-attempt', { robots: { index: false } });
 
 /** `/quizzes/attempts/[attemptId]`: play an attempt, or see how it ended. Only its player can open it. */
 export default async function AttemptPage({ params }: { params: Promise<{ attemptId: string }> }) {

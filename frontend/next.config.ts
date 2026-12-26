@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
     // Playwright drives the dev server through 127.0.0.1; without this Next blocks
     // its dev resources for that host and pages never hydrate.
     allowedDevOrigins: ['127.0.0.1'],
+    // Next sends tags late, in the body, to readers it does not know as bots. Many link
+    // previews are not on its list, so every page waits for its tags.
+    htmlLimitedBots: /.*/,
 };
 
 export default nextConfig;

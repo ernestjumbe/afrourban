@@ -6,20 +6,26 @@ import { notFound } from 'next/navigation';
 import { FormMessage } from '@/components/account/form-message';
 import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
-import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
+import { djangoGet } from '@/lib/api/django-client';
 import { publicMediaUrl } from '@/lib/api/media';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
+import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { eventTopic } from '@/lib/topics';
 
 import { EventRows } from '../_components/EventRows';
 import { formatEventHeadline, formatEventTime } from '../_lib/format';
-import { categoryLabel, eventAddress, EventListSchema, eventPlace, EventSchema, EventSummarySchema, mapUrl } from '../_lib/schemas';
+import { categoryLabel, eventAddress, EventListSchema, eventPlace, EventSchema, mapUrl } from '../_lib/schemas';
+import { eventShare, eventSummaryPlace, getPublicEvent } from '../_lib/share';
 
-export const metadata: Metadata = {
-    title: 'Event',
-    robots: { index: false },
-};
+/** The tags name the event, from what anyone may see of it. */
+export async function generateMetadata({ params }: { params: Promise<{ eventId: string }> }): Promise<Metadata> {
+    const eventId = parseId((await params).eventId);
+    const event = eventId ? await getPublicEvent(eventId) : null;
+    const extra = { robots: { index: false } };
+
+    return event?.ok ? itemMetadata(eventShare(event.data), `/events/${eventId}`, extra) : pageMetadata('event', extra);
+}
 
 const PAST_SHOWN = 3;
 
@@ -58,7 +64,7 @@ function EventHero({ event, place, coverUrl, children }: EventHeroProps) {
 /** For visitors who are not signed in: which event this is. The host, address and links need an account. */
 async function SignedOutEvent({ eventId }: { eventId: number }) {
     const path = `/events/${eventId}`;
-    const result = await djangoPublicGet(`${path}/summary/`, EventSummarySchema);
+    const result = await getPublicEvent(eventId);
 
     if (!result.ok) {
         if (result.status === 404) {
@@ -76,7 +82,7 @@ async function SignedOutEvent({ eventId }: { eventId: number }) {
             <Link href="/events" className="text-link detail__back">
                 All events
             </Link>
-            <EventHero event={event} place={isOnline ? 'Online' : [event.city, event.country].filter(Boolean).join(', ')}>
+            <EventHero event={event} place={eventSummaryPlace(event)}>
                 <Link href={`/login?callbackUrl=${encodeURIComponent(path)}`} className="btn btn-on-topic">
                     Log in to see more
                 </Link>

@@ -1,11 +1,9 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EmptyPage } from '@/components/empty-page';
+import { pageMetadata } from '@/lib/share/metadata';
 
-export const metadata: Metadata = {
-    title: 'Page not found',
-};
+export const metadata = pageMetadata('not-found');
 
 /** Unknown address, or something this visitor may not see. */
 export default function NotFound() {

@@ -6,7 +6,7 @@
 
 ## Key design decisions
 
-- Server pages own copy and metadata; interactive components own browser state.
+- Server pages own copy; interactive components own browser state. Titles, descriptions and share images come from [the share registry](../../lib/share/pages.ts); see [share previews](../og/docs/implementation.md).
 - Registration and login follow the sign-up and login recipe from the [canonical recipes](../../../../guide/RECIPES.md), while reusing the root shell. Login reuses the `registration-*` form styles in `styles/forms.css` and the shared [AuthMethodTabs](../../components/auth/auth-method-tabs.tsx).
 - Feature code lives in private `_components` and `_lib` folders rather than expanding shared modules prematurely.
 - Styling comes from [globals.css](../globals.css) and the [canonical design system](../../../../guide/FRONTEND_DESIGN_SYSTEM.md). Tokens and shared classes are in `styles/`.

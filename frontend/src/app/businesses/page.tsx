@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EmptyPage } from '@/components/empty-page';
@@ -6,18 +5,17 @@ import { ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { parsePage } from '@/lib/pagination';
+import { pageMetadata } from '@/lib/share/metadata';
 import { BUSINESS_KINDS } from '@/lib/topics';
 
 import { OrganizationListSchema } from '../account/organizations/_lib/schemas';
 import { BusinessFilterForm } from './_components/BusinessFilterForm';
 import { KindRows } from './_components/KindRows';
 
-export const metadata: Metadata = {
-    title: 'Businesses',
-    description: 'African-owned and African-inspired businesses, wherever they are.',
+export const metadata = pageMetadata('businesses', {
     // The list needs an account, so there is nothing here for a search engine.
     robots: { index: false },
-};
+});
 
 type BusinessesPageProps = {
     searchParams: Promise<{ page?: string | string[]; search?: string | string[]; kind?: string | string[] }>;

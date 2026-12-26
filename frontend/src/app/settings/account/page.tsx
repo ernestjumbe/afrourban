@@ -1,17 +1,14 @@
-import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { auth, isAuthConfigured } from '@/auth';
 import { fetchAccountDeletionStatus } from '@/lib/auth/django';
 import { getDjangoAccessToken } from '@/lib/auth/session-token';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { DeleteAccountForm } from './_components/delete-account-form';
 import { DeletionBlockers } from './_components/deletion-blockers';
 
-export const metadata: Metadata = {
-    title: 'Account settings',
-    description: 'Delete your AfroUrban account.',
-};
+export const metadata = pageMetadata('account-settings');
 
 /** The image is built without `AUTH_SECRET`; prerendering would store the redirect to /login for everyone. */
 export const dynamic = 'force-dynamic';

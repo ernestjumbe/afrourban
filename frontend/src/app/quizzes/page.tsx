@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EmptyPage } from '@/components/empty-page';
@@ -6,18 +5,17 @@ import { ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { parsePage } from '@/lib/pagination';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { DailyQuestion } from './_components/DailyQuestion';
 import { QuizBlocks } from './_components/QuizBlocks';
 import { getDailyQuestion } from './_lib/daily-question';
 import { QuizListSchema } from './_lib/schemas';
 
-export const metadata: Metadata = {
-    title: 'Quizzes',
-    description: 'Short quizzes about Africa and African lives around the world.',
+export const metadata = pageMetadata('quizzes', {
     // The list needs an account, so there is nothing here for a search engine.
     robots: { index: false },
-};
+});
 
 type QuizzesPageProps = {
     searchParams: Promise<{ page?: string | string[] }>;

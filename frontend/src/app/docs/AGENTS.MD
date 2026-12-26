@@ -22,6 +22,7 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - `login/`: password and passkey login.
 - `password-reset/`: request a reset link, and set a new password ([docs](../password-reset/docs/AGENTS.MD)).
 - `account/`: signed-in profile, organization and settings editing.
+- `og/`: the images shown with shared links ([docs](../og/docs/implementation.md)).
 - `api/auth/[...nextauth]/`: Auth.js session, sign-in callback, and sign-out endpoints.
 
 ## Documentation
@@ -40,4 +41,5 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - Keep route-specific state, types, and validation alongside the route.
 - Add client boundaries only for interactions, browser APIs, or client hooks.
 - Server actions, not browser-to-Django fetches, own external mutations.
+- Every new page needs an entry in `src/lib/share/pages.ts` and `pageMetadata()`; a unit test fails without it.
 - A navigation item does not create a route; create the route too.

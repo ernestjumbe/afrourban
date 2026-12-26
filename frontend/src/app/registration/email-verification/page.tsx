@@ -1,11 +1,9 @@
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
+
+import { pageMetadata } from '@/lib/share/metadata';
 import { EmailVerificationContent } from './_components/EmailVerificationContent';
 
-export const metadata: Metadata = {
-    title: 'Verify your email',
-    description: 'Confirm your email address to activate your AfroUrban account.',
-};
+export const metadata = pageMetadata('email-verification');
 
 /**
  * Email verification confirmation page — `/registration/email-verification`

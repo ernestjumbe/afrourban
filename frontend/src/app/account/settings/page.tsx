@@ -1,14 +1,11 @@
-import type { Metadata } from 'next';
-
 import { auth } from '@/auth';
 import { AccountSection } from '@/components/account';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { PasswordForm } from './_components/PasswordForm';
 import { UsernameForm } from './_components/UsernameForm';
 
-export const metadata: Metadata = {
-    title: 'Settings',
-};
+export const metadata = pageMetadata('settings');
 
 /**
  * Account settings — `/account/settings`

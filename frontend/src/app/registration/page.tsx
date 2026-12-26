@@ -1,15 +1,10 @@
-import type { Metadata } from 'next';
-
 import { fetchLegalPage } from '@/app/legal/_lib/fetch-legal-page';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { RegistrationForm } from './_components/RegistrationForm';
 import { RegistrationIntro } from './_components/RegistrationIntro';
 
-export const metadata: Metadata = {
-    title: 'Create your account',
-    description:
-        'Join AfroUrban to play quizzes, find events and add your business. Free, takes a minute.',
-};
+export const metadata = pageMetadata('registration');
 
 /**
  * Registration page — `/registration`

@@ -1,16 +1,13 @@
-import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { auth, isAuthConfigured } from '@/auth';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { LoginForm } from './_components/LoginForm';
 import { LoginIntro } from './_components/LoginIntro';
 import { getSafeRedirectPath } from './_lib/redirect';
 
-export const metadata: Metadata = {
-    title: 'Log in',
-    description: 'Log in to AfroUrban with your passkey or your email and password.',
-};
+export const metadata = pageMetadata('login');
 
 type LoginPageProps = {
     searchParams: Promise<{ callbackUrl?: string | string[] }>;
