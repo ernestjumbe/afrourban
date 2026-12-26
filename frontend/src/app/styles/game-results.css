@@ -1,0 +1,172 @@
+/* The ranking of a multiplayer game and its story image. */
+.game-results {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 48px 64px;
+}
+
+.game-results__main {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 min(100%, 520px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+}
+
+.game-results h1:focus {
+    outline: none;
+}
+
+.game-results__title {
+    display: grid;
+    gap: 8px;
+}
+
+.game-results__actions {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 12px;
+}
+
+.game-results__actions > details[open] {
+    flex-basis: 100%;
+}
+
+.game-report-list {
+    display: grid;
+    max-width: 40rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.game-report-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 20px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 20px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.game-report-list li > span {
+    min-width: 0;
+}
+
+/* The ranking comes first here, so the cloth is a band above the answers. */
+.review > .quiz-cloth {
+    height: 160px;
+}
+
+.game-ranking {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap-weave);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.game-rank {
+    display: grid;
+    min-height: 76px;
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 20px;
+    padding-right: 24px;
+    border-bottom: 1px solid var(--line);
+}
+
+.game-rank__place {
+    display: grid;
+    align-self: stretch;
+    place-items: center;
+    background: var(--topic);
+    color: var(--on-topic);
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.game-rank__player {
+    padding-block: 12px;
+    color: var(--ink-muted);
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.game-rank__name {
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.game-rank__name + span {
+    margin-left: 6px;
+}
+
+.game-rank__score {
+    display: grid;
+    justify-items: end;
+    color: var(--ink-muted);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+
+.game-rank__score strong {
+    color: var(--ink);
+    font-size: 22px;
+}
+
+/* The winner's place fills the whole row. */
+.game-rank.is-winner {
+    border-bottom-color: transparent;
+    background: var(--topic);
+}
+
+.game-rank.is-winner :is(.game-rank__player, .game-rank__name, .game-rank__score, strong) {
+    color: var(--on-topic);
+}
+
+@media (max-width: 599px) {
+    .game-rank {
+        grid-template-columns: 60px minmax(0, 1fr);
+        padding-right: 0;
+    }
+
+    .game-rank__place {
+        grid-row: 1 / span 2;
+    }
+
+    .game-rank__score {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 12px;
+        padding-bottom: 12px;
+    }
+}
+
+.game-story {
+    display: grid;
+    width: 320px;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 16px;
+}
+
+.game-story__image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 9 / 16;
+}

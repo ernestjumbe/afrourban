@@ -43,6 +43,18 @@ export const SHARE_PAGES = {
         description: 'One question at a time, each with a time limit.',
         action: 'Play now',
     },
+    'quiz-game': {
+        title: 'Join my quiz',
+        description: 'Play a quiz together, live, with up to six people.',
+        action: 'Join the game',
+    },
+    'quiz-join': {
+        title: 'Join a game',
+        description: 'Play a quiz together, live, with up to six people.',
+        path: '/quizzes/join',
+        headline: 'Got a code? Come and play.',
+        action: 'Join a game',
+    },
     events: {
         title: 'Events',
         description: 'African events, wherever they are held.',

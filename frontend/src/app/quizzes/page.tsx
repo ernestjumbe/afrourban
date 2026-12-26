@@ -57,6 +57,11 @@ export default async function QuizzesPage({ searchParams }: QuizzesPageProps) {
             path="/quizzes"
             page={page}
             result={result}
+            aside={
+                <Link href="/quizzes/join" className="btn btn-line">
+                    Join with a code
+                </Link>
+            }
             renderItems={(quizzes) => <QuizBlocks quizzes={quizzes} />}
         />
     );

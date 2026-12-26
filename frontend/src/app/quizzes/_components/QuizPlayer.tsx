@@ -11,54 +11,14 @@ import type { TopicClass } from '@/lib/topics';
 import { answerQuestionAction, nextQuestionAction, type PlayStep } from '../actions';
 import { markFinished } from '../_lib/just-finished';
 import { ChoiceLabel } from './ChoiceLabel';
+import { Countdown } from './Countdown';
 import { QuizCloth, type Strip } from './QuizCloth';
 
 /** Django accepts answers for 2 seconds past the deadline and only then moves on. */
 const GRACE_MS = 2500;
-/** From here on the countdown stands out. */
-const LOW_SECONDS = 5;
 const CONNECTION_MESSAGE = 'We could not reach the site. Check your connection and try again.';
 
 type Question = Extract<PlayStep, { kind: 'question' }>;
-
-type CountdownProps = {
-    seconds: number;
-    /** Seconds the question started with, for the bar. */
-    limit: number;
-    onTimeUp: () => void;
-};
-
-/** Counts down to zero as a number and a bar, then calls `onTimeUp`. */
-function Countdown({ seconds, limit, onTimeUp }: CountdownProps) {
-    const [left, setLeft] = useState(seconds);
-    const isLow = left <= LOW_SECONDS;
-
-    useEffect(() => {
-        const end = Date.now() + seconds * 1000;
-        // Read the clock each time: browsers slow down timers in background tabs.
-        const tick = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250);
-        const timeUp = setTimeout(onTimeUp, seconds * 1000);
-
-        return () => {
-            clearInterval(tick);
-            clearTimeout(timeUp);
-        };
-    }, [seconds, onTimeUp]);
-
-    return (
-        <>
-            <span role="timer" className={`quiz-play__time ${isLow ? 'is-low' : ''}`}>
-                {left === 0 ? 'Time is up' : `${left} ${left === 1 ? 'second' : 'seconds'} left`}
-            </span>
-            <span aria-hidden="true" className={`quiz-play__bar ${isLow ? 'is-low' : ''}`}>
-                <span style={{ transform: `scaleX(${limit > 0 ? left / limit : 0})` }} />
-            </span>
-            <span aria-live="polite" className="sr-only">
-                {seconds > 10 && left <= 10 && left > 0 ? '10 seconds left' : ''}
-            </span>
-        </>
-    );
-}
 
 type QuizPlayerProps = {
     attemptId: number;

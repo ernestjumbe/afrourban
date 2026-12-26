@@ -1,0 +1,15 @@
+/* Playing a multiplayer game: the countdown and who has answered. */
+.game-connection {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.game-connection:not(:empty) {
+    margin-bottom: 20px;
+}
+
+/* Waiting for the others is not loading. */
+.game-answer[aria-disabled='true'] {
+    cursor: default;
+}

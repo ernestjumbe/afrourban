@@ -20,4 +20,6 @@ A unit test fails for a page without them.
 
 ## Fonts
 
-`next/og` cannot read WOFF2, so `src/app/fonts/` also has TTF copies made by [build-share-fonts.py](../../../../scripts/build-share-fonts.py). For letters in none of them, such as Amharic, and for emoji, `next/og` asks Google Fonts or an emoji CDN from the server. Only the public words on the image are sent.
+`next/og` cannot read WOFF2, so `src/app/fonts/` also has TTF copies made by [build-share-fonts.py](../../../../scripts/build-share-fonts.py). `NotoSansEthiopic-700.ttf` covers Ethiopic letters, in bold; its source file is not in the repository, and the script says where to get it. For letters in none of them, such as Arabic, and for emoji, `next/og` asks Google Fonts or an emoji CDN from the server. Only the public words on the image are sent.
+
+Players' names are not public. The script also writes `share-font-coverage.json`, the letters a name may have in the [story image](../../quizzes/games/docs/implementation.md#story-image) of a multiplayer quiz. Run it again when a font changes.

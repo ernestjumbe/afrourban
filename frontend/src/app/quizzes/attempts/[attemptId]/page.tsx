@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { EmptyPage } from '@/components/empty-page';
 import { FormMessage } from '@/components/account/form-message';
@@ -13,6 +13,7 @@ import { quizTopic } from '@/lib/topics';
 import { QuizPlayer } from '../../_components/QuizPlayer';
 import { QuizResult } from '../../_components/QuizResult';
 import { AttemptSchema, QuizSchema } from '../../_lib/schemas';
+import { gamePath } from '../../games/_lib/game-code';
 
 export const metadata = pageMetadata('quiz-attempt', { robots: { index: false } });
 
@@ -38,7 +39,12 @@ export default async function AttemptPage({ params }: { params: Promise<{ attemp
         return <FormMessage status="error" message={attempt.message} />;
     }
 
-    const { quiz, status, total_questions: total } = attempt.data;
+    const { quiz, status, total_questions: total, game_code: gameCode } = attempt.data;
+
+    // A game's attempt is played, and shown, with the others.
+    if (gameCode) {
+        redirect(gamePath(gameCode));
+    }
 
     if (status === 'abandoned') {
         return (

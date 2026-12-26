@@ -13,6 +13,9 @@ import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { quizPattern, quizTopic } from '@/lib/topics';
 
 import { StartQuizForm } from '../_components/StartQuizForm';
+import { GameForm } from '../games/_components/GameForm';
+import { gamePath } from '../games/_lib/game-code';
+import { createGameAction } from '../games/actions';
 import { AttemptListSchema, quizFacts, QuizSchema, type Quiz } from '../_lib/schemas';
 import { getPublicQuiz, quizShare } from '../_lib/share';
 
@@ -119,13 +122,23 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
                 All quizzes
             </Link>
             <QuizHero quiz={quiz.data}>
-                {current ? (
-                    <Link href={`/quizzes/attempts/${current.id}`} className="btn btn-on-topic">
-                        Carry on
-                    </Link>
-                ) : (
-                    <StartQuizForm quizId={quizId} label={results.length > 0 ? 'Play again' : 'Start the quiz'} className="btn btn-on-topic" />
-                )}
+                <div className="quiz-ways">
+                    {current ? (
+                        <Link href={`/quizzes/attempts/${current.id}`} className="btn btn-on-topic">
+                            Carry on
+                        </Link>
+                    ) : (
+                        <StartQuizForm quizId={quizId} label={results.length > 0 ? 'Play again' : 'Start the quiz'} className="btn btn-on-topic" />
+                    )}
+                    <GameForm
+                        action={createGameAction}
+                        label="Play with others"
+                        pendingLabel="Opening the game…"
+                        name="quiz_id"
+                        value={quizId}
+                        className="btn btn-on-topic-line"
+                    />
+                </div>
             </QuizHero>
             {current ? (
                 <section className="detail__section">
@@ -144,6 +157,9 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
                 <section className="detail__section">
                     <h2 className="heading">How it works</h2>
                     <p className="reading">{HOW_IT_WORKS}</p>
+                    <p className="reading">
+                        To play with others, invite up to five people with a link. Everyone gets the same questions at the same time.
+                    </p>
                 </section>
             )}
             {results.length > 0 ? (
@@ -153,10 +169,16 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
                         {results.map((attempt) => (
                             <li key={attempt.id} className={`row ${topic}`}>
                                 <span aria-hidden="true" className="row__mark" />
-                                <Link href={`/quizzes/attempts/${attempt.id}`} className="row__title block-link">
+                                <Link
+                                    href={attempt.game_code ? gamePath(attempt.game_code) : `/quizzes/attempts/${attempt.id}`}
+                                    className="row__title block-link"
+                                >
                                     {attempt.correct_count ?? 0} of {attempt.total_questions} right
                                 </Link>
-                                <span className="row__note">{DAY.format(new Date(attempt.started_at))}</span>
+                                <span className="row__note">
+                                    {attempt.game_code ? 'Played with others, ' : ''}
+                                    {DAY.format(new Date(attempt.started_at))}
+                                </span>
                             </li>
                         ))}
                     </ul>
