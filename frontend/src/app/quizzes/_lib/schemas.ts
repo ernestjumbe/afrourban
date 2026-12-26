@@ -59,6 +59,8 @@ const AttemptSummarySchema = z.object({
     resolved_count: z.number().int(),
     started_at: z.string().datetime({ offset: true }),
     correct_count: z.number().int().nullable(),
+    /** The code of the multiplayer game. An older backend does not send it. */
+    game_code: z.string().nullish(),
 });
 
 /** `AttemptListItemSerializer`. */
@@ -67,7 +69,7 @@ export const AttemptListSchema = z.object({
     results: z.array(AttemptSummarySchema),
 });
 
-const ChoiceSchema = z.object({
+export const ChoiceSchema = z.object({
     id: z.number().int(),
     text: z.string().nullable(),
     image_url: z.string().nullable(),

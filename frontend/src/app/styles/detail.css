@@ -126,6 +126,31 @@
     outline-color: var(--on-topic);
 }
 
+/* The second button on a topic block. */
+.btn-on-topic-line,
+.btn-on-topic-line:hover {
+    border-color: var(--on-topic);
+    background: transparent;
+    color: var(--on-topic);
+}
+
+.btn-on-topic-line:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.btn-on-topic-line:focus-visible {
+    outline-color: var(--on-topic);
+}
+
+/* Alone or with others */
+.quiz-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+}
+
 /* A link that makes the whole block around it pressable */
 .block-link::after {
     position: absolute;
@@ -426,12 +451,15 @@ button.answer {
     cursor: pointer;
 }
 
-button.answer:hover,
-.answer[aria-pressed='true'] {
-    border-color: var(--ink);
+/* Only with a mouse. On a touch screen the hover style stays where the finger was, and the next question's answer there would look chosen. */
+@media (hover: hover) {
+    button.answer:hover:not([aria-disabled='true']) {
+        border-color: var(--ink);
+    }
 }
 
 .answer[aria-pressed='true'] {
+    border-color: var(--ink);
     background: var(--surface);
 }
 

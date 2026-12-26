@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 import base64
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 import factory
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 
 from apps.quizzes.models import (
     AttemptQuestionOutcome,
     AttemptStatus,
     Choice,
+    GameStatus,
     Question,
     Quiz,
     QuizAttempt,
     QuizAttemptQuestion,
     QuizDifficulty,
+    QuizGame,
+    QuizGamePlayer,
     QuizQuestion,
     Tag,
 )
@@ -167,6 +172,106 @@ def make_published_quiz(
     for _ in range(pool_size):
         QuizQuestionFactory(quiz=quiz, question=make_ready_question())
     return quiz
+
+
+class QuizGameFactory(_TypedFactory[QuizGame]):
+    """Factory for creating an open lobby without players in tests."""
+
+    class Meta:
+        model = QuizGame
+
+    quiz = factory.SubFactory(QuizFactory)
+    host = factory.SubFactory(UserFactory)
+    code = factory.Sequence(lambda n: f"T{n:05d}")
+    status = GameStatus.LOBBY
+    total_questions = factory.LazyAttribute(lambda obj: obj.quiz.question_count)
+
+
+class QuizGamePlayerFactory(_TypedFactory[QuizGamePlayer]):
+    """Factory for seating a player in a game in tests."""
+
+    class Meta:
+        model = QuizGamePlayer
+
+    game = factory.SubFactory(QuizGameFactory)
+    user = factory.SubFactory(UserFactory)
+    seat = 1
+
+
+def make_game_lobby(
+    *, player_count: int = 2, quiz: Quiz | None = None, **game_kwargs: Any
+) -> QuizGame:
+    """Create a lobby of a published quiz. The host has seat 1."""
+
+    game = QuizGameFactory(quiz=quiz or make_published_quiz(), **game_kwargs)
+    QuizGamePlayerFactory(game=game, user=game.host, seat=1)
+    for seat in range(2, player_count + 1):
+        QuizGamePlayerFactory(game=game, seat=seat)
+    return game
+
+
+def make_game_playing(
+    *,
+    player_count: int = 2,
+    quiz: Quiz | None = None,
+    time_limit_seconds: int = 25,
+    **game_kwargs: Any,
+) -> QuizGame:
+    """Create a game whose first question has been open for one second."""
+
+    now = timezone.now()
+    game = make_game_lobby(player_count=player_count, quiz=quiz, **game_kwargs)
+    opens_at = now - timedelta(seconds=1)
+    deadline_at = opens_at + timedelta(seconds=time_limit_seconds)
+    game.status = GameStatus.PLAYING
+    game.started_at = opens_at - timedelta(seconds=5)
+    game.current_position = 1
+    game.opens_at = opens_at
+    game.deadline_at = deadline_at
+    game.save()
+    question_ids = list(
+        game.quiz.quiz_questions.order_by("pk").values_list("question_id", flat=True)
+    )[: game.total_questions]
+    for player in game.players.all():
+        attempt = QuizAttemptFactory(quiz=game.quiz, user=player.user, game=game)
+        for position, question_id in enumerate(question_ids, start=1):
+            is_open = position == 1
+            QuizAttemptQuestion.objects.create(
+                attempt=attempt,
+                question_id=question_id,
+                position=position,
+                time_limit_seconds=time_limit_seconds,
+                served_at=opens_at if is_open else None,
+                deadline_at=deadline_at if is_open else None,
+            )
+    return game
+
+
+def make_game_finished(*, player_count: int = 2, quiz: Quiz | None = None) -> QuizGame:
+    """Create a finished game. Seat 1 has every answer right, the others none."""
+
+    game = make_game_playing(player_count=player_count, quiz=quiz)
+    now = timezone.now()
+    for player in game.players.all():
+        won = player.seat == 1
+        attempt = QuizAttempt.objects.get(game=game, user=player.user)
+        attempt.attempt_questions.update(
+            outcome=AttemptQuestionOutcome.CORRECT
+            if won
+            else AttemptQuestionOutcome.TIMED_OUT
+        )
+        attempt.status = AttemptStatus.COMPLETED
+        attempt.correct_count = game.total_questions if won else 0
+        attempt.ended_at = now
+        attempt.save()
+        player.correct_count = attempt.correct_count
+        player.answer_time_ms = 3000 if won else 25000 * game.total_questions
+        player.place = 1 if won else 2
+        player.save()
+    game.status = GameStatus.FINISHED
+    game.ended_at = now
+    game.save()
+    return game
 
 
 def choice_uploaded_image(

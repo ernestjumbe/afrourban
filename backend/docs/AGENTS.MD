@@ -51,7 +51,7 @@ Run every native command from this `backend/` directory.
   [organizations](../apps/organizations/docs/AGENTS.MD),
   [events](../apps/events/docs/AGENTS.MD), [places](../apps/places/docs/AGENTS.MD)
   (standard place names), [quizzes](../apps/quizzes/docs/AGENTS.MD)
-  (backend-only; [feature design](../../docs/features/quiz-app/design.md)), and
+  ([feature design](../../docs/features/quiz-app/design.md)), and
   [emails](../apps/emails/docs/AGENTS.MD),
   [health](../apps/health/docs/AGENTS.MD).
 - [API docs](api/README.md): contracts and deprecation policy.
@@ -64,5 +64,6 @@ Run every native command from this `backend/` directory.
 - WSGI and Celery have their own settings-selection defaults.
 - Celery autodiscovery does not imply implemented business tasks.
 - The quizzes app mounts `/api/v1/quizzes/` (users) and `/api/v1/admin/quizzes/`
-  (staff). Its answer timing grace period is the `QUIZZES_ANSWER_GRACE_SECONDS`
+  (staff). In multiplayer games a question gets at most `QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS`
+  (25). Its answer timing grace period is the `QUIZZES_ANSWER_GRACE_SECONDS`
   setting (environment variable of the same name, default `2`).

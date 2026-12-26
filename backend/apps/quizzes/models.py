@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class QuizDifficulty(models.TextChoices):
@@ -30,6 +31,32 @@ class AttemptQuestionOutcome(models.TextChoices):
     CORRECT = "correct", "Correct"
     INCORRECT = "incorrect", "Incorrect"
     TIMED_OUT = "timed_out", "Timed out"
+
+
+class GameStatus(models.TextChoices):
+    """Lifecycle states of a multiplayer game."""
+
+    LOBBY = "lobby", "Lobby"
+    PLAYING = "playing", "Playing"
+    FINISHED = "finished", "Finished"
+    CLOSED = "closed", "Closed"
+
+
+class GameClosedReason(models.TextChoices):
+    """Why a game closed without finishing."""
+
+    HOST_LEFT = "host_left", "The host left"
+    EVERYONE_LEFT = "everyone_left", "Everyone left"
+    REPLACED = "replaced", "The host opened another game"
+    EXPIRED = "expired", "Expired"
+
+
+class GamePlayerStatus(models.TextChoices):
+    """Whether a player still belongs to the game."""
+
+    ACTIVE = "active", "Active"
+    LEFT = "left", "Left"
+    REMOVED = "removed", "Removed by the host"
 
 
 def _normalize_optional_text(value: str | None) -> str | None:
@@ -363,6 +390,223 @@ class QuizQuestion(models.Model):
         return f"QuizQuestion(quiz={self.quiz_id}, question={self.question_id})"
 
 
+class QuizGame(models.Model):
+    """One multiplayer round of a quiz, played in step by up to six people."""
+
+    CODE_LENGTH = 6
+
+    quiz = models.ForeignKey(
+        Quiz,
+        on_delete=models.PROTECT,
+        related_name="games",
+        help_text="Quiz being played.",
+    )
+    host = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="hosted_quiz_games",
+        blank=True,
+        null=True,
+        help_text="User who created the game. Empty after their account is deleted.",
+    )
+    code = models.CharField(
+        max_length=CODE_LENGTH,
+        unique=True,
+        help_text="Code that people use to join.",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=GameStatus.choices,
+        default=GameStatus.LOBBY,
+        help_text="Lifecycle state of the game.",
+    )
+    closed_reason = models.CharField(
+        max_length=16,
+        choices=GameClosedReason.choices,
+        blank=True,
+        default="",
+        help_text="Why the game closed without finishing.",
+    )
+    total_questions = models.PositiveSmallIntegerField(
+        help_text="Number of questions in the game, copied from the quiz.",
+    )
+    current_position = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        help_text="1-based position of the current question. Empty in the lobby.",
+    )
+    opens_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="When the current question opens.",
+    )
+    deadline_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="When the answer window of the current question closes.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(blank=True, null=True)
+    ended_at = models.DateTimeField(blank=True, null=True)
+    last_activity_at = models.DateTimeField(
+        default=timezone.now,
+        help_text="When a player last contacted the game.",
+    )
+
+    class Meta:
+        verbose_name = "quiz game"
+        verbose_name_plural = "quiz games"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["host"],
+                condition=models.Q(status="lobby"),
+                name="quizzes_game_one_lobby_per_host",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a compact game summary."""
+
+        return f"QuizGame(id={self.pk}, quiz={self.quiz_id}, status={self.status})"
+
+
+class QuizGamePlayer(models.Model):
+    """One person's seat in a game, and their score when it has finished."""
+
+    MAX_SEATS = 6
+
+    game = models.ForeignKey(
+        QuizGame,
+        on_delete=models.CASCADE,
+        related_name="players",
+        help_text="Game the player belongs to.",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="quiz_game_players",
+        blank=True,
+        null=True,
+        help_text="Player. Empty after their account is deleted.",
+    )
+    seat = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        help_text="Seat from 1 to 6. Empty after the host removed the player.",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=GamePlayerStatus.choices,
+        default=GamePlayerStatus.ACTIVE,
+        help_text="Whether the player is still in the game.",
+    )
+    last_seen_at = models.DateTimeField(
+        default=timezone.now,
+        help_text="When the player last contacted the game.",
+    )
+    correct_count = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        help_text="Right answers. Set when the game finishes.",
+    )
+    answer_time_ms = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        help_text="Total answer time. Set when the game finishes.",
+    )
+    place = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        help_text="Place in the ranking. Set when the game finishes.",
+    )
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "quiz game player"
+        verbose_name_plural = "quiz game players"
+        ordering = ["seat", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["game", "user"],
+                name="quizzes_gameplayer_unique_user",
+            ),
+            models.UniqueConstraint(
+                fields=["game", "seat"],
+                name="quizzes_gameplayer_unique_seat",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(seat__isnull=True)
+                | models.Q(seat__gte=1, seat__lte=6),
+                name="quizzes_gameplayer_seat_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a compact player summary."""
+
+        return f"QuizGamePlayer(game={self.game_id}, seat={self.seat})"
+
+
+class QuizNameReport(models.Model):
+    """A host's report to staff about another player's name."""
+
+    game = models.ForeignKey(
+        QuizGame,
+        on_delete=models.CASCADE,
+        related_name="name_reports",
+        help_text="Game in which the name was shown.",
+    )
+    reported_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="quiz_name_reports",
+        help_text="User whose name was reported.",
+    )
+    reported_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="quiz_name_reports_made",
+        blank=True,
+        null=True,
+        help_text="Host who reported the name.",
+    )
+    reported_name = models.CharField(
+        max_length=255,
+        help_text="The name as it was shown when it was reported.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="When staff handled the report. Empty while it is open.",
+    )
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="quiz_name_reports_handled",
+        blank=True,
+        null=True,
+        help_text="Staff user who handled the report.",
+    )
+
+    class Meta:
+        verbose_name = "quiz name report"
+        verbose_name_plural = "quiz name reports"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["game", "reported_user"],
+                name="quizzes_namereport_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a compact report summary."""
+
+        return f"QuizNameReport(id={self.pk}, game={self.game_id})"
+
+
 class QuizAttempt(models.Model):
     """One run of a quiz by a user."""
 
@@ -377,6 +621,14 @@ class QuizAttempt(models.Model):
         on_delete=models.CASCADE,
         related_name="quiz_attempts",
         help_text="User taking the quiz.",
+    )
+    game = models.ForeignKey(
+        QuizGame,
+        on_delete=models.PROTECT,
+        related_name="attempts",
+        blank=True,
+        null=True,
+        help_text="Multiplayer game of this attempt. Empty for a solo attempt.",
     )
     status = models.CharField(
         max_length=16,
@@ -409,8 +661,12 @@ class QuizAttempt(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "quiz"],
-                condition=models.Q(status="in_progress"),
-                name="quizzes_attempt_one_in_progress",
+                condition=models.Q(status="in_progress", game__isnull=True),
+                name="quizzes_attempt_one_solo_in_progress",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "game"],
+                name="quizzes_attempt_unique_user_game",
             ),
         ]
 

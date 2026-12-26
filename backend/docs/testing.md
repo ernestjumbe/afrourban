@@ -70,6 +70,20 @@ Tests use pytest database marks, DRF `APIClient`, monkeypatching, and app-local
 factory-boy factories. Follow the neighboring test's style and add behavioral
 cases for the contract being changed.
 
+## Row locks on PostgreSQL
+
+SQLite ignores row locks, so tests of simultaneous requests skip themselves there, in CI
+too. Run them by hand after a change to locking, on a throwaway server:
+
+```bash
+docker run -d --rm --name quiz-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17-alpine
+poetry run pytest apps/quizzes --ds=config.settings.test_postgres
+docker stop quiz-test-db
+```
+
+[test_postgres.py](../config/settings/test_postgres.py) reads other addresses from
+`TEST_POSTGRES_HOST`, `_PORT`, `_USER`, `_PASSWORD` and `_DB`.
+
 ## Boundaries
 
 - Schema/versioning tests live in apps even though shared routing and schema code

@@ -647,6 +647,12 @@ class AttemptListItemSerializer(serializers.Serializer):
     ended_at = serializers.DateTimeField(read_only=True, allow_null=True)
     correct_count = serializers.SerializerMethodField()
     score_percent = serializers.SerializerMethodField()
+    game_code = serializers.SerializerMethodField()
+
+    def get_game_code(self, obj: QuizAttempt) -> str | None:
+        """Return the code of the multiplayer game, or ``None`` for a solo attempt."""
+
+        return obj.game.code if obj.game is not None else None
 
     def get_correct_count(self, obj: QuizAttempt) -> int | None:
         """Return the correct count for completed attempts, otherwise ``None``."""

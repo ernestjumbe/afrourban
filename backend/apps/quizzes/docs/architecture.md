@@ -76,13 +76,27 @@ While an attempt is in progress or abandoned, no response contains `is_correct`,
 
 Attempt selectors always filter by user, so another user's attempt is a `404` on the detail, next-question, answer and abandon endpoints. Views reload the attempt through `attempt_get_for_user` after each service call so the response shape is consistent.
 
+## Multiplayer games
+
+Design and reasons: [multiplayer design](../../../../docs/features/multiplayer-quiz/design.md).
+
+- **Life cycle:** `lobby`, `playing`, then `finished` or `closed` (`host_left`, `everyone_left`, `replaced`, `expired`). A lobby lasts 2 hours. A game that nobody syncs for 30 minutes expires; this is noticed the next time someone opens it, and also abandons its unfinished attempts.
+- **Clock:** the server owns it. `opens_at` and `deadline_at` are on the game. The first question opens after 5 seconds, later ones after 4. A question gets its own limit or `QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS` (25), whichever is shorter. It closes when everyone who is not away (15 seconds without a sync) has answered, or at the deadline plus `QUIZZES_ANSWER_GRACE_SECONDS`.
+- **Progress:** no background task. `game_advance_if_due` runs in every sync and answer and closes at most one question for each call.
+- **Locking:** every write locks the game row first and attempts after it. Expiry and advancing run in their own transaction *before* the one that may refuse the request, so a refusal does not undo them. SQLite ignores these locks; [test_game_concurrency.py](../tests/test_game_concurrency.py) needs PostgreSQL ([how to run](../../../docs/testing.md#row-locks-on-postgresql)).
+- **Ranking:** right answers, then total answer time in whole tenths of a second. Equal in both is a shared place (1, 2, 2, 4). A question without an answer counts as its full limit.
+- **Visibility:** before the end, no response has a right answer, an outcome, a score, another player's choice or a later question. During a countdown there is no question at all. People outside the game see its quiz and status, and the host's name and player count only while it is a lobby.
+- **Names:** `player_name` gives the display name, then the username, then `Player` and the seat number. Anything with `@` is skipped, because some usernames are email addresses. An inactive or deleted user is "Former player". Names are never copied into the game; a report stores the name as it was shown.
+- **Limits:** looking up and joining are limited to 20 requests a minute for each user, against code guessing. Syncs are not limited. Codes and names are never logged.
+- **After a rollback** to a release without games, deleting a user who has played one fails on a foreign key. The daily purge goes on with other accounts and tries again the next day, so rolling forward fixes it.
+
 ## Image lifecycle
 
 [validate_choice_image](../services.py) checks the declared content type (JPEG, PNG or WebP) and a 5 MiB limit, not the decoded content. Files are stored as `quizzes/choices/<question_id>-<uuid4 hex>.<ext>`. The old file is deleted only after the database change succeeds, a newly stored file is removed if validation fails, and deleting a choice removes its file. Storage operations are not database-transactional. URLs are built with `request.build_absolute_uri`.
 
 ## Django admin
 
-[admin.py](../admin.py) registers every model. Tag slugs are read-only and generated on save. `is_active` and `is_published` are read-only and change only through the actions `activate_questions`, `deactivate_questions`, `publish_quizzes` and `unpublish_quizzes`, which call the services and report each failure as an error message. The choice inline enforces the one-correct-choice rule, and for active questions at least two choices. The quiz-question inline cannot be added to, changed or deleted while the quiz is published, and `question_count` is read-only then. `created_by` is set when an object is created. Attempts are read-only.
+[admin.py](../admin.py) registers every model. Tag slugs are read-only and generated on save. `is_active` and `is_published` are read-only and change only through the actions `activate_questions`, `deactivate_questions`, `publish_quizzes` and `unpublish_quizzes`, which call the services and report each failure as an error message. The choice inline enforces the one-correct-choice rule, and for active questions at least two choices. The quiz-question inline cannot be added to, changed or deleted while the quiz is published, and `question_count` is read-only then. `created_by` is set when an object is created. Attempts and games are read-only. Name reports list open ones first by filter, and change only through "Mark as handled"; staff correct a name on the player's profile.
 
 ## Data model
 
@@ -93,7 +107,10 @@ Attempt selectors always filter by user, so another user's attempt is a `404` on
 | `Choice` | One option of a question | `quizzes_choice_text_xor_image`, `quizzes_choice_one_correct_per_question` |
 | `Quiz` | Title, difficulty, question count, published flag, tags | `quizzes_quiz_question_count_min` |
 | `QuizQuestion` | Quiz and question link | `quizzes_quizquestion_unique` |
-| `QuizAttempt` | One run of a quiz by a user | `quizzes_attempt_one_in_progress` |
+| `QuizAttempt` | One run of a quiz by a user | `quizzes_attempt_one_solo_in_progress` (games excluded), one for each user and game |
+| `QuizGame` | A multiplayer game of a quiz | unique `code`, one lobby for each host |
+| `QuizGamePlayer` | A player in a game, with seat, status and result | one row for each user and game, unique seat, seat 1 to 6 |
+| `QuizNameReport` | A name the host reported | one for each player |
 | `QuizAttemptQuestion` | A question inside an attempt | `quizzes_attemptquestion_unique_position`, `quizzes_attemptquestion_unique_question` |
 
 The models also repeat the simple rules in `clean()` (trimming, blank checks, ranges) so services get readable validation errors before the database is reached.

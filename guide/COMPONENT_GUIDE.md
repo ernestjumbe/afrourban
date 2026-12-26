@@ -106,9 +106,19 @@ When a second button would lose someone's work, use `<details className="start-a
 
 `answer`: a real `button` while playing. In the review add `is-right` or `is-missed`, and always write "Right answer" or "Your answer" too.
 
-`quiz-play__time` and `quiz-play__bar`: the countdown as a number and a bar. Add `is-low` for the last 5 seconds. When the time runs out, stop and say so; never start the next clock without the player.
+`quiz-play__time` and `quiz-play__bar`: the countdown as a number and a bar. Add `is-low` for the last 5 seconds. When the time runs out, stop and say so; never start the next clock without the player. A multiplayer game is the one exception: everyone moves on together, after a countdown of 4 seconds.
 
 `QuizCloth` (`app/quizzes/_components/QuizCloth.tsx`): one strip for each question, in the quiz's topic colours. Patterned is right, plain grey is missed, plain topic colour is answered but not marked yet, and bare threads are still to come. Describe it in `label`.
+
+## Lobby and ranking
+
+`game-seats` (`app/quizzes/games/_components/GameLobby.tsx`): six strips. A player fills one with the quiz's topic colour, and a free place is bare threads with "Free place" in words. "Host", "You" and "Away" are words too. The host has one "Manage" button on each strip. It opens a panel below the strip, on the ground, that says what each choice does.
+
+`game-ranking` (`GameResults.tsx`): an ordered list with the place on the topic colour, then name, "2 of 5 right" and the time. The winner's place fills the whole row; nobody wins without a right answer. Equal results share a place. Those who left come last. Keep buttons out of the rows.
+
+`ConfirmAction` (`ConfirmAction.tsx`): "Start again" with a server action: it says what happens, asks, and shows the error. `ActionButton` is its button alone, for a panel that already says what happens.
+
+Hover styles of answers are inside `@media (hover: hover)`. On a touch screen they stay where the finger was, and the next answer there would look chosen.
 
 ## Identity header
 

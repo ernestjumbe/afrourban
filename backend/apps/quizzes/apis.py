@@ -725,7 +725,7 @@ class AdminQuizDetailApi(StaffModelPermissionMixin, APIView):
         tags=QUIZZES_TAG,
     )
     def delete(self, request: Request, quiz_id: int) -> Response:
-        """Delete a quiz that has no attempts."""
+        """Delete a quiz that has no attempts or games."""
 
         quiz = _get_quiz_or_404(quiz_id=quiz_id)
         quiz_delete(quiz=quiz)
@@ -1212,7 +1212,7 @@ class AttemptAnswerApi(APIView):
             "The response says whether the answer was `recorded` or "
             "`timed_out`. It never says whether it was correct. 409 codes: "
             "`not_current_question`, `no_question_served`, "
-            "`attempt_not_in_progress`."
+            "`attempt_not_in_progress`, `attempt_in_game`."
         ),
         operation_id="quizzes_attempts_answer",
         request=AnswerInputSerializer,

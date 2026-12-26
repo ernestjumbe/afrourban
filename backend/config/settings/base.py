@@ -152,6 +152,8 @@ AUTH_USER_MODEL = "users.CustomUser"
 
 # Django REST Framework
 REST_FRAMEWORK = {
+    # Only views that name a scope are limited; there is no default throttle class.
+    "DEFAULT_THROTTLE_RATES": {"quiz_game_lookup": "20/min"},
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
@@ -208,6 +210,10 @@ USERS_EMAIL_VERIFICATION_BASE_URL = os.environ.get(
 # Quizzes app: extra seconds allowed after a question deadline before an answer
 # is recorded as timed out (absorbs network latency).
 QUIZZES_ANSWER_GRACE_SECONDS = int(os.environ.get("QUIZZES_ANSWER_GRACE_SECONDS", "2"))
+# Longest time for one question in a multiplayer game. Solo quizzes keep their own limit.
+QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS = int(
+    os.environ.get("QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS", "25")
+)
 
 # Wagtail CMS (legal pages). Content is served headless through /api/v1/legal/.
 WAGTAIL_SITE_NAME = "AfroUrban"

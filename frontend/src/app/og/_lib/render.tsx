@@ -12,14 +12,15 @@ import { DISPLAY_FONT, ShareCard, TEXT_FONT, type ShareCardProps } from './Share
 type Card = Omit<ShareCardProps, 'logo'>;
 
 /** Read once: the files are part of the build. */
-let assets: ReturnType<typeof loadAssets> | undefined;
+let assets: ReturnType<typeof readAssets> | undefined;
 
-async function loadAssets() {
+async function readAssets() {
     // Whole literal paths, so the build finds the files and copies them into the standalone output.
-    const [display, text, textBold, white, ink] = await Promise.all([
+    const [display, text, textBold, ethiopic, white, ink] = await Promise.all([
         readFile(path.join(process.cwd(), 'src/app/fonts/FamiljenGrotesk-700.ttf')),
         readFile(path.join(process.cwd(), 'src/app/fonts/SourceSans3-400.ttf')),
         readFile(path.join(process.cwd(), 'src/app/fonts/SourceSans3-700.ttf')),
+        readFile(path.join(process.cwd(), 'src/app/fonts/NotoSansEthiopic-700.ttf')),
         readFile(path.join(process.cwd(), 'public/brand/lockup-white.svg'), 'base64'),
         readFile(path.join(process.cwd(), 'public/brand/lockup-ink.svg'), 'base64'),
     ]);
@@ -29,18 +30,25 @@ async function loadAssets() {
             { name: DISPLAY_FONT, data: display, weight: 700 as const },
             { name: TEXT_FONT, data: text, weight: 400 as const },
             { name: TEXT_FONT, data: textBold, weight: 700 as const },
+            // Used by itself for letters that the fonts above lack.
+            { name: 'Noto Sans Ethiopic', data: ethiopic, weight: 700 as const },
         ],
         logos: { white: `data:image/svg+xml;base64,${white}`, ink: `data:image/svg+xml;base64,${ink}` },
     };
+}
+
+/** The fonts and logos every image uses. */
+export function loadShareAssets(): ReturnType<typeof readAssets> {
+    assets ??= readAssets();
+
+    return assets;
 }
 
 /** An hour, so a changed title shows up the same day. */
 const CACHE_CONTROL = 'public, max-age=3600';
 
 async function renderCard(card: Card, cacheControl = CACHE_CONTROL): Promise<Response> {
-    assets ??= loadAssets();
-
-    const { fonts, logos } = await assets;
+    const { fonts, logos } = await loadShareAssets();
     // Gold is the one background that takes dark text.
     const logo = card.item?.fill && card.item.topic === 'topic-food' ? logos.ink : logos.white;
 

@@ -124,6 +124,7 @@ class TestStartAttempt:
             "ended_at",
             "correct_count",
             "score_percent",
+            "game_code",
             "questions",
             "abandoned_attempt_id",
         }
@@ -351,6 +352,7 @@ class TestCompleteAttempt:
             "ended_at",
             "correct_count",
             "score_percent",
+            "game_code",
             "questions",
         }
         assert [q["position"] for q in body["questions"]] == [1, 2, 3]
@@ -485,6 +487,7 @@ class TestAttemptList:
                 "ended_at",
                 "correct_count",
                 "score_percent",
+                "game_code",
             }
 
     def test_list_is_empty_for_user_without_attempts(self, client):

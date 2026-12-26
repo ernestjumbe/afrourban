@@ -42,7 +42,8 @@ export async function startQuizAction(_state: FormState, formData: FormData): Pr
 }
 
 function failedStep(result: ApiFailure): PlayStep {
-    return result.code === 'attempt_not_in_progress'
+    // Reloading also takes the attempt of a multiplayer game to that game.
+    return result.code === 'attempt_not_in_progress' || result.code === 'attempt_in_game'
         ? { kind: 'over' }
         : { kind: 'error', message: result.status === 404 ? NOT_FOUND_MESSAGE : result.message };
 }

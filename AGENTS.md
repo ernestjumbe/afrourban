@@ -86,6 +86,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- multiplayer-quiz: Added live games for up to six players (`QuizGame`, `/api/v1/quizzes/games/`, `QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS`, name reports in the Django admin), frontend `/quizzes/join` and `/quizzes/games/[code]` with short polling, and a private story image of the ranking
 - share-previews: Added Open Graph and Twitter tags to every page (`frontend/src/lib/share/`, `pageMetadata`) and share images with a call to action at `/og/*.png` (`frontend/src/app/og/`); the frontend image is built with the public `SITE_URL`
 - site-search: Added `/search` (events, businesses and quizzes by word, place and date), the `apps/places` standard place list (GeoNames, `places_load` on every start and release, `places_link` once for older events), a town on organizations and events, and search filters on the list APIs
 - html-emails: Added `apps/emails` (one "Two looms" layout, `email_send`, branded Wagtail emails, the DEBUG-only `send_sample_emails` command), a working password reset (`users.send_password_reset_email` Celery task, frontend `/password-reset` and `/password-reset/confirm`), and logo PNGs built by `npm run build:email-logos`
@@ -104,7 +105,9 @@ Python 3.13: Follow standard conventions
 - [Backend](backend/docs/AGENTS.MD): layout, routing, settings, errors, and tests.
 - Domain ownership: [users](backend/apps/users/docs/AGENTS.MD), [profiles](backend/apps/profiles/docs/AGENTS.MD),
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
-  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md)),
+  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); multiplayer
+  [design](docs/features/multiplayer-quiz/design.md) and
+  [frontend](frontend/src/app/quizzes/games/docs/AGENTS.MD)),
   [places](backend/apps/places/docs/AGENTS.MD) (search [design](docs/features/site-search/design.md); frontend
   [search route](frontend/src/app/search/docs/AGENTS.MD)),
   [legal](backend/apps/legal/docs/AGENTS.MD) ([design](docs/features/legal-pages/design.md); frontend
@@ -131,6 +134,8 @@ Python 3.13: Follow standard conventions
   can be played at `/quizzes/attempts/[attemptId]`. Registration does not sign the user in; `/login` does.
 - Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
   cookies and server-side refresh rotation against the Django token endpoints.
+- Multiplayer quizzes: the server owns the clock and players' syncs move the game on. The browser never has
+  two game requests open at once, and players' names never go to a font or emoji service.
 - Towns come only from the standard list in `apps/places`; use `place_for_event` or a `place_id`, never
   free text. `/search` keeps the whole search in its address, and every filter runs in Django.
 - Health reports application-process availability only, not dependency readiness.

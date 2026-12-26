@@ -81,6 +81,11 @@ acceptances of those versions form an append-only audit trail. See
 [backend relationships](../backend/docs/architecture.md) and the
 [quizzes architecture](../backend/apps/quizzes/docs/architecture.md).
 
+Multiplayer quizzes use short polling, not WebSockets: each browser asks for the game's
+state every 1.5 to 2 seconds. Django stays a plain WSGI application, and both colours of a
+release can serve the same game. The server owns the clock, and players' own requests move
+the game forward. See the [multiplayer design](features/multiplayer-quiz/design.md).
+
 ## Patterns in use
 
 - [Backend](../backend/docs/AGENTS.MD): DRF `*Api` classes, input/output serializers,
