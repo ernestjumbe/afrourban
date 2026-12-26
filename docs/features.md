@@ -57,7 +57,7 @@ Sources and details: [account deletion design](features/account-deletion/design.
 
 - Anyone with the link can see which quiz `/quizzes/[quizId]` is. Signed-in users play there and `/quizzes/attempts/[attemptId]`.
   Each answer weaves a strip; right and wrong answers show when the quiz is done.
-  Results cannot be shared, and there are no explanations of the answers.
+  The result of a quiz played alone cannot be shared, and there are no explanations of the answers.
 - Staff build multiple-choice quizzes from a shared question bank with tags,
   text or image choices, question activation, and quiz publishing, through
   `/api/v1/admin/quizzes/` or the Django admin site. Staff access needs
@@ -67,8 +67,13 @@ Sources and details: [account deletion design](features/account-deletion/design.
   time limit (plus the `QUIZZES_ANSWER_GRACE_SECONDS` grace, default 2), answer,
   abandon, and review results. Correct answers and scores are hidden until an
   attempt is completed, and users only see their own attempts.
+- **Together:** "Play with others" on a quiz's page opens a lobby for up to six people, who join with a
+  link or a code (`/quizzes/join`). Everyone gets the same question at the same time, 25 seconds at
+  most. At the end all see one ranking, each sees only their own answers, and the ranking can be
+  shared or saved as a story image. The host can remove players and report offensive names, which
+  staff see in the Django admin. All of it happens at `/quizzes/games/[code]`.
 
-Sources and details: [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
+Sources and details: [multiplayer design](features/multiplayer-quiz/design.md), [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
 [architecture](../backend/apps/quizzes/docs/architecture.md), and
 [feature design](features/quiz-app/design.md).
 

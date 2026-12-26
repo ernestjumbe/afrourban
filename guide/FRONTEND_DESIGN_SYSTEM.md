@@ -101,6 +101,7 @@ Every email uses `backend/apps/emails/templates/emails/_base.html`.
 The picture shown with a shared link, 1200 by 630, drawn by `frontend/src/app/og/_lib/ShareCard.tsx`.
 
 - Always the night theme: logo, headline, one line, and one button with the call to action.
+- A story image (1080 by 1920, `StoryCard`) has the topic's pattern at the top 270 and bottom 380 pixels, where apps put their own buttons, and all text between them on the topic colour. It must make sense to someone who was not there: what happened ("Leo won our quiz"), which quiz, labelled columns, a filled row for the winner, and the quiz's own address, because a picture cannot be tapped.
 - A page of the site has the four topics along the bottom. A quiz or event fills the image with its topic. A business has its pattern at the edge.
 - There is no stylesheet here, so the hex values are in `frontend/src/app/og/_lib/palette.ts`, the second exception to the "no hex colours" rule. A test compares them with the tokens.
 

@@ -56,6 +56,10 @@ Leave out a part with nothing in it, unless people would look for it ("No events
 
 The question and its answers beside the cloth. On a phone the question comes first while playing, and the cloth comes first when done. Example: `frontend/src/app/quizzes/attempts/[attemptId]/page.tsx`.
 
+## Playing together
+
+One address for joining, the lobby, playing and the results, so a shared link always works. Opening it never joins by itself. The lobby has the code in large type and the main button on the left, the players on the right. During play use the quiz layout above. In the results the outcome is the heading and the quiz's title the line below it. Then come the ranking, the image to share, the way back, and "Your answers" with the player's own cloth. When the state changes, replace the content: nothing slides or fades. Example: `frontend/src/app/quizzes/games/[code]/page.tsx`.
+
 ## Sign-up and login
 
 `frontend/src/app/login/page.tsx`, `frontend/src/app/registration/page.tsx`
