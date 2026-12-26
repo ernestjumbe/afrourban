@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
-import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { auth } from '@/auth';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { AccountNav } from './_components/AccountNav';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata('account', {
     title: { template: '%s, account', default: 'Account' },
     robots: { index: false, follow: false },
-};
+});
 
 /**
  * Signed-in account area — `/account/**`

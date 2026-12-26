@@ -1,15 +1,13 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { AccountSection } from '@/components/account';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { OrganizationForm } from '../_components/OrganizationForm';
 import { organizationFormValues } from '../_lib/schemas';
 import { createOrganization, searchPlaces } from '../actions';
 
-export const metadata: Metadata = {
-    title: 'New organization',
-};
+export const metadata = pageMetadata('new-organization');
 
 /**
  * New organization — `/account/organizations/new`

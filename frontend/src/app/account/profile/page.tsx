@@ -1,5 +1,3 @@
-import type { Metadata } from 'next';
-
 import { AccountSection, FormMessage, IdentityHeader, ImageUploadField } from '@/components/account';
 import { djangoGet } from '@/lib/api/django-client';
 import { IMAGE_ACCEPT, MAX_IMAGE_BYTES } from '@/lib/forms/image-file';
@@ -8,10 +6,9 @@ import { removeAvatar, uploadAvatar } from './actions';
 import { ProfileForm } from './_components/ProfileForm';
 import { ageStatusLabel, ProfileSchema, toIsoDate, type Profile } from './_lib/schemas';
 import { publicMediaUrl } from '@/lib/api/media';
+import { pageMetadata } from '@/lib/share/metadata';
 
-export const metadata: Metadata = {
-    title: 'Profile',
-};
+export const metadata = pageMetadata('profile');
 
 /**
  * Person profile editor — `/account/profile`

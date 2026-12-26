@@ -86,6 +86,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- share-previews: Added Open Graph and Twitter tags to every page (`frontend/src/lib/share/`, `pageMetadata`) and share images with a call to action at `/og/*.png` (`frontend/src/app/og/`); the frontend image is built with the public `SITE_URL`
 - site-search: Added `/search` (events, businesses and quizzes by word, place and date), the `apps/places` standard place list (GeoNames, `places_load` on every start and release, `places_link` once for older events), a town on organizations and events, and search filters on the list APIs
 - html-emails: Added `apps/emails` (one "Two looms" layout, `email_send`, branded Wagtail emails, the DEBUG-only `send_sample_emails` command), a working password reset (`users.send_password_reset_email` Celery task, frontend `/password-reset` and `/password-reset/confirm`), and logo PNGs built by `npm run build:email-logos`
 - legal-pages: Added Wagtail 7 as a headless CMS (`/cms/`) for Terms, Privacy and Cookie pages (`apps/legal`, `/api/v1/legal/`), Terms version tracking with required acceptance at registration, a `terms_needs_acceptance` JWT claim, and frontend `/legal/[slug]` and `/legal/accept` routes with a proxy re-accept gate

@@ -1,12 +1,9 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/share/metadata';
+
 import { CancelDeletionForm, InvalidLink } from './_components/cancel-deletion-form';
 import { INVALID_LINK_MESSAGE } from './_lib/messages';
 
-export const metadata: Metadata = {
-    title: 'Keep your account',
-    description: 'Cancel a scheduled AfroUrban account deletion.',
-    robots: { index: false },
-};
+export const metadata = pageMetadata('keep-account', { robots: { index: false } });
 
 type CancelPageProps = {
     searchParams: Promise<{ token?: string | string[] }>;

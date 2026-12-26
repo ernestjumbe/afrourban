@@ -6,18 +6,24 @@ import { notFound } from 'next/navigation';
 import { FormMessage } from '@/components/account/form-message';
 import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
-import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
+import { djangoGet } from '@/lib/api/django-client';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
+import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { quizPattern, quizTopic } from '@/lib/topics';
 
 import { StartQuizForm } from '../_components/StartQuizForm';
 import { AttemptListSchema, quizFacts, QuizSchema, type Quiz } from '../_lib/schemas';
+import { getPublicQuiz, quizShare } from '../_lib/share';
 
-export const metadata: Metadata = {
-    title: 'Quiz',
-    robots: { index: false },
-};
+/** The tags name the quiz, from what anyone may see of it. */
+export async function generateMetadata({ params }: { params: Promise<{ quizId: string }> }): Promise<Metadata> {
+    const quizId = parseId((await params).quizId);
+    const quiz = quizId ? await getPublicQuiz(quizId) : null;
+    const extra = { robots: { index: false } };
+
+    return quiz?.ok ? itemMetadata(quizShare(quiz.data), `/quizzes/${quizId}`, extra) : pageMetadata('quiz', extra);
+}
 
 const RESULTS_SHOWN = 5;
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -46,7 +52,7 @@ function QuizHero({ quiz, children }: { quiz: Quiz; children: ReactNode }) {
 /** For visitors who are not signed in: which quiz this is, and how to play it. */
 async function SignedOutQuiz({ quizId }: { quizId: number }) {
     const path = `/quizzes/${quizId}`;
-    const quiz = await djangoPublicGet(`${path}/`, QuizSchema);
+    const quiz = await getPublicQuiz(quizId);
 
     if (!quiz.ok) {
         if (quiz.status === 404) {

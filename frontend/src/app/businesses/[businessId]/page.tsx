@@ -10,10 +10,11 @@ import { FormMessage } from '@/components/account/form-message';
 import { deriveInitials } from '@/components/account/identity-header';
 import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
-import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
+import { djangoGet } from '@/lib/api/django-client';
 import { publicMediaUrl } from '@/lib/api/media';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
+import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { businessKind } from '@/lib/topics';
 
 import { TownPrompt } from '../../account/organizations/_components/TownPrompt';
@@ -21,15 +22,19 @@ import {
     isOrganizationOwner,
     needsTown,
     organizationAddress,
-    OrganizationPublicSchema,
     OrganizationSchema,
     organizationTypeLabel,
 } from '../../account/organizations/_lib/schemas';
+import { businessShare, getPublicBusiness } from '../_lib/share';
 
-export const metadata: Metadata = {
-    title: 'Business',
-    robots: { index: false },
-};
+/** The tags name the business, from what anyone may see of it. */
+export async function generateMetadata({ params }: { params: Promise<{ businessId: string }> }): Promise<Metadata> {
+    const businessId = parseId((await params).businessId);
+    const business = businessId ? await getPublicBusiness(businessId) : null;
+    const extra = { robots: { index: false } };
+
+    return business?.ok ? itemMetadata(businessShare(business.data), `/businesses/${businessId}`, extra) : pageMetadata('business', extra);
+}
 
 const EVENTS_SHOWN = 20;
 
@@ -86,7 +91,7 @@ function BusinessHeader({ business, coverUrl, logoUrl, children, note }: Busines
 /** For visitors who are not signed in: which business this is. How to reach it needs an account. */
 async function SignedOutBusiness({ businessId }: { businessId: number }) {
     const path = `/businesses/${businessId}`;
-    const result = await djangoPublicGet(`/organizations/${businessId}/summary/`, OrganizationPublicSchema);
+    const result = await getPublicBusiness(businessId);
 
     if (!result.ok) {
         if (result.status === 404) {

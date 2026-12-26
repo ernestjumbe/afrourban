@@ -92,9 +92,17 @@ Only in answer to something the person did. Nothing moves on its own. Reduced-mo
 Every email uses `backend/apps/emails/templates/emails/_base.html`.
 
 - Same colours as the site, day by default and night where the email app supports it.
-- Email apps have no CSS variables, so the hex values are written in that template. This is the one exception to the "no hex colours" rule.
+- Email apps have no CSS variables, so the hex values are written in that template. This is an exception to the "no hex colours" rule.
 - Fonts: Familjen Grotesk and Source Sans 3 by name, then Helvetica Neue and Arial. No web fonts are loaded.
 - One flat panel, square corners, one gold button. No topic colours or patterns.
+
+## Share images
+
+The picture shown with a shared link, 1200 by 630, drawn by `frontend/src/app/og/_lib/ShareCard.tsx`.
+
+- Always the night theme: logo, headline, one line, and one button with the call to action.
+- A page of the site has the four topics along the bottom. A quiz or event fills the image with its topic. A business has its pattern at the edge.
+- There is no stylesheet here, so the hex values are in `frontend/src/app/og/_lib/palette.ts`, the second exception to the "no hex colours" rule. A test compares them with the tokens.
 
 ## Accessibility
 

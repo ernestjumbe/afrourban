@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { pageMetadata } from '@/lib/share/metadata';
+
 import { LegalDocument } from '../_components/LegalDocument';
 import { fetchLegalPage } from '../_lib/fetch-legal-page';
-import { LEGAL_LINKS, toDocumentType } from '../_lib/slugs';
+import { isLegalSlug, LEGAL_LINKS, toDocumentType } from '../_lib/slugs';
 
 /** Re-fetch legal content from Django at most every five minutes (ISR). */
 export const revalidate = 300;
@@ -18,9 +20,8 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: LegalPageProps): Promise<Metadata> {
     const { slug } = await params;
-    const link = LEGAL_LINKS.find((item) => item.slug === slug);
 
-    return link ? { title: link.label, description: `AfroUrban ${link.label}.` } : {};
+    return pageMetadata(isLegalSlug(slug) ? slug : 'not-found');
 }
 
 /**

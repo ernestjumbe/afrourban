@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EmptyPage } from '@/components/empty-page';
@@ -6,6 +5,7 @@ import { ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { parsePage } from '@/lib/pagination';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { EventFilterForm } from './_components/EventFilterForm';
 import { WeekLoom } from './_components/WeekLoom';
@@ -13,12 +13,10 @@ import { filterLabel, filterQuery, parseEventFilters } from './_lib/filters';
 import { EventListSchema, EventPlaceListSchema } from './_lib/schemas';
 import { weaveWeeks } from './_lib/weeks';
 
-export const metadata: Metadata = {
-    title: 'Events',
-    description: 'African events, wherever they are held.',
+export const metadata = pageMetadata('events', {
     // The list needs an account, so there is nothing here for a search engine.
     robots: { index: false },
-};
+});
 
 type EventsPageProps = {
     searchParams: Promise<{ page?: string | string[]; topic?: string | string[]; place?: string | string[] }>;

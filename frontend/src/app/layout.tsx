@@ -4,18 +4,21 @@ import { SessionProvider } from 'next-auth/react';
 
 import { PageShell } from '@/components/page-shell';
 import { getRuntimeConfig } from '@/lib/env';
+import { pageMetadata } from '@/lib/share/metadata';
+import { sharePage } from '@/lib/share/pages';
 import { siteShell } from '@/lib/site-config';
 import { DEFAULT_THEME, themeScript } from '@/lib/theme';
 
 import './globals.css';
 
-export const metadata: Metadata = {
-    title: {
-        default: `${siteShell.wordmark}: ${siteShell.tagline}`,
-        template: `%s | ${siteShell.wordmark}`,
-    },
-    description: siteShell.description,
-};
+/** The homepage's tags, and what every other page starts from. */
+export function generateMetadata(): Metadata {
+    return pageMetadata('home', {
+        // Share tags need full addresses. Pages drawn during the build get the SITE_URL of the build.
+        metadataBase: new URL(getRuntimeConfig().siteUrl),
+        title: { default: sharePage('home').title, template: `%s | ${siteShell.wordmark}` },
+    });
+}
 
 export const viewport: Viewport = {
     themeColor: '#0e0e0e',

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -17,10 +16,9 @@ import {
 } from '../../_lib/schemas';
 import { removeCover, removeLogo, searchPlaces, updateOrganization, uploadCover, uploadLogo } from '../../actions';
 import { publicMediaUrl } from '@/lib/api/media';
+import { pageMetadata } from '@/lib/share/metadata';
 
-export const metadata: Metadata = {
-    title: 'Edit organization',
-};
+export const metadata = pageMetadata('edit-organization');
 
 type EditOrganizationPageProps = {
     params: Promise<{ id: string }>;

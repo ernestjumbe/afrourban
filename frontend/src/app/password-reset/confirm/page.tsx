@@ -1,15 +1,13 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { ConfirmResetForm, InvalidResetLink } from './_components/ConfirmResetForm';
 import { ResetTokenSchema } from './_lib/schemas';
 
-export const metadata: Metadata = {
-    title: 'Set a new password',
-    description: 'Set a new password for your AfroUrban account.',
+export const metadata = pageMetadata('password-reset-confirm', {
     robots: { index: false },
     // The address holds the one-time token: never pass it on to another page.
     referrer: 'no-referrer',
-};
+});
 
 type ConfirmPageProps = {
     searchParams: Promise<{ token?: string | string[] }>;

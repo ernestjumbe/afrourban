@@ -27,13 +27,16 @@ CMD ["sh", "-c", "exec npm run dev -- --hostname 0.0.0.0 --port ${FRONTEND_PORT:
 # ------------------------------------------------------------------ build
 FROM deps AS build
 # Static pages are prerendered here, so RELEASE_ID must be known at build time
-# for them to show the same release as the server-rendered ones.
+# for them to show the same release as the server-rendered ones. So must the public
+# address: link previews need full addresses in the tags. Keep SITE_URL the same as the
+# first hostname in Terraform (infra/terraform/variables.tf).
 ARG RELEASE_ID=dev
+ARG SITE_URL=https://afrourban.co
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     RELEASE_ID=${RELEASE_ID} \
     FRONTEND_PORT=3000 \
-    SITE_URL=http://build.invalid
+    SITE_URL=${SITE_URL}
 COPY . .
 RUN npx next build
 

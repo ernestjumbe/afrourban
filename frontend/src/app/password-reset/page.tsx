@@ -1,11 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/share/metadata';
 
 import { RequestResetForm } from './_components/RequestResetForm';
 
-export const metadata: Metadata = {
-    title: 'Reset your password',
-    description: 'Get a link to set a new AfroUrban password.',
-};
+export const metadata = pageMetadata('password-reset');
 
 /** Ask for a password reset link — `/password-reset` */
 export default function PasswordResetPage() {
