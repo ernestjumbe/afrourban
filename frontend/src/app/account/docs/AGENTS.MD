@@ -27,4 +27,4 @@ Signed-in pages under `/account` for editing the person profile, the organizatio
 - The browser never calls Django; every read and write runs on the Next.js server with the session's access token.
 - Organization edit pages and actions are owners only, even for staff (staff use Django admin).
 - Self-declared age is shown as "Self-declared", never "Verified".
-- Password change keeps the user signed in; username change updates the session via `unstable_update`.
+- Password change keeps the user signed in; username change updates the session via `updateSession`.

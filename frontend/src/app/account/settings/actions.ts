@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { unstable_update } from '@/auth';
+import { updateSession } from '@/auth';
 import { djangoSend } from '@/lib/api/django-client';
 import { formDataToStrings, formError, formSuccess, zodFieldErrors, type FormState } from '@/lib/forms/form-state';
 
@@ -54,7 +54,7 @@ export async function changeUsername(_prev: UsernameFormState, formData: FormDat
 
     const { username, next_allowed_at: nextAllowedAt } = result.data;
 
-    await unstable_update({ user: { username } });
+    await updateSession({ username });
     revalidatePath(SETTINGS_PATH);
 
     const nextDate = formatChangeDate(nextAllowedAt);

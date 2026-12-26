@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 
-import { TERMS_ACCEPTED_UPDATE, unstable_update } from '@/auth';
+import { updateSession } from '@/auth';
 import { getSafeRedirectPath } from '@/app/login/_lib/redirect';
 import { acceptTerms, TERMS_VERSION_OUTDATED } from '@/lib/auth/django';
 import { getDjangoAccessToken } from '@/lib/auth/session-token';
@@ -51,6 +51,6 @@ export async function acceptTermsAction(_prev: AcceptTermsState, formData: FormD
         return { error: MESSAGES[result.code] };
     }
 
-    await unstable_update(TERMS_ACCEPTED_UPDATE);
+    await updateSession({ termsNeedsAcceptance: false });
     redirect(callbackUrl);
 }

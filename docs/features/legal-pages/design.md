@@ -108,8 +108,10 @@ _Last Updated: 2026-12-18_
   `terms_needs_acceptance` on every refresh. Without it, the re-accept flow could
   not clear the flag until the next full login.
 - **Session update after acceptance (FR-15).** The accept server action calls
-  Auth.js `unstable_update({ termsNeedsAcceptance: false })` after Django returns
-  201, instead of spending the refresh token on a forced refresh.
+  `updateSession({ termsNeedsAcceptance: false })` (`frontend/src/auth.ts`) after
+  Django returns 201, instead of spending the refresh token on a forced refresh.
+  A payload the browser posts to `/api/auth/session` is ignored, because it could
+  otherwise clear the flag without an acceptance.
 - **Registration checkbox (FR-14).** The registration form already had one shared
   consent checkbox. It was relabelled with links to the Terms and Privacy pages
   and now sends `accept_terms` and `terms_version`. The frontend error parser was
