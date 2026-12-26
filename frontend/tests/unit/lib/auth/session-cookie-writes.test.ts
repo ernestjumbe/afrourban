@@ -3,8 +3,8 @@ import { NextRequest } from 'next/server';
 import { decode, encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GET } from '@/app/api/auth/[...nextauth]/route';
-import { TERMS_ACCEPTED_UPDATE, unstable_update } from '@/auth';
+import { GET, POST } from '@/app/api/auth/[...nextauth]/route';
+import { type SessionUpdate, updateSession } from '@/auth';
 import { resetRefreshCacheForTests } from '@/lib/auth/django';
 import { resetRuntimeConfigForTests } from '@/lib/env';
 import { proxy } from '@/proxy';
@@ -26,7 +26,7 @@ const { SECRET, requestHeaders, writtenCookies } = vi.hoisted(() => {
     return { SECRET: secret, requestHeaders: { current: new Headers() }, writtenCookies: new Map<string, string>() };
 });
 
-// What `unstable_update` reads and writes inside a server action.
+// What `updateSession` reads and writes inside a server action.
 vi.mock('next/headers', () => ({
     headers: async () => requestHeaders.current,
     cookies: async () => ({ set: (name: string, value: string) => writtenCookies.set(name, value) }),
@@ -169,31 +169,74 @@ describe('session reads', () => {
 });
 
 describe('session updates', () => {
-    it.each([
-        ['a Terms acceptance', TERMS_ACCEPTED_UPDATE, { termsNeedsAcceptance: false }],
-        ['a username change', { user: { username: 'ama' } }, { username: 'ama' }],
+    it.each<[string, SessionUpdate, Record<string, unknown>]>([
+        ['a Terms acceptance', { termsNeedsAcceptance: false }, { termsNeedsAcceptance: false }],
+        ['a username change', { username: 'ama' }, { username: 'ama' }],
     ])('%s is written', async (_label, update, expected) => {
         requestHeaders.current = nextHeaders(await sessionCookie());
 
-        await unstable_update(update);
+        await updateSession(update);
 
         expect(await readSession(writtenCookies.get(COOKIE) ?? '')).toMatchObject({ refreshToken: 'refresh-1', ...expected });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
     // Otherwise the update would write back a refresh token another request has already spent.
-    it.each([
-        ['a Terms acceptance', TERMS_ACCEPTED_UPDATE, { termsNeedsAcceptance: false }],
-        ['a username change', { user: { username: 'ama' } }, { username: 'ama' }],
+    it.each<[string, SessionUpdate, Record<string, unknown>]>([
+        ['a Terms acceptance', { termsNeedsAcceptance: false }, { termsNeedsAcceptance: false }],
+        ['a username change', { username: 'ama' }, { username: 'ama' }],
     ])('%s keeps tokens another request refreshed meanwhile', async (_label, update, expected) => {
         const cookie = await sessionCookie({ accessTokenExpires: Date.now() + 1000 });
 
         fetchMock.mockResolvedValueOnce(refreshedTokens());
         await send('/legal/terms', cookie);
         requestHeaders.current = nextHeaders(cookie);
-        await unstable_update(update);
+        await updateSession(update);
 
         expect(await readSession(writtenCookies.get(COOKIE) ?? '')).toMatchObject({ refreshToken: 'refresh-2', ...expected });
         expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+});
+
+/** What the browser's `update(data)` from next-auth/react sends: a CSRF token, then the payload. */
+async function browserUpdate(data: unknown, cookie: string): Promise<Response> {
+    const csrf = await send('/api/auth/csrf', cookie);
+    const { csrfToken } = (await csrf.json()) as { csrfToken: string };
+    const csrfCookie = csrf.headers.getSetCookie().map((value) => value.split(';')[0]);
+    const headers = nextHeaders([cookie, ...csrfCookie].join('; '));
+
+    headers.set('content-type', 'application/json');
+
+    return POST(
+        new NextRequest(`${ORIGIN}/api/auth/session`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ csrfToken, data }),
+        }),
+    );
+}
+
+// Django does not block API calls from users who have not accepted the Terms, so the session flag is the gate.
+describe('session updates sent by the browser', () => {
+    it.each([
+        ['the Terms flag', { termsNeedsAcceptance: false }],
+        ['the username', { user: { username: 'ama' } }],
+        ['both', { termsNeedsAcceptance: false, user: { username: 'ama' } }],
+    ])('cannot change %s', async (_label, data) => {
+        const response = await browserUpdate(data, await sessionCookie());
+
+        // 200 with a session: the CSRF check passed, and the payload was ignored rather than never read.
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ user: { username: 'kwame' }, termsNeedsAcceptance: true });
+
+        const [written] = sessionSetCookies(response);
+        const value = written.split(';')[0];
+
+        expect(await readSession(value.slice(COOKIE.length + 1))).toMatchObject({
+            username: 'kwame',
+            termsNeedsAcceptance: true,
+            refreshToken: 'refresh-1',
+        });
+        expect((await send('/account/profile', value)).headers.get('location')).toContain('/legal/accept');
     });
 });

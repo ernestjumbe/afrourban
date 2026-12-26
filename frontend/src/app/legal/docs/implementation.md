@@ -25,7 +25,7 @@ Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {AP
    - Shows the version, effective date and summary of changes.
 4. `acceptTermsAction`:
    - Reads the Django access token with `getDjangoAccessToken()` (which refreshes a near-expiry token through the proxy's shared cache), then calls `acceptTerms()`. No token, or a 401, sends the user to `/login`.
-   - On 201, it calls `unstable_update(TERMS_ACCEPTED_UPDATE)` (`{ termsNeedsAcceptance: false }` → `jwt` callback with `trigger: 'update'`) and redirects to `callbackUrl`. A 409 `terms_version_outdated` reloads the page with `outdated=1`.
+   - On 201, it calls `updateSession({ termsNeedsAcceptance: false })` from `src/auth.ts` and redirects to `callbackUrl`. A 409 `terms_version_outdated` reloads the page with `outdated=1`.
    - On 409 `terms_version_outdated`, it reloads the page with `outdated=1` so the user sees the newest version.
    - Prefetches already in flight cannot restore the old flag: session reads do not write the cookie (see [session cookie writes](../../../lib/docs/architecture.md)).
 5. "Sign out" is always available as a secondary action.

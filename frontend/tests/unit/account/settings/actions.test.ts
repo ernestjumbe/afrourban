@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/api/django-client', () => ({ djangoSend: vi.fn() }));
-vi.mock('@/auth', () => ({ auth: vi.fn(), unstable_update: vi.fn() }));
+vi.mock('@/auth', () => ({ auth: vi.fn(), updateSession: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { revalidatePath } from 'next/cache';
 
 import { changePassword, changeUsername } from '@/app/account/settings/actions';
-import { unstable_update } from '@/auth';
+import { updateSession } from '@/auth';
 import { djangoSend } from '@/lib/api/django-client';
 import { initialFormState } from '@/lib/forms/form-state';
 
@@ -36,7 +36,7 @@ describe('changeUsername', () => {
         const state = await changeUsername(initialFormState, form({ username: '  new_name ' }));
 
         expect(send).toHaveBeenCalledWith('PATCH', '/auth/username/', { username: 'new_name' }, expect.anything());
-        expect(unstable_update).toHaveBeenCalledWith({ user: { username: 'new_name' } });
+        expect(updateSession).toHaveBeenCalledWith({ username: 'new_name' });
         expect(revalidatePath).toHaveBeenCalledWith('/account/settings');
         expect(state.status).toBe('success');
         expect(state.message).toBe('Username changed to new_name. You can change it again on 24 December 2026.');
@@ -57,7 +57,7 @@ describe('changeUsername', () => {
         expect(state.status).toBe('error');
         expect(state.fieldErrors?.username).toEqual(['You can change your username again on 20 December 2026.']);
         expect(state.values).toEqual({ username: 'other_name' });
-        expect(unstable_update).not.toHaveBeenCalled();
+        expect(updateSession).not.toHaveBeenCalled();
     });
 
     it('maps the taken-username error to the field', async () => {
