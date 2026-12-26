@@ -33,7 +33,7 @@ Django returns the same error for a wrong password and for an account switched o
 
 - User identity and access-token expiry come from the claims Django embeds in the access token.
 - The access token is refreshed 30 seconds before expiry. Django rotates and blacklists refresh tokens, so a rejected refresh ends the session; an unreachable Django keeps it for a later retry.
-- The session cookie lasts 24 hours, matching Django's refresh-token lifetime.
+- The session cookie lasts 24 hours, matching Django's refresh-token lifetime. Only sign-in, a token refresh, a session update and sign-out write it; plain reads do not (see [session cookie writes](../../../lib/docs/architecture.md)).
 - A signed-in visitor opening `/login` is redirected to the `callbackUrl` or `/`.
 
 ## Known gaps

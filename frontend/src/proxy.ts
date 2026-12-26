@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { auth, isAuthConfigured } from '@/auth';
+import { SESSION_COOKIE_PATTERN, withoutUnchangedSessionCookie } from '@/lib/auth/session-writes';
 import { buildTermsAcceptUrl, isTermsGateExemptPath } from '@/lib/auth/terms-gate';
 import { siteExtensionPoints } from '@/lib/site-config';
 
@@ -25,8 +26,6 @@ function continueRequest(request: NextRequest) {
         },
     });
 }
-
-const SESSION_COOKIE_PATTERN = /^(__Secure-)?authjs\.session-token(\.\d+)?$/;
 
 function isExpiredCookie(attributes: string[]): boolean {
     return attributes.some((attribute) => {
@@ -123,7 +122,9 @@ export async function proxy(request: NextRequest) {
         return continueRequest(request);
     }
 
-    const response = await authenticatedProxy(request, { params: Promise.resolve({}) });
+    const response = await withoutUnchangedSessionCookie(async () =>
+        authenticatedProxy(request, { params: Promise.resolve({}) }),
+    );
 
     if (response) {
         forwardRefreshedSessionCookie(request, response);

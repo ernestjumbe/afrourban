@@ -8,5 +8,7 @@ export default defineConfig({
         environment: 'jsdom',
         setupFiles: ['./tests/vitest.setup.ts'],
         include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],
+        // next-auth imports `next/server` without an extension, which Node cannot resolve by itself.
+        server: { deps: { inline: ['next-auth'] } },
     },
 });

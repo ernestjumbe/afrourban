@@ -1,5 +1,6 @@
 import NextAuth, { CredentialsSignin } from 'next-auth';
 import type { User } from 'next-auth';
+import type { JWT } from 'next-auth/jwt';
 import Credentials from 'next-auth/providers/credentials';
 import { z } from 'zod';
 
@@ -12,6 +13,7 @@ import {
     type DjangoAuthResult,
     type DjangoTokens,
 } from '@/lib/auth/django';
+import { markSessionChanged } from '@/lib/auth/session-writes';
 
 /** Refresh slightly before expiry so a token never lapses mid-request. */
 const REFRESH_LEEWAY_MS = 30_000;
@@ -60,6 +62,47 @@ function isTermsAcceptedUpdate(value: unknown): boolean {
     return (
         typeof value === 'object' && value !== null && (value as { termsNeedsAcceptance?: unknown }).termsNeedsAcceptance === false
     );
+}
+
+/**
+ * Return `token` itself while its Django access token is valid, a refreshed copy
+ * when it is about to expire, or null when the session must end.
+ *
+ * Session updates go through here too. Another request may have refreshed the
+ * tokens since the server action started; the update must build on that shared
+ * result, or it would write back a refresh token that is already spent.
+ */
+async function withFreshDjangoTokens(token: JWT): Promise<JWT | null> {
+    if (!token.refreshToken || !token.accessTokenExpires) {
+        return null;
+    }
+
+    if (Date.now() < token.accessTokenExpires - REFRESH_LEEWAY_MS) {
+        return token;
+    }
+
+    const refreshed = await refreshTokens(token.refreshToken);
+
+    if (refreshed.status === 'invalid') {
+        return null;
+    }
+
+    if (refreshed.status === 'unavailable') {
+        return token;
+    }
+
+    return {
+        ...token,
+        userId: refreshed.tokens.userId,
+        email: refreshed.tokens.email,
+        // Refreshed tokens copy the login-time claim, so keep the session's newer username.
+        username: token.username || refreshed.tokens.username,
+        isStaff: refreshed.tokens.isStaff,
+        accessToken: refreshed.tokens.accessToken,
+        refreshToken: refreshed.tokens.refreshToken,
+        accessTokenExpires: refreshed.tokens.accessTokenExpires,
+        termsNeedsAcceptance: refreshed.tokens.termsNeedsAcceptance,
+    };
 }
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
@@ -114,6 +157,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     callbacks: {
         async jwt({ token, user, trigger, session }) {
             if (user) {
+                markSessionChanged();
+
                 return {
                     ...token,
                     userId: user.id,
@@ -127,52 +172,29 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
                 };
             }
 
-            if (!token.refreshToken || !token.accessTokenExpires) {
-                return null;
+            const current = await withFreshDjangoTokens(token);
+
+            if (current !== token) {
+                markSessionChanged();
             }
 
             // Server actions call unstable_update after a username change or a Terms
             // acceptance; nothing else may edit the token.
-            if (trigger === 'update') {
-                /*
-                 * The accept server action only sends this after Django returned 201, so the
-                 * flag can clear now. Django recomputes the claim on the next token refresh.
-                 */
-                if (isTermsAcceptedUpdate(session)) {
-                    return { ...token, termsNeedsAcceptance: false };
-                }
-
-                const update = usernameUpdateSchema.safeParse(session);
-
-                return update.success ? { ...token, username: update.data.user.username } : token;
+            if (!current || trigger !== 'update') {
+                return current;
             }
 
-            if (Date.now() < token.accessTokenExpires - REFRESH_LEEWAY_MS) {
-                return token;
+            /*
+             * The accept server action only sends this after Django returned 201, so the
+             * flag can clear now. Django recomputes the claim on the next token refresh.
+             */
+            if (isTermsAcceptedUpdate(session)) {
+                return { ...current, termsNeedsAcceptance: false };
             }
 
-            const refreshed = await refreshTokens(token.refreshToken);
+            const update = usernameUpdateSchema.safeParse(session);
 
-            if (refreshed.status === 'invalid') {
-                return null;
-            }
-
-            if (refreshed.status === 'unavailable') {
-                return token;
-            }
-
-            return {
-                ...token,
-                userId: refreshed.tokens.userId,
-                email: refreshed.tokens.email,
-                // Refreshed tokens copy the login-time claim, so keep the session's newer username.
-                username: token.username || refreshed.tokens.username,
-                isStaff: refreshed.tokens.isStaff,
-                accessToken: refreshed.tokens.accessToken,
-                refreshToken: refreshed.tokens.refreshToken,
-                accessTokenExpires: refreshed.tokens.accessTokenExpires,
-                termsNeedsAcceptance: refreshed.tokens.termsNeedsAcceptance,
-            };
+            return update.success ? { ...current, username: update.data.user.username } : current;
         },
         // Django tokens stay in the encrypted cookie; only identity reaches the browser.
         session({ session, token }) {

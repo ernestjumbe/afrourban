@@ -27,6 +27,7 @@ Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {AP
    - Reads the Django access token with `getDjangoAccessToken()` (which refreshes a near-expiry token through the proxy's shared cache), then calls `acceptTerms()`. No token, or a 401, sends the user to `/login`.
    - On 201, it calls `unstable_update(TERMS_ACCEPTED_UPDATE)` (`{ termsNeedsAcceptance: false }` → `jwt` callback with `trigger: 'update'`) and redirects to `callbackUrl`. A 409 `terms_version_outdated` reloads the page with `outdated=1`.
    - On 409 `terms_version_outdated`, it reloads the page with `outdated=1` so the user sees the newest version.
+   - Prefetches already in flight cannot restore the old flag: session reads do not write the cookie (see [session cookie writes](../../../lib/docs/architecture.md)).
 5. "Sign out" is always available as a secondary action.
 
 ## Registration
@@ -38,7 +39,9 @@ The registration page fetches the current Terms version on the server and passes
 - Unit:
   - `tests/unit/legal/legal-lib.test.ts`: schemas, slugs, sanitiser, dates
   - `tests/unit/lib/auth/terms.test.ts`: gate paths, claim, `acceptTerms`
+  - `tests/unit/lib/auth/session-cookie-writes.test.ts`: which responses write the session cookie, with the real Auth.js
 - E2E: `tests/e2e/legal.spec.ts`
   - footer links, 404s, registration consent
+  - reading a page leaves the session cookie unchanged
   - the gate redirect, using a session cookie minted with `next-auth/jwt` `encode`
   - Recording an acceptance needs Django and is covered by backend API tests.
