@@ -7,6 +7,7 @@ import FollowersPage from '@/app/members/[username]/followers/page';
 import FollowingPage from '@/app/members/[username]/following/page';
 import MemberPage from '@/app/members/[username]/page';
 import QuizzesPage from '@/app/members/[username]/quizzes/page';
+import type { EventItem } from '@/app/events/_lib/schemas';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import type { MemberProfile } from '@/lib/members/schemas';
@@ -30,8 +31,15 @@ const props = (username = 'amara', query: Record<string, string> = {}) => ({
     searchParams: Promise.resolve(query),
 });
 
-async function open(changes: Partial<MemberProfile> = {}) {
-    vi.mocked(djangoGet).mockResolvedValue(ok(profile(changes)));
+const UPCOMING = '/events/bookmarks/?when=upcoming&page_size=5';
+const PAST = '/events/bookmarks/?when=past&page_size=5';
+
+type Answer = ReturnType<typeof ok> | ReturnType<typeof failed>;
+
+async function open(changes: Partial<MemberProfile> = {}, bookmarks: Record<string, Answer> = {}) {
+    vi.mocked(djangoGet).mockImplementation(async (path: string) =>
+        path.startsWith('/members/') ? ok(profile(changes)) : (bookmarks[path] ?? ok(listOf([]))),
+    );
 
     return render(await MemberPage(props()));
 }
@@ -118,7 +126,7 @@ describe('a profile', () => {
         expect(screen.getByRole('link', { name: 'Edit profile' })).toHaveAttribute('href', '/account/profile');
         expect(screen.getByRole('link', { name: 'Choose what people see' })).toHaveAttribute('href', '/account/privacy');
         expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
-        expect(screen.getAllByText('Only you see this.')).toHaveLength(3);
+        expect(screen.getAllByText('Only you see this.')).toHaveLength(4);
         expect(within(screen.getByRole('region', { name: 'Quizzes played alone' })).getByText('No quizzes yet.')).toBeInTheDocument();
         expect(screen.queryByText(/^More/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Nobody else sees/)).not.toBeInTheDocument();
@@ -163,6 +171,76 @@ describe('a profile', () => {
 
         expect(reportAction).toHaveBeenCalledWith('amara', { reason: 'bio', note: 'Rude' });
         expect(await screen.findByRole('status')).toHaveTextContent('Thank you.');
+    });
+});
+
+describe('bookmarked events on a profile', () => {
+    const event = (id: number, title: string): EventItem => ({
+        id,
+        organization_id: null,
+        organization_name: null,
+        title,
+        description: 'Come along.',
+        category: 'music',
+        start_at: '2027-01-09T19:00:00Z',
+        end_at: '2027-01-09T22:00:00Z',
+        location: { type: 'web', web_url: null, country: null, state: null, city: null, postcode: null, venue: null, street: null },
+        cover_image_url: null,
+        tickets_url: null,
+        is_bookmarked: true,
+    });
+    const upcoming = ok(listOf([event(1, 'Afrobeats Night')], 7));
+    const past = ok(listOf([event(2, 'Winter market')]));
+    const section = () => within(screen.getByRole('region', { name: 'Saved events' }));
+    const NONE = /You have not bookmarked any events yet/;
+
+    it('are on the page of the viewer, before what others may see', async () => {
+        await open({ follow_state: 'self', solo_quizzes: nobody }, { [UPCOMING]: upcoming, [PAST]: past });
+
+        expect(section().getByText('Only you see this.')).toBeInTheDocument();
+        expect(section().getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Coming up', 'Past']);
+        expect(section().getByRole('link', { name: 'Afrobeats Night' })).toHaveAttribute('href', '/events/1');
+        expect(section().getByRole('link', { name: 'Winter market' })).toHaveAttribute('href', '/events/2');
+        expect(section().getByRole('link', { name: 'See all 7 in Saved events, Coming up' })).toHaveAttribute('href', '/account/events#upcoming');
+        expect(section().getAllByRole('link', { name: /^See all/ })).toHaveLength(1);
+        expect(section().queryByRole('button')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('region')[0]).toHaveAccessibleName('Saved events');
+    });
+
+    it('leave out a list with no events', async () => {
+        await open({ follow_state: 'self' }, { [PAST]: ok(listOf([event(2, 'Winter market')], 6)) });
+
+        expect(section().queryByText('Coming up')).not.toBeInTheDocument();
+        expect(section().getByRole('link', { name: 'See all 6 in Saved events, Past' })).toHaveAttribute('href', '/account/events#past');
+        expect(section().queryByText(NONE)).not.toBeInTheDocument();
+    });
+
+    it('say so when there are none', async () => {
+        await open({ follow_state: 'self' });
+
+        expect(section().getByText(NONE)).toBeInTheDocument();
+        expect(section().getByRole('link', { name: 'Find an event' })).toHaveAttribute('href', '/events');
+    });
+
+    it('show what went wrong, and leave the rest of the page alone', async () => {
+        const failure = failed(503, undefined, 'The service is unavailable.');
+        const { unmount } = await open({ follow_state: 'self', solo_quizzes: solo }, { [UPCOMING]: failure, [PAST]: failure });
+
+        expect(section().getByRole('alert')).toHaveTextContent('The service is unavailable.');
+        expect(section().queryByText(NONE)).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Highlife legends' })).toBeInTheDocument();
+        unmount();
+
+        await open({ follow_state: 'self' }, { [UPCOMING]: failure, [PAST]: past });
+        expect(section().getByRole('alert')).toBeInTheDocument();
+        expect(section().getByRole('link', { name: 'Winter market' })).toBeInTheDocument();
+    });
+
+    it.each(['none', 'following', 'requested', null] as const)('are not even asked for on another page (%s)', async (follow_state) => {
+        await open({ follow_state }, { [UPCOMING]: upcoming, [PAST]: past });
+
+        expect(vi.mocked(djangoGet).mock.calls.map(([path]) => path)).toEqual(['/members/amara/']);
+        expect(screen.queryByText(/bookmark/i)).not.toBeInTheDocument();
     });
 });
 

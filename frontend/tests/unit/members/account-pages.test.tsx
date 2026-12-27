@@ -156,5 +156,10 @@ it('tells staff that they have no profile, and leaves the pages out of their men
     render(<AccountNav pathname="/account/profile" isStaff />);
 
     expect(screen.getAllByText(/Staff accounts have no profile page/)).toHaveLength(2);
-    expect(within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent)).toEqual(['Profile', 'Organizations', 'Settings']);
+    expect(within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent)).toEqual([
+        'Profile',
+        'Saved events',
+        'Organizations',
+        'Settings',
+    ]);
 });

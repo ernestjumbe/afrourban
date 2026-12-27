@@ -13,6 +13,7 @@ Signed-in pages under `/account` for editing the person profile, the organizatio
 - `profile/`: display name, bio, phone, date of birth, avatar.
 - `followers/`: follow requests, followers and the people the member follows.
 - `privacy/`: private profile, what the profile shows, and blocked people.
+- `events/`: the events the user bookmarked, coming up and past. For staff too.
 - `organizations/`: list (`?page=N`), `new/`, and `[id]/edit/` with logo and cover.
 - `settings/`: username and password forms.
 - `_components/AccountNav.tsx`, `_lib/sections.ts`: section navigation. Followers and Privacy are hidden for staff, who have no profile page (`NoProfile`).
@@ -30,4 +31,5 @@ Signed-in pages under `/account` for editing the person profile, the organizatio
 - The browser never calls Django; every read and write runs on the Next.js server with the session's access token.
 - Organization edit pages and actions are owners only, even for staff (staff use Django admin).
 - Show the age as it is, and never call it verified: members declare it themselves.
+- Bookmarks are private, and a removed one stays in the list until the page is loaded again. Do not revalidate after a bookmark action.
 - Password change keeps the user signed in; username change updates the session via `updateSession`.

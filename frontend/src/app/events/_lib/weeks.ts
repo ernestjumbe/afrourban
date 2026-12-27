@@ -31,6 +31,7 @@ export type LoomEvent = {
     hostId: number | null;
     joinUrl: string | null;
     ticketsUrl: string | null;
+    isBookmarked: boolean;
     /** Where the block sits: first day (1 is Monday), number of days, and row. */
     column: number;
     span: number;
@@ -111,6 +112,7 @@ export function weaveWeeks(events: EventItem[]): LoomWeek[] {
             hostId: event.organization_id,
             joinUrl: isOnline ? event.location.web_url : null,
             ticketsUrl: event.tickets_url,
+            isBookmarked: event.is_bookmarked,
             column,
             span,
             row: row + 1,

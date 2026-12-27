@@ -41,6 +41,8 @@ export const EventSchema = z.object({
     }),
     cover_image_url: z.string().nullable(),
     tickets_url: z.string().nullable(),
+    /** Whether the person who asks has bookmarked it. */
+    is_bookmarked: z.boolean(),
 });
 
 export type EventItem = z.infer<typeof EventSchema>;
@@ -80,6 +82,9 @@ export const EventListSchema = z.object({
     previous: z.string().nullable(),
     results: z.array(EventSchema),
 });
+
+/** `EventBookmarkSerializer`: what Django answers to a bookmark that was added or removed. */
+export const BookmarkResultSchema = z.object({ is_bookmarked: z.boolean() });
 
 /** `EventPlaceListSerializer`. */
 export const EventPlaceListSchema = z.object({

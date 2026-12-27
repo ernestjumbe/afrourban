@@ -140,6 +140,12 @@ a.member-row__name:hover {
     margin-top: 8px;
 }
 
+.profile-part__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
 .profile-more__panel {
     display: grid;
     width: min(100%, 38rem);

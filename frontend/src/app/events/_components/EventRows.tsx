@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 import { displayFontClass } from '@/lib/display-font';
@@ -27,8 +28,14 @@ export function EventBlocks({ events }: { events: EventItem[] }) {
     );
 }
 
-/** Past events, one quiet row each. The mark at the start is the topic colour. */
-export function EventRows({ events }: { events: EventItem[] }) {
+type EventRowsProps = {
+    events: EventItem[];
+    /** Draws a button in each row. The rest of the row still opens the event. */
+    renderAction?: (event: EventItem) => ReactNode;
+};
+
+/** Events in a list, one quiet row each. The mark at the start is the topic colour. */
+export function EventRows({ events, renderAction }: EventRowsProps) {
     return (
         <ul className="rows">
             {events.map((event) => (
@@ -38,6 +45,7 @@ export function EventRows({ events }: { events: EventItem[] }) {
                         {event.title}
                     </Link>
                     <span className="row__note">{[categoryLabel(event.category), formatEventDay(event.start_at)].join(', ')}</span>
+                    {renderAction ? <div className="row__action">{renderAction(event)}</div> : null}
                 </li>
             ))}
         </ul>

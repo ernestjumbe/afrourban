@@ -19,6 +19,7 @@
 - [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, ISR every 5 minutes) render Wagtail CMS content fetched server-side. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
 - [Multiplayer quizzes](../quizzes/games/docs/implementation.md) keep one page up to date by asking a route handler for the game's state. They share the countdown, cloth and reviewed answers with solo quizzes.
 - [Search](../search/docs/implementation.md) reads the whole search from its address and reuses the lists' `WeekLoom`, `KindRows` and `QuizBlocks`. The header dialog is only a form that opens it.
+- [Bookmark actions](../events/actions.ts) are shared by the event pages and [`/account/events`](../account/docs/implementation.md), which lists the bookmarked events. They do not revalidate: `BookmarkButton` refreshes the pages that need it, so that a removed row stays in the list.
 - [Member pages](../members/docs/implementation.md) show what Django lets the viewer see. Their server actions are shared with the account pages, games and notifications.
 - [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
 

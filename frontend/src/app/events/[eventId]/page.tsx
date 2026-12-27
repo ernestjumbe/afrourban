@@ -13,6 +13,7 @@ import { parseId } from '@/lib/parse-id';
 import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { eventTopic } from '@/lib/topics';
 
+import { BookmarkButton } from '../_components/BookmarkButton';
 import { EventRows } from '../_components/EventRows';
 import { formatEventHeadline, formatEventTime } from '../_lib/format';
 import { categoryLabel, eventAddress, EventListSchema, eventPlace, EventSchema, mapUrl } from '../_lib/schemas';
@@ -142,20 +143,23 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
                 All events
             </Link>
             <EventHero event={event} place={[location.venue, eventPlace(event)].filter(Boolean).join(', ')} coverUrl={coverUrl}>
-                {!hasEnded && (event.tickets_url || joinUrl) ? (
-                    <div className="empty-page__actions">
-                        {event.tickets_url ? (
-                            <a href={event.tickets_url} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
-                                Get tickets
-                            </a>
-                        ) : null}
-                        {joinUrl ? (
-                            <a href={joinUrl} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
-                                Join online
-                            </a>
-                        ) : null}
-                    </div>
-                ) : null}
+                <div className="empty-page__actions">
+                    {!hasEnded && event.tickets_url ? (
+                        <a href={event.tickets_url} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
+                            Get tickets
+                        </a>
+                    ) : null}
+                    {!hasEnded && joinUrl ? (
+                        <a href={joinUrl} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
+                            Join online
+                        </a>
+                    ) : null}
+                    <BookmarkButton
+                        event={{ id: event.id, title: event.title, isBookmarked: event.is_bookmarked }}
+                        refreshes
+                        className="btn btn-on-topic-line"
+                    />
+                </div>
             </EventHero>
             <div className="detail__columns">
                 <section className="detail__section">

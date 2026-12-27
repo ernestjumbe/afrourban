@@ -54,6 +54,7 @@ npm run test:watch
 
 - [Session cookie tests](../tests/unit/lib/auth/session-cookie-writes.test.ts) run the real Auth.js through the proxy, `/api/auth/session` and `updateSession`. They also check that a payload posted to `/api/auth/session` cannot change the Terms flag or the username. `vitest.config.ts` inlines `next-auth` for them, because it imports `next/server` without an extension.
 - [Member profiles](../tests/e2e/member-profiles.spec.ts): without Django, the login prompts. With Django, two members go from a follow request to an invite, a game, the profile and a block.
+- [Event bookmarks](../tests/e2e/event-bookmarks.spec.ts): without Django, the login prompt. With Django, a member bookmarks an event, finds it on their profile and in the account area and removes it, while a second member sees nothing.
 - To check for session races, publish a Terms version in the test backend and repeat the account specs against a production build, where links are prefetched: `npx playwright test account-profile account-organizations --repeat-each=5 --workers=2`.
 
 If Chromium is missing, install the configured browser with `npx playwright install chromium` before rerunning. Select a single file with `npm run test:e2e -- tests/e2e/registration.spec.ts`.

@@ -143,6 +143,19 @@
     outline-color: var(--on-topic);
 }
 
+/* The button, and below it what went wrong */
+.bookmark {
+    display: grid;
+    min-width: 0;
+    justify-items: start;
+    gap: 12px;
+}
+
+/* An error makes the bookmark taller. The buttons beside it keep their height. */
+.empty-page__actions:has(.bookmark) {
+    align-items: flex-start;
+}
+
 /* Alone or with others */
 .quiz-ways {
     display: flex;
@@ -278,6 +291,23 @@
 .row__note {
     color: var(--ink-muted);
     font-size: 17px;
+}
+
+/* Above the link that covers the row, so that it can be pressed. */
+.row__action {
+    position: relative;
+    z-index: 1;
+}
+
+.row__action .btn {
+    min-height: 44px;
+    padding: 6px 18px;
+    font-size: 17px;
+}
+
+/* An error takes its own line below the event. */
+.row__action:has(.message) {
+    flex-basis: 100%;
 }
 
 /* A host's upcoming events */
