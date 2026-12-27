@@ -68,31 +68,44 @@ describe('/account/events', () => {
         api({ [UPCOMING]: list([event(1, 'Afrobeats Night')]), [PAST]: list([]) });
         await open();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Bookmarked Afrobeats Night. Remove bookmark' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Remove Afrobeats Night from your saved events' }));
 
-        expect(await screen.findByRole('button', { name: 'Bookmark Afrobeats Night' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Undo removing Afrobeats Night' })).toHaveFocus();
+        expect(screen.getByText('Removed')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Afrobeats Night' })).toBeInTheDocument();
         expect(refresh).not.toHaveBeenCalled();
     });
 
     it('says when a list is empty', async () => {
-        api({ [UPCOMING]: list([]), [PAST]: list([]) });
-        await open();
-
+        api({ [UPCOMING]: list([]), [PAST]: list([event(2, 'Winter market')]) });
+        const { unmount } = await open();
         expect(section('Coming up').getByText('No saved events are coming up.')).toBeInTheDocument();
+        unmount();
+
+        api({ [UPCOMING]: list([event(1, 'Afrobeats Night')]), [PAST]: list([]) });
+        await open();
         expect(section('Past').getByText('No past events here yet.')).toBeInTheDocument();
     });
 
-    it('gives each list its own pages', async () => {
+    it('says it once when there are no bookmarks at all', async () => {
+        api({ [UPCOMING]: list([]), [PAST]: list([]) });
+        await open();
+
+        expect(screen.getByText(/You have not bookmarked any events yet\./)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Find an event' })).toHaveAttribute('href', '/events');
+        expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    });
+
+    it('gives each list its own pages, and keeps the page of the other', async () => {
         api({
             [UPCOMING]: list([event(1, 'Afrobeats Night')], { count: 21, next: 'x' }),
             '/events/bookmarks/?when=past&page=3': list([], { count: 21, previous: 'x' }),
         });
         await open({ past: '3' });
 
-        expect(section('Coming up').getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/account/events?upcoming=2');
+        expect(section('Coming up').getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/account/events?past=3&upcoming=2#upcoming');
         expect(section('Past').getByText('There are no events on this page of the list.')).toBeInTheDocument();
-        expect(section('Past').getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/account/events?past=2');
+        expect(section('Past').getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/account/events?past=2#past');
     });
 
     it('shows one list when the other fails', async () => {

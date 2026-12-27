@@ -104,13 +104,14 @@ Requirement numbers are stable. Tasks and tests should refer to them.
 ### 4.4 The full list
 
 - **FR-16** `/account/events` shows all bookmarks under "Coming up" and "Past", 20 to a page. Each
-  list has its own previous and next links.
+  list has its own previous and next links, which open at that list and keep the page of the other.
 - **FR-17** The account menu has a link "Saved events", for staff too.
 - **FR-18** Each row links to the event and has the bookmark button. After a bookmark is removed,
-  the row stays until the page is loaded again, so a wrong press can be undone.
+  the row stays until the page is loaded again, so a wrong press can be undone. Here the button
+  says "Remove", and then "Undo" with the word "Removed" beside it.
 - **FR-19** Both lists always show the event's current title, time and category.
 - **FR-20** An empty list says so: "No saved events are coming up." or "No past events here
-  yet."
+  yet." With no bookmarks at all, the page says what the profile says (FR-13), once.
 
 ### 4.5 Privacy
 

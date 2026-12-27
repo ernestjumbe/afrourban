@@ -18,6 +18,12 @@
     list-style: none;
 }
 
+@media (max-width: 479px) {
+    .account-nav ul {
+        column-gap: 18px;
+    }
+}
+
 .account-nav a {
     display: inline-flex;
     min-height: 52px;

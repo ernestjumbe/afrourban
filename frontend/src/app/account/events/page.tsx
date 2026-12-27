@@ -34,6 +34,21 @@ export default async function AccountEventsPage({ searchParams }: AccountEventsP
         }),
     );
 
+    // Said once, instead of two empty lists.
+    if (lists.every(({ result }) => result.ok && result.data.count === 0)) {
+        return (
+            <p className="reading">
+                You have not bookmarked any events yet.{' '}
+                <Link href="/events" className="text-link">
+                    Find an event
+                </Link>
+            </p>
+        );
+    }
+
+    // Going to another page of one list keeps the page of the other.
+    const pages = Object.fromEntries(lists.filter(({ page }) => page > 1).map(({ when, page }) => [when, String(page)]));
+
     return (
         <div className="flex flex-col gap-8">
             <p className="reading">
@@ -56,13 +71,13 @@ export default async function AccountEventsPage({ searchParams }: AccountEventsP
                                 <EventRows
                                     events={result.data.results}
                                     renderAction={({ id, title: name, is_bookmarked: isBookmarked }) => (
-                                        <BookmarkButton event={{ id, title: name, isBookmarked }} />
+                                        <BookmarkButton event={{ id, title: name, isBookmarked }} inList />
                                     )}
                                 />
                             ) : (
                                 <p className="reading">{result.data.count > 0 ? 'There are no events on this page of the list.' : empty}</p>
                             )}
-                            <PageLinks path={PATH} page={page} param={when} label={title} result={result.data} />
+                            <PageLinks path={PATH} page={page} filters={pages} param={when} label={title} result={result.data} />
                         </>
                     )}
                 </section>

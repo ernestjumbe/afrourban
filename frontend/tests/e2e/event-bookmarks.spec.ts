@@ -62,18 +62,18 @@ test.describe('with Django', () => {
         await expect(other.page.getByRole('heading', { level: 1, name: username })).toBeVisible();
         await expect(other.page.getByRole('main').getByText(/bookmark/i)).toHaveCount(0);
         await other.page.goto('/account/events');
-        await expect(other.page.getByText('No saved events are coming up.')).toBeVisible();
+        await expect(other.page.getByText('You have not bookmarked any events yet.')).toBeVisible();
 
         // After removing it, the row stays until the page is loaded again.
         await page.goto('/account/events');
         await waitForHydration(page);
         const row = page.getByRole('region', { name: 'Coming up' }).getByRole('link', { name: title, exact: true });
         await expect(row).toBeVisible();
-        await remove.click();
-        await expect(add).toBeFocused();
+        await main.getByRole('button', { name: `Remove ${title} from your saved events`, exact: true }).click();
+        await expect(main.getByRole('button', { name: `Undo removing ${title}`, exact: true })).toBeFocused();
         await expect(row).toBeVisible();
         await page.reload();
-        await expect(page.getByText('No saved events are coming up.')).toBeVisible();
+        await expect(page.getByText('You have not bookmarked any events yet.')).toBeVisible();
         await expect(row).toHaveCount(0);
     });
 });

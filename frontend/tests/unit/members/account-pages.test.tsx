@@ -71,7 +71,7 @@ describe('/account/followers', () => {
         await userEvent.click(within(section).getByRole('button', { name: 'Block Amara Okafor' }));
 
         expect(blockAction).toHaveBeenCalledWith('amara');
-        expect(within(section).getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/account/followers');
+        expect(within(section).getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/account/followers#followers');
         expect(screen.getByRole('link', { name: 'See your profile' })).toHaveAttribute('href', '/members/kwame');
     });
 

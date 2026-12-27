@@ -60,7 +60,7 @@ type PageLinksProps = {
     path: string;
     page: number;
     filters?: Record<string, string>;
-    /** The name of the page number in the address, when a page has several lists. */
+    /** The name of the page number in the address, when a page has several lists. The list's section has it as its `id`. */
     param?: string;
     label?: string;
     result: { next: string | null; previous: string | null };

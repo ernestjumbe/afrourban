@@ -15,11 +15,22 @@ type BookmarkButtonProps = {
      * Leave it off in a list of bookmarks: the row would go away and could not be undone.
      */
     refreshes?: boolean;
+    /** In a list where everything is bookmarked: the button says what it does, "Remove" and then "Undo". */
+    inList?: boolean;
     className?: string;
 };
 
+/** What the button shows, and what only screen readers hear after it. */
+function words(title: string, isBookmarked: boolean, inList: boolean): [string, string] {
+    if (inList) {
+        return isBookmarked ? ['Remove', ` ${title} from your saved events`] : ['Undo', ` removing ${title}`];
+    }
+
+    return isBookmarked ? ['Bookmarked', ` ${title}. Remove bookmark`] : ['Bookmark', ` ${title}`];
+}
+
 /** Bookmark an event, or remove the bookmark. It asks no question, because a second press undoes it. */
-export function BookmarkButton({ event, refreshes = false, className = 'btn btn-line' }: BookmarkButtonProps) {
+export function BookmarkButton({ event, refreshes = false, inList = false, className = 'btn btn-line' }: BookmarkButtonProps) {
     const router = useRouter();
     const button = useRef<HTMLButtonElement>(null);
     const [isBookmarked, setIsBookmarked] = useState(event.isBookmarked);
@@ -62,20 +73,19 @@ export function BookmarkButton({ event, refreshes = false, className = 'btn btn-
         }
     };
 
+    const [label, more] = words(event.title, isBookmarked, inList);
+
     return (
         <div className="bookmark">
             <button ref={button} type="button" onClick={() => void change()} aria-disabled={isPending} className={className}>
                 {/* An outline, and filled in once it is bookmarked. The words say it too. */}
                 <Bookmark size={20} aria-hidden="true" fill={isBookmarked ? 'currentColor' : 'none'} className="shrink-0" />
                 <span>
-                    {isBookmarked ? 'Bookmarked' : 'Bookmark'}
-                    <span className="sr-only">
-                        {' '}
-                        {event.title}
-                        {isBookmarked ? '. Remove bookmark' : ''}
-                    </span>
+                    {label}
+                    <span className="sr-only">{more}</span>
                 </span>
             </button>
+            {inList && !isBookmarked ? <span className="bookmark__note">Removed</span> : null}
             <span role="status" className="sr-only">
                 {result}
             </span>

@@ -143,17 +143,22 @@
     outline-color: var(--on-topic);
 }
 
-/* The button, and below it what went wrong */
-.bookmark {
-    display: grid;
-    min-width: 0;
-    justify-items: start;
-    gap: 12px;
+/* The button and its message stand among the buttons or in the row around them, so an
+   error takes a line of its own at the end and nothing moves. */
+.bookmark,
+.row__action {
+    display: contents;
 }
 
-/* An error makes the bookmark taller. The buttons beside it keep their height. */
-.empty-page__actions:has(.bookmark) {
-    align-items: flex-start;
+.bookmark .message {
+    flex: 0 0 100%;
+}
+
+/* Only when it takes a moment, so that a quick answer does not flicker. */
+.bookmark .btn[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: progress;
+    transition: opacity 0s 0.2s;
 }
 
 /* Alone or with others */
@@ -279,6 +284,11 @@
     background: var(--topic);
 }
 
+/* No topic: the panel colour would not show on a panel. */
+.topic-none > .row__mark {
+    background: var(--thread);
+}
+
 .row__title {
     min-width: 0;
     flex: 1 1 240px;
@@ -294,9 +304,25 @@
 }
 
 /* Above the link that covers the row, so that it can be pressed. */
-.row__action {
+.row__action .btn {
     position: relative;
     z-index: 1;
+}
+
+/* Around the row, because inside it the button would cover the outline. */
+.row:has(.row__action):has(.block-link:focus-visible) {
+    z-index: 1;
+    outline: 3px solid var(--ink);
+    outline-offset: 4px;
+}
+
+.row:has(.row__action) .block-link:focus-visible::after {
+    outline: none;
+}
+
+.bookmark__note {
+    font-size: 17px;
+    font-weight: 600;
 }
 
 .row__action .btn {
@@ -305,9 +331,23 @@
     font-size: 17px;
 }
 
-/* An error takes its own line below the event. */
-.row__action:has(.message) {
-    flex-basis: 100%;
+/* The button stays at the edge: what is said beside it comes before it. */
+@media (min-width: 768px) {
+    .row__action .btn {
+        order: 1;
+    }
+
+    .row__action .message {
+        order: 2;
+    }
+}
+
+@media (max-width: 767px) {
+    .row__action .btn,
+    .row__action .message,
+    .bookmark__note {
+        margin-top: 8px;
+    }
 }
 
 /* A host's upcoming events */

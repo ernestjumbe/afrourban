@@ -187,9 +187,9 @@ export const SHARE_PAGES = {
     // Says nothing about a person or their events.
     'account-events': {
         title: 'Saved events',
-        description: 'Keep events on AfroUrban, so that you can find them again.',
+        description: 'AfroUrban keeps your list, so that you can find every event again.',
         path: '/account/events',
-        headline: 'Found an event you like? Keep it.',
+        headline: 'Found an event you like? Bookmark it.',
         action: 'Open saved events',
     },
     account: {
