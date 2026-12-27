@@ -12,6 +12,18 @@ describe('account navigation', () => {
         expect(screen.getByRole('link', { name: 'Profile' })).not.toHaveAttribute('aria-current');
     });
 
+    it('has bookmarked events after privacy, also for staff', () => {
+        const labels = () => screen.getAllByRole('link').map((link) => link.textContent);
+        const { unmount } = render(<AccountNav pathname="/account/events" />);
+
+        expect(labels()).toEqual(['Profile', 'Followers', 'Privacy', 'Saved events', 'Organizations', 'Settings']);
+        expect(screen.getByRole('link', { name: 'Saved events' })).toHaveAttribute('aria-current', 'page');
+        unmount();
+
+        render(<AccountNav pathname="/account/events" isStaff />);
+        expect(labels()).toEqual(['Profile', 'Saved events', 'Organizations', 'Settings']);
+    });
+
     it('does not treat a shared prefix as the same section', () => {
         expect(isActiveSection('/account/profiles', '/account/profile')).toBe(false);
         expect(isActiveSection('/account/profile', '/account/profile')).toBe(true);

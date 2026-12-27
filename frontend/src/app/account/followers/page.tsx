@@ -41,6 +41,9 @@ export default async function AccountFollowersPage({ searchParams }: FollowersPa
         djangoGet(`/members/${me}/following/?page=${pages.following}`, MemberListSchema),
     ]);
 
+    // Going to another page of one list keeps the pages of the others.
+    const otherPages = Object.fromEntries(Object.entries(pages).filter(([, page]) => page > 1).map(([kind, page]) => [kind, String(page)]));
+
     // A public profile has no requests, so there is nothing to answer or explain.
     const hasNoRequests = !isPrivate && requests.ok && requests.data.count === 0;
     const lists = [
@@ -90,7 +93,7 @@ export default async function AccountFollowersPage({ searchParams }: FollowersPa
                         members={result.data.results}
                         isPrivate={isPrivate}
                     >
-                        <PageLinks path={PATH} page={pages[kind]} param={kind} label={title} result={result.data} />
+                        <PageLinks path={PATH} page={pages[kind]} filters={otherPages} param={kind} label={title} result={result.data} />
                     </PeopleSection>
                 ) : (
                     <section key={kind} className="panel">

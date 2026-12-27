@@ -24,6 +24,7 @@ const event = {
     location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: null, venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
+    is_bookmarked: false,
 };
 
 const daily = {

@@ -26,6 +26,7 @@ const event = (id: number) => ({
     location: { type: 'physical', web_url: null, country: 'Ghana', state: null, city: 'Accra', postcode: '1', venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
+    is_bookmarked: false,
 });
 const business = {
     id: 7,

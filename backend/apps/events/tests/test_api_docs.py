@@ -13,6 +13,8 @@ pytestmark = pytest.mark.django_db
 EVENT_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/events/": {"get", "post"},
     "/api/v1/events/places/": {"get"},
+    "/api/v1/events/bookmarks/": {"get"},
+    "/api/v1/events/{event_id}/bookmark/": {"post", "delete"},
     "/api/v1/events/{event_id}/": {"get", "patch"},
     "/api/v1/events/{event_id}/cover/": {"post", "delete"},
 }

@@ -5,15 +5,16 @@ Scheduled activities with personal or organization ownership, validated location
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) under `/api/v1/events/` expose a paginated list (upcoming by default, `when=past`, `organization_id`, `category`, `location_type`, `country`, `city`, `search`, `place`, `date_from`, `date_to`), the places that have events (`places/`), a public summary of one event (`{event_id}/summary/`, never the host, description, address or links), create, detail read/update, and cover mutations.
+- Entrypoints: [routes](../urls.py) under `/api/v1/events/` expose a paginated list (upcoming by default, `when=past`, `organization_id`, `category`, `location_type`, `country`, `city`, `search`, `place`, `date_from`, `date_to`), the places that have events (`places/`), a public summary of one event (`{event_id}/summary/`, never the host, description, address or links), create, detail read/update, cover mutations, and the caller's own bookmarks (`bookmarks/`, `{event_id}/bookmark/`).
 - Patterns: [services](../services.py) enforce ownership, invariants, and audit writes; [selectors](../selectors.py) load organizer relations and audit entries.
 
 ## Structure
 
-- [models.py](../models.py): event categories, location modes, ownership/schedule constraints, and audit records.
+- [models.py](../models.py): event categories, location modes, ownership/schedule constraints, audit records, and bookmarks.
 - [services.py](../services.py) and [permissions.py](../permissions.py): organizer resolution, authorized mutations, audit persistence, and cover lifecycle.
+- [bookmark_services.py](../bookmark_services.py): adding and removing bookmarks.
 - [serializers.py](../serializers.py), [apis.py](../apis.py), and [urls.py](../urls.py): structured locations and HTTP orchestration.
-- [tests](../tests/): creation, detail, auditing, listing, cover, selector, routing, and schema behavior.
+- [tests](../tests/): creation, detail, auditing, listing, cover, bookmark, selector, routing, and schema behavior.
 
 ## Documentation
 
@@ -28,3 +29,5 @@ Scheduled activities with personal or organization ownership, validated location
 - A physical event's town must be in the [standard list of places](../../places/docs/AGENTS.MD). `manage.py places_link` links events saved before that rule and lists those that do not match.
 - Audit entries track selected changed fields, not every mutation.
 - Organizer context cannot be changed through the update API.
+- Bookmarks are private to the user who made them: never in the members API, the admin, a count or a log.
+- `is_bookmarked` in a full event is about the caller. Load the event with its viewer, or the serializer default silently says `false`.

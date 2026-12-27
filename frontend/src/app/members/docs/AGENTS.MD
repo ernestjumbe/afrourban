@@ -14,6 +14,7 @@ A page for each member at `/members/[username]`, and everything one member can d
 
 - Django decides what a viewer sees and sends `null` for the rest. The page never works it out again.
 - A blocked, unknown or staff username gives the same 404. Do not tell them apart.
+- Bookmarked events are on one's own page only, from an endpoint that knows only the caller. Request nothing about bookmarks on anyone else's page.
 - Never put an email address, a date of birth or an age on these pages.
 - In a game, give `FollowButton` the game's queue with `send`.
 

@@ -7,6 +7,7 @@ from typing import Any
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from apps.common.pagination import PageQuerySerializer, PageSerializer
 from apps.events.models import Event, EventCategory, EventLocationType
 from apps.events.services import (
     ORGANIZER_CONTEXT_IMMUTABLE_ERROR,
@@ -211,6 +212,13 @@ class EventDetailSerializer(serializers.Serializer):
     tickets_url = serializers.URLField(read_only=True, allow_null=True)
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
+    # The default is right for a new event only. Load every other event with its
+    # viewer (`with_bookmarked`), or a bookmarked event says `false`.
+    is_bookmarked = serializers.BooleanField(
+        read_only=True,
+        default=False,
+        help_text="Whether the caller has bookmarked this event.",
+    )
 
     def get_location(self, obj: Event) -> dict[str, str | None]:
         """Return the current event location in contract shape."""
@@ -362,6 +370,32 @@ class EventListResponseSerializer(serializers.Serializer):
     next = serializers.CharField(read_only=True, allow_null=True)
     previous = serializers.CharField(read_only=True, allow_null=True)
     results = EventDetailSerializer(many=True, read_only=True)
+
+
+class EventBookmarkListQuerySerializer(PageQuerySerializer):
+    """Query parameters of the caller's bookmarks."""
+
+    when = serializers.ChoiceField(
+        choices=(("upcoming", "upcoming"), ("past", "past")),
+        required=False,
+        default="upcoming",
+        help_text=(
+            "`upcoming`: events that have not ended, soonest first. "
+            "`past`: events that have ended, latest first."
+        ),
+    )
+
+
+class EventBookmarkListSerializer(PageSerializer):
+    """One page of the caller's bookmarked events."""
+
+    results = EventDetailSerializer(many=True, read_only=True)
+
+
+class EventBookmarkSerializer(serializers.Serializer):
+    """Whether the caller has bookmarked the event now."""
+
+    is_bookmarked = serializers.BooleanField(read_only=True)
 
 
 class EventCoverUploadSerializer(serializers.Serializer):

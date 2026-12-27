@@ -43,6 +43,7 @@ const event = {
     location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: '2300', venue: 'Pumpehuset', street: 'Main Street 1' },
     cover_image_url: null,
     tickets_url: 'https://example.com/tickets',
+    is_bookmarked: false,
 };
 const business = {
     id: 7,
@@ -196,6 +197,7 @@ describe('event', () => {
         render(await pages[2]!.open('1'));
 
         expect(screen.getByRole('link', { name: 'Get tickets' })).toHaveAttribute('href', 'https://example.com/tickets');
+        expect(screen.getByRole('button', { name: 'Bookmark Book night' })).toBeInTheDocument();
         expect(screen.getByText('Thursday 1 January 2099, 19:00 to 20:00 UTC')).toBeInTheDocument();
         expect(screen.getByText('Pumpehuset, Copenhagen, Denmark')).toBeInTheDocument();
         expect(screen.getByText('Main Street 1')).toBeInTheDocument();
@@ -241,6 +243,7 @@ describe('event', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Book night' })).toBeInTheDocument();
         expect(screen.getByText('Copenhagen, Denmark')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Log in to see more' })).toHaveAttribute('href', '/login?callbackUrl=%2Fevents%2F1');
+        expect(screen.queryByRole('button', { name: /^Bookmark/ })).not.toBeInTheDocument();
     });
 
     it('is not found for signed-out visitors when there is no such event', async () => {
@@ -252,12 +255,13 @@ describe('event', () => {
 
     it('has no tickets once it has ended, and no host when a person runs it', async () => {
         api({
-            '/events/1/': { ...event, organization_id: null, organization_name: null, start_at: '2020-01-01T19:00:00Z', end_at: '2020-01-01T20:00:00Z' },
+            '/events/1/': { ...event, organization_id: null, organization_name: null, start_at: '2020-01-01T19:00:00Z', end_at: '2020-01-01T20:00:00Z', is_bookmarked: true },
         });
 
         render(await pages[2]!.open('1'));
 
         expect(screen.getByText('This event has ended.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Bookmarked Book night. Remove bookmark' })).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Get tickets' })).not.toBeInTheDocument();
         expect(screen.queryByText('Hosted by')).not.toBeInTheDocument();
     });

@@ -16,6 +16,7 @@ This tree separates fast schema/component checks from browser coverage. The logi
 - `unit/account/`: account navigation and the profile, organizations and settings schemas, actions and forms.
 - `unit/search/`: the search address, dates and Django requests, and the results page.
 - `unit/lib/api/`: access token, Django client and media proxy.
+- `e2e/event-bookmarks.spec.ts`: bookmarking an event and its privacy; signed-in parts need `E2E_DJANGO_MANAGE`.
 - `e2e/`: homepage/startup smoke checks, registration presentation, and Django-backed account and search journeys (`support/django.ts` creates users and signs in).
 
 ## Documentation

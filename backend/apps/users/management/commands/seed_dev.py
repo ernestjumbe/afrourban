@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.test.utils import override_settings
 
-from apps.events.seeds import seed_events
+from apps.events.seeds import seed_event_bookmarks, seed_events
 from apps.legal.seeds import seed_legal_pages
 from apps.members.seeds import seed_members
 from apps.organizations.seeds import seed_organizations
@@ -19,7 +19,8 @@ from apps.users.seeds import SEED_USERS, seed_users
 
 
 class Command(BaseCommand):
-    """Create sample legal pages, accounts, follows, organizations, events and quizzes.
+    """Create sample legal pages, accounts, follows, organizations, events,
+    bookmarks and quizzes.
 
     Safe to run again: anything that already exists (matched by email, name or
     title) is left alone, and live legal pages with real content are never
@@ -29,7 +30,7 @@ class Command(BaseCommand):
 
     help = (
         "Seed a local database with legal pages, users, follows, organizations, "
-        "events and quizzes (DEBUG only; idempotent)."
+        "events, bookmarks and quizzes (DEBUG only; idempotent)."
     )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -53,6 +54,7 @@ class Command(BaseCommand):
             call_command("places_load", stdout=self.stdout)
             organizations, created_orgs = seed_organizations(users=users)
             created_events = seed_events(users=users, organizations=organizations)
+            created_bookmarks = seed_event_bookmarks(users=users)
             # Events seeded before towns had standard names get theirs now.
             call_command("places_link", stdout=self.stdout)
             created_quizzes = seed_quizzes(author=users["admin"])
@@ -62,6 +64,7 @@ class Command(BaseCommand):
         self._report("Follows created", created_follows)
         self._report("Organizations created", created_orgs)
         self._report("Events created", created_events)
+        self._report("Events bookmarked for Amara", created_bookmarks)
         self._report("Quizzes published", created_quizzes)
 
         self.stdout.write("")

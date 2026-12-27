@@ -4,6 +4,7 @@ import { Fragment, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 
 import type { LoomEvent, LoomWeek } from '../_lib/weeks';
+import { BookmarkButton } from './BookmarkButton';
 
 function EventDetail({ id, event, row }: { id: string; event: LoomEvent; row: number }) {
     return (
@@ -36,6 +37,8 @@ function EventDetail({ id, event, row }: { id: string; event: LoomEvent; row: nu
                         Join online<span className="sr-only"> for {event.title}</span>
                     </a>
                 ) : null}
+                {/* Last, because its label changes width: nothing after it can move. */}
+                <BookmarkButton event={event} refreshes />
             </div>
         </div>
     );

@@ -7,6 +7,8 @@ Exported route groups:
 from django.urls import path
 
 from apps.events.apis import (
+    EventBookmarkApi,
+    EventBookmarkCollectionApi,
     EventCollectionApi,
     EventCoverApi,
     EventDetailApi,
@@ -19,9 +21,11 @@ app_name = "events"
 api_v1_urlpatterns: list = [
     path("", EventCollectionApi.as_view(), name="collection"),
     path("places/", EventPlaceCollectionApi.as_view(), name="places"),
+    path("bookmarks/", EventBookmarkCollectionApi.as_view(), name="bookmarks"),
     path("<int:event_id>/", EventDetailApi.as_view(), name="detail"),
     path("<int:event_id>/summary/", EventSummaryApi.as_view(), name="summary"),
     path("<int:event_id>/cover/", EventCoverApi.as_view(), name="cover"),
+    path("<int:event_id>/bookmark/", EventBookmarkApi.as_view(), name="bookmark"),
 ]
 
 # Canonical versioned routes for module-level includes.

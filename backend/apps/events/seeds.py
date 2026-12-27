@@ -12,7 +12,13 @@ from typing import Any
 
 from django.utils import timezone
 
-from apps.events.models import Event, EventCategory, EventLocationType
+from apps.events.bookmark_services import event_bookmark_add
+from apps.events.models import (
+    Event,
+    EventBookmark,
+    EventCategory,
+    EventLocationType,
+)
 from apps.events.services import event_create
 
 LONDON = {
@@ -337,6 +343,10 @@ SEED_EVENTS = [
 ]
 
 
+# One that is coming up and one that is over, both run by someone else.
+AMARAS_BOOKMARKS = ("Comedy Night: Auntie Said What?", "Youth Club Open Day")
+
+
 def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list[str]:
     """Create the seed events that do not exist yet. Idempotent by title."""
     today = timezone.localtime().replace(minute=0, second=0, microsecond=0)
@@ -372,4 +382,22 @@ def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list
             tickets_url=spec.tickets_url,
         )
         created.append(spec.title)
+    return created
+
+
+def seed_event_bookmarks(*, users: dict[str, Any]) -> list[str]:
+    """Bookmark an upcoming and a past event for Amara.
+
+    Does nothing once she has any bookmark, so changes made by hand stay.
+    """
+    amara = users["amara"]
+    if EventBookmark.objects.filter(user=amara).exists():
+        return []
+
+    created: list[str] = []
+    for title in AMARAS_BOOKMARKS:
+        event = Event.objects.filter(title=title).order_by("pk").first()
+        if event is not None:
+            event_bookmark_add(user=amara, event=event)
+            created.append(title)
     return created

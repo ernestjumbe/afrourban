@@ -13,6 +13,7 @@ import { memberPath, parseUsername } from '@/lib/members/paths';
 import { MemberProfileSchema, type MemberProfile, type MemberSummary, type PartSetting, type QuizRow } from '@/lib/members/schemas';
 import { pageMetadata } from '@/lib/share/metadata';
 
+import { BookmarkedEvents } from './_components/BookmarkedEvents';
 import { ProfileHeader } from './_components/ProfileHeader';
 import { ProfileSignIn } from './_components/ProfileSignIn';
 import { QuizRows } from './_components/QuizRows';
@@ -145,6 +146,8 @@ export default async function MemberPage({ params }: { params: Promise<{ usernam
 
     const member = result.data;
     const isSelf = member.follow_state === 'self';
+    // Nothing is even asked for on someone else's page.
+    const bookmarkedEvents = isSelf ? await BookmarkedEvents() : null;
     const showsNothing = member.settings !== null && !Object.values(member.settings).some(Boolean);
     const seesNothing = !member.solo_quizzes && !member.group_quizzes && !member.following && !member.followers;
     const caption = [member.name === member.username ? '' : member.username, member.is_private ? 'Private profile' : ''].filter(Boolean).join(', ');
@@ -165,6 +168,7 @@ export default async function MemberPage({ params }: { params: Promise<{ usernam
                 <ProfileHeader member={member} caption={caption} />
             )}
             {member.bio ? <p className="reading profile-page__bio">{member.bio}</p> : null}
+            {bookmarkedEvents}
             {showsNothing ? (
                 <p className="reading">
                     Nobody else sees the parts below yet.{' '}

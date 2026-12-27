@@ -71,7 +71,7 @@ describe('/account/followers', () => {
         await userEvent.click(within(section).getByRole('button', { name: 'Block Amara Okafor' }));
 
         expect(blockAction).toHaveBeenCalledWith('amara');
-        expect(within(section).getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/account/followers');
+        expect(within(section).getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/account/followers#followers');
         expect(screen.getByRole('link', { name: 'See your profile' })).toHaveAttribute('href', '/members/kwame');
     });
 
@@ -156,5 +156,10 @@ it('tells staff that they have no profile, and leaves the pages out of their men
     render(<AccountNav pathname="/account/profile" isStaff />);
 
     expect(screen.getAllByText(/Staff accounts have no profile page/)).toHaveLength(2);
-    expect(within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent)).toEqual(['Profile', 'Organizations', 'Settings']);
+    expect(within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent)).toEqual([
+        'Profile',
+        'Saved events',
+        'Organizations',
+        'Settings',
+    ]);
 });

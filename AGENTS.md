@@ -88,6 +88,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- event-bookmarks: Added private event bookmarks (`EventBookmark`, `/api/v1/events/bookmarks/`, `/api/v1/events/{event_id}/bookmark/`, `is_bookmarked` in every full event), the bookmark button on `/events` and `/events/[eventId]`, a section on one's own profile page, and frontend `/account/events`
 - member-profiles: Added `apps/members` (`/api/v1/members/`: profiles, follows, requests, blocks, privacy, reports) and `apps/notifications` (`/api/v1/notifications/`, 90 days, daily cleanup at 03:30 UTC), a required date of birth (13 or older) at registration, a required username for every new account (`DJANGO_SUPERUSER_USERNAME`), game invites, people in `/search`, and frontend `/members/[username]`, `/notifications`, `/account/followers` and `/account/privacy` with a bell in the header
 - multiplayer-quiz: Added live games for up to six players (`QuizGame`, `/api/v1/quizzes/games/`, `QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS`, name reports in the Django admin), frontend `/quizzes/join` and `/quizzes/games/[code]` with short polling, and a private story image of the ranking
 - share-previews: Added Open Graph and Twitter tags to every page (`frontend/src/lib/share/`, `pageMetadata`) and share images with a call to action at `/og/*.png` (`frontend/src/app/og/`); the frontend image is built with the public `SITE_URL`
@@ -111,7 +112,8 @@ Python 3.13: Follow standard conventions
   [notifications](backend/apps/notifications/docs/AGENTS.MD) ([design](docs/features/member-profiles/design.md);
   frontend [members](frontend/src/app/members/docs/AGENTS.MD) and
   [notifications](frontend/src/app/notifications/docs/AGENTS.MD)),
-  [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
+  [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD)
+  (bookmarks [design](docs/features/event-bookmarks/design.md)),
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); multiplayer
   [design](docs/features/multiplayer-quiz/design.md) and
   [frontend](frontend/src/app/quizzes/games/docs/AGENTS.MD)),
@@ -145,6 +147,8 @@ Python 3.13: Follow standard conventions
   two game requests open at once, and players' names never go to a font or emoji service.
 - Who sees what of a member is decided only in `apps/members/selectors.py`. Members are named by username:
   never send another member's user ID, email address, age or date of birth.
+- Event bookmarks are private to the user who made them: never in the members API, the admin, a count or a log.
+  `is_bookmarked` is about the caller, so load events with their viewer (`with_bookmarked`).
 - The bell's request must never refresh the login. Use `peekDjangoAccessToken()` for anything in the background.
 - Towns come only from the standard list in `apps/places`; use `place_for_event` or a `place_id`, never
   free text. `/search` keeps the whole search in its address, and every filter runs in Django.

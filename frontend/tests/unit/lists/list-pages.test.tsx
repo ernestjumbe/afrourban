@@ -8,12 +8,17 @@ import { weaveWeeks, type LoomWeek } from '@/app/events/_lib/weeks';
 import EventsPage from '@/app/events/page';
 import { weaveQuizzes } from '@/app/quizzes/_components/QuizBlocks';
 import QuizzesPage from '@/app/quizzes/page';
+import { bookmarkAction } from '@/app/events/actions';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet, djangoPublicGet } from '@/lib/api/django-client';
 import { parsePage } from '@/lib/pagination';
 
+const refresh = vi.hoisted(() => vi.fn());
+
 vi.mock('@/lib/api/access-token', () => ({ readAccessToken: vi.fn() }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn(), djangoPublicGet: vi.fn() }));
+vi.mock('@/app/events/actions', () => ({ bookmarkAction: vi.fn(), removeBookmarkAction: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useRouter: () => ({ refresh }) }));
 vi.mock('@/app/quizzes/actions', () => ({ checkDailyAnswerAction: vi.fn() }));
 
 const pages = [
@@ -46,6 +51,7 @@ const event = {
     location: { type: 'web', web_url: 'https://example.com/live', country: null, state: null, city: null, postcode: null, venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
+    is_bookmarked: false,
 };
 
 beforeEach(() => {
@@ -163,6 +169,7 @@ it('shows the details of the pressed event', async () => {
             end_at: '2027-01-02T13:00:00Z',
             location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: null, venue: null, street: null },
             tickets_url: 'https://example.com/tickets',
+            is_bookmarked: true,
         },
     ]);
 
@@ -178,6 +185,13 @@ it('shows the details of the pressed event', async () => {
     expect(week.getByText('Griot Book Club')).toBeInTheDocument();
     expect(week.getByRole('link', { name: 'Join online for Book night' })).toHaveAttribute('href', 'https://example.com/live');
 
+    vi.mocked(bookmarkAction).mockResolvedValue({ ok: true, isBookmarked: true });
+    await userEvent.click(week.getByRole('button', { name: 'Bookmark Book night' }));
+    expect(await week.findByRole('button', { name: 'Bookmarked Book night. Remove bookmark' })).toBeInTheDocument();
+    expect(bookmarkAction).toHaveBeenCalledWith(1);
+    // So that closing and opening the details shows the new state.
+    expect(refresh).toHaveBeenCalledTimes(1);
+
     const football = week.getByRole('button', { name: /Football/ });
     expect(football).toHaveClass('topic-history');
     expect(football).toHaveTextContent('Sports and fitness, Copenhagen, Denmark');
@@ -188,6 +202,7 @@ it('shows the details of the pressed event', async () => {
     expect(week.getByRole('heading', { level: 3, name: 'Football' })).toBeInTheDocument();
     expect(week.queryByText(/Hosted by/)).not.toBeInTheDocument();
     expect(week.getByRole('link', { name: 'Get tickets for Football' })).toBeInTheDocument();
+    expect(week.getByRole('button', { name: 'Bookmarked Football. Remove bookmark' })).toBeInTheDocument();
 
     await userEvent.click(football);
     expect(week.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();

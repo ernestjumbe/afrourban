@@ -9,7 +9,7 @@ import factory
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
-from apps.events.models import Event
+from apps.events.models import Event, EventBookmark
 from apps.organizations.tests.factories import OrganizationFactory
 from apps.users.tests.factories import UserFactory
 
@@ -62,6 +62,16 @@ class OrganizationEventFactory(factory.django.DjangoModelFactory):
     location_postcode = "2100"
     cover_image = None
     tickets_url = None
+
+
+class EventBookmarkFactory(factory.django.DjangoModelFactory):
+    """Factory for creating EventBookmark instances in tests."""
+
+    class Meta:
+        model = EventBookmark
+
+    user = factory.SubFactory(UserFactory)
+    event = factory.SubFactory(EventFactory)
 
 
 def personal_event_payload(
