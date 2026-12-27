@@ -317,3 +317,39 @@ class EventAuditEntry(models.Model):
         """Return a compact audit entry summary."""
 
         return f"EventAuditEntry(event={self.event_id}, field={self.field_name})"
+
+
+class EventBookmark(models.Model):
+    """A private link between one user and one event.
+
+    Only the user may learn that it exists, so it is not in the admin.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="event_bookmarks",
+        help_text="User who bookmarked the event.",
+    )
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="bookmarks",
+        help_text="Event that was bookmarked.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "event bookmark"
+        verbose_name_plural = "event bookmarks"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "event"], name="events_bookmark_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Name nobody: the admin lists this text when it deletes an event."""
+
+        return f"EventBookmark({self.pk})"

@@ -2194,6 +2194,51 @@ paths:
                 $ref: '#/components/schemas/EventDetail'
           description: ''
       x-access-scope: authenticated
+  /api/v1/events/{event_id}/bookmark/:
+    post:
+      operationId: events_bookmark_create
+      description: Bookmarking twice changes nothing and succeeds.
+      summary: Bookmark an event
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - events
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventBookmark'
+          description: ''
+      x-access-scope: authenticated
+    delete:
+      operationId: events_bookmark_destroy
+      description: Succeeds too when there is no such bookmark or event.
+      summary: Remove a bookmark
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - events
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventBookmark'
+          description: ''
+      x-access-scope: authenticated
   /api/v1/events/{event_id}/cover/:
     post:
       operationId: events_cover_create
@@ -2263,6 +2308,50 @@ paths:
                 $ref: '#/components/schemas/EventSummary'
           description: ''
       x-access-scope: public
+  /api/v1/events/bookmarks/:
+    get:
+      operationId: events_bookmarks_list
+      description: 'Bookmarks are private: there is no way to ask for someone else''s.'
+      summary: List the events the caller has bookmarked
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: query
+        name: when
+        schema:
+          enum:
+          - upcoming
+          - past
+          type: string
+          default: upcoming
+          minLength: 1
+        description: |-
+          `upcoming`: events that have not ended, soonest first. `past`: events that have ended, latest first.
+
+          * `upcoming` - upcoming
+          * `past` - past
+      tags:
+      - events
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventBookmarkList'
+          description: ''
+      x-access-scope: authenticated
   /api/v1/events/places/:
     get:
       operationId: events_places_list
@@ -5513,6 +5602,40 @@ components:
         * `easy` - Easy
         * `intermediate` - Intermediate
         * `difficult` - Difficult
+    EventBookmark:
+      type: object
+      description: Whether the caller has bookmarked the event now.
+      properties:
+        is_bookmarked:
+          type: boolean
+          readOnly: true
+      required:
+      - is_bookmarked
+    EventBookmarkList:
+      type: object
+      description: One page of the caller's bookmarked events.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     EventCoverOutput:
       type: object
       description: Output serializer for successful event cover mutations.
@@ -5656,6 +5779,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+        is_bookmarked:
+          type: boolean
+          readOnly: true
+          default: false
+          description: Whether the caller has bookmarked this event.
       required:
       - category
       - cover_image_url
@@ -5663,6 +5791,7 @@ components:
       - description
       - end_at
       - id
+      - is_bookmarked
       - location
       - organization_id
       - organization_name

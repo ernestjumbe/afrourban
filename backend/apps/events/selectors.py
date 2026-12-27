@@ -1,25 +1,55 @@
 """Selectors for event read operations."""
 
-from datetime import UTC, date, datetime, time, timedelta
+from __future__ import annotations
 
-from django.db.models import Q, QuerySet
+from datetime import UTC, date, datetime, time, timedelta
+from typing import TYPE_CHECKING
+
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from apps.common.search import label_has_word, search_words
-from apps.events.models import Event, EventCategory, EventLocationType
+from apps.events.models import (
+    Event,
+    EventBookmark,
+    EventCategory,
+    EventLocationType,
+)
 from apps.places.selectors import is_online, places_resolve_or_error
 
+if TYPE_CHECKING:
+    from apps.users.models import CustomUser
 
-def event_get_by_id(*, event_id: int) -> Event:
-    """Return one event with its organizer relations loaded."""
 
-    return Event.objects.select_related(
+def with_bookmarked(
+    queryset: QuerySet[Event], *, viewer: CustomUser
+) -> QuerySet[Event]:
+    """Add ``is_bookmarked``: whether the viewer bookmarked the event."""
+
+    return queryset.annotate(
+        is_bookmarked=Exists(
+            EventBookmark.objects.filter(user=viewer, event=OuterRef("pk"))
+        )
+    )
+
+
+def event_get_by_id(*, event_id: int, viewer: CustomUser | None = None) -> Event:
+    """Return one event with its organizer relations loaded.
+
+    Pass the viewer whenever the answer says ``is_bookmarked``. Without one, the
+    serializer falls back to ``False``.
+    """
+
+    queryset = Event.objects.select_related(
         "owner",
         "organization",
         "organization__owner",
     ).prefetch_related(
         "audit_entries",
-    ).get(pk=event_id)
+    )
+    if viewer is not None:
+        queryset = with_bookmarked(queryset, viewer=viewer)
+    return queryset.get(pk=event_id)
 
 
 def _search_filter(search: str) -> Q:
@@ -107,6 +137,14 @@ def event_list(
     if past:
         return queryset.filter(end_at__lte=now).order_by("-start_at", "-pk")
     return queryset.filter(end_at__gt=now).order_by("start_at", "pk")
+
+
+def bookmarked_event_list(*, user: CustomUser, past: bool = False) -> QuerySet[Event]:
+    """Return the events this user bookmarked, split and sorted as ``event_list``."""
+
+    return with_bookmarked(event_list(past=past), viewer=user).filter(
+        is_bookmarked=True
+    )
 
 
 def event_place_list() -> list[dict[str, str]]:

@@ -10,7 +10,8 @@ from django.core.management import CommandError, call_command
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.events.models import Event, EventCategory
+from apps.events.models import Event, EventBookmark, EventCategory
+from apps.events.selectors import bookmarked_event_list
 from apps.legal.models import LegalPage, TermsAcceptance, TermsVersion
 from apps.legal.selectors import user_terms_status
 from apps.legal.tests.factories import make_legal_page
@@ -37,6 +38,7 @@ def _counts() -> dict[str, int]:
         "organizations": Organization.objects.count(),
         "follows": Follow.objects.count(),
         "events": Event.objects.count(),
+        "bookmarks": EventBookmark.objects.count(),
         "quizzes": Quiz.objects.count(),
         "questions": Question.objects.count(),
         "terms_versions": TermsVersion.objects.count(),
@@ -218,3 +220,17 @@ def test_seeds_follows_requests_and_a_full_profile():
     Follow.objects.filter(follower=kwame, followed=amara).delete()
     _seed()
     assert not Follow.objects.filter(follower=kwame, followed=amara).exists()
+
+
+@override_settings(DEBUG=True)
+def test_seeds_an_upcoming_and_a_past_bookmark_and_keeps_manual_changes():
+    _seed()
+    amara = CustomUser.objects.get(username="amara")
+    past = bookmarked_event_list(user=amara, past=True)
+    assert bookmarked_event_list(user=amara).count() == 1
+    assert past.count() == 1
+    assert EventBookmark.objects.count() == 2
+
+    EventBookmark.objects.filter(event=past.get()).delete()
+    _seed()
+    assert EventBookmark.objects.count() == 1

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import structlog
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -12,9 +14,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.pagination import page_payload
+from apps.events.bookmark_services import event_bookmark_add, event_bookmark_remove
 from apps.events.models import Event
-from apps.events.selectors import event_get_by_id, event_list, event_place_list
+from apps.events.selectors import (
+    bookmarked_event_list,
+    event_get_by_id,
+    event_list,
+    event_place_list,
+    with_bookmarked,
+)
 from apps.events.serializers import (
+    EventBookmarkListQuerySerializer,
+    EventBookmarkListSerializer,
+    EventBookmarkSerializer,
     EventCoverOutputSerializer,
     EventCoverUploadSerializer,
     EventCreateInputSerializer,
@@ -31,6 +44,9 @@ from apps.events.services import (
     event_create,
     event_update,
 )
+
+if TYPE_CHECKING:
+    from apps.users.models import CustomUser
 
 logger = structlog.get_logger(__name__)
 
@@ -138,7 +154,9 @@ class EventCollectionApi(APIView):
             return f"{request.build_absolute_uri(request.path)}?{params.urlencode()}"
 
         serializer = EventDetailSerializer(
-            queryset[start:end], many=True, context={"request": request}
+            with_bookmarked(queryset, viewer=request.user)[start:end],
+            many=True,
+            context={"request": request},
         )
         return Response(
             {
@@ -243,7 +261,7 @@ class EventDetailApi(APIView):
     def get(self, request: Request, event_id: int) -> Response:
         """Return one event for any authenticated viewer."""
 
-        event = get_event_or_404(event_id=event_id)
+        event = get_event_or_404(event_id=event_id, viewer=request.user)
         serializer = EventDetailSerializer(
             event,
             context={"request": request},
@@ -260,7 +278,7 @@ class EventDetailApi(APIView):
         input_serializer = EventUpdateInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
 
-        event = get_event_or_404(event_id=event_id)
+        event = get_event_or_404(event_id=event_id, viewer=request.user)
 
         try:
             updated_event = event_update(
@@ -385,10 +403,90 @@ class EventCoverApi(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-def get_event_or_404(*, event_id: int) -> Event:
+class EventBookmarkCollectionApi(APIView):
+    """GET /api/v1/events/bookmarks/"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = EventBookmarkListSerializer
+
+    @extend_schema(
+        summary="List the events the caller has bookmarked",
+        description="Bookmarks are private: there is no way to ask for someone else's.",
+        operation_id="events_bookmarks_list",
+        parameters=[EventBookmarkListQuerySerializer],
+        responses={status.HTTP_200_OK: EventBookmarkListSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List the caller's upcoming bookmarks (the default) or past ones."""
+
+        query = EventBookmarkListQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        page = query.validated_data["page"]
+        page_size = query.validated_data["page_size"]
+
+        queryset = bookmarked_event_list(
+            user=request.user, past=query.validated_data["when"] == "past"
+        )
+        start = (page - 1) * page_size
+        serializer = EventDetailSerializer(
+            queryset[start : start + page_size],
+            many=True,
+            context={"request": request},
+        )
+        return Response(
+            page_payload(
+                request=request,
+                page=page,
+                page_size=page_size,
+                count=queryset.count(),
+                results=serializer.data,
+            ),
+            status=status.HTTP_200_OK,
+        )
+
+
+class EventBookmarkApi(APIView):
+    """POST and DELETE /api/v1/events/{event_id}/bookmark/
+
+    Neither is logged: who bookmarked what is private.
+    """
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = EventBookmarkSerializer
+
+    @extend_schema(
+        summary="Bookmark an event",
+        description="Bookmarking twice changes nothing and succeeds.",
+        operation_id="events_bookmark_create",
+        request=None,
+        responses={status.HTTP_200_OK: EventBookmarkSerializer},
+    )
+    def post(self, request: Request, event_id: int) -> Response:
+        """Bookmark one event, upcoming or past."""
+
+        event_bookmark_add(
+            user=request.user, event=get_event_or_404(event_id=event_id)
+        )
+        return Response(EventBookmarkSerializer({"is_bookmarked": True}).data)
+
+    @extend_schema(
+        summary="Remove a bookmark",
+        description="Succeeds too when there is no such bookmark or event.",
+        operation_id="events_bookmark_destroy",
+        request=None,
+        responses={status.HTTP_200_OK: EventBookmarkSerializer},
+    )
+    def delete(self, request: Request, event_id: int) -> Response:
+        """Remove the caller's bookmark of one event."""
+
+        event_bookmark_remove(user=request.user, event_id=event_id)
+        return Response(EventBookmarkSerializer({"is_bookmarked": False}).data)
+
+
+def get_event_or_404(*, event_id: int, viewer: CustomUser | None = None) -> Event:
     """Load one event or raise a 404 error."""
 
     try:
-        return event_get_by_id(event_id=event_id)
+        return event_get_by_id(event_id=event_id, viewer=viewer)
     except Event.DoesNotExist as exc:
         raise NotFound("Event not found.") from exc

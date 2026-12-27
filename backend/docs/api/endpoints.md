@@ -37,6 +37,7 @@ their documentation visibility.
 | GET | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/places/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/events/bookmarks/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/organizations/places/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/places/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
@@ -45,6 +46,8 @@ their documentation visibility.
 | PATCH | `/api/v1/events/{event_id}/` | authenticated | personal owner or organization owner | no | yes |
 | POST | `/api/v1/events/{event_id}/cover/` | authenticated | personal owner or organization owner | no | yes |
 | DELETE | `/api/v1/events/{event_id}/cover/` | authenticated | personal owner or organization owner | no | yes |
+| POST | `/api/v1/events/{event_id}/bookmark/` | authenticated | authenticated user | no | yes |
+| DELETE | `/api/v1/events/{event_id}/bookmark/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/profiles/me/` | authenticated | authenticated user | no | yes |
 | PATCH | `/api/v1/profiles/me/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/profiles/me/avatar/` | authenticated | authenticated user | no | yes |
@@ -360,8 +363,10 @@ their documentation visibility.
   `GET`/`POST /api/v1/events/`,
   `GET /api/v1/events/places/`,
   `GET`/`PATCH /api/v1/events/{event_id}/`,
-  `GET /api/v1/events/{event_id}/summary/`, and
-  `POST`/`DELETE /api/v1/events/{event_id}/cover/`
+  `GET /api/v1/events/{event_id}/summary/`,
+  `POST`/`DELETE /api/v1/events/{event_id}/cover/`,
+  `GET /api/v1/events/bookmarks/`, and
+  `POST`/`DELETE /api/v1/events/{event_id}/bookmark/`
 - `GET /api/v1/events/` lists events that have not ended (`end_at` in the
   future), soonest first, with `page` and `page_size` (default 20, maximum 100).
   `when=past` lists ended events instead, latest first, and `organization_id`
@@ -390,6 +395,14 @@ their documentation visibility.
   immutable audit rows; organizer context remains immutable after creation
 - Cover-image uploads accept JPEG, PNG, and WebP files up to 5MB and follow the
   same write-permission rules as metadata updates
+- `bookmarks/` lists the caller's own bookmarked events in the same form as the
+  event list, with `when` (`upcoming` or `past`), `page` and `page_size`. It takes
+  no user, so nobody can ask for someone else's
+- `POST` on `bookmark/` returns `{"is_bookmarked": true}`, also when it was
+  bookmarked already, and `404` for an unknown event. `DELETE` always returns
+  `{"is_bookmarked": false}`
+- Every full event has `is_bookmarked`, which is about the caller. The summary and
+  the members API have nothing about bookmarks
 - Only the summary appears in the public schema; every other events endpoint
   requires authentication and is in the internal schema only
 

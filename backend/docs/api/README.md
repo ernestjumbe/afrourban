@@ -225,6 +225,7 @@ poetry run pytest \
   apps/events/tests/test_api_create.py \
   apps/events/tests/test_api_detail.py \
   apps/events/tests/test_api_cover.py \
+  apps/events/tests/test_api_bookmarks.py \
   apps/events/tests/test_api_versioning.py \
   apps/events/tests/test_api_docs.py -q
 ```
@@ -235,6 +236,7 @@ Current verification focus:
 - owner-only metadata and cover-image mutation enforcement
 - immutable audit retention for `title`, `start_at`, `end_at`, and `location`
 - organizer-context immutability after creation
+- bookmarks that only their owner can see, in every response
 - `/api/v1/events/` route registration and internal schema-only coverage
 
 ## 10. Quiz App
