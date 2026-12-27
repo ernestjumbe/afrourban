@@ -23,7 +23,7 @@ export const DATE_CHOICES = [
 export type DateChoice = (typeof DATE_CHOICES)[number]['value'];
 
 /** Content types, in the order they are shown. */
-export const SEARCH_TYPES = ['events', 'businesses', 'quizzes'] as const;
+export const SEARCH_TYPES = ['events', 'businesses', 'quizzes', 'people'] as const;
 
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
@@ -119,14 +119,24 @@ export function searchDates({ date, from, to }: SearchParams, now: Date): Search
     }
 }
 
+/** Django finds nobody without a word of this length. */
+const PEOPLE_WORD_MIN_LENGTH = 2;
+
 /** The types that can match, and a sentence that explains why the others are not shown. */
-export function searchableTypes({ place, date }: SearchParams): { types: readonly SearchType[]; note: string } {
+export function searchableTypes({ q, place, date }: SearchParams): { types: readonly SearchType[]; note: string } {
     if (date) {
-        return { types: ['events'], note: 'Only events have a date, so businesses and quizzes are not shown.' };
+        return { types: ['events'], note: 'Only events have a date, so businesses, quizzes and people are not shown.' };
     }
 
     if (place) {
-        return { types: ['events', 'businesses'], note: 'Quizzes have no place, so they are not shown.' };
+        return { types: ['events', 'businesses'], note: 'Quizzes and people have no place, so they are not shown.' };
+    }
+
+    if (!q.split(/\s+/).some((word) => word.length >= PEOPLE_WORD_MIN_LENGTH)) {
+        return {
+            types: SEARCH_TYPES.filter((type) => type !== 'people'),
+            note: `People are only found by a word of at least ${PEOPLE_WORD_MIN_LENGTH} letters.`,
+        };
     }
 
     return { types: SEARCH_TYPES, note: '' };
@@ -158,14 +168,15 @@ export function searchHref(params: SearchParams, changes: Partial<SearchParams> 
 
 type RequestOptions = { page: number; pageSize: number; dates: SearchDates | null };
 
-const LIST_PATHS: Record<SearchType, string> = { events: '/events/', businesses: '/organizations/', quizzes: '/quizzes/' };
+const LIST_PATHS: Record<SearchType, string> = { events: '/events/', businesses: '/organizations/', quizzes: '/quizzes/', people: '/members/' };
 
-/** The Django list request for one type. Events come soonest first, businesses by name, quizzes newest first. */
+/** The Django list request for one type. Events come soonest first, businesses by name, quizzes newest first,
+ * and people you follow before others. */
 export function searchRequest(type: SearchType, { q, place }: SearchParams, { page, pageSize, dates }: RequestOptions): string {
     const query = new URLSearchParams({
         ...(type === 'businesses' ? { ordering: 'name' } : {}),
         ...(q ? { search: q } : {}),
-        ...(place && type !== 'quizzes' ? { place } : {}),
+        ...(place && (type === 'events' || type === 'businesses') ? { place } : {}),
         ...(type === 'events' && dates?.from ? { date_from: dates.from } : {}),
         ...(type === 'events' && dates?.to ? { date_to: dates.to } : {}),
         page: String(page),
@@ -203,11 +214,13 @@ export function isOnline(place: string): boolean {
     return place.toLowerCase() === ONLINE;
 }
 
+const LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
 /** The search in words, such as `“jollof” in Leeds this weekend` or `Events and businesses in Ghana`. */
 export function describeSearch(params: SearchParams): string {
     const { q, place } = params;
     const chosen = chosenType(params);
-    const types = (chosen ? [chosen] : searchableTypes(params).types).join(' and ');
+    const types = LIST.format(chosen ? [chosen] : searchableTypes(params).types);
 
     return [q ? `“${q}”` : types.charAt(0).toUpperCase() + types.slice(1), place && (isOnline(place) ? 'online' : `in ${place}`), describeDate(params)].filter(Boolean).join(' ');
 }

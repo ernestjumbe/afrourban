@@ -6,6 +6,7 @@ import type { ApiErrorResponse } from './types';
  */
 const FIELD_KEY_MAP: Record<string, string> = {
     password_confirm: 'passwordConfirm',
+    date_of_birth: 'dateOfBirth',
     accept_terms: 'acceptedTerms',
     terms_version: 'acceptedTerms',
 };

@@ -4,6 +4,7 @@ import { OrganizationListSchema, type OrganizationList } from '@/app/account/org
 import { EventListSchema } from '@/app/events/_lib/schemas';
 import { QuizListSchema } from '@/app/quizzes/_lib/schemas';
 import { djangoGet, type ApiResult } from '@/lib/api/django-client';
+import { MemberListSchema } from '@/lib/members/schemas';
 
 import { chosenType, searchableTypes, searchRequest, type SearchDates, type SearchParams, type SearchType } from './params';
 
@@ -12,6 +13,7 @@ export type SearchResults = {
     events?: ApiResult<z.infer<typeof EventListSchema>>;
     businesses?: ApiResult<OrganizationList>;
     quizzes?: ApiResult<z.infer<typeof QuizListSchema>>;
+    people?: ApiResult<z.infer<typeof MemberListSchema>>;
 };
 
 /** Items of each type when all are shown. */
@@ -40,13 +42,14 @@ export async function loadResults(params: SearchParams, dates: SearchDates | nul
         );
     }
 
-    const [events, businesses, quizzes] = await Promise.all([
+    const [events, businesses, quizzes, people] = await Promise.all([
         request('events', EventListSchema),
         request('businesses', OrganizationListSchema),
         request('quizzes', QuizListSchema),
+        request('people', MemberListSchema),
     ]);
 
-    return { events, businesses, quizzes };
+    return { events, businesses, quizzes, people };
 }
 
 /** Whether Django does not know the place. Every type gives the same answer. */

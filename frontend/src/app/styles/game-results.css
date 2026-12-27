@@ -23,6 +23,13 @@
     gap: 8px;
 }
 
+.follow-players {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+}
+
 .game-results__actions {
     display: flex;
     flex: 1 0 100%;

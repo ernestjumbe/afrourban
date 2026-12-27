@@ -8,7 +8,7 @@ import { GamePlay } from '@/app/quizzes/games/_components/GamePlay';
 import { GameResults } from '@/app/quizzes/games/_components/GameResults';
 import { GameRoom } from '@/app/quizzes/games/_components/GameRoom';
 import { JoinGame } from '@/app/quizzes/games/_components/JoinGame';
-import type { GameActionResult } from '@/app/quizzes/games/_lib/action-result';
+import type { GameActionResult, LoadInTurn } from '@/app/quizzes/games/_lib/action-result';
 import type { GameState } from '@/app/quizzes/games/_lib/schemas';
 import { answerGameAction, leaveGameAction, removePlayerAction, reportNameAction, startGameAction } from '@/app/quizzes/games/actions';
 import JoinPage from '@/app/quizzes/join/page';
@@ -40,18 +40,22 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/quizzes/games/actions', () => ({
     answerGameAction: vi.fn(),
     createGameAction: vi.fn(),
+    inviteFollowerAction: vi.fn(),
     joinGameAction: vi.fn(),
     leaveGameAction: vi.fn(),
+    loadInviteesAction: vi.fn(),
     openGameAction: vi.fn(),
     removePlayerAction: vi.fn(),
     reportNameAction: vi.fn(),
     startGameAction: vi.fn(),
 }));
+vi.mock('@/app/members/actions', () => ({ followAction: vi.fn(), unfollowAction: vi.fn() }));
 vi.mock('@/app/quizzes/actions', () => ({ startQuizAction: vi.fn(), nextQuestionAction: vi.fn(), answerQuestionAction: vi.fn() }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn(), djangoSend: vi.fn() }));
 vi.mock('@/lib/api/access-token', () => ({ readAccessToken: vi.fn() }));
 
 const run = vi.fn((action: () => Promise<GameActionResult>) => action());
+const load: LoadInTurn = (request) => request();
 const settle = () => act(async () => undefined);
 const ok = (data: unknown) => ({ ok: true as const, status: 200, data });
 const fail = (status: number) => ({ ok: false as const, status, fieldErrors: {}, message: 'No.' });
@@ -98,7 +102,7 @@ describe('joining', () => {
 
 describe('the lobby', () => {
     it('shows six places with host, you and away in words', () => {
-        render(<GameLobby state={lobbyState} topic="topic-music" run={run} />);
+        render(<GameLobby state={lobbyState} topic="topic-music" run={run} load={load} />);
         const seats = within(screen.getAllByRole('list')[0]!).getAllByRole('listitem');
         expect(seats.map((seat) => seat.textContent)).toEqual(['AminaHost', 'LeoYou', 'SaraAway', 'Free place', 'Free place', 'Free place']);
         expect(screen.getByText('K7MPQ4')).toBeInTheDocument();
@@ -108,18 +112,18 @@ describe('the lobby', () => {
 
     it('stops inviting when it is full', () => {
         const players = [1, 2, 3, 4, 5, 6].map((id) => gamePlayer(id, `Name ${id}`));
-        render(<GameLobby state={{ ...lobbyState, players }} topic="topic-music" run={run} />);
+        render(<GameLobby state={{ ...lobbyState, players }} topic="topic-music" run={run} load={load} />);
         expect(screen.getByText('The game is full.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
     });
 
     it('lets the host start only with a second player, and says why', async () => {
         const alone: GameState = { ...hostLobbyState, players: [gamePlayer(1, 'Amina')] };
-        const { rerender } = render(<GameLobby state={alone} topic="topic-music" run={run} />);
+        const { rerender } = render(<GameLobby state={alone} topic="topic-music" run={run} load={load} />);
         expect(screen.getByRole('button', { name: 'Start the quiz' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Start the quiz' })).toHaveAccessibleDescription(/at least one more player/);
 
-        rerender(<GameLobby state={hostLobbyState} topic="topic-music" run={run} />);
+        rerender(<GameLobby state={hostLobbyState} topic="topic-music" run={run} load={load} />);
         vi.mocked(startGameAction).mockResolvedValue({ ok: false, message: 'This quiz cannot be played now.' });
         fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('This quiz cannot be played now.');
@@ -128,7 +132,7 @@ describe('the lobby', () => {
     it('keeps removing and reporting behind one button, and thanks for a report', async () => {
         vi.mocked(removePlayerAction).mockResolvedValue({ ok: true, state: hostLobbyState });
         vi.mocked(reportNameAction).mockResolvedValue({ ok: true, state: null });
-        render(<GameLobby state={hostLobbyState} topic="topic-music" run={run} />);
+        render(<GameLobby state={hostLobbyState} topic="topic-music" run={run} load={load} />);
         expect(screen.queryByRole('button', { name: /Remove|Report/ })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Manage Player 3' }));
         // Player 3 has no name of their own to report.
@@ -148,7 +152,7 @@ describe('the lobby', () => {
     it('copies the link, and shows it when the browser refuses', async () => {
         const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
         vi.stubGlobal('navigator', { clipboard: { writeText } });
-        render(<GameLobby state={hostLobbyState} topic="topic-music" run={run} />);
+        render(<GameLobby state={hostLobbyState} topic="topic-music" run={run} load={load} />);
         expect(screen.queryByRole('button', { name: 'Share link' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
         expect(await screen.findByText('Link copied.')).toBeInTheDocument();
@@ -160,14 +164,14 @@ describe('the lobby', () => {
     it('offers to share the link where the browser can', () => {
         const share = vi.fn().mockRejectedValue(new DOMException('closed', 'AbortError'));
         vi.stubGlobal('navigator', { share });
-        render(<GameLobby state={lobbyState} topic="topic-music" run={run} />);
+        render(<GameLobby state={lobbyState} topic="topic-music" run={run} load={load} />);
         fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
         expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('/quizzes/games/K7MPQ4') }));
     });
 
     it('leaves after asking, and goes to the quiz', async () => {
         vi.mocked(leaveGameAction).mockResolvedValue({ ok: true, state: null });
-        render(<GameLobby state={lobbyState} topic="topic-music" run={run} />);
+        render(<GameLobby state={lobbyState} topic="topic-music" run={run} load={load} />);
         fireEvent.click(screen.getByRole('button', { name: 'Yes, leave the game', hidden: true }));
         await settle();
         expect(run).toHaveBeenCalledWith(expect.any(Function), { isLast: true });
@@ -239,7 +243,7 @@ describe('playing', () => {
 
 describe('results', () => {
     const results = (state: GameState, hasJustEnded = false) => (
-        <GameResults state={state} topic="topic-music" run={run} hasJustEnded={hasJustEnded} review={<p>My answers</p>} story={null} />
+        <GameResults state={state} topic="topic-music" run={run} load={load} hasJustEnded={hasJustEnded} review={<p>My answers</p>} story={null} />
     );
 
     it('ranks everyone, marks the player and puts those who left last', () => {

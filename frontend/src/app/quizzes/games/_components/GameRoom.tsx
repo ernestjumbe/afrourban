@@ -30,7 +30,7 @@ type GameRoomProps = {
 /** One game from the lobby to the results. It shows the part that fits the phase and keeps itself up to date. */
 export function GameRoom({ initial, review }: GameRoomProps) {
     const router = useRouter();
-    const { state, endsAt, isReconnecting, run } = useGameSync(initial);
+    const { state, endsAt, isReconnecting, run, load } = useGameSync(initial);
     const [startedFinished] = useState(initial.phase === 'finished');
     const hasRefreshed = useRef(false);
     const topic = quizTopic(state.quiz.tags.map((tag) => tag.name));
@@ -67,16 +67,17 @@ export function GameRoom({ initial, review }: GameRoomProps) {
                 {isReconnecting ? 'Reconnecting…' : ''}
             </p>
             {state.phase === 'lobby' ? (
-                <GameLobby state={state} topic={topic} run={run} />
+                <GameLobby state={state} topic={topic} run={run} load={load} />
             ) : state.phase === 'finished' ? (
                 <GameResults
                     state={state}
                     topic={topic}
                     run={run}
+                    load={load}
                     hasJustEnded={!startedFinished}
                     review={review}
                     // After the review, never at the same time: two requests at once can sign the player out.
-                    story={review ? <StoryShare state={state} /> : null}
+                    story={review ? <StoryShare state={state} send={load} /> : null}
                 />
             ) : (
                 <GamePlay state={state} endsAt={endsAt} topic={topic} run={run} />

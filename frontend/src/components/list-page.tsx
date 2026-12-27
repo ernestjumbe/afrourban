@@ -56,6 +56,43 @@ export function ListSignIn({ title, body, path, children }: ListSignInProps) {
     );
 }
 
+type PageLinksProps = {
+    path: string;
+    page: number;
+    filters?: Record<string, string>;
+    /** The name of the page number in the address, when a page has several lists. */
+    param?: string;
+    label?: string;
+    result: { next: string | null; previous: string | null };
+};
+
+/** Previous and next. Nothing when everything is on one page. */
+export function PageLinks({ path, page, filters, param, label, result }: PageLinksProps) {
+    if (!result.previous && !result.next) {
+        return null;
+    }
+
+    return (
+        <nav aria-label={label ? `Pages of ${label}` : 'Pages'} className="list-page__pages">
+            {result.previous ? (
+                <Link href={pageHref(path, page - 1, filters, param)} rel="prev" className="btn btn-line">
+                    Previous
+                </Link>
+            ) : (
+                <span />
+            )}
+            <span className="list-page__page">Page {page}</span>
+            {result.next ? (
+                <Link href={pageHref(path, page + 1, filters, param)} rel="next" className="btn btn-line">
+                    Next
+                </Link>
+            ) : (
+                <span />
+            )}
+        </nav>
+    );
+}
+
 type ListPageProps<T> = {
     title: string;
     body: string;
@@ -93,25 +130,7 @@ export function ListPage<T>({ title, body, path, page, filters, result, aside, e
             ) : (
                 <>
                     {renderItems(result.data.results)}
-                    {result.data.previous || result.data.next ? (
-                        <nav aria-label="Pages" className="list-page__pages">
-                            {result.data.previous ? (
-                                <Link href={pageHref(path, page - 1, filters)} rel="prev" className="btn btn-line">
-                                    Previous
-                                </Link>
-                            ) : (
-                                <span />
-                            )}
-                            <span className="list-page__page">Page {page}</span>
-                            {result.data.next ? (
-                                <Link href={pageHref(path, page + 1, filters)} rel="next" className="btn btn-line">
-                                    Next
-                                </Link>
-                            ) : (
-                                <span />
-                            )}
-                        </nav>
-                    ) : null}
+                    <PageLinks path={path} page={page} filters={filters} result={result.data} />
                 </>
             )}
             {children}

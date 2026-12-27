@@ -6,8 +6,10 @@ import { answerTime, placeLabel } from '@/app/quizzes/games/_lib/ranking';
 import {
     answerGameAction,
     createGameAction,
+    inviteFollowerAction,
     joinGameAction,
     leaveGameAction,
+    loadInviteesAction,
     openGameAction,
     removePlayerAction,
     reportNameAction,
@@ -123,5 +125,30 @@ describe('the sync route', () => {
         const refused = await sync();
         expect([refused.status, await refused.json()]).toEqual([403, { code: 'removed_from_game' }]);
         expect((await sync('nope')).status).toBe(404);
+    });
+});
+
+describe('inviting followers', () => {
+    const invitee = { username: 'amara', name: 'Amara', avatar: null, invite_state: 'can_invite' };
+
+    it('lists them a page at a time, with a search', async () => {
+        vi.mocked(djangoGet).mockResolvedValue(ok({ next: 'x', results: [invitee] }));
+        expect(await loadInviteesAction('k7mpq4', ' am & co ', 2)).toEqual({ ok: true, people: [invitee], hasMore: true });
+        expect(vi.mocked(djangoGet).mock.calls[0]?.[0]).toBe('/quizzes/games/K7MPQ4/invitees/?search=am+%26+co&page=2&page_size=10');
+    });
+
+    it('sends one invite and passes on the reason for a refusal', async () => {
+        vi.mocked(djangoSend).mockResolvedValueOnce(ok({ invite_state: 'invited' })).mockResolvedValueOnce(fail(409, 'too_many_invites')).mockResolvedValueOnce(fail(404));
+        expect(await inviteFollowerAction('K7MPQ4', 'amara')).toEqual({ ok: true, state: 'invited' });
+        expect(vi.mocked(djangoSend).mock.calls[0]?.slice(0, 3)).toEqual(['POST', '/quizzes/games/K7MPQ4/invites/', { username: 'amara' }]);
+        expect(await inviteFollowerAction('K7MPQ4', 'amara')).toEqual({ ok: false, message: 'No.' });
+        expect(await inviteFollowerAction('K7MPQ4', 'gone')).toEqual({ ok: false, message: 'This person cannot be invited any more.' });
+    });
+
+    it('asks Django nothing with a bad code', async () => {
+        expect(await loadInviteesAction('../x', '', 1)).toMatchObject({ ok: false });
+        expect(await inviteFollowerAction('../x', 'amara')).toMatchObject({ ok: false });
+        expect(djangoGet).not.toHaveBeenCalled();
+        expect(djangoSend).not.toHaveBeenCalled();
     });
 });

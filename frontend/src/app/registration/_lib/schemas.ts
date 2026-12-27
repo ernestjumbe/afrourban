@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { RequiredDateOfBirthSchema } from '@/lib/date-of-birth';
+
 // ---------------------------------------------------------------------------
 // Registration form input schemas
 // ---------------------------------------------------------------------------
@@ -36,6 +38,7 @@ export const RegistrationInputSchema = z
     .object({
         username: registrationUsernameSchema,
         email: registrationEmailSchema,
+        dateOfBirth: RequiredDateOfBirthSchema,
         password: z.string(),
         passwordConfirm: z.string(),
         authMethod: z.enum(['passkey', 'password']),
@@ -73,9 +76,10 @@ export type RegistrationInput = z.infer<typeof RegistrationInputSchema>;
 // ---------------------------------------------------------------------------
 export type RegistrationApiPayload = Omit<
     RegistrationInput,
-    'passwordConfirm' | 'acceptedTerms'
+    'passwordConfirm' | 'acceptedTerms' | 'dateOfBirth'
 > & {
     password_confirm: string;
+    date_of_birth: string;
 };
 
 // ---------------------------------------------------------------------------

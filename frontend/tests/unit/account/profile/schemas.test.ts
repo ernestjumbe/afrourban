@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ProfileInputSchema, ProfileSchema } from '@/app/account/profile/_lib/schemas';
 import {
-    ageStatusLabel,
     DOB_FORMAT_MESSAGE,
     DOB_FUTURE_MESSAGE,
     DOB_TOO_OLD_MESSAGE,
+    DOB_TOO_YOUNG_MESSAGE,
     earliestDateOfBirth,
-    ProfileInputSchema,
-    ProfileSchema,
-} from '@/app/account/profile/_lib/schemas';
+} from '@/lib/date-of-birth';
 
 const valid = { display_name: 'Ada', bio: 'Hello', phone_number: '+2348000000000', date_of_birth: '1990-05-01' };
 
@@ -31,12 +30,12 @@ describe('ProfileInputSchema', () => {
         expect(ProfileInputSchema.parse(valid)).toEqual(valid);
     });
 
-    it('accepts all-empty input and turns an empty date of birth into null', () => {
+    it('accepts all-empty input and leaves out an empty date of birth', () => {
         expect(ProfileInputSchema.parse({ display_name: '', bio: '', phone_number: '', date_of_birth: '' })).toEqual({
             display_name: '',
             bio: '',
             phone_number: '',
-            date_of_birth: null,
+            date_of_birth: undefined,
         });
     });
 
@@ -49,8 +48,9 @@ describe('ProfileInputSchema', () => {
         expect(errorsFor({ ...valid, [field]: 'a'.repeat(max + 1) })[field]?.[0]).toMatch(`${max} characters or fewer`);
     });
 
-    it('accepts today and rejects a future date of birth', () => {
-        expect(errorsFor({ ...valid, date_of_birth: '2026-12-17' }).date_of_birth).toBeUndefined();
+    it('accepts a 13th birthday and rejects anyone younger, and a future date of birth', () => {
+        expect(errorsFor({ ...valid, date_of_birth: '2013-12-17' }).date_of_birth).toBeUndefined();
+        expect(errorsFor({ ...valid, date_of_birth: '2013-12-18' }).date_of_birth).toEqual([DOB_TOO_YOUNG_MESSAGE]);
         expect(errorsFor({ ...valid, date_of_birth: '2026-12-18' }).date_of_birth).toEqual([DOB_FUTURE_MESSAGE]);
     });
 
@@ -97,13 +97,5 @@ describe('ProfileSchema', () => {
         const { email: _email, ...withoutEmail } = response;
         expect(ProfileSchema.safeParse(withoutEmail).success).toBe(true);
         expect(ProfileSchema.safeParse({ ...response, email: null }).success).toBe(true);
-    });
-});
-
-describe('ageStatusLabel', () => {
-    it('never calls a self-declared age verified', () => {
-        expect(ageStatusLabel('self_declared')).toBe('Self-declared');
-        expect(ageStatusLabel('unverified')).toBe('Not provided');
-        expect(ageStatusLabel('something_new')).toBe('Not provided');
     });
 });

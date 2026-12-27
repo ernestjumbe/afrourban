@@ -133,9 +133,10 @@ export async function proxy(request: NextRequest) {
     return response;
 }
 
-// Health probes (/api/live, /api/health) skip the proxy: they must not depend on
+// The bell's count (/api/notifications/count) skips the proxy, because the proxy refreshes the
+// login and a background request must not. Health probes (/api/live, /api/health) skip the proxy: they must not depend on
 // Auth.js or touch session cookies. The logo files and share images skip it too, or
 // the terms gate would redirect them.
 export const config = {
-    matcher: ['/((?!api/auth|api/live|api/health|_next/static|_next/image|favicon.ico|icon.svg|brand/|og/).*)'],
+    matcher: ['/((?!api/auth|api/live|api/health|api/notifications/count|_next/static|_next/image|favicon.ico|icon.svg|brand/|og/).*)'],
 };

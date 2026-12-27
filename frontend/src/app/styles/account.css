@@ -9,11 +9,12 @@
 
 .account-nav ul {
     display: flex;
-    gap: 28px;
+    /* On a phone they take two rows: a tab beyond the edge is easy to miss. */
+    flex-wrap: wrap;
+    gap: 0 28px;
     margin: 0;
     padding: 0;
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
     list-style: none;
 }
 

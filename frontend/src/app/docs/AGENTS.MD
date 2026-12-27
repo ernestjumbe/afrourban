@@ -17,12 +17,14 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - `quizzes/[quizId]/`, `events/[eventId]/`, `businesses/[businessId]/`: one item each, for signed-in users. A quiz also shows its name and facts to everyone else, and an event or business its public summary.
 - `quizzes/attempts/[attemptId]/`: plays an attempt (`QuizPlayer`) or shows its result (`QuizResult`). Server actions in `quizzes/actions.ts` ask Django for each question; asking starts its timer, so that never happens while a page renders. When the time runs out the player stops and waits: the next question is only asked for when the player goes on. Django hides right answers until the attempt is completed.
 - `quizzes/games/[code]/` and `quizzes/join/`: multiplayer quizzes for up to six people ([docs](../quizzes/games/docs/AGENTS.MD)).
-- `search/`: results for events, businesses and quizzes by word, place and date, for signed-in users ([docs](../search/docs/AGENTS.MD)).
+- `search/`: results for events, businesses, quizzes and people by word, place and date, for signed-in users ([docs](../search/docs/AGENTS.MD)).
+- `members/[username]/`: a member's page and its lists ([docs](../members/docs/AGENTS.MD)).
+- `notifications/` and `api/notifications/count/`: the list, and the number on the bell ([docs](../notifications/docs/AGENTS.MD)).
 - `not-found.tsx`: the 404 page.
 - `registration/`: account creation and nested email verification.
 - `login/`: password and passkey login.
 - `password-reset/`: request a reset link, and set a new password ([docs](../password-reset/docs/AGENTS.MD)).
-- `account/`: signed-in profile, organization and settings editing.
+- `account/`: signed-in profile, followers, privacy, organization and settings editing.
 - `og/`: the images shown with shared links ([docs](../og/docs/implementation.md)).
 - `api/auth/[...nextauth]/`: Auth.js session, sign-in callback, and sign-out endpoints.
 

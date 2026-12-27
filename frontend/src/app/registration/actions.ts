@@ -38,6 +38,7 @@ export async function registerUser(
     const rawInput = {
         username: formData.get('username'),
         email: formData.get('email'),
+        dateOfBirth: formData.get('dateOfBirth'),
         password: formData.get('password'),
         passwordConfirm: formData.get('passwordConfirm'),
         authMethod: formData.get('authMethod'),
@@ -58,8 +59,7 @@ export async function registerUser(
         return { success: false, errors: fieldErrors };
     }
 
-    const { username, email, password, passwordConfirm, authMethod } =
-        parsed.data;
+    const { username, email, dateOfBirth, password, passwordConfirm } = parsed.data;
 
     // ------------------------------------------------------------------
     // 2. Prepare API payload
@@ -77,6 +77,7 @@ export async function registerUser(
     const payload: Record<string, string | boolean> = {
         email,
         username,
+        date_of_birth: dateOfBirth,
         password,
         password_confirm: passwordConfirm,
         // Zod above guarantees the checkbox was ticked.

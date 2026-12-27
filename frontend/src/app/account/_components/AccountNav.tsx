@@ -4,14 +4,15 @@ import { accountSections, isActiveSection } from '../_lib/sections';
 
 type AccountNavProps = {
     pathname: string;
+    isStaff?: boolean;
 };
 
 /** Links between the parts of `/account`; the current one is underlined. */
-export function AccountNav({ pathname }: AccountNavProps) {
+export function AccountNav({ pathname, isStaff = false }: AccountNavProps) {
     return (
         <nav aria-label="Account sections" className="account-nav">
             <ul>
-                {accountSections.map((section) => {
+                {accountSections.filter((section) => !isStaff || !section.isForMembers).map((section) => {
                     const active = isActiveSection(pathname, section.href);
 
                     return (

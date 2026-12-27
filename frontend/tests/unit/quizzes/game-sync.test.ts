@@ -160,3 +160,60 @@ it('syncs at once when the tab becomes visible again', async () => {
     await wait(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it('never has a load and a sync open at once, and passes on what the load answers', async () => {
+    const { result } = renderHook(() => useGameSync(lobbyState));
+    await wait(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    let finish: (answer: { ok: true; people: string[] }) => void = () => undefined;
+    const request = vi.fn(() => new Promise<{ ok: true; people: string[] }>((resolve) => (finish = resolve)));
+    const answer = result.current.load(request);
+
+    // Three syncs are due while the list is loading.
+    await wait(7000);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    finish({ ok: true, people: ['Amara'] });
+    await expect(answer).resolves.toEqual({ ok: true, people: ['Amara'] });
+    await wait(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('makes a load wait for an open sync, also when that is slow', async () => {
+    let arrive: (value: unknown) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    const { result } = renderHook(() => useGameSync(lobbyState));
+    await wait(1);
+
+    const request = vi.fn(async () => ({ ok: true as const }));
+    void result.current.load(request);
+    await wait(3000);
+    expect(request).not.toHaveBeenCalled();
+
+    arrive(json(lobbyState));
+    await wait(1);
+    expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('still loads one thing after another when the game is over, and says when it cannot', async () => {
+    const { result } = renderHook(() => useGameSync(finishedState));
+    const order: string[] = [];
+    const slow = result.current.load(async () => {
+        order.push('first starts');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        order.push('first ends');
+
+        return { ok: true as const };
+    });
+    const failing = result.current.load<{ ok: true }>(async () => {
+        order.push('second starts');
+        throw new Error('offline');
+    });
+    await wait(600);
+    await slow;
+    expect(order).toEqual(['first starts', 'first ends', 'second starts']);
+    await expect(failing).resolves.toEqual({ ok: false, message: 'We could not reach the site. Check your connection and try again.' });
+    expect(fetchMock).not.toHaveBeenCalled();
+});

@@ -20,8 +20,14 @@ describe('IdentityHeader', () => {
         expect(screen.getByRole('link', { name: 'View public page' })).toBeInTheDocument();
     });
 
-    it('falls back to initials and a placeholder cover without images', () => {
+    it('has no empty cover for a person, who never gets one', () => {
         render(<IdentityHeader title="Ada Okafor" />);
+
+        expect(screen.queryByTestId('identity-header-cover-placeholder')).toBeNull();
+    });
+
+    it('falls back to initials and a placeholder cover without images', () => {
+        render(<IdentityHeader title="Ada Okafor" imageShape="square" />);
 
         expect(screen.getByTestId('identity-header-initials')).toHaveTextContent('AO');
         expect(screen.getByTestId('identity-header-cover-placeholder')).toBeInTheDocument();

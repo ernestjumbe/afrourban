@@ -23,7 +23,7 @@ test.describe('search', () => {
         for (const place of ['Accra', 'ghana', 'Accra, GH']) {
             await page.goto(`/search?${new URLSearchParams({ q: name, place })}`);
             await expect(page.getByRole('main').getByRole('link', { name, exact: true })).toBeVisible();
-            await expect(page.getByText('Quizzes have no place, so they are not shown.')).toBeVisible();
+            await expect(page.getByText('Quizzes and people have no place, so they are not shown.')).toBeVisible();
         }
 
         await waitForHydration(page);
@@ -50,7 +50,7 @@ test.describe('search', () => {
         const user = createTestUser('searchin');
 
         await signIn(page, user, '/search?place=Leeds&date=30-days');
-        await expect(page.getByText('Only events have a date, so businesses and quizzes are not shown.')).toBeVisible();
+        await expect(page.getByText('Only events have a date, so businesses, quizzes and people are not shown.')).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Content type' })).toHaveCount(0);
 
         await page.getByLabel('When').selectOption('Choose dates');

@@ -1,4 +1,4 @@
-import type { GameActionResult } from './action-result';
+import type { GameActionResult, LoadInTurn } from './action-result';
 import { gamePath } from './game-code';
 import { GameStateSchema, type GameState } from './schemas';
 
@@ -100,6 +100,16 @@ export class GameSyncer {
             }
 
             return result;
+        });
+
+    /** Works after the game too: the syncs have stopped then, but the queue has not. */
+    load: LoadInTurn = (request) =>
+        this.enqueue(async () => {
+            try {
+                return await request();
+            } catch {
+                return { ok: false, message: CONNECTION_MESSAGE };
+            }
         });
 
     private onVisibilityChange = (): void => {

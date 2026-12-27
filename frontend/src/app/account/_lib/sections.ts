@@ -1,8 +1,15 @@
-export type AccountSectionLink = { label: string; href: string };
+export type AccountSectionLink = {
+    label: string;
+    href: string;
+    /** Staff accounts have no profile page, so these are not for them. */
+    isForMembers?: boolean;
+};
 
 /** Sections of the signed-in account area, in navigation order. */
 export const accountSections: readonly AccountSectionLink[] = [
     { label: 'Profile', href: '/account/profile' },
+    { label: 'Followers', href: '/account/followers', isForMembers: true },
+    { label: 'Privacy', href: '/account/privacy', isForMembers: true },
     { label: 'Organizations', href: '/account/organizations' },
     { label: 'Settings', href: '/account/settings' },
 ];

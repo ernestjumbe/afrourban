@@ -6,8 +6,9 @@ import { djangoGet, djangoSend, type ApiFailure } from '@/lib/api/django-client'
 import { formError, type FormState } from '@/lib/forms/form-state';
 import { parseId } from '@/lib/parse-id';
 
-import type { GameActionResult } from './_lib/action-result';
+import type { GameActionResult, RequestFailure } from './_lib/action-result';
 import { gamePath, parseGameCode } from './_lib/game-code';
+import { InviteeListSchema, InviteResultSchema, type Invitee, type InviteState } from './_lib/invitees';
 import { toPublicState } from './_lib/public-state';
 import { GameStateSchema, GameViewSchema } from './_lib/schemas';
 
@@ -129,4 +130,47 @@ export async function removePlayerAction(code: string, playerId: number): Promis
 /** Tell staff about an offensive name. */
 export async function reportNameAction(code: string, playerId: number): Promise<GameActionResult> {
     return sendToPlayer(code, playerId, 'report-name/');
+}
+
+/** Ten rows and a "Show more" button fit below the lobby's own buttons. */
+const INVITEES_PAGE_SIZE = 10;
+const SEARCH_MAX_LENGTH = 100;
+
+/** The host's followers, with who is invited or here already. */
+export async function loadInviteesAction(
+    codeInput: string,
+    search: string,
+    page: number,
+): Promise<{ ok: true; people: Invitee[]; hasMore: boolean } | RequestFailure> {
+    const code = parseGameCode(codeInput);
+
+    if (!code) {
+        return { ok: false, message: GAME_NOT_FOUND };
+    }
+
+    const query = new URLSearchParams({
+        search: String(search).trim().slice(0, SEARCH_MAX_LENGTH),
+        page: String(parseId(page) ?? 1),
+        page_size: String(INVITEES_PAGE_SIZE),
+    });
+    const result = await djangoGet(`/quizzes/games/${code}/invitees/?${query}`, InviteeListSchema);
+
+    return result.ok
+        ? { ok: true, people: result.data.results, hasMore: result.data.next !== null }
+        : { ok: false, message: result.status === 404 ? GAME_NOT_FOUND : result.message };
+}
+
+/** Invite a follower. They get a notification, but no place in the game. */
+export async function inviteFollowerAction(codeInput: string, username: string): Promise<{ ok: true; state: InviteState } | RequestFailure> {
+    const code = parseGameCode(codeInput);
+
+    if (!code) {
+        return { ok: false, message: GAME_NOT_FOUND };
+    }
+
+    const result = await djangoSend('POST', `/quizzes/games/${code}/invites/`, { username: String(username) }, InviteResultSchema);
+
+    return result.ok
+        ? { ok: true, state: result.data.invite_state }
+        : { ok: false, message: result.status === 404 ? 'This person cannot be invited any more.' : result.message };
 }

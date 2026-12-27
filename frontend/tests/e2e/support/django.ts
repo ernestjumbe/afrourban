@@ -19,8 +19,8 @@ export const djangoSkipReason = 'Set E2E_DJANGO_MANAGE to run browser tests agai
 
 export type TestUser = { email: string; username: string; password: string };
 
-/** Create a fresh, email-verified user through the DEBUG-only `create_test_user` command. */
-export function createTestUser(label: string): TestUser {
+/** Create a fresh, email-verified user through the DEBUG-only `create_test_user` command. An adult without a `dateOfBirth`. */
+export function createTestUser(label: string, dateOfBirth?: string): TestUser {
     const id = `${Date.now().toString(36)}${randomBytes(2).toString('hex')}`;
     const user: TestUser = {
         email: `e2e.${label}.${id}@example.test`,
@@ -28,7 +28,9 @@ export function createTestUser(label: string): TestUser {
         password: `E2e-${randomBytes(12).toString('base64url')}-9a`,
     };
 
-    execSync(`${djangoManage} create_test_user --email ${user.email} --username ${user.username}`, {
+    const birth = dateOfBirth ? ` --date-of-birth ${dateOfBirth}` : '';
+
+    execSync(`${djangoManage} create_test_user --email ${user.email} --username ${user.username}${birth}`, {
         input: `${user.password}\n`,
         stdio: ['pipe', 'pipe', 'pipe'],
     });

@@ -49,6 +49,35 @@
     gap: 12px;
 }
 
+.invite-followers[open] {
+    justify-items: stretch;
+}
+
+.invite-followers summary {
+    justify-self: start;
+}
+
+.invite-followers__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.invite-followers__panel .reading {
+    margin: 0;
+}
+
+.invite-followers__panel .reading:empty {
+    display: none;
+}
+
+.invite-followers__panel form,
+.invite-followers__panel .member-rows {
+    width: 100%;
+}
+
 .game-seats {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -117,5 +146,16 @@
     .game-lobby {
         grid-template-columns: minmax(0, 1fr);
         gap: 40px;
+    }
+}
+
+.game-start__here {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+    .game-start__here {
+        display: none;
     }
 }

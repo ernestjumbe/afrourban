@@ -13,6 +13,7 @@ import { businessKind, eventTopic, type TopicClass } from '@/lib/topics';
 import { searchHref, type SearchParams, type SearchType } from '../_lib/params';
 import { businessesWithoutCountry, eventsWithoutCountry } from '../_lib/places';
 import type { SearchResults } from '../_lib/results';
+import { PeopleRows } from './PeopleRows';
 import { TYPE_NAMES } from './TypeFilter';
 
 type RowProps = { href: string; title: string; note: string; topic: TopicClass };
@@ -80,9 +81,17 @@ function ResultSection<T>({ type, params, result, renderItems, hasOwnHeading = f
     );
 }
 
+/** Whether the words are someone's whole name or username. Then that person is most likely who is meant. */
+function hasExactPerson(words: string, people: SearchResults['people']): boolean {
+    const wanted = words.trim().toLowerCase();
+
+    return Boolean(people?.ok && people.data.results.some(({ name, username }) => [name, username].some((text) => text.toLowerCase() === wanted)));
+}
+
 /**
  * Some results of each type. Events and businesses are plain rows with their
  * topic colour; a pattern among mixed items means a quiz, so only quizzes have one.
+ * People come last, unless the search is exactly someone's name.
  */
 export function ResultSections({ params, results }: { params: SearchParams; results: SearchResults }) {
     const rows = (items: RowProps[]) => (
@@ -93,8 +102,12 @@ export function ResultSections({ params, results }: { params: SearchParams; resu
         </ul>
     );
 
+    const people = <ResultSection type="people" params={params} result={results.people} renderItems={(found) => <PeopleRows people={found} />} />;
+    const isPersonFirst = hasExactPerson(params.q, results.people);
+
     return (
         <>
+            {isPersonFirst ? people : null}
             <ResultSection
                 type="events"
                 params={params}
@@ -114,6 +127,7 @@ export function ResultSections({ params, results }: { params: SearchParams; resu
                 hasOwnHeading
                 renderItems={(quizzes) => <QuizBlocks quizzes={quizzes} title={TYPE_NAMES.quizzes} />}
             />
+            {isPersonFirst ? null : people}
         </>
     );
 }

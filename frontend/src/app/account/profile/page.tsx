@@ -1,11 +1,16 @@
+import Link from 'next/link';
+
 import { AccountSection, FormMessage, IdentityHeader, ImageUploadField } from '@/components/account';
 import { djangoGet } from '@/lib/api/django-client';
 import { IMAGE_ACCEPT, MAX_IMAGE_BYTES } from '@/lib/forms/image-file';
 
 import { removeAvatar, uploadAvatar } from './actions';
 import { ProfileForm } from './_components/ProfileForm';
-import { ageStatusLabel, ProfileSchema, toIsoDate, type Profile } from './_lib/schemas';
+import { ProfileSchema, type Profile } from './_lib/schemas';
 import { publicMediaUrl } from '@/lib/api/media';
+import { latestDateOfBirth, MINIMUM_AGE, toIsoDate } from '@/lib/date-of-birth';
+import { memberPath } from '@/lib/members/paths';
+import { PrivacySchema } from '@/lib/members/schemas';
 import { pageMetadata } from '@/lib/share/metadata';
 
 export const metadata = pageMetadata('profile');
@@ -18,7 +23,11 @@ export const metadata = pageMetadata('profile');
  * avatar control and the profile form. The account layout guarantees a session.
  */
 export default async function ProfilePage() {
-    const result = await djangoGet('/profiles/me/', ProfileSchema);
+    const [result, privacy] = await Promise.all([
+        djangoGet('/profiles/me/', ProfileSchema),
+        // Says the member's current username. Staff have no profile page and get an error.
+        djangoGet('/members/me/privacy/', PrivacySchema),
+    ]);
 
     if (!result.ok) {
         if (result.status === 404) {
@@ -52,7 +61,13 @@ export default async function ProfilePage() {
                 imageUrl={publicMediaUrl(profile.avatar)}
                 imageShape="circle"
                 initials={displayName ? undefined : initialsFromEmail(profile.email)}
-            />
+            >
+                {privacy.ok ? (
+                    <Link href={memberPath(privacy.data.username)} className="btn btn-line">
+                        See your profile
+                    </Link>
+                ) : null}
+            </IdentityHeader>
 
             <AccountSection title="Account details" description="These details come from your account and can't be edited here.">
                 <ProfileDetails profile={profile} />
@@ -73,12 +88,13 @@ export default async function ProfilePage() {
 
             <AccountSection title="About you" description="How you appear to the AfroUrban community.">
                 <ProfileForm
-                    maxDateOfBirth={toIsoDate(new Date())}
+                    maxDateOfBirth={latestDateOfBirth(MINIMUM_AGE, toIsoDate(new Date()))}
+                    dateOfBirth={profile.date_of_birth}
                     initialValues={{
                         display_name: profile.display_name,
                         bio: profile.bio,
                         phone_number: profile.phone_number,
-                        date_of_birth: profile.date_of_birth ?? '',
+                        date_of_birth: '',
                     }}
                 />
             </AccountSection>
@@ -96,11 +112,10 @@ function ProfileDetails({ profile }: { profile: Profile }) {
     const details = [
         { term: 'Email', value: profile.email || 'Not available' },
         { term: 'Age', value: profile.age === null ? 'Not provided' : String(profile.age) },
-        { term: 'Age status', value: ageStatusLabel(profile.age_verification_status) },
     ];
 
     return (
-        <dl className="m-0 grid gap-5 sm:grid-cols-3">
+        <dl className="m-0 grid gap-5 sm:grid-cols-2">
             {details.map(({ term, value }) => (
                 <div key={term} className="min-w-0">
                     <dt className="fact-term">{term}</dt>

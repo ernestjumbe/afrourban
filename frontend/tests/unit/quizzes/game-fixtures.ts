@@ -88,4 +88,17 @@ export const finishedState: GameState = {
     ],
 };
 
+/** The same results with what Django says about the profiles: Amina is public, Sara private, and Leo is the viewer. */
+export const finishedWithMembers: GameState = {
+    ...finishedState,
+    results: finishedState.results!.map((result) => ({
+        ...result,
+        member: {
+            1: { username: 'amina', is_private: false, follow_state: 'none' as const },
+            2: null,
+            3: { username: 'sara', is_private: true, follow_state: 'none' as const },
+        }[result.player_id],
+    })),
+};
+
 export const closedState: GameState = { ...lobbyState, status: 'closed', phase: 'closed', closed_reason: 'host_left' };

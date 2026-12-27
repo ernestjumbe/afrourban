@@ -48,6 +48,8 @@ test.describe('Registration page', () => {
         ).toBeVisible();
         await expect(page.locator('#username')).toBeVisible();
         await expect(page.locator('#email')).toBeVisible();
+        await expect(page.getByLabel('Date of birth')).toHaveAttribute('type', 'date');
+        await expect(page.getByText('We never show your date of birth to others.')).toBeVisible();
 
         // Terms checkbox
         await expect(
@@ -76,6 +78,16 @@ test.describe('Registration page', () => {
         await expect(
             page.getByText(/fingerprint|face|passkey/i).first(),
         ).toBeVisible();
+    });
+
+    test('refuses someone under 13 and keeps the form out of the address', async ({ page }) => {
+        await page.goto('/registration');
+        await page.getByLabel('Date of birth').fill(`${new Date().getFullYear() - 12}-01-01`);
+        await page.getByRole('button', { name: /create account/i }).click();
+
+        await expect(page.getByText('You must be at least 13 to have an account.')).toBeVisible();
+        await expect(page.getByText(/You must be at least 13\. We never/)).toHaveCount(0);
+        await expect(page).toHaveURL(/\/registration$/);
     });
 
     test('shows client-side validation on empty submit', async ({

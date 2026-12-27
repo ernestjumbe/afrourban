@@ -1,6 +1,6 @@
 # Frontend test orientation
 
-This tree separates fast schema/component checks from browser coverage. The login tests mock Django and Auth.js; the account specs (`e2e/account-*.spec.ts`) and `e2e/search.spec.ts` run real Django-backed sign-in and editing journeys when `E2E_DJANGO_MANAGE` is set.
+This tree separates fast schema/component checks from browser coverage. The login tests mock Django and Auth.js; the account specs (`e2e/account-*.spec.ts`) `e2e/member-profiles.spec.ts` and `e2e/search.spec.ts` run real Django-backed sign-in and editing journeys when `E2E_DJANGO_MANAGE` is set.
 
 ## Quick reference
 

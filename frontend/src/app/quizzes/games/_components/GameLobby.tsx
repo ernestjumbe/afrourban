@@ -6,15 +6,17 @@ import { FormMessage } from '@/components/account/form-message';
 import { displayFontClass } from '@/lib/display-font';
 import type { TopicClass } from '@/lib/topics';
 
-import type { RunGameAction } from '../_lib/action-result';
+import type { LoadInTurn, RunGameAction } from '../_lib/action-result';
 import type { GamePlayer, GameState } from '../_lib/schemas';
 import { removePlayerAction, startGameAction } from '../actions';
 import { ActionButton } from './ActionButton';
+import { InviteFollowers } from './InviteFollowers';
 import { InviteLinks } from './InviteLinks';
 import { LeaveGame } from './LeaveGame';
 import { REPORT_TEXT, ReportName } from './ReportName';
 
 const MIN_PLAYERS = 2;
+const NAMES = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 type LobbyProps = { state: GameState; topic: TopicClass; run: RunGameAction };
 
@@ -92,6 +94,7 @@ function Seats(props: LobbyProps) {
 function StartGame({ state, run }: Omit<LobbyProps, 'topic'>) {
     const [isPending, setIsPending] = useState(false);
     const [error, setError] = useState('');
+    const others = state.players.filter((player) => player.id !== state.me.player_id);
     const isAlone = state.players.length < MIN_PLAYERS;
 
     const start = async () => {
@@ -109,6 +112,10 @@ function StartGame({ state, run }: Omit<LobbyProps, 'topic'>) {
             <button type="button" onClick={() => void start()} disabled={isAlone || isPending} aria-describedby="game-start-note" className="btn">
                 {isPending ? 'Starting…' : 'Start the quiz'}
             </button>
+            {others.length > 0 ? (
+                // On a phone the players' strips are further down. Beside them, this would say it twice.
+                <p className="reading game-start__here">In the game with you: {NAMES.format(others.map((player) => player.name))}.</p>
+            ) : null}
             <p id="game-start-note" className="reading">
                 {isAlone
                     ? 'You need at least one more player to start.'
@@ -120,7 +127,7 @@ function StartGame({ state, run }: Omit<LobbyProps, 'topic'>) {
 }
 
 /** Before the game: the code to invite people with, who is here, and the host's start button. */
-export function GameLobby({ state, topic, run }: LobbyProps) {
+export function GameLobby({ state, topic, run, load }: LobbyProps & { load: LoadInTurn }) {
     const { is_host: isHost, player_id: myId } = state.me;
     const myName = state.players.find((player) => player.id === myId)?.name;
     const isFull = state.players.length >= state.max_players;
@@ -140,7 +147,9 @@ export function GameLobby({ state, topic, run }: LobbyProps) {
                 ) : (
                     <InviteLinks code={state.code} quizTitle={state.quiz.title} />
                 )}
+                {/* The start button comes before the followers, so that their list never pushes it away. */}
                 {isHost ? <StartGame state={state} run={run} /> : null}
+                {isHost && !isFull ? <InviteFollowers code={state.code} load={load} /> : null}
             </section>
             <section className="game-lobby__players">
                 <h2 className="heading">
