@@ -8,6 +8,7 @@ Paths are from `frontend/src/`. Use these before making something new.
 | --- | --- | --- |
 | `PageShell` | `components/page-shell.tsx` | Header, main area and footer around every page. Used once, in the root layout. |
 | `SiteNavigation` | `components/site-navigation.tsx` | Menu items come from `lib/site-config.ts`. Below 900px they move into a full-width menu. |
+| `NotificationBell` | `components/notification-bell.tsx` | In the header for signed-in users: a link with the number of unread notifications, or "9+". Its label says the number in words. No number when there is none. |
 | `SearchModal` | `components/search-modal.tsx` | A native `<dialog>` with a form that opens `/search`. It shares its fields with the results page through `SearchFields`. |
 | `Logo` | `components/logo.tsx` | `lockup` in the header, `stacked` in the footer. Holds both the white and ink file; the theme shows one. Do not recolour, outline or stretch it. |
 
@@ -122,7 +123,15 @@ Hover styles of answers are inside `@media (hover: hover)`. On a touch screen th
 
 ## Identity header
 
-`IdentityHeader` (`components/account/identity-header.tsx`): cover, picture, name, one plain line. A round picture is a person, a square one an organization. No cover means bare threads, and no picture means initials.
+`IdentityHeader` (`components/account/identity-header.tsx`): cover, picture, name, one plain line. A round picture is a person, a square one an organization. An organization without a cover has bare threads; a person has no cover at all, and no picture means initials.
+
+## Member rows
+
+`MemberRow` (`components/members/MemberRow.tsx`) in a `ul` with `member-rows`: a round picture or initials, the name as a link, the username, and its buttons (`btn btn-line`, smaller in a row) on the right. Long names wrap, and one button stays beside them. The name can be tapped 44px high. Use it for every list of people.
+
+## Follow button
+
+`FollowButton` (`components/members/FollowButton.tsx`): "Follow", "Ask to follow" for a private profile, "Requested" and "Following". It is a line button in lists. On a profile page `isMain` makes it gold, until the visitor follows. Pressing "Following" asks before it stops. For oneself it is the word "You". It keeps the focus, tells screen readers what happened, and says when it failed. Its hidden label has the member's name, because a list has many of these buttons.
 
 ## Image upload
 
@@ -140,7 +149,7 @@ Hover styles of answers are inside `@media (hover: hover)`. On a touch screen th
 
 ## Result sections
 
-`ResultSections` (`app/search/_components/ResultSections.tsx`): up to four items of each type that matches, and one "See all" link when there are more. Events and businesses are `rows` with a topic mark; quizzes are `QuizBlocks`. A type that failed to load says so in its own section.
+`ResultSections` (`app/search/_components/ResultSections.tsx`): up to four items of each type that matches, and one "See all" link when there are more. Events and businesses are `rows` with a topic mark, quizzes are `QuizBlocks`, and people are member rows. People come last, or first when the search is exactly someone's name. A type that failed to load says so in its own section.
 
 ## Place picker
 

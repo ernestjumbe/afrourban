@@ -52,13 +52,30 @@ Keep the whole search in the address. With nothing to search for, show the form 
 
 Leave out a part with nothing in it, unless people would look for it ("No events are coming up."). Example: `frontend/src/app/events/[eventId]/page.tsx`.
 
+## Member page
+
+`frontend/src/app/members/[username]/page.tsx`
+
+1. The identity header with the follow button and "More" (blocking and reporting, in a panel below the header that says first what each does), or on one's own page "Edit profile", "Choose what people see" and "Copy link".
+2. The bio, then one section for each part the visitor may see, with its first items and "See all". Leave out a hidden part without a word. On one's own page show it, with "Only you see this.", and one link to the settings when everything is off.
+
+Someone who does not exist, has blocked the visitor, or has no page gives the same "not found" page. Signed out, never name the member.
+
+## Notifications
+
+`frontend/src/app/notifications/page.tsx`
+
+1. `title` and one line on what is here and for how long.
+2. A list, newest first: picture, one sentence, and when. An unread row has a bar in the margin and the word "Unread". The newest game that can be joined has the gold button. The action stands in the row, so nothing has to be opened.
+3. When an action removes a row, the focus moves to the list, and a message says what happened. An empty list says so.
+
 ## Playing a quiz
 
 The question and its answers beside the cloth. On a phone the question comes first while playing, and the cloth comes first when done. Example: `frontend/src/app/quizzes/attempts/[attemptId]/page.tsx`.
 
 ## Playing together
 
-One address for joining, the lobby, playing and the results, so a shared link always works. Opening it never joins by itself. The lobby has the code in large type and the main button on the left, the players on the right. During play use the quiz layout above. In the results the outcome is the heading and the quiz's title the line below it. Then come the ranking, the image to share, the way back, and "Your answers" with the player's own cloth. When the state changes, replace the content: nothing slides or fades. Example: `frontend/src/app/quizzes/games/[code]/page.tsx`.
+One address for joining, the lobby, playing and the results, so a shared link always works. Opening it never joins by itself. The lobby has the code in large type and the main button on the left, the players on the right. What can grow, such as the list of followers to invite, comes after the main button. During play use the quiz layout above. In the results the outcome is the heading and the quiz's title the line below it. Then come the ranking, the image to share, the way back, and "Your answers" with the player's own cloth. When the state changes, replace the content: nothing slides or fades. Example: `frontend/src/app/quizzes/games/[code]/page.tsx`.
 
 ## Sign-up and login
 

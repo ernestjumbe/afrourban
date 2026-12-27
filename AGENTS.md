@@ -43,6 +43,8 @@ backend/                     Django project (HackSoft styleguide); run Python co
 backend/config/              Settings, URLs, WSGI, Celery, schema, and error handling
 backend/apps/users/          Accounts, authentication, and roles
 backend/apps/profiles/       User profiles and policy checks
+backend/apps/members/        Member pages, following, blocking, privacy and profile reports
+backend/apps/notifications/  Notifications inside the site
 backend/apps/organizations/  Organization profiles and branding
 backend/apps/events/         Events and change auditing
 backend/apps/quizzes/        Quizzes, question bank, and attempts
@@ -86,6 +88,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- member-profiles: Added `apps/members` (`/api/v1/members/`: profiles, follows, requests, blocks, privacy, reports) and `apps/notifications` (`/api/v1/notifications/`, 90 days, daily cleanup at 03:30 UTC), a required date of birth (13 or older) at registration, a required username for every new account (`DJANGO_SUPERUSER_USERNAME`), game invites, people in `/search`, and frontend `/members/[username]`, `/notifications`, `/account/followers` and `/account/privacy` with a bell in the header
 - multiplayer-quiz: Added live games for up to six players (`QuizGame`, `/api/v1/quizzes/games/`, `QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS`, name reports in the Django admin), frontend `/quizzes/join` and `/quizzes/games/[code]` with short polling, and a private story image of the ranking
 - share-previews: Added Open Graph and Twitter tags to every page (`frontend/src/lib/share/`, `pageMetadata`) and share images with a call to action at `/og/*.png` (`frontend/src/app/og/`); the frontend image is built with the public `SITE_URL`
 - site-search: Added `/search` (events, businesses and quizzes by word, place and date), the `apps/places` standard place list (GeoNames, `places_load` on every start and release, `places_link` once for older events), a town on organizations and events, and search filters on the list APIs
@@ -104,6 +107,10 @@ Python 3.13: Follow standard conventions
 - [Project documentation](docs/AGENTS.MD): architecture, setup, and feature inventory.
 - [Backend](backend/docs/AGENTS.MD): layout, routing, settings, errors, and tests.
 - Domain ownership: [users](backend/apps/users/docs/AGENTS.MD), [profiles](backend/apps/profiles/docs/AGENTS.MD),
+  [members](backend/apps/members/docs/AGENTS.MD) and
+  [notifications](backend/apps/notifications/docs/AGENTS.MD) ([design](docs/features/member-profiles/design.md);
+  frontend [members](frontend/src/app/members/docs/AGENTS.MD) and
+  [notifications](frontend/src/app/notifications/docs/AGENTS.MD)),
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD),
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); multiplayer
   [design](docs/features/multiplayer-quiz/design.md) and
@@ -136,6 +143,9 @@ Python 3.13: Follow standard conventions
   cookies and server-side refresh rotation against the Django token endpoints.
 - Multiplayer quizzes: the server owns the clock and players' syncs move the game on. The browser never has
   two game requests open at once, and players' names never go to a font or emoji service.
+- Who sees what of a member is decided only in `apps/members/selectors.py`. Members are named by username:
+  never send another member's user ID, email address, age or date of birth.
+- The bell's request must never refresh the login. Use `peekDjangoAccessToken()` for anything in the background.
 - Towns come only from the standard list in `apps/places`; use `place_for_event` or a `place_id`, never
   free text. `/search` keeps the whole search in its address, and every filter runs in Django.
 - Health reports application-process availability only, not dependency readiness.

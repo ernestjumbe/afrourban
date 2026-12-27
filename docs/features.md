@@ -10,10 +10,10 @@ work. Specifications and design guides are not evidence that a feature is comple
   password changes/reset, and WebAuthn endpoint families.
 - Account administration includes users, roles, permissions, activation, and
   deactivation. Username changes and email-visibility controls are implemented.
-- Profiles support self-service updates and avatar management. Other-user profile
-  reads still require authentication; the source name "public" does not mean
-  anonymous access.
-- Age self-declaration and policy checks exist. Document-based age verification
+- Profiles support self-service updates and avatar management. Reading another
+  member's profile needs a login.
+- Registration asks for a date of birth and refuses people under 13. Members cannot
+  change it later; staff can, in the Django admin. Document-based age verification
   statuses are reserved, not an implemented verification workflow.
 - Account deletion is staged. A member confirms with their password and `DELETE`.
   The account is switched off at once, every refresh token is revoked, and an
@@ -29,6 +29,27 @@ work. Specifications and design guides are not evidence that a feature is comple
 Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
 [profiles](../backend/apps/profiles/docs/architecture.md), and
 [existing API inventory](../backend/docs/api/endpoints.md).
+
+## Members, following and notifications
+
+- Every member has a page at `/members/[username]`, for signed-in visitors only. Signed out,
+  a shared link asks for a login and does not say whether the member exists. Staff have no page.
+- Members choose which parts others see: quizzes played alone, quizzes played with others,
+  whom they follow, and followers. All are off at first.
+- **Private profiles:** people have to ask before they can follow. Members under 18 are
+  always private, and so are accounts without a date of birth.
+- Members can follow, remove followers, block, and report a profile. Staff handle reports in
+  the Django admin. The person blocked or reported is not told.
+- **Quizzes:** the host of a game can invite followers from the lobby, and players can
+  follow each other after a game.
+- `/notifications` lists invites, follow requests and new followers, and the bell in the
+  header counts the unread ones. They are deleted after 90 days. There are no emails or push
+  messages about them.
+
+Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
+[notifications](../backend/apps/notifications/docs/AGENTS.MD),
+[member routes](../frontend/src/app/members/docs/AGENTS.MD), and
+[feature design](features/member-profiles/design.md).
 
 ## Organizations and events
 
@@ -102,10 +123,10 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
   not ended and all organizations for signed-in users; other visitors are asked to
   log in. Colour is the topic, set in `frontend/src/lib/topics.ts`. `/businesses` can be
   searched by name, description, address and kind, and narrowed to one kind. `/events` can be narrowed by topic and place.
-- `/search`, opened from the header on every page, finds events, businesses and quizzes
-  by words, by town, city or country, and by date, for signed-in users. Results can be
-  narrowed to one type. Quizzes have no place, and only events have a date, so the page
-  says when a type is left out. Other spellings of a place work too
+- `/search`, opened from the header on every page, finds events, businesses, quizzes
+  and people by words, by town, city or country, and by date, for signed-in users. Results can be
+  narrowed to one type. Quizzes and people have no place, only events have a date, and people
+  need a word of 2 letters, so the page says when a type is left out. Other spellings of a place work too
   ([search routes](../frontend/src/app/search/docs/AGENTS.MD),
   [design](features/site-search/design.md)).
 - Each quiz, event and business has its own page. An event page names its host and
@@ -126,7 +147,7 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
 - Login at `/login` uses Auth.js v5: email and password or a passkey assertion,
   an encrypted session cookie holding the Django tokens, server-side refresh
   rotation, and logout that blacklists the refresh token. The proxy redirects
-  signed-out visitors away from `/account`, `/saved`, and `/settings`. Passkey
+  signed-out visitors away from `/account`, `/notifications`, `/saved`, and `/settings`. Passkey
   login has no usable accounts until passkey registration is implemented.
 - The signed-in `/account` area edits the person profile (fields and avatar),
   the organizations a user owns (create, list, edit, logo and cover; owners
@@ -148,8 +169,8 @@ and [frontend architecture](../frontend/docs/architecture.md).
   cache, broker, email, or other dependencies.
 - Public and session-authenticated internal API documentation are implemented.
 - Compose defines worker, beat, and Flower services; Celery autodiscovers task
-  modules. Beat's only scheduled workload is the daily account deletion purge
-  (03:00 UTC).
+  modules. Beat runs the daily account deletion purge (03:00 UTC) and deletes
+  notifications older than 90 days (03:30 UTC).
 
 Details: [health](../backend/apps/health/docs/AGENTS.MD),
 [API infrastructure](../backend/docs/architecture.md), and
