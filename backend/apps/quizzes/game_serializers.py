@@ -8,6 +8,7 @@ from __future__ import annotations
 from drf_spectacular.utils import PolymorphicProxySerializer
 from rest_framework import serializers
 
+from apps.members.serializers import FOLLOW_STATES
 from apps.quizzes.serializers import ChoiceOptionSerializer, TagSummarySerializer
 
 
@@ -66,6 +67,14 @@ class GameQuestionSerializer(serializers.Serializer):
     choices = ChoiceOptionSerializer(many=True, read_only=True)
 
 
+class GameResultMemberSerializer(serializers.Serializer):
+    """The profile of someone you played with, for following them."""
+
+    username = serializers.CharField(read_only=True)
+    is_private = serializers.BooleanField(read_only=True)
+    follow_state = serializers.ChoiceField(choices=FOLLOW_STATES, read_only=True)
+
+
 class GameResultSerializer(serializers.Serializer):
     """One row of the ranking."""
 
@@ -75,6 +84,14 @@ class GameResultSerializer(serializers.Serializer):
     correct_count = serializers.IntegerField(read_only=True, allow_null=True)
     answer_time_ms = serializers.IntegerField(read_only=True, allow_null=True)
     has_left = serializers.BooleanField(read_only=True)
+    member = GameResultMemberSerializer(
+        read_only=True,
+        allow_null=True,
+        help_text=(
+            "Null for the caller, former players, people without a profile page and "
+            "anyone blocked, and always for staff."
+        ),
+    )
 
 
 class GameStateSerializer(serializers.Serializer):

@@ -59,7 +59,8 @@ exists (matched by email, name or title) is left alone.
 - **Accounts** (all email-verified, `@afrourban.test`): `admin` (superuser, for
   `/admin/` and `/cms/`), `editor` ("Legal editors" group), `amara` and `kwame`
   (organization and event owners), and `zainab`, who accepted only Terms `0.9` and is
-  sent to `/legal/accept` after signing in.
+  sent to `/legal/accept` after signing in. `thabo` is one more adult and `nia` is 16,
+  so her profile is always private.
 - **Organizations:** twelve fictional businesses owned by Amara and Kwame, covering
   every organization type, three of them online-only.
 - **Events:** 21 organization and personal events in every category, upcoming and

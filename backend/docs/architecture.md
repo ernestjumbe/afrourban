@@ -7,7 +7,8 @@ Following the HackSoft styleguide, `*Api` classes in each app's `apis.py`
 coordinate serializers, selectors for reads, and services for mutations.
 Shared framework behavior lives in `config/`; domain rules stay in their owning apps.
 Helpers that several apps use are in `apps/common/`, a plain package with no models
-(for now, `search.py` splits a search into words).
+(`search.py` splits a search into words, `pagination.py` builds the list envelope,
+`exceptions.py` has the `409` error).
 
 ## Key design decisions
 
@@ -53,6 +54,10 @@ Base settings share a Redis-compatible URL for cache, broker, and result backend
   own authentication records; `AUTH_USER_MODEL` is `users.CustomUser`.
 - [Profile](../apps/profiles/models.py) is one-to-one with the user; policies attach
   to Django groups through `GroupPolicy`.
+- [Follow, Block, ProfileReport](../apps/members/models.py) connect two users. The
+  [members app](../apps/members/docs/architecture.md) decides who sees which profile.
+- [Notification](../apps/notifications/models.py) tells one user what another did. A daily
+  task deletes old ones.
 - [Organization](../apps/organizations/models.py) belongs to a user.
 - [Event](../apps/events/models.py) belongs to exactly one user or organization.
   Database constraints also enforce end after start; `EventAuditEntry` stores

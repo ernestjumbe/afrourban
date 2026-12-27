@@ -17,13 +17,14 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - Multiplayer games:
   - [game_rules.py](../game_rules.py): limits, code letters, locking, expiry and closing.
   - [game_services.py](../game_services.py): create, join, leave and remove. It also exports every other game service, so import from here.
-  - [game_play.py](../game_play.py): start, sync, answer, advance and finish. [game_reports.py](../game_reports.py): name reports.
+  - [game_play.py](../game_play.py): start, sync, answer, advance and finish. [game_reports.py](../game_reports.py): name reports. [game_invites.py](../game_invites.py): inviting followers.
   - [game_selectors.py](../game_selectors.py): names, lookups and `game_state()`, the only place that decides what a player may see.
   - [game_serializers.py](../game_serializers.py), [game_apis.py](../game_apis.py): the API under `/api/v1/quizzes/games/`.
+- [profile_selectors.py](../profile_selectors.py): the quizzes on a profile page.
 - [admin.py](../admin.py): Django admin site for every model.
 - [exceptions.py](../exceptions.py): `Conflict`, the `409` API exception.
 - [permissions.py](../permissions.py): `StaffModelPermissionMixin` and `STAFF_PERMISSION_CLASSES`.
-- [migrations](../migrations/): `0001_initial.py`, `0002_multiplayer_games.py`.
+- [migrations](../migrations/): `0001_initial.py`, `0002_multiplayer_games.py`, `0003_quiz_game_invites.py`.
 - [tests](../tests/): factories, model, permission-helper, service, selector, admin-site, question-selection, attempt service and selector, staff API, and user API (browse, attempt flow, attempt rules) tests.
 
 ## Documentation

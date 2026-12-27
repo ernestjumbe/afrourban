@@ -8,19 +8,74 @@ from __future__ import annotations
 
 import os
 import uuid
+from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
 import structlog
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
+from apps.profiles.age import MINIMUM_AGE, UNDER_MINIMUM_AGE_MESSAGE, is_under
+from apps.profiles.exceptions import date_of_birth_locked
 from apps.profiles.models import AgeVerificationStatus, Profile
+from apps.profiles.selectors import profile_is_private
 
 logger = structlog.get_logger(__name__)
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from apps.profiles.models import Policy
+
+
+@transaction.atomic
+def date_of_birth_set(*, profile: Profile, date_of_birth: date | None) -> None:
+    """Save a date of birth. This is the only place that sets one.
+
+    Never opens a profile: it stays private when it was private in force before the
+    change, or is afterwards. A profile that is not saved yet has no "before", so a new
+    adult member starts public.
+
+    Raises:
+        ValidationError: If the date makes the person younger than 13.
+    """
+    if date_of_birth is not None and is_under(MINIMUM_AGE, date_of_birth):
+        raise ValidationError({"date_of_birth": [UNDER_MINIMUM_AGE_MESSAGE]})
+
+    is_new = profile._state.adding
+    was_private = not is_new and profile_is_private(profile)
+    profile.date_of_birth = date_of_birth
+    profile.is_private = was_private or profile_is_private(profile)
+
+    old_status = profile.age_verification_status
+    if date_of_birth is None:
+        profile.age_verification_status = AgeVerificationStatus.UNVERIFIED
+    elif old_status == AgeVerificationStatus.UNVERIFIED:
+        profile.age_verification_status = AgeVerificationStatus.SELF_DECLARED
+    profile.age_verified_at = timezone.now() if date_of_birth else None
+
+    if is_new:
+        profile.save()
+    else:
+        profile.save(
+            update_fields=[
+                "date_of_birth",
+                "is_private",
+                "age_verification_status",
+                "age_verified_at",
+                "updated_at",
+            ]
+        )
+
+    if profile.age_verification_status != old_status:
+        logger.info(
+            "age_verification_status_changed",
+            user_id=profile.user_id,
+            old_status=old_status,
+            new_status=profile.age_verification_status,
+        )
 
 
 @transaction.atomic
@@ -30,12 +85,13 @@ def profile_update(
     display_name: str | None = None,
     bio: str | None = None,
     phone_number: str | None = None,
-    date_of_birth: Any | None = None,
+    date_of_birth: date | None | EllipsisType = ...,
     preferences: dict[str, Any] | None = None,
 ) -> Profile:
     """Update profile fields.
 
-    Only updates fields that are explicitly provided (not None).
+    Only updates fields that are explicitly provided (not None). The date of birth can
+    be given once: afterwards only staff can change it (FR-56).
     Preferences are partially merged with existing values.
 
     Args:
@@ -43,12 +99,26 @@ def profile_update(
         display_name: New display name (optional).
         bio: New biography (optional).
         phone_number: New phone number (optional).
-        date_of_birth: New birth date (optional).
+        date_of_birth: Birth date (optional). None asks to clear it.
         preferences: Preferences dict to merge (optional).
 
     Returns:
         Updated profile instance.
+
+    Raises:
+        Conflict: If a date of birth is already set and this one differs.
     """
+    if date_of_birth is not ...:
+        stored = (
+            Profile.objects.select_for_update()
+            .values_list("date_of_birth", flat=True)
+            .get(pk=profile.pk)
+        )
+        if stored is not None and date_of_birth != stored:
+            raise date_of_birth_locked()
+        if stored is None and date_of_birth is not None:
+            date_of_birth_set(profile=profile, date_of_birth=date_of_birth)
+
     fields_to_update: list[str] = []
 
     if display_name is not None:
@@ -62,29 +132,6 @@ def profile_update(
     if phone_number is not None:
         profile.phone_number = phone_number
         fields_to_update.append("phone_number")
-
-    if date_of_birth is not None:
-        profile.date_of_birth = date_of_birth
-        fields_to_update.append("date_of_birth")
-
-        # Transition verification status and update timestamp
-        # When DOB is provided (or updated), set status to self_declared
-        # and always reset the verification timestamp
-        old_status = profile.age_verification_status
-        if old_status == AgeVerificationStatus.UNVERIFIED:
-            profile.age_verification_status = AgeVerificationStatus.SELF_DECLARED
-            fields_to_update.append("age_verification_status")
-
-            logger.info(
-                "age_verification_status_changed",
-                user_id=profile.user_id,
-                old_status=old_status,
-                new_status=profile.age_verification_status,
-            )
-
-        # Always reset timestamp when DOB is updated
-        profile.age_verified_at = timezone.now()
-        fields_to_update.append("age_verified_at")
 
     if preferences is not None:
         # Merge with existing preferences (shallow merge)

@@ -26,25 +26,30 @@ class CustomUserManager(BaseUserManager["CustomUser"]):
         """Create and save a regular user with the given email and password.
 
         Args:
-            email: The user's email address (used as username).
+            email: The user's email address (the login identifier).
             password: The user's password (will be hashed).
             **extra_fields: Additional fields to set on the user model.
+                `username` is required.
 
         Returns:
             The created CustomUser instance.
 
         Raises:
-            ValueError: If email is not provided.
+            ValueError: If email or username is not provided.
+            ValidationError: If the username breaks the username rules.
         """
         if not email:
             raise ValueError("The Email field must be set")
 
-        email = self.normalize_email(email)
         username = extra_fields.get("username")
-        if username is None or (
-            isinstance(username, str) and username.strip() == ""
-        ):
-            extra_fields["username"] = email
+        if not username or not username.strip():
+            raise ValueError("The Username field must be set")
+
+        # services.py imports the models, which import this module.
+        from apps.users.services import validate_username_format
+
+        email = self.normalize_email(email)
+        extra_fields["username"] = validate_username_format(username=username)
 
         user = self.model(email=email, **extra_fields)
         user.set_password(password)

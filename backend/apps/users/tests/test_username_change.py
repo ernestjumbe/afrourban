@@ -31,7 +31,7 @@ def test_first_username_change_succeeds_and_starts_cooldown(monkeypatch):
     """The first post-registration username change should succeed."""
 
     now = _freeze_username_time(monkeypatch)
-    user = UserFactory(username="first@example.com")
+    user = UserFactory(username="first_name")
 
     client = APIClient()
     client.force_authenticate(user=user)

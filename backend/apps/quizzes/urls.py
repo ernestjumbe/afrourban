@@ -37,6 +37,8 @@ from apps.quizzes.game_apis import (
     GameAnswerApi,
     GameCreateApi,
     GameDetailApi,
+    GameInviteApi,
+    GameInviteesApi,
     GameJoinApi,
     GameLeaveApi,
     GamePlayerRemoveApi,
@@ -94,6 +96,8 @@ user_urlpatterns: list = [
     path("games/<str:code>/sync/", GameSyncApi.as_view(), name="game-sync"),
     path("games/<str:code>/start/", GameStartApi.as_view(), name="game-start"),
     path("games/<str:code>/answers/", GameAnswerApi.as_view(), name="game-answer"),
+    path("games/<str:code>/invitees/", GameInviteesApi.as_view(), name="game-invitees"),
+    path("games/<str:code>/invites/", GameInviteApi.as_view(), name="game-invites"),
     path("games/<str:code>/leave/", GameLeaveApi.as_view(), name="game-leave"),
     path(
         "games/<str:code>/players/<int:player_id>/remove/",

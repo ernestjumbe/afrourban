@@ -51,6 +51,26 @@ their documentation visibility.
 | DELETE | `/api/v1/profiles/me/avatar/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/profiles/policies/{policy_id}/check/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/profiles/{user_id}/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/members/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/members/{username}/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/members/{username}/quizzes/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/members/{username}/following/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/members/{username}/followers/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/members/{username}/follow/` | authenticated | member | no | yes |
+| DELETE | `/api/v1/members/{username}/follow/` | authenticated | member | no | yes |
+| POST | `/api/v1/members/{username}/block/` | authenticated | member | no | yes |
+| DELETE | `/api/v1/members/{username}/block/` | authenticated | member | no | yes |
+| POST | `/api/v1/members/{username}/report/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/members/me/privacy/` | authenticated | member | no | yes |
+| PATCH | `/api/v1/members/me/privacy/` | authenticated | member | no | yes |
+| GET | `/api/v1/members/me/requests/` | authenticated | member | no | yes |
+| POST | `/api/v1/members/me/requests/{username}/accept/` | authenticated | member | no | yes |
+| POST | `/api/v1/members/me/requests/{username}/decline/` | authenticated | member | no | yes |
+| DELETE | `/api/v1/members/me/followers/{username}/` | authenticated | member | no | yes |
+| GET | `/api/v1/members/me/blocked/` | authenticated | member | no | yes |
+| GET | `/api/v1/notifications/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/notifications/unread-count/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/notifications/read/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/admin/users/` | staff | staff user | no | yes |
 | GET | `/api/v1/admin/users/{user_id}/` | staff | staff user | no | yes |
 | PATCH | `/api/v1/admin/users/{user_id}/` | staff | staff user | no | yes |
@@ -82,6 +102,8 @@ their documentation visibility.
 | POST | `/api/v1/quizzes/games/{code}/sync/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/games/{code}/start/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/games/{code}/answers/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/games/{code}/invitees/` | authenticated | host, member | no | yes |
+| POST | `/api/v1/quizzes/games/{code}/invites/` | authenticated | host, member | no | yes |
 | POST | `/api/v1/quizzes/games/{code}/leave/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/games/{code}/players/{player_id}/remove/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/games/{code}/players/{player_id}/report-name/` | authenticated | authenticated user | no | yes |
@@ -120,7 +142,7 @@ their documentation visibility.
 
 ## Registration Contract Notes
 
-`POST /api/v1/auth/register/` now requires `username` in addition to
+`POST /api/v1/auth/register/` requires `username` and `date_of_birth` in addition to
 `email`, `password`, and `password_confirm`.
 
 - Username must be 3-30 characters.
@@ -128,8 +150,18 @@ their documentation visibility.
 - Username cannot start with `.`.
 - Username may contain only letters, numbers, `_`, and `.`.
 - Username uniqueness is enforced case-insensitively.
+- `date_of_birth` is `YYYY-MM-DD`. Under 13 the answer is `400` on that field, and
+  nothing from the form is saved or logged. Members under 18 get a private profile.
+- `POST /api/v1/auth/passkey/register/options/` requires `username` and
+  `date_of_birth` too, with the same rules. Both are checked again on completion.
 - Authentication remains `POST /api/v1/auth/token/` with `email` and
   `password`; username is not a login credential.
+
+## Date of Birth Notes
+
+- `PATCH /api/v1/profiles/me/` saves a first `date_of_birth`. Afterwards another
+  date, or `null`, answers `409 date_of_birth_locked`. The same date is accepted.
+- Staff correct a date in the Django admin. A correction never opens a profile.
 
 ## Email Visibility Notes
 
@@ -282,6 +314,31 @@ their documentation visibility.
 - Only the summary appears in the public schema; every other organizations endpoint
   requires authentication and is in the internal schema only
 
+## Members
+
+- A member is an active, verified user who is not staff. Accounts without a member profile
+  get `409 no_member_profile` on routes marked "member".
+- People are named by username, in upper or lower case. Answers never hold user IDs or email
+  addresses.
+- `404` has one body for every reason: unknown, no profile page, blocked in either
+  direction, or a hidden part.
+- In a profile, `bio` and the four parts are null when hidden. `settings` is only there for
+  the owner. `follow_state` is null when the caller has no member profile.
+- `quizzes/` needs `kind=solo` or `kind=together`. `?search=` needs at least 2 characters.
+- `400` codes: `cannot_follow_self`, `cannot_block_self`, `cannot_report_self`. `409` codes:
+  `no_member_profile`, `private_until_18`.
+- Limits for each user (`429`): search 60 a minute, follow 60 an hour, report 10 an hour.
+- `GET /api/v1/profiles/{user_id}/` follows the same rules. For others `age` is null and
+  `age_verified` false.
+
+## Notifications
+
+- Newest first, and only while they are true. Opening the list marks nothing as read:
+  send the newest `id` as `up_to_id` to `read/`.
+- `quiz_title`, `invite_state` (`open`, `started`, `over`) and `game_code` are null unless
+  the kind is `quiz_invite`. The code is only there while the invite is `open`.
+- Staff get an empty list and a count of 0.
+
 ## Places
 
 - `GET /api/v1/places/?search=<text>` (authenticated) returns at most 10 towns with a
@@ -356,6 +413,11 @@ their documentation visibility.
   `game_not_in_lobby`, `not_enough_players`, `not_current_question`, `already_answered`,
   `left_game`, `report_not_available`. `GET` and `join` share a limit of 20 a minute for
   each user (`429`). Only the host may start, remove and report.
+- `invites` takes a `username` and answers with `invite_state`. `409` codes:
+  `game_not_in_lobby`, `not_a_follower`, `too_many_invites` (20 for one game),
+  `removed_from_game`, `no_member_profile`. Limit: 60 an hour for each user.
+- In a finished game each result has `member` (`username`, `is_private`, `follow_state`) or
+  null. No other game answer holds a username.
 
 ## Legal and Terms of Service notes
 

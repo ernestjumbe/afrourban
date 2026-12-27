@@ -2,6 +2,9 @@
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.core.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from apps.legal.admin import TermsAcceptanceInline
 from apps.users.models import (
@@ -9,6 +12,30 @@ from apps.users.models import (
     CustomUser,
     WebAuthnCredential,
 )
+from apps.users.services import username_is_taken, validate_username_format
+
+
+def _clean_username(username: str, *, user_id: int | None) -> str:
+    """Apply the rules of registration to a username typed in the admin."""
+    try:
+        username = validate_username_format(username=username)
+    except ApiValidationError as error:
+        raise ValidationError(
+            [str(message) for message in error.detail["username"]]  # type: ignore[call-overload,index]
+        ) from error
+    if username_is_taken(username=username, exclude_user_id=user_id):
+        raise ValidationError("This username is already in use.")
+    return username
+
+
+class CustomUserCreationForm(AdminUserCreationForm):
+    def clean_username(self) -> str:
+        return _clean_username(self.cleaned_data["username"], user_id=None)
+
+
+class CustomUserChangeForm(UserChangeForm):
+    def clean_username(self) -> str:
+        return _clean_username(self.cleaned_data["username"], user_id=self.instance.pk)
 
 
 @admin.register(CustomUser)
@@ -19,8 +46,12 @@ class CustomUserAdmin(BaseUserAdmin):
     authentication instead of username-based.
     """
 
+    form = CustomUserChangeForm
+    add_form = CustomUserCreationForm
+
     list_display = (
         "email",
+        "username",
         "is_active",
         "is_staff",
         "is_superuser",
@@ -28,13 +59,13 @@ class CustomUserAdmin(BaseUserAdmin):
         "last_login",
     )
     list_filter = ("is_active", "is_staff", "is_superuser", "date_joined")
-    search_fields = ("email",)
+    search_fields = ("email", "username")
     ordering = ("-date_joined",)
     filter_horizontal = ("groups", "user_permissions")
 
     # Fieldsets for the change form
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email", "username", "password")}),
         (
             "Permissions",
             {
@@ -56,7 +87,14 @@ class CustomUserAdmin(BaseUserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "password1", "password2", "is_staff", "is_active"),
+                "fields": (
+                    "email",
+                    "username",
+                    "password1",
+                    "password2",
+                    "is_staff",
+                    "is_active",
+                ),
             },
         ),
     )

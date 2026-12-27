@@ -139,14 +139,17 @@ class ProfileOutputSerializer(ProfileEmailVisibilityMixin, serializers.Serialize
         return self._apply_email_visibility(obj=instance, payload=payload)
 
 
-class ProfilePublicOutputSerializer(ProfileEmailVisibilityMixin, serializers.Serializer):
+class ProfilePublicOutputSerializer(
+    ProfileEmailVisibilityMixin, serializers.Serializer
+):
     """Public profile output serializer.
 
     Limited fields for viewing user profiles.
     Used for GET /api/profiles/{user_id}/.
 
     Email is included only when the profile is owned by the requester.
-    Date of birth is not included; only age and age_verified are exposed.
+    Date of birth is not included. For everyone but the owner, age is null and
+    age_verified false, and the bio is empty when `can_see_details` is false.
     """
 
     user_id = serializers.IntegerField(source="user.id", read_only=True)
@@ -176,6 +179,11 @@ class ProfilePublicOutputSerializer(ProfileEmailVisibilityMixin, serializers.Ser
 
     def to_representation(self, instance: Profile) -> dict[str, Any]:
         payload = super().to_representation(instance)
+        viewer = getattr(self.context.get("request"), "user", None)
+        if getattr(viewer, "pk", None) != instance.user_id:
+            payload |= {"age": None, "age_verified": False}
+            if not self.context.get("can_see_details", False):
+                payload["bio"] = ""
         return self._apply_email_visibility(obj=instance, payload=payload)
 
 

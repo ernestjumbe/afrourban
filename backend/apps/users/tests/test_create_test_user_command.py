@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from datetime import date
 
 import pytest
 from django.core.management import CommandError, call_command
@@ -29,7 +30,21 @@ def test_creates_verified_user_with_profile(monkeypatch):
     assert json.loads(output) == {"id": user.pk, "email": "e2e@example.test", "username": "e2e_user"}
     assert user.is_email_verified
     assert user.check_password("Str0ng-pass!")
-    assert hasattr(user, "profile")
+    assert user.profile.age >= 18
+
+
+@override_settings(DEBUG=True)
+def test_takes_a_date_of_birth(monkeypatch):
+    _run(
+        monkeypatch,
+        "Str0ng-pass!\n",
+        email="e2e@example.test",
+        username="e2e_user",
+        date_of_birth=date(2000, 2, 29),
+    )
+
+    user = CustomUser.objects.get(email="e2e@example.test")
+    assert user.profile.date_of_birth == date(2000, 2, 29)
 
 
 @override_settings(DEBUG=False)

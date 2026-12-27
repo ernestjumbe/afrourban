@@ -548,6 +548,39 @@ class QuizGamePlayer(models.Model):
         return f"QuizGamePlayer(game={self.game_id}, seat={self.seat})"
 
 
+class QuizGameInvite(models.Model):
+    """The host's invite to a follower. The host of the game is always the inviter."""
+
+    game = models.ForeignKey(
+        QuizGame,
+        on_delete=models.CASCADE,
+        related_name="invites",
+        help_text="Game the member is invited to.",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="quiz_game_invites",
+        help_text="Member who is invited.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "quiz game invite"
+        verbose_name_plural = "quiz game invites"
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["game", "user"], name="quizzes_gameinvite_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a compact invite summary."""
+
+        return f"QuizGameInvite(game={self.game_id}, user={self.user_id})"
+
+
 class QuizNameReport(models.Model):
     """A host's report to staff about another player's name."""
 

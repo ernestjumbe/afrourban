@@ -72,6 +72,10 @@ class Profile(models.Model):
         age_verification_status: Current verification state.
         age_verified_at: Timestamp of last status change.
         preferences: JSON object for user settings.
+        is_private: The member's own choice. Whether the profile is private in force
+            also depends on age: ask ``profile_is_private`` in selectors.py.
+        show_solo_quizzes, show_group_quizzes, show_following, show_followers:
+            The parts of the profile page that others may see.
         created_at: Profile creation timestamp.
         updated_at: Last modification timestamp.
     """
@@ -127,6 +131,33 @@ class Profile(models.Model):
         default=dict,
         blank=True,
         help_text="User preferences and settings",
+    )
+    # `db_default` as well as `default`: during a blue/green release the previous
+    # version inserts profiles without these columns.
+    is_private = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="New followers need approval. Always in force under 18.",
+    )
+    show_solo_quizzes = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Show quizzes played alone on the profile page",
+    )
+    show_group_quizzes = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Show quizzes played with others on the profile page",
+    )
+    show_following = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Show who this member follows on the profile page",
+    )
+    show_followers = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Show who follows this member on the profile page",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

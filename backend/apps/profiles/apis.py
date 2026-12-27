@@ -7,6 +7,7 @@ Provides endpoints for profile management including:
 """
 
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 
 from django.utils import timezone
 
+from apps.members.selectors import member_access, members_visible_to
 from apps.profiles.models import Policy, Profile
 from apps.profiles.selectors import profile_get_by_user, profile_get_by_user_id
 from apps.profiles.serializers import (
@@ -31,6 +33,7 @@ from apps.profiles.services import (
     policy_evaluate,
     profile_update,
 )
+from apps.users.models import CustomUser
 
 
 class ProfileMeApi(APIView):
@@ -133,14 +136,14 @@ class ProfileAvatarApi(APIView):
 class ProfilePublicApi(APIView):
     """View for public profile (other users).
 
-    GET: Retrieve limited public profile data.
+    GET: Retrieve limited public profile data, under the rules of the members app.
     """
 
     permission_classes = [IsAuthenticated]
     serializer_class = ProfilePublicOutputSerializer
 
     def get(self, request: Request, user_id: int) -> Response:
-        """Get a user's public profile.
+        """Get a user's profile as the caller may see it (FR-52).
 
         Args:
             request: HTTP request.
@@ -149,15 +152,18 @@ class ProfilePublicApi(APIView):
         Returns:
             Public profile data (limited fields).
         """
+        can_see_details = True
         try:
+            if request.user.pk != user_id:
+                member = members_visible_to(request.user).get(pk=user_id)
+                access = member_access(viewer=request.user, member=member)
+                can_see_details = access.can_see_details
             profile = profile_get_by_user_id(user_id=user_id)
-        except Profile.DoesNotExist:
-            from rest_framework.exceptions import NotFound
-
-            raise NotFound("User profile not found.")
+        except (Profile.DoesNotExist, CustomUser.DoesNotExist) as exc:
+            raise NotFound("User profile not found.") from exc
 
         serializer = ProfilePublicOutputSerializer(
-            profile, context={"request": request}
+            profile, context={"request": request, "can_see_details": can_see_details}
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -189,8 +195,6 @@ class PolicyCheckApi(APIView):
         try:
             policy = Policy.objects.get(pk=policy_id)
         except Policy.DoesNotExist:
-            from rest_framework.exceptions import NotFound
-
             raise NotFound("Policy not found.")
 
         profile = profile_get_by_user(user=request.user)

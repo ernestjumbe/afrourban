@@ -209,6 +209,7 @@ class RegisterApi(APIView):
             email=serializer.validated_data["email"],
             password=serializer.validated_data["password"],
             username=serializer.validated_data["username"],
+            date_of_birth=serializer.validated_data["date_of_birth"],
             display_name=serializer.validated_data.get("display_name", ""),
             terms_version=serializer.validated_data.get("terms_version_obj"),
             ip_address=get_client_ip(request),
@@ -962,6 +963,8 @@ class PasskeyRegisterOptionsApi(APIView):
 
         result = passkey_register_options(
             email=serializer.validated_data["email"],
+            username=serializer.validated_data["username"],
+            date_of_birth=serializer.validated_data["date_of_birth"],
             display_name=serializer.validated_data.get("display_name", ""),
         )
 

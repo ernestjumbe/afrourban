@@ -191,7 +191,7 @@ paths:
       x-access-scope: staff
     delete:
       operationId: admin_quizzes_destroy
-      description: Delete a quiz that has no attempts.
+      description: Delete a quiz that has no attempts or games.
       summary: Delete a quiz
       parameters:
       - in: path
@@ -2401,6 +2401,680 @@ paths:
                 $ref: '#/components/schemas/TermsStatusOutput'
           description: ''
       x-access-scope: authenticated
+  /api/v1/members/:
+    get:
+      operationId: members_list
+      description: Every word must start the username or a word of the shown name.
+        Private members are found too. Email addresses are never searched. Exact username
+        first, then people the caller follows, then by name.
+      summary: Find members by name
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 2
+        description: Every word must start the username or a word of the name.
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '429':
+          description: Too many requests.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/:
+    get:
+      operationId: members_retrieve
+      description: The profile as the caller may see it, with the first 5 items of
+        each part. A hidden bio or part is null.
+      summary: Get a profile page
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/block/:
+    post:
+      operationId: members_block
+      description: 'Ends follows, requests and open invites between the two. Neither
+        then finds the other. 400 code: `cannot_block_self`. 409 code: `no_member_profile`,
+        for accounts without a profile page.'
+      summary: Block a member
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+    delete:
+      operationId: members_unblock
+      description: 'Brings no follows back. Succeeds without a block too. 409 code:
+        `no_member_profile`, for accounts without a profile page.'
+      summary: Unblock a member
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/follow/:
+    post:
+      operationId: members_follow
+      description: 'Following a private member asks them first (`requested`). Doing
+        it twice changes nothing. 400 code: `cannot_follow_self`. 409 code: `no_member_profile`,
+        for accounts without a profile page.'
+      summary: Follow a member
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '429':
+          description: Too many requests.
+      x-access-scope: authenticated
+    delete:
+      operationId: members_unfollow
+      description: 'Also withdraws a request. 400 code: `cannot_follow_self`. 409
+        code: `no_member_profile`, for accounts without a profile page.'
+      summary: Stop following a member
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '429':
+          description: Too many requests.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/followers/:
+    get:
+      operationId: members_followers_list
+      description: Private members are left out of other people's lists and counts,
+        unless the caller follows them.
+      summary: List who follows a member
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/following/:
+    get:
+      operationId: members_following_list
+      description: Private members are left out of other people's lists and counts,
+        unless the caller follows them.
+      summary: List who a member follows
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/quizzes/:
+    get:
+      operationId: members_quizzes_list
+      description: Quizzes played alone (`solo`) or with others (`together`).
+      summary: List the quizzes on a profile
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - solo
+          - together
+          type: string
+          minLength: 1
+        description: |-
+          * `solo` - solo
+          * `together` - together
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizRowList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+      x-access-scope: authenticated
+  /api/v1/members/{username}/report/:
+    post:
+      operationId: members_report
+      description: 'Reporting again while a report is open changes nothing. 400 code:
+        `cannot_report_self`.'
+      summary: Report a profile to staff
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '429':
+          description: Too many requests.
+      x-access-scope: authenticated
+  /api/v1/members/me/blocked/:
+    get:
+      operationId: members_me_blocked_list
+      description: '409 code: `no_member_profile`, for accounts without a profile
+        page.'
+      summary: List who the caller blocked
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/members/me/followers/{username}/:
+    delete:
+      operationId: members_me_followers_remove
+      description: 'The follower is not told. 409 code: `no_member_profile`, for accounts
+        without a profile page.'
+      summary: Remove a follower
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/members/me/privacy/:
+    get:
+      operationId: members_me_privacy_retrieve
+      description: '409 code: `no_member_profile`, for accounts without a profile
+        page.'
+      summary: Get the caller's privacy settings
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Privacy'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+    patch:
+      operationId: members_me_privacy_update
+      description: 'Opening a private profile accepts all waiting requests. 409 codes:
+        `private_until_18`, `no_member_profile`.'
+      summary: Change the caller's privacy settings
+      tags:
+      - Members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPrivacy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPrivacy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPrivacy'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Privacy'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/members/me/requests/:
+    get:
+      operationId: members_me_requests_list
+      description: '409 code: `no_member_profile`, for accounts without a profile
+        page.'
+      summary: List who asks to follow the caller
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/members/me/requests/{username}/accept/:
+    post:
+      operationId: members_me_requests_accept
+      description: 'Accepting twice changes nothing. 404 after it was withdrawn. 409
+        code: `no_member_profile`, for accounts without a profile page.'
+      summary: Accept a request
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/members/me/requests/{username}/decline/:
+    post:
+      operationId: members_me_requests_decline
+      description: 'The asker is not told. 409 code: `no_member_profile`, for accounts
+        without a profile page.'
+      summary: Decline a request
+      parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
+      tags:
+      - Members
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: Unknown, without a profile page, blocked or hidden. Always
+            the same body.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/notifications/:
+    get:
+      operationId: notifications_list
+      description: 'Newest first, and only while they are true: a follow that ended,
+        a withdrawn request or a blocked person takes the notification away. Reading
+        the list does not mark anything as read.'
+      summary: List the caller's notifications
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+          description: ''
+        '400':
+          description: Invalid input.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+  /api/v1/notifications/read/:
+    post:
+      operationId: notifications_read
+      description: Marks `up_to_id` and older ones. Later ones stay unread.
+      summary: Mark notifications as read
+      tags:
+      - Notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReadInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReadInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Invalid input.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+  /api/v1/notifications/unread-count/:
+    get:
+      operationId: notifications_unread_count
+      description: Counts only what the list shows.
+      summary: Count the caller's unread notifications
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
   /api/v1/organizations/:
     get:
       operationId: organizations_retrieve
@@ -2806,7 +3480,7 @@ paths:
     get:
       operationId: profiles_retrieve
       description: |-
-        Get a user's public profile.
+        Get a user's profile as the caller may see it (FR-52).
 
         Args:
             request: HTTP request.
@@ -3091,6 +3765,36 @@ paths:
         '409':
           description: The current state forbids the request. The body carries a `code`.
       x-access-scope: authenticated
+  /api/v1/quizzes/{quiz_id}/games/:
+    post:
+      operationId: quizzes_games_create
+      description: 'Opens a lobby with the caller as host and closes their earlier
+        open lobby. 409 code: `quiz_unavailable`.'
+      summary: Create a multiplayer game
+      parameters:
+      - in: path
+        name: quiz_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
   /api/v1/quizzes/attempts/:
     get:
       operationId: quizzes_attempts_list
@@ -3211,7 +3915,7 @@ paths:
       operationId: quizzes_attempts_answer
       description: 'The response says whether the answer was `recorded` or `timed_out`.
         It never says whether it was correct. 409 codes: `not_current_question`, `no_question_served`,
-        `attempt_not_in_progress`.'
+        `attempt_not_in_progress`, `attempt_in_game`.'
       summary: Answer the current question
       parameters:
       - in: path
@@ -3281,6 +3985,384 @@ paths:
           description: The resource was not found.
         '409':
           description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/:
+    get:
+      operationId: quizzes_games_retrieve
+      description: Players get the full state (`view` is `player`). Everyone else
+        gets a preview, with names only while the game is in the lobby. Reading never
+        joins the game.
+      summary: Get a game
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameView'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '429':
+          description: Too many games looked up in the last minute.
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/answers/:
+    post:
+      operationId: quizzes_games_answer
+      description: 'The response never says whether the answer was right. 409 codes:
+        `not_current_question`, `already_answered`, `game_closed`, `left_game`.'
+      summary: Answer the open question
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `removed_from_game`.'
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/invitees/:
+    get:
+      operationId: quizzes_games_invitees_list
+      description: 'Host only, in the lobby. People the host removed from the game
+        are left out. 409 codes: `game_not_in_lobby`, `no_member_profile`.'
+      summary: List the followers the host can invite
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+          maxLength: 100
+        description: Every word must start the username or a word of the name.
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteeList'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `not_host`, `removed_from_game`.'
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/invites/:
+    post:
+      operationId: quizzes_games_invite
+      description: 'Host only, in the lobby, at most 20 for one game. The follower
+        gets a notification, but no seat. Inviting twice changes nothing. 409 codes:
+        `game_not_in_lobby`, `no_member_profile`, `not_a_follower`, `too_many_invites`,
+        `removed_from_game`.'
+      summary: Invite a follower to a game
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InviteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InviteInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `not_host`, `removed_from_game`.'
+        '429':
+          description: Too many invites in the last hour.
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/join/:
+    post:
+      operationId: quizzes_games_join
+      description: 'Joining again changes nothing. 409 codes: `game_full`, `game_already_started`,
+        `game_closed`, `left_game`.'
+      summary: Join a game
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `removed_from_game`.'
+        '429':
+          description: Too many games looked up in the last minute.
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/leave/:
+    post:
+      operationId: quizzes_games_leave
+      description: 'In the lobby the player can join again; if the host leaves, the
+        lobby closes. During play leaving is final. 409 code: `left_game`.'
+      summary: Leave a game
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `removed_from_game`.'
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/players/{player_id}/remove/:
+    post:
+      operationId: quizzes_games_players_remove
+      description: 'Host only. The player cannot join this game again. 409 code: `game_not_in_lobby`.'
+      summary: Remove a player from the lobby
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: player_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '400':
+          description: Invalid input.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `not_host`, `removed_from_game`.'
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/players/{player_id}/report-name/:
+    post:
+      operationId: quizzes_games_players_report_name
+      description: 'Host only, in the lobby or after the game. Reporting the same
+        player again changes nothing. 409 code: `report_not_available`.'
+      summary: Report a player's name to staff
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: player_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `not_host`, `removed_from_game`.'
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/start/:
+    post:
+      operationId: quizzes_games_start
+      description: 'Host only. 409 codes: `game_not_in_lobby`, `not_enough_players`,
+        `quiz_unavailable`.'
+      summary: Start a game
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `not_host`, `removed_from_game`.'
+      x-access-scope: authenticated
+  /api/v1/quizzes/games/{code}/sync/:
+    post:
+      operationId: quizzes_games_sync
+      description: 'Records that the player is here, moves the game on when that is
+        due and returns the state. Clients call it every 1.5 to 2 seconds and once
+        more after `phase_ends_in_ms`. 409 code: `left_game`.'
+      summary: Sync with a game
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Quiz Games
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+        '404':
+          description: The resource was not found.
+        '409':
+          description: The current state forbids the request. The body carries a `code`.
+        '403':
+          description: 'Error code: `removed_from_game`.'
       x-access-scope: authenticated
   /api/v1/quizzes/question-of-the-day/:
     get:
@@ -4054,6 +5136,12 @@ components:
           nullable: true
           description: Return the whole-number score for completed attempts.
           readOnly: true
+        game_code:
+          type: string
+          nullable: true
+          description: Return the code of the multiplayer game, or ``None`` for a
+            solo attempt.
+          readOnly: true
         questions:
           type: array
           items:
@@ -4065,6 +5153,7 @@ components:
       required:
       - correct_count
       - ended_at
+      - game_code
       - id
       - questions
       - quiz
@@ -4113,9 +5202,16 @@ components:
           nullable: true
           description: Return the whole-number score for completed attempts.
           readOnly: true
+        game_code:
+          type: string
+          nullable: true
+          description: Return the code of the multiplayer game, or ``None`` for a
+            solo attempt.
+          readOnly: true
       required:
       - correct_count
       - ended_at
+      - game_code
       - id
       - quiz
       - resolved_count
@@ -4238,6 +5334,12 @@ components:
           nullable: true
           description: Return the whole-number score for completed attempts.
           readOnly: true
+        game_code:
+          type: string
+          nullable: true
+          description: Return the code of the multiplayer game, or ``None`` for a
+            solo attempt.
+          readOnly: true
         questions:
           type: array
           items:
@@ -4255,6 +5357,7 @@ components:
       - abandoned_attempt_id
       - correct_count
       - ended_at
+      - game_code
       - id
       - questions
       - quiz
@@ -4719,6 +5822,336 @@ components:
       - location_type
       - start_at
       - title
+    FollowState:
+      type: object
+      description: The caller's follow state after the change.
+      properties:
+        follow_state:
+          allOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          readOnly: true
+      required:
+      - follow_state
+    FollowStateEnum:
+      enum:
+      - none
+      - requested
+      - following
+      - self
+      type: string
+      description: |-
+        * `none` - none
+        * `requested` - requested
+        * `following` - following
+        * `self` - self
+    GameMe:
+      type: object
+      description: The caller's own place in the game.
+      properties:
+        player_id:
+          type: integer
+          readOnly: true
+        is_host:
+          type: boolean
+          readOnly: true
+        has_answered:
+          type: boolean
+          readOnly: true
+        selected_choice_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        attempt_id:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - attempt_id
+      - has_answered
+      - is_host
+      - player_id
+      - selected_choice_id
+    GamePlayer:
+      type: object
+      description: A player as shown to the others.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        seat:
+          type: integer
+          readOnly: true
+        is_host:
+          type: boolean
+          readOnly: true
+        is_away:
+          type: boolean
+          readOnly: true
+        has_answered:
+          type: boolean
+          readOnly: true
+        can_be_reported:
+          type: boolean
+          readOnly: true
+      required:
+      - can_be_reported
+      - has_answered
+      - id
+      - is_away
+      - is_host
+      - name
+      - seat
+    GamePreview:
+      type: object
+      description: The game as seen by someone who is not playing in it.
+      properties:
+        view:
+          allOf:
+          - $ref: '#/components/schemas/GamePreviewViewEnum'
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/GameQuiz'
+          readOnly: true
+        host_name:
+          type: string
+          readOnly: true
+          nullable: true
+        player_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        max_players:
+          type: integer
+          readOnly: true
+        can_join:
+          type: boolean
+          readOnly: true
+        my_status:
+          type: string
+          readOnly: true
+          nullable: true
+        my_name:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - can_join
+      - code
+      - host_name
+      - max_players
+      - my_name
+      - my_status
+      - player_count
+      - quiz
+      - status
+      - view
+    GamePreviewViewEnum:
+      enum:
+      - preview
+      type: string
+      description: '* `preview` - preview'
+    GameQuestion:
+      type: object
+      description: The open question. It never says which choice is right.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        time_limit_seconds:
+          type: integer
+          readOnly: true
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoiceOption'
+          readOnly: true
+      required:
+      - choices
+      - id
+      - text
+      - time_limit_seconds
+    GameQuiz:
+      type: object
+      description: The quiz of a game.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        question_count:
+          type: integer
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagSummary'
+          readOnly: true
+      required:
+      - id
+      - question_count
+      - tags
+      - title
+    GameResult:
+      type: object
+      description: One row of the ranking.
+      properties:
+        player_id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        place:
+          type: integer
+          readOnly: true
+          nullable: true
+        correct_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        answer_time_ms:
+          type: integer
+          readOnly: true
+          nullable: true
+        has_left:
+          type: boolean
+          readOnly: true
+        member:
+          allOf:
+          - $ref: '#/components/schemas/GameResultMember'
+          readOnly: true
+          nullable: true
+          description: Null for the caller, former players, people without a profile
+            page and anyone blocked, and always for staff.
+      required:
+      - answer_time_ms
+      - correct_count
+      - has_left
+      - member
+      - name
+      - place
+      - player_id
+    GameResultMember:
+      type: object
+      description: The profile of someone you played with, for following them.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+          readOnly: true
+        follow_state:
+          allOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          readOnly: true
+      required:
+      - follow_state
+      - is_private
+      - username
+    GameState:
+      type: object
+      description: The game as seen by one of its players.
+      properties:
+        view:
+          allOf:
+          - $ref: '#/components/schemas/GameStateViewEnum'
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        closed_reason:
+          type: string
+          readOnly: true
+        phase:
+          allOf:
+          - $ref: '#/components/schemas/PhaseEnum'
+          readOnly: true
+        phase_ends_in_ms:
+          type: integer
+          readOnly: true
+          nullable: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/GameQuiz'
+          readOnly: true
+        position:
+          type: integer
+          readOnly: true
+          nullable: true
+        total_questions:
+          type: integer
+          readOnly: true
+        max_players:
+          type: integer
+          readOnly: true
+        me:
+          allOf:
+          - $ref: '#/components/schemas/GameMe'
+          readOnly: true
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/GamePlayer'
+          readOnly: true
+        question:
+          allOf:
+          - $ref: '#/components/schemas/GameQuestion'
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameResult'
+          readOnly: true
+          nullable: true
+      required:
+      - closed_reason
+      - code
+      - max_players
+      - me
+      - phase
+      - phase_ends_in_ms
+      - players
+      - position
+      - question
+      - quiz
+      - results
+      - status
+      - total_questions
+      - view
+    GameStateViewEnum:
+      enum:
+      - player
+      type: string
+      description: '* `player` - player'
+    GameView:
+      oneOf:
+      - $ref: '#/components/schemas/GamePreview'
+      - $ref: '#/components/schemas/GameState'
+      discriminator:
+        propertyName: view
+        mapping:
+          preview: '#/components/schemas/GamePreview'
+          player: '#/components/schemas/GameState'
     HealthReady:
       type: object
       description: Serializer for the readiness endpoint response contract.
@@ -4761,6 +6194,95 @@ components:
       description: |-
         * `healthy` - healthy
         * `unhealthy` - unhealthy
+    InviteInput:
+      type: object
+      description: Who to invite.
+      properties:
+        username:
+          type: string
+          maxLength: 255
+      required:
+      - username
+    InviteState:
+      type: object
+      description: Whether the person is invited or already plays.
+      properties:
+        invite_state:
+          allOf:
+          - $ref: '#/components/schemas/InviteState205Enum'
+          readOnly: true
+      required:
+      - invite_state
+    InviteState205Enum:
+      enum:
+      - can_invite
+      - invited
+      - in_game
+      type: string
+      description: |-
+        * `can_invite` - can_invite
+        * `invited` - invited
+        * `in_game` - in_game
+    Invitee:
+      type: object
+      description: A follower of the host.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          readOnly: true
+          nullable: true
+        invite_state:
+          allOf:
+          - $ref: '#/components/schemas/InviteState205Enum'
+          readOnly: true
+      required:
+      - avatar
+      - invite_state
+      - name
+      - username
+    InviteeList:
+      type: object
+      description: One page of followers.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitee'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
+    KindEnum:
+      enum:
+      - quiz_invite
+      - follow_request
+      - request_accepted
+      - new_follower
+      type: string
+      description: |-
+        * `quiz_invite` - Quiz invite
+        * `follow_request` - Follow request
+        * `request_accepted` - Request accepted
+        * `new_follower` - New follower
     LegalBlock:
       type: object
       description: Schema-only description of one body block.
@@ -4826,6 +6348,223 @@ components:
           description: The refresh token to blacklist
       required:
       - refresh
+    MemberList:
+      type: object
+      description: One page of members.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberSummary'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
+    MemberProfile:
+      type: object
+      description: A profile page as the caller may see it. What is hidden is null.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          readOnly: true
+          nullable: true
+        is_private:
+          type: boolean
+          readOnly: true
+          description: The privacy in force. Following then needs approval.
+        follow_state:
+          readOnly: true
+          nullable: true
+          description: |-
+            Null when the caller has no member profile, as staff.
+
+            * `none` - none
+            * `requested` - requested
+            * `following` - following
+            * `self` - self
+          oneOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        bio:
+          type: string
+          readOnly: true
+          nullable: true
+        solo_quizzes:
+          allOf:
+          - $ref: '#/components/schemas/QuizPart'
+          readOnly: true
+          nullable: true
+        group_quizzes:
+          allOf:
+          - $ref: '#/components/schemas/QuizPart'
+          readOnly: true
+          nullable: true
+        following:
+          allOf:
+          - $ref: '#/components/schemas/PeoplePart'
+          readOnly: true
+          nullable: true
+        followers:
+          allOf:
+          - $ref: '#/components/schemas/PeoplePart'
+          readOnly: true
+          nullable: true
+        settings:
+          allOf:
+          - $ref: '#/components/schemas/ProfileSettings'
+          readOnly: true
+          nullable: true
+          description: Only on the caller's own profile.
+      required:
+      - avatar
+      - bio
+      - follow_state
+      - followers
+      - following
+      - group_quizzes
+      - is_private
+      - name
+      - settings
+      - solo_quizzes
+      - username
+    MemberSummary:
+      type: object
+      description: A member in a list. Make the data with ``member_summaries``.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          readOnly: true
+          nullable: true
+        is_private:
+          type: boolean
+          readOnly: true
+          description: The privacy in force. Following then needs approval.
+        follow_state:
+          readOnly: true
+          nullable: true
+          description: |-
+            Null when the caller has no member profile, as staff.
+
+            * `none` - none
+            * `requested` - requested
+            * `following` - following
+            * `self` - self
+          oneOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - avatar
+      - follow_state
+      - is_private
+      - name
+      - username
+    Notification:
+      type: object
+      description: One notification. The last three fields are null unless it is an
+        invite.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_read:
+          type: boolean
+          readOnly: true
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/MemberSummary'
+          readOnly: true
+        quiz_title:
+          type: string
+          readOnly: true
+          nullable: true
+        invite_state:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/NotificationInviteStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        game_code:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Only while the invite is `open`.
+      required:
+      - actor
+      - created_at
+      - game_code
+      - id
+      - invite_state
+      - is_read
+      - kind
+      - quiz_title
+    NotificationInviteStateEnum:
+      enum:
+      - open
+      - started
+      - over
+      type: string
+      description: |-
+        * `open` - open
+        * `started` - started
+        * `over` - over
+    NotificationList:
+      type: object
+      description: One page of notifications.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     NullEnum:
       enum:
       - null
@@ -5256,17 +6995,28 @@ components:
       type: object
       description: Input serializer for passkey registration options.
       properties:
+        date_of_birth:
+          type: string
+          format: date
+          description: Date of birth (YYYY-MM-DD). The person must be at least 13.
+            Never shown to others.
         email:
           type: string
           format: email
           description: Email address for the new account
+        username:
+          type: string
+          description: Username for the new account. The rules are those of registration.
+          maxLength: 30
         display_name:
           type: string
           default: ''
           description: Optional display name (max 100 chars)
           maxLength: 100
       required:
+      - date_of_birth
       - email
+      - username
     PasswordChange:
       type: object
       description: |-
@@ -5557,6 +7307,33 @@ components:
           type: string
           nullable: true
           description: Updated physical address when the organization is not online-only.
+    PatchedPrivacy:
+      type: object
+      description: The caller's own settings. Only the five switches can be changed.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+        is_locked:
+          type: boolean
+          readOnly: true
+          description: 'Under 18 or without a date of birth: stays private.'
+        show_solo_quizzes:
+          type: boolean
+        show_group_quizzes:
+          type: boolean
+        show_following:
+          type: boolean
+        show_followers:
+          type: boolean
+        follower_count:
+          type: integer
+          readOnly: true
+        request_count:
+          type: integer
+          readOnly: true
     PatchedProfileOutput:
       type: object
       description: |-
@@ -5655,6 +7432,21 @@ components:
             one letter, not start with '.', and use only letters, numbers, '_' or
             '.'.
           maxLength: 30
+    PeoplePart:
+      type: object
+      description: The first people of a part of the profile page.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberSummary'
+          readOnly: true
+      required:
+      - count
+      - results
     Permission:
       type: object
       description: Serializer for permission data.
@@ -5701,6 +7493,20 @@ components:
       - message
       - role_permissions
       - user_id
+    PhaseEnum:
+      enum:
+      - lobby
+      - countdown
+      - question
+      - finished
+      - closed
+      type: string
+      description: |-
+        * `lobby` - lobby
+        * `countdown` - countdown
+        * `question` - question
+        * `finished` - finished
+        * `closed` - closed
     Place:
       type: object
       description: A town or city from the standard list.
@@ -5770,6 +7576,43 @@ components:
       - policy_id
       - policy_name
       - reason
+    Privacy:
+      type: object
+      description: The caller's own settings. Only the five switches can be changed.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+        is_locked:
+          type: boolean
+          readOnly: true
+          description: 'Under 18 or without a date of birth: stays private.'
+        show_solo_quizzes:
+          type: boolean
+        show_group_quizzes:
+          type: boolean
+        show_following:
+          type: boolean
+        show_followers:
+          type: boolean
+        follower_count:
+          type: integer
+          readOnly: true
+        request_count:
+          type: integer
+          readOnly: true
+      required:
+      - follower_count
+      - is_locked
+      - is_private
+      - request_count
+      - show_followers
+      - show_following
+      - show_group_quizzes
+      - show_solo_quizzes
+      - username
     ProfileOutput:
       type: object
       description: |-
@@ -5856,7 +7699,8 @@ components:
         Used for GET /api/profiles/{user_id}/.
 
         Email is included only when the profile is owned by the requester.
-        Date of birth is not included; only age and age_verified are exposed.
+        Date of birth is not included. For everyone but the owner, age is null and
+        age_verified false, and the bio is empty when `can_see_details` is false.
       properties:
         user_id:
           type: integer
@@ -5903,6 +7747,27 @@ components:
       - display_name
       - email
       - user_id
+    ProfileSettings:
+      type: object
+      description: Which parts others may see.
+      properties:
+        show_solo_quizzes:
+          type: boolean
+          readOnly: true
+        show_group_quizzes:
+          type: boolean
+          readOnly: true
+        show_following:
+          type: boolean
+          readOnly: true
+        show_followers:
+          type: boolean
+          readOnly: true
+      required:
+      - show_followers
+      - show_following
+      - show_group_quizzes
+      - show_solo_quizzes
     QuestionOfTheDay:
       type: object
       description: The question of the day and a quiz it comes from.
@@ -5991,6 +7856,89 @@ components:
       - next
       - previous
       - results
+    QuizPart:
+      type: object
+      description: The first quizzes of a part of the profile page.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizRow'
+          readOnly: true
+      required:
+      - count
+      - results
+    QuizRow:
+      type: object
+      description: One quiz that the member played.
+      properties:
+        quiz_id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizTag'
+          readOnly: true
+        best_correct:
+          type: integer
+          readOnly: true
+        best_total:
+          type: integer
+          readOnly: true
+        last_played_at:
+          type: string
+          format: date-time
+          readOnly: true
+        best_place:
+          type: integer
+          readOnly: true
+          nullable: true
+        best_place_of:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: How many players finished that game. Null for `solo`.
+      required:
+      - best_correct
+      - best_place
+      - best_place_of
+      - best_total
+      - last_played_at
+      - quiz_id
+      - tags
+      - title
+    QuizRowList:
+      type: object
+      description: One page of quizzes on a profile.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizRow'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     QuizSummary:
       type: object
       description: Quiz reference embedded in attempts.
@@ -6004,6 +7952,19 @@ components:
       required:
       - id
       - title
+    QuizTag:
+      type: object
+      description: A tag of a quiz on a profile.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
     QuizWithProgress:
       type: object
       description: A published quiz in the caller's list, with the caller's own progress.
@@ -6055,6 +8016,27 @@ components:
       - tags
       - title
       - updated_at
+    ReadInput:
+      type: object
+      description: The newest notification that the user saw.
+      properties:
+        up_to_id:
+          type: integer
+          minimum: 1
+      required:
+      - up_to_id
+    ReasonEnum:
+      enum:
+      - name
+      - picture
+      - bio
+      - other
+      type: string
+      description: |-
+        * `name` - Name
+        * `picture` - Picture
+        * `bio` - Bio
+        * `other` - Something else
     RegisterInput:
       type: object
       description: |-
@@ -6063,6 +8045,11 @@ components:
         Validates registration data including email uniqueness,
         username requirements, and password confirmation matching.
       properties:
+        date_of_birth:
+          type: string
+          format: date
+          description: Date of birth (YYYY-MM-DD). The person must be at least 13.
+            Never shown to others.
         email:
           type: string
           format: email
@@ -6098,10 +8085,23 @@ components:
             A stale label returns 409 `terms_version_outdated`.
           maxLength: 50
       required:
+      - date_of_birth
       - email
       - password
       - password_confirm
       - username
+    ReportInput:
+      type: object
+      description: What is wrong with the profile.
+      properties:
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - reason
     ResendVerificationEmailInput:
       type: object
       description: Input serializer for resending a verification email.
@@ -6268,6 +8268,15 @@ components:
           writeOnly: true
       required:
       - token
+    UnreadCount:
+      type: object
+      description: How many notifications are unread.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+      required:
+      - count
     UserActivationOutput:
       type: object
       description: Output serializer for user activation/deactivation.

@@ -19,6 +19,10 @@ from config.api_schema import (
 from apps.events.urls import api_v1_urlpatterns as events_api_v1_urlpatterns
 from apps.legal.urls import api_v1_urlpatterns as legal_api_v1_urlpatterns
 from apps.health.urls import api_v1_urlpatterns as health_api_v1_urlpatterns
+from apps.members.urls import api_v1_urlpatterns as members_api_v1_urlpatterns
+from apps.notifications.urls import (
+    api_v1_urlpatterns as notifications_api_v1_urlpatterns,
+)
 from apps.organizations.urls import api_v1_urlpatterns as organizations_api_v1_urlpatterns
 from apps.places.urls import api_v1_urlpatterns as places_api_v1_urlpatterns
 from apps.profiles.urls import api_v1_urlpatterns as profiles_api_v1_urlpatterns
@@ -36,6 +40,11 @@ api_v1_module_urlpatterns = [
     ),
     path("places/", include((places_api_v1_urlpatterns, "places-v1"))),
     path("profiles/", include((profiles_api_v1_urlpatterns, "profiles-v1"))),
+    path("members/", include((members_api_v1_urlpatterns, "members-v1"))),
+    path(
+        "notifications/",
+        include((notifications_api_v1_urlpatterns, "notifications-v1")),
+    ),
     path("legal/", include((legal_api_v1_urlpatterns, "legal-v1"))),
 ]
 

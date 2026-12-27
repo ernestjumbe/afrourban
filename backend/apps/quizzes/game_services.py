@@ -1,6 +1,7 @@
 """Services for multiplayer quiz games: the lobby, and the entry point for the rest.
 
-Playing is in ``game_play`` and reporting names in ``game_reports``.
+Playing is in ``game_play``, reporting names in ``game_reports`` and inviting followers in
+``game_invites``.
 
 Expired games are closed before the transaction of a change starts, so the closing
 stays even when the change itself is refused.
@@ -16,6 +17,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.quizzes.exceptions import Conflict
+from apps.quizzes.game_invites import game_invite_create, game_invitees
 from apps.quizzes.game_play import (
     game_advance_if_due,
     game_answer,
@@ -55,6 +57,8 @@ __all__ = [
     "game_create",
     "game_finish",
     "game_id_for_code",
+    "game_invite_create",
+    "game_invitees",
     "game_join",
     "game_leave",
     "game_name_report",
@@ -195,6 +199,8 @@ def game_player_remove(*, user: CustomUser, code: str, player_id: int) -> QuizGa
         player.status = GamePlayerStatus.REMOVED
         player.seat = None
         player.save(update_fields=["status", "seat"])
+        # Otherwise their notification would still lead to the game.
+        game.invites.filter(user=player.user_id).delete()
 
     log_quiz_outcome(outcome="game_player_removed", game_id=game.pk)
     return game

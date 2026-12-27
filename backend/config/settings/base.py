@@ -57,6 +57,8 @@ INSTALLED_APPS = [
     "apps.health",
     "apps.users",
     "apps.profiles",
+    "apps.members",
+    "apps.notifications",
     "apps.places",
     "apps.organizations",
     "apps.events",
@@ -153,7 +155,13 @@ AUTH_USER_MODEL = "users.CustomUser"
 # Django REST Framework
 REST_FRAMEWORK = {
     # Only views that name a scope are limited; there is no default throttle class.
-    "DEFAULT_THROTTLE_RATES": {"quiz_game_lookup": "20/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "quiz_game_lookup": "20/min",
+        "quiz_game_invite": "60/hour",
+        "member_search": "60/min",
+        "member_follow": "60/hour",
+        "profile_report": "10/hour",
+    },
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
@@ -372,5 +380,10 @@ CELERY_BEAT_SCHEDULE = {
     "users-purge-due-account-deletions": {
         "task": "users.purge_due_account_deletions",
         "schedule": crontab(hour=3, minute=0),
+    },
+    # Notifications are kept for 90 days.
+    "notifications-delete-old": {
+        "task": "notifications.delete_old",
+        "schedule": crontab(hour=3, minute=30),
     },
 }
