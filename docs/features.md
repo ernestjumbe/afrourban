@@ -62,6 +62,10 @@ Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
   and street; both are optional.
 - Selected event changes have audit entries. The event list has upcoming events only,
   and can be narrowed by words, topic, place and date.
+- Any signed-in user, staff too, can bookmark an event, upcoming or past. **Only they can
+  see it:** other members, the event's host and the Django admin get no list and no count.
+  Bookmarks go when the event or the account is deleted for good. There are no
+  reminders or alerts yet ([design](features/event-bookmarks/design.md)).
 - Towns come from one standard list ([places app](../backend/apps/places/docs/AGENTS.MD)):
   GeoNames cities with over 15,000 people, worldwide. An event's town must be in it.
   Owners choose their business's town from it, and are asked to when it is missing.
@@ -133,7 +137,10 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
   venue; signed-out visitors see only its name, kind, time and city. A
   business page has its website, contact details, address with a map link, and upcoming
   and past events, and an edit link for its owner; signed-out visitors see only its
-  name, kind and description. Events cannot be saved or followed.
+  name, kind and description. Events cannot be followed.
+- The bookmark button is on the event page and in the opened details of an event on
+  `/events`. One's own profile page shows the first bookmarks, coming up and past, and
+  `/account/events` shows all of them. Nobody else sees that section.
 - Night and day themes; the choice is kept in the browser.
 - Registration and email verification routes use Zod and Next.js server actions
   to call Django. This is current working-tree implementation, not a verified
