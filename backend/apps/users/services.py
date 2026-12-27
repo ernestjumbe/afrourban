@@ -9,7 +9,7 @@ import json
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
@@ -32,6 +32,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
 
 from apps.emails.services import email_send
 from apps.profiles.models import Profile
+from apps.profiles.services import date_of_birth_set
 from apps.users.conf import app_settings
 
 if TYPE_CHECKING:
@@ -258,6 +259,7 @@ def user_create(
     email: str,
     password: str,
     username: str,
+    date_of_birth: date,
     display_name: str = "",
     terms_version: Any = None,
     ip_address: str | None = None,
@@ -274,6 +276,8 @@ def user_create(
         email: User's email address (used as login identifier).
         password: User's password (will be hashed).
         username: Account username supplied during registration.
+        date_of_birth: The person's date of birth; at least 13 years ago. Under 18 the
+            profile is saved as private.
         display_name: Optional public display name for the profile.
         terms_version: The TermsVersion the user accepted, recorded in the same
             transaction. None when no Terms version has been published.
@@ -285,6 +289,7 @@ def user_create(
 
     Raises:
         IntegrityError: If a *verified* email already exists.
+        ValidationError: If the person is under 13, or the username cannot be used.
     """
     normalized_username = validate_username_format(username=username)
 
@@ -323,9 +328,9 @@ def user_create(
         username=normalized_username,
     )
 
-    Profile.objects.create(
-        user=user,
-        display_name=display_name,
+    date_of_birth_set(
+        profile=Profile(user=user, display_name=display_name),
+        date_of_birth=date_of_birth,
     )
 
     if terms_version is not None:
@@ -844,6 +849,8 @@ def store_challenge(
     challenge: bytes,
     ceremony: str,
     email: str | None = None,
+    username: str = "",
+    date_of_birth: date | None = None,
     display_name: str = "",
     webauthn_user_id: bytes | None = None,
 ) -> str:
@@ -853,6 +860,8 @@ def store_challenge(
         challenge: The raw challenge bytes.
         ceremony: Either "registration" or "authentication".
         email: Email associated with this challenge (registration only).
+        username: Username for the new account (registration only).
+        date_of_birth: Date of birth for the new account (registration only).
         display_name: Display name for registration.
         webauthn_user_id: The random user handle bytes (registration only).
 
@@ -868,6 +877,10 @@ def store_challenge(
     }
     if email is not None:
         payload["email"] = email
+    if username:
+        payload["username"] = username
+    if date_of_birth is not None:
+        payload["date_of_birth"] = date_of_birth.isoformat()
     if display_name:
         payload["display_name"] = display_name
     if webauthn_user_id is not None:
@@ -914,23 +927,28 @@ def retrieve_and_delete_challenge(*, challenge_id: str) -> dict:
 def passkey_register_options(
     *,
     email: str,
+    username: str,
+    date_of_birth: date,
     display_name: str = "",
 ) -> dict:
     """Generate WebAuthn registration options for a new passkey user.
 
-    Validates the email is not taken by a verified account, generates
+    Validates the email and username are not taken, generates
     registration options via py_webauthn, stores the challenge, and
     returns the options JSON + challenge_id.
 
     Args:
         email: The email for the new account.
+        username: The username for the new account.
+        date_of_birth: The person's date of birth, already checked by the serializer.
         display_name: Optional display name.
 
     Returns:
         Dict with "challenge_id" (str) and "options" (JSON string).
 
     Raises:
-        ValidationError: If email belongs to a verified account.
+        ValidationError: If the email belongs to a verified account, or the username
+            is not valid or is taken.
     """
     from webauthn import generate_registration_options, options_to_json
     from webauthn.helpers.structs import (
@@ -949,9 +967,16 @@ def passkey_register_options(
             code="email_already_verified",
         )
 
+    existing_user = User.objects.filter(email__iexact=email).first()
+    username = validate_username_format(username=username)
+    if username_is_taken(
+        username=username,
+        exclude_user_id=existing_user.pk if existing_user else None,
+    ):
+        raise ValidationError({"username": ["This username is already in use."]})
+
     # Collect existing credential IDs for exclude list (from unverified accounts)
     exclude_credentials: list[PublicKeyCredentialDescriptor] = []
-    existing_user = User.objects.filter(email__iexact=email).first()
     if existing_user:
         from apps.users.models import WebAuthnCredential
 
@@ -967,7 +992,7 @@ def passkey_register_options(
         rp_name=app_settings.WEBAUTHN_RP_NAME,
         user_name=email,
         user_id=webauthn_user_id,
-        user_display_name=display_name or email,
+        user_display_name=display_name or username,
         timeout=app_settings.WEBAUTHN_CHALLENGE_TIMEOUT_SECONDS * 1000,
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
@@ -980,6 +1005,8 @@ def passkey_register_options(
         challenge=options.challenge,
         ceremony="registration",
         email=email,
+        username=username,
+        date_of_birth=date_of_birth,
         display_name=display_name,
         webauthn_user_id=webauthn_user_id,
     )
@@ -1011,7 +1038,8 @@ def passkey_register_complete(
 
     Raises:
         ValidationError: If challenge is invalid/expired, credential verification
-            fails, or email is already verified.
+            fails, email is already verified, the username has been taken since, or
+            the person is under 13.
     """
     from webauthn import verify_registration_response
 
@@ -1026,6 +1054,14 @@ def passkey_register_complete(
     email = challenge_data["email"]
     display_name = challenge_data.get("display_name", "")
     webauthn_user_id = challenge_data["webauthn_user_id"]
+    if "username" not in challenge_data or "date_of_birth" not in challenge_data:
+        # Started with a release that did not ask for these yet.
+        raise ValidationError(
+            detail="Challenge not found or has expired.",
+            code="challenge_invalid",
+        )
+    username = challenge_data["username"]
+    date_of_birth = date.fromisoformat(challenge_data["date_of_birth"])
 
     # Re-check email not verified (race condition guard)
     if User.objects.filter(email__iexact=email, is_email_verified=True).exists():
@@ -1057,14 +1093,21 @@ def passkey_register_complete(
         logger.info("passkey_register_superseded_unverified", email=email)
         existing_unverified.delete()
 
+    # Someone may have taken the username since the options step.
+    if username_is_taken(username=username):
+        raise ValidationError({"username": ["This username is already in use."]})
+
     # Create user with no password (passkey-only)
     user = User.objects.create_user(
         email=email,
         password=None,
-        username=email,
+        username=username,
     )
 
-    Profile.objects.create(user=user, display_name=display_name)
+    date_of_birth_set(
+        profile=Profile(user=user, display_name=display_name),
+        date_of_birth=date_of_birth,
+    )
 
     # Store the WebAuthn credential
     from apps.users.models import WebAuthnCredential

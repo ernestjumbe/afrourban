@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import date
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -26,6 +27,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser) -> None:
         parser.add_argument("--email", required=True, help="Email address for the new user.")
         parser.add_argument("--username", required=True, help="Username for the new user.")
+        parser.add_argument(
+            "--date-of-birth",
+            type=date.fromisoformat,
+            default=date(1990, 1, 1),
+            help="Date of birth (YYYY-MM-DD). An adult by default.",
+        )
 
     def handle(self, *args, **options) -> None:
         if not settings.DEBUG:
@@ -43,6 +50,7 @@ class Command(BaseCommand):
                 email=options["email"],
                 password=password,
                 username=options["username"],
+                date_of_birth=options["date_of_birth"],
             )
             user.is_email_verified = True
             user.save(update_fields=["is_email_verified"])

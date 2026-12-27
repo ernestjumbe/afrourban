@@ -11,20 +11,23 @@ Signed-in pages under `/account` for editing the person profile, the organizatio
 ## Structure
 
 - `profile/`: display name, bio, phone, date of birth, avatar.
+- `followers/`: follow requests, followers and the people the member follows.
+- `privacy/`: private profile, what the profile shows, and blocked people.
 - `organizations/`: list (`?page=N`), `new/`, and `[id]/edit/` with logo and cover.
 - `settings/`: username and password forms.
-- `_components/AccountNav.tsx`, `_lib/sections.ts`: section navigation.
+- `_components/AccountNav.tsx`, `_lib/sections.ts`: section navigation. Followers and Privacy are hidden for staff, who have no profile page (`NoProfile`).
 
 ## Documentation
 
 - [Implementation notes](implementation.md)
 - [Shared API client and session](../../../lib/docs/architecture.md)
 - [Shared account components](../../../components/docs/AGENTS.MD)
+- [Member pages](../../members/docs/AGENTS.MD): profiles, following and blocking
 - [Page recipes](../../../../../guide/RECIPES.md) (§5 identity detail)
 
 ## Key concepts
 
 - The browser never calls Django; every read and write runs on the Next.js server with the session's access token.
 - Organization edit pages and actions are owners only, even for staff (staff use Django admin).
-- Self-declared age is shown as "Self-declared", never "Verified".
+- Show the age as it is, and never call it verified: members declare it themselves.
 - Password change keeps the user signed in; username change updates the session via `updateSession`.

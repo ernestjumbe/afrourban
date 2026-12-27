@@ -12,13 +12,14 @@ from django.test.utils import override_settings
 
 from apps.events.seeds import seed_events
 from apps.legal.seeds import seed_legal_pages
+from apps.members.seeds import seed_members
 from apps.organizations.seeds import seed_organizations
 from apps.quizzes.seeds import seed_quizzes
 from apps.users.seeds import SEED_USERS, seed_users
 
 
 class Command(BaseCommand):
-    """Create sample legal pages, accounts, organizations, events and quizzes.
+    """Create sample legal pages, accounts, follows, organizations, events and quizzes.
 
     Safe to run again: anything that already exists (matched by email, name or
     title) is left alone, and live legal pages with real content are never
@@ -27,8 +28,8 @@ class Command(BaseCommand):
     """
 
     help = (
-        "Seed a local database with legal pages, users, organizations, events and "
-        "quizzes (DEBUG only; idempotent)."
+        "Seed a local database with legal pages, users, follows, organizations, "
+        "events and quizzes (DEBUG only; idempotent)."
     )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -47,6 +48,7 @@ class Command(BaseCommand):
                 current_terms=legal.current_terms,
                 previous_terms=legal.previous_terms,
             )
+            created_follows = seed_members(users=users)
             # Businesses and events need their towns to exist.
             call_command("places_load", stdout=self.stdout)
             organizations, created_orgs = seed_organizations(users=users)
@@ -57,6 +59,7 @@ class Command(BaseCommand):
 
         self._report("Legal pages published", legal.published)
         self._report("Accounts created", created_users)
+        self._report("Follows created", created_follows)
         self._report("Organizations created", created_orgs)
         self._report("Events created", created_events)
         self._report("Quizzes published", created_quizzes)

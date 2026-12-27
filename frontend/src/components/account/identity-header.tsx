@@ -4,6 +4,8 @@ import { displayFontClass } from '@/lib/display-font';
 
 export type IdentityHeaderProps = {
     title: string;
+    /** `h1` when the person or organization is what the page is about. */
+    headingLevel?: 'h1' | 'h2';
     /** Plain line under the title, e.g. `Organization, Nonprofit`. */
     caption?: string;
     coverUrl?: string | null;
@@ -26,10 +28,12 @@ export function deriveInitials(title: string): string {
 
 /**
  * Header for a person or organization: cover, picture, name and an optional
- * action row. Without a cover the band shows bare threads. Media is served by
+ * action row. An organization without a cover has a band of bare threads. Media is served by
  * the Django host, so plain `<img>` is used instead of `next/image`.
  */
-export function IdentityHeader({ title, caption, coverUrl, imageUrl, imageShape = 'circle', initials, children }: IdentityHeaderProps) {
+export function IdentityHeader({ title, headingLevel: Heading = 'h2', caption, coverUrl, imageUrl, imageShape = 'circle', initials, children }: IdentityHeaderProps) {
+    // Bare threads mean `nothing here yet`, and a person never gets a cover.
+    const hasCover = imageShape === 'square';
     const fallbackInitials = initials?.trim() || deriveInitials(title);
 
     return (
@@ -37,11 +41,11 @@ export function IdentityHeader({ title, caption, coverUrl, imageUrl, imageShape 
             {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
                 <img src={coverUrl} alt="" className="block aspect-[16/5] min-h-[160px] w-full object-cover" />
-            ) : (
+            ) : hasCover ? (
                 <div aria-hidden="true" data-testid="identity-header-cover-placeholder" className="threads h-24 w-full" />
-            )}
+            ) : null}
 
-            <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-center md:gap-8">
+            <div className={`${coverUrl || hasCover ? 'mt-6 ' : ''}flex flex-col gap-6 md:flex-row md:items-center md:gap-8`}>
                 <div className={`portrait h-28 w-28 text-[40px] md:h-36 md:w-36 md:text-[48px] ${imageShape === 'circle' ? 'portrait--circle' : ''}`}>
                     {imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
@@ -54,7 +58,7 @@ export function IdentityHeader({ title, caption, coverUrl, imageUrl, imageShape 
                 </div>
 
                 <div className="min-w-0 flex-1">
-                    <h2 className={`heading ${displayFontClass(title)}`}>{title}</h2>
+                    <Heading className={`heading ${displayFontClass(title)}`}>{title}</Heading>
                     {caption ? <p className="mt-2 mb-0 text-ink-muted">{caption}</p> : null}
                 </div>
 

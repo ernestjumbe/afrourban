@@ -11,11 +11,16 @@ python manage.py places_load
 # Draft legal pages for the Wagtail CMS at /cms/ (idempotent; nothing is published).
 python manage.py legal_bootstrap
 
-if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
+if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ] \
+    && [ -z "${DJANGO_SUPERUSER_USERNAME:-}" ]; then
+    echo "No superuser created: add DJANGO_SUPERUSER_USERNAME=<username> (3-30 letters," \
+        "numbers, '_' or '.') to infra/env/.env.local, next to DJANGO_SUPERUSER_EMAIL." >&2
+elif [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
     # Exits non-zero when the user already exists; that is expected on restarts.
-    if output=$(python manage.py createsuperuser --noinput --email "$DJANGO_SUPERUSER_EMAIL" 2>&1); then
+    if output=$(python manage.py createsuperuser --noinput \
+        --email "$DJANGO_SUPERUSER_EMAIL" --username "$DJANGO_SUPERUSER_USERNAME" 2>&1); then
         echo "Created superuser ${DJANGO_SUPERUSER_EMAIL}."
-    elif echo "$output" | grep -qi "already"; then
+    elif echo "$output" | grep -qi "is already taken"; then
         echo "Superuser ${DJANGO_SUPERUSER_EMAIL} already exists."
     else
         echo "$output" >&2

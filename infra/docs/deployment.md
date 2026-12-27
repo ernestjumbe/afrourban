@@ -535,6 +535,9 @@ On the droplet, create the superuser inside a backend container of the live colo
 docker exec -it "$(docker ps -qf name=afrourban-blue_backend | head -1)" /bin/sh /etc/afrourban/load-env.sh python manage.py createsuperuser
 ```
 
+It asks for an email address, a username (3-30 letters, numbers, `_` or `.`, never an
+email address) and a password.
+
 ### 11. Check production
 
 - [ ] From the repository root, `deploy.sh status` shows **blue** live. Docker's SSH

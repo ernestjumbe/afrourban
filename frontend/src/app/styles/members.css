@@ -1,0 +1,275 @@
+/* People: rows of members, the follow button, profile pages and the privacy form. */
+.member-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.member-row {
+    display: flex;
+    min-height: 80px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px clamp(12px, 2vw, 20px);
+    padding-block: 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.member-row__picture {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+}
+
+.member-row__who {
+    display: grid;
+    min-width: 0;
+    /* Room for a short name beside one button, also in a panel on a phone. */
+    flex: 1 1 88px;
+    justify-items: start;
+}
+
+.member-row__name {
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+/* 44px to tap, in the space of the line: the link lies over the username's edge. */
+a.member-row__name {
+    position: relative;
+    margin-block: -6px;
+    padding-block: 10px;
+}
+
+a.member-row__name:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.member-row__username {
+    color: var(--ink-muted);
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.member-row__note {
+    color: var(--ink-muted);
+    font-size: 17px;
+}
+
+.member-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.member-row .btn {
+    min-height: 44px;
+    padding: 6px 18px;
+    font-size: 17px;
+}
+
+@media (max-width: 479px) {
+    .member-row .btn {
+        padding-inline: 12px;
+    }
+}
+
+/* An open panel or an error takes its own line below the name. */
+.member-row__actions:has(.message, details[open]) {
+    flex-basis: 100%;
+}
+
+/* The question goes below, while the button that opened it stays where it was. */
+.member-row__actions:has(.follow__ask),
+.member-row__actions .follow:has(.follow__ask) {
+    display: contents;
+}
+
+.member-row .follow__ask {
+    flex-basis: 100%;
+}
+
+.follow,
+.follow__ask,
+.copy-link {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+}
+
+.copy-link .reading:empty {
+    display: none;
+}
+
+.people-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    /* The header stays on top. */
+    scroll-margin-top: 110px;
+}
+
+.people-section .heading-sm:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* A profile */
+.profile-question:empty {
+    display: none;
+}
+
+.profile-page .btn {
+    align-self: start;
+}
+
+.profile-page__bio {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.profile-part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+}
+
+.profile-part .heading + .reading {
+    margin-top: 8px;
+}
+
+.profile-more__panel {
+    display: grid;
+    width: min(100%, 38rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+}
+
+.profile-more__part {
+    display: grid;
+    justify-items: start;
+    gap: 20px;
+}
+
+.profile-more__part > .reading {
+    margin: 0;
+}
+
+.profile-report,
+.profile-report fieldset,
+.privacy-form,
+.privacy-form__group {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.profile-report fieldset,
+.privacy-form__group {
+    gap: 8px;
+}
+
+.profile-report .registration-field {
+    width: 100%;
+}
+
+.privacy-form__group legend {
+    margin-bottom: 8px;
+}
+
+.privacy-form__note:empty {
+    display: none;
+}
+
+.privacy-form__note {
+    padding-left: 18px;
+    border-left: 6px solid var(--action);
+    color: var(--ink);
+}
+
+/* A checkbox or radio button with its words: the whole line can be pressed. */
+.choice-line {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 14px;
+    font-size: 19px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.choice-line input {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--action);
+}
+
+.choice-line:has(input:disabled) {
+    cursor: not-allowed;
+}
+
+/* Notifications: rows of people with a sentence instead of a name. */
+.notifications {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.notifications:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.notification__text {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.notification__text strong,
+.notification__name {
+    font-weight: 600;
+}
+
+/* 44px to tap. Padding above and below a word in a sentence moves nothing. */
+.notification__name {
+    position: relative;
+    padding-block: 10px;
+}
+
+.notification__name:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.notification__unread {
+    color: var(--ink);
+}
+
+.notifications .member-row {
+    position: relative;
+}
+
+/* In the margin, so that the text of every row starts at the same place. */
+.notification--unread::before {
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: -14px;
+    width: 6px;
+    background: var(--ink);
+    content: '';
+}
+
+.notifications .member-row__who {
+    flex-basis: 130px;
+}

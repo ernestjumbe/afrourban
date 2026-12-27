@@ -1,6 +1,6 @@
 # Search route orientation
 
-`/search`: events, businesses and quizzes by word, place and date, for signed-in users.
+`/search`: events, businesses, quizzes and people by word, place and date, for signed-in users.
 
 ## Quick reference
 
@@ -13,7 +13,7 @@
 - `page.tsx`: chooses between the login prompt, the empty form, an error, all types, and one type.
 - `_lib/params.ts`: reads the address, works out the days and which types can match, and builds links and Django requests. No I/O.
 - `_lib/results.ts`: asks Django for results and for the places to suggest.
-- `_components/`: `SearchForm`, `TypeFilter`, `ResultSections`.
+- `_components/`: `SearchForm`, `TypeFilter`, `ResultSections`, `PeopleRows`.
 
 ## Documentation
 

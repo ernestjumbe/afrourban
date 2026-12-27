@@ -3,6 +3,7 @@
 import { useActionState, useState, type ReactNode } from 'react';
 
 import { FieldError, FormMessage, SubmitButton } from '@/components/account';
+import { formatDateOfBirth } from '@/lib/date-of-birth';
 import { initialFormState } from '@/lib/forms/form-state';
 
 import { updateProfile } from '../actions';
@@ -12,6 +13,8 @@ export type ProfileFormValues = Record<ProfileField, string>;
 
 type ProfileFormProps = {
     initialValues: ProfileFormValues;
+    /** The date already set, which only staff can change, or `null` to ask for it (FR-56, FR-58). */
+    dateOfBirth: string | null;
     /** Latest selectable date of birth (`YYYY-MM-DD`), computed on the server to avoid hydration drift. */
     maxDateOfBirth: string;
 };
@@ -23,7 +26,7 @@ type ProfileFormProps = {
  * post-action form reset when the save fails), the live bio counter, and
  * `useActionState`. Submission goes to the `updateProfile` Server Action.
  */
-export function ProfileForm({ initialValues, maxDateOfBirth }: ProfileFormProps) {
+export function ProfileForm({ initialValues, dateOfBirth, maxDateOfBirth }: ProfileFormProps) {
     const [state, formAction] = useActionState(updateProfile, initialFormState);
     const [values, setValues] = useState<ProfileFormValues>(initialValues);
     const fieldErrors = state.fieldErrors ?? {};
@@ -92,27 +95,37 @@ export function ProfileForm({ initialValues, maxDateOfBirth }: ProfileFormProps)
                 )}
             </Field>
 
-            <Field
-                id="date_of_birth"
-                label="Date of birth"
-                hint="Used to show your age as self-declared. Leave empty to remove it."
-                errors={fieldErrors.date_of_birth}
-            >
-                {(describedBy) => (
-                    <input
-                        id="date_of_birth"
-                        name="date_of_birth"
-                        type="date"
-                        className="registration-input"
-                        max={maxDateOfBirth}
-                        autoComplete="bday"
-                        value={values.date_of_birth}
-                        onChange={(event) => setValue('date_of_birth', event.target.value)}
-                        aria-describedby={describedBy}
-                        aria-invalid={Boolean(fieldErrors.date_of_birth)}
-                    />
-                )}
-            </Field>
+            {dateOfBirth ? (
+                <dl className="registration-field m-0">
+                    <dt className="registration-field__label">Date of birth</dt>
+                    <dd className="fact-value m-0">{formatDateOfBirth(dateOfBirth)}</dd>
+                    <dd className="registration-field__hint m-0">
+                        We never show your date of birth to others. Contact us if this is wrong.
+                    </dd>
+                </dl>
+            ) : (
+                <Field
+                    id="date_of_birth"
+                    label="Date of birth"
+                    hint="You can set this once. Until then your profile is private."
+                    errors={fieldErrors.date_of_birth}
+                >
+                    {(describedBy) => (
+                        <input
+                            id="date_of_birth"
+                            name="date_of_birth"
+                            type="date"
+                            className="registration-input"
+                            max={maxDateOfBirth}
+                            autoComplete="bday"
+                            value={values.date_of_birth}
+                            onChange={(event) => setValue('date_of_birth', event.target.value)}
+                            aria-describedby={describedBy}
+                            aria-invalid={Boolean(fieldErrors.date_of_birth)}
+                        />
+                    )}
+                </Field>
+            )}
 
             <div>
                 <SubmitButton>Save profile</SubmitButton>

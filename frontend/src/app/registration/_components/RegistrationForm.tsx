@@ -11,6 +11,8 @@ import {
 
 import { AuthMethodTabs } from '@/components/auth/auth-method-tabs';
 
+import { DOB_TOO_YOUNG_MESSAGE, MINIMUM_AGE } from '@/lib/date-of-birth';
+
 import { registerUser } from '../actions';
 import type { AuthMethod, RegisterResult } from '../_lib/types';
 import { RegistrationInputSchema } from '../_lib/schemas';
@@ -66,6 +68,7 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
         const parsed = RegistrationInputSchema.safeParse({
             username: formRef.current?.username?.value ?? '',
             email: formRef.current?.email?.value ?? '',
+            dateOfBirth: formRef.current?.dateOfBirth?.value ?? '',
             password,
             passwordConfirm,
             authMethod,
@@ -136,6 +139,8 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
 
             <form
                 ref={formRef}
+                // Sent before the page is ready, the form must never put its values in the address.
+                method="post"
                 onSubmit={handleSubmit}
                 className="registration-form__fields"
                 noValidate
@@ -186,7 +191,7 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
                         </p>
                     )}
                     <p className="registration-field__hint">
-                        3–24 characters. Letters, numbers, and dashes.
+                        3–30 characters. Letters, numbers, underscores and dots.
                     </p>
                 </label>
 
@@ -229,6 +234,42 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
                         We use this for account recovery only.
                     </p>
                 </label>
+
+                {/* Date of birth, for passkey and password alike */}
+                <div className="registration-field">
+                    <label htmlFor="dateOfBirth" className="registration-field__label">
+                        Date of birth
+                    </label>
+                    <div
+                        className={displayErrors.dateOfBirth ? 'registration-input-shell registration-input-shell--error' : 'registration-input-shell'}
+                    >
+                        <input
+                            id="dateOfBirth"
+                            name="dateOfBirth"
+                            type="date"
+                            className="registration-input"
+                            autoComplete="bday"
+                            required
+                            aria-describedby={
+                                displayErrors.dateOfBirth
+                                    ? 'dateOfBirth-hint dateOfBirth-error'
+                                    : 'dateOfBirth-hint'
+                            }
+                            aria-invalid={Boolean(displayErrors.dateOfBirth)}
+                            onChange={() => clearFieldError('dateOfBirth')}
+                        />
+                    </div>
+                    {displayErrors.dateOfBirth && (
+                        <p id="dateOfBirth-error" className="registration-field__error" role="alert">
+                            {displayErrors.dateOfBirth[0]}
+                        </p>
+                    )}
+                    <p id="dateOfBirth-hint" className="registration-field__hint">
+                        {/* The error already says the first part. */}
+                        {displayErrors.dateOfBirth?.[0] === DOB_TOO_YOUNG_MESSAGE ? '' : `You must be at least ${MINIMUM_AGE}. `}
+                        We never show your date of birth to others.
+                    </p>
+                </div>
 
                 {/* Password / Passkey panel */}
                 {authMethod === 'passkey' ? (

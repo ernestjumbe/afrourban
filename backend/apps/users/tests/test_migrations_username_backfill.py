@@ -108,3 +108,29 @@ def test_backfill_resolves_case_insensitive_email_username_collisions(migrate_st
 
     migrated_user = User.objects.get(pk=colliding_user.pk)
     assert migrated_user.username == f"Taken@example.com__legacy_{colliding_user.pk}"
+
+
+def test_email_usernames_are_renamed_before_the_rule_against_them(migrate_state):
+    """Usernames with '@' become `member_<id>`, with a suffix when that is taken."""
+
+    old_apps = migrate_state([("users", "0007_account_deletion_request")])
+    User = old_apps.get_model("users", "CustomUser")
+
+    email_name = User.objects.create(
+        email="one@example.com", password="x", username="one@example.com"
+    )
+    unlucky = User.objects.create(
+        email="two@example.com", password="x", username="two@example.com"
+    )
+    User.objects.create(
+        email="three@example.com", password="x", username=f"Member_{unlucky.pk}"
+    )
+
+    new_apps = migrate_state([("users", "0008_username_without_at_sign")])
+    User = new_apps.get_model("users", "CustomUser")
+
+    assert User.objects.get(pk=email_name.pk).username == f"member_{email_name.pk}"
+    assert User.objects.get(pk=unlucky.pk).username == f"member_{unlucky.pk}_2"
+    assert (
+        User.objects.get(email="three@example.com").username == f"Member_{unlucky.pk}"
+    )

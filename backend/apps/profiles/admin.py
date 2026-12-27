@@ -1,14 +1,38 @@
 """Admin configuration for profiles app."""
 
-from django.contrib import admin
+from datetime import date
+from typing import Any
 
+from django import forms
+from django.contrib import admin
+from django.http import HttpRequest
+
+from apps.profiles.age import MINIMUM_AGE, UNDER_MINIMUM_AGE_MESSAGE, is_under
 from apps.profiles.models import GroupPolicy, Policy, Profile
+from apps.profiles.services import date_of_birth_set
+
+
+class ProfileAdminForm(forms.ModelForm):
+    class Meta:
+        model = Profile
+        fields = "__all__"
+
+    def clean_date_of_birth(self) -> date | None:
+        value: date | None = self.cleaned_data["date_of_birth"]
+        if value is not None and is_under(MINIMUM_AGE, value):
+            raise forms.ValidationError(UNDER_MINIMUM_AGE_MESSAGE)
+        return value
 
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    """Admin interface for Profile model."""
+    """Admin interface for Profile model.
 
+    Staff correct a wrong date of birth here (FR-56). What a member shows on their
+    profile page is their own choice, so those settings can only be read.
+    """
+
+    form = ProfileAdminForm
     list_display = (
         "user",
         "display_name",
@@ -19,9 +43,24 @@ class ProfileAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("age_verification_status", "created_at", "updated_at")
-    search_fields = ("user__email", "display_name", "phone_number")
+    search_fields = (
+        "user__email",
+        "user__username",
+        "display_name",
+        "phone_number",
+    )
     ordering = ("-created_at",)
-    readonly_fields = ("user", "age_verified_at", "created_at", "updated_at")
+    readonly_fields = (
+        "user",
+        "age_verified_at",
+        "is_private",
+        "show_solo_quizzes",
+        "show_group_quizzes",
+        "show_following",
+        "show_followers",
+        "created_at",
+        "updated_at",
+    )
 
     fieldsets = (
         (None, {"fields": ("user", "display_name", "bio")}),
@@ -31,9 +70,37 @@ class ProfileAdmin(admin.ModelAdmin):
             "Age Verification",
             {"fields": ("age_verification_status", "age_verified_at")},
         ),
+        (
+            "Profile page",
+            {
+                "fields": (
+                    "is_private",
+                    "show_solo_quizzes",
+                    "show_group_quizzes",
+                    "show_following",
+                    "show_followers",
+                )
+            },
+        ),
         ("Settings", {"fields": ("preferences",)}),
         ("Timestamps", {"fields": ("created_at", "updated_at")}),
     )
+
+    def save_model(
+        self, request: HttpRequest, obj: Profile, form: forms.ModelForm, change: bool
+    ) -> None:
+        """Save a changed date of birth through the service, never directly."""
+        if change and "date_of_birth" in form.changed_data:
+            corrected = obj.date_of_birth
+            obj.date_of_birth = form.initial["date_of_birth"]
+            super().save_model(request, obj, form, change)
+            date_of_birth_set(profile=obj, date_of_birth=corrected)
+            return
+        super().save_model(request, obj, form, change)
+
+    def has_add_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Profiles are created with their account, never by hand."""
+        return False
 
 
 class GroupPolicyInline(admin.TabularInline):

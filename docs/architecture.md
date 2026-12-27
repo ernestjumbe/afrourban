@@ -15,8 +15,8 @@ checkout, not a complete city-guide application.
 2. **Server-side frontend integration**: the Next.js server acts as the BFF.
    Current registration actions call Django from the server, not directly from
    browser code.
-3. **Domain-oriented backend**: accounts, profiles, organizations, events,
-   quizzes, standard place names, and process health have separate apps and local documentation.
+3. **Domain-oriented backend**: accounts, profiles, members, notifications,
+   organizations, events, quizzes, standard place names, and process health have separate apps and local documentation.
 5. **Headless CMS for legal content**: Wagtail (admin at `/cms/`) stores legal
    pages; Django serves them as JSON at `/api/v1/legal/` and Next.js renders
    them. Wagtail never renders public HTML. See the
@@ -85,6 +85,15 @@ Multiplayer quizzes use short polling, not WebSockets: each browser asks for the
 state every 1.5 to 2 seconds. Django stays a plain WSGI application, and both colours of a
 release can serve the same game. The server owns the clock, and players' own requests move
 the game forward. See the [multiplayer design](features/multiplayer-quiz/design.md).
+
+Members follow and block each other in `apps/members`. **One place decides who sees what:** its
+selectors. Other apps ask them and do not repeat the rules. `quizzes` may import `members` and
+`notifications`, never the other way round, except in the two apps' `apis.py`.
+
+Notifications use polling too: the bell asks the Next.js server for a number once a minute.
+**That request must never refresh the login.** Refresh tokens work once, and the frontend runs as
+two copies that do not share a new one. See
+[how notifications work](../frontend/src/app/notifications/docs/implementation.md).
 
 ## Patterns in use
 

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 
 import { Logo } from '@/components/logo';
+import { NotificationBell } from '@/components/notification-bell';
 import { SearchModal } from '@/components/search-modal';
 import type { SiteNavigationItem } from '@/lib/site-config';
 import type { ThemeName } from '@/lib/theme';
@@ -77,6 +78,7 @@ export function SiteNavigation({ items, wordmark, theme, onToggleTheme, isAuthen
                         <button type="button" onClick={() => setSearchOpen(true)} className="icon-button" aria-label="Open search">
                             <Search size={22} aria-hidden="true" />
                         </button>
+                        {isAuthenticated ? <NotificationBell onFollow={closeMenu} /> : null}
                         <button
                             type="button"
                             onClick={onToggleTheme}

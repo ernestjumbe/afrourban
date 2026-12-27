@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { searchHref, type SearchParams, type SearchType } from '../_lib/params';
 
-export const TYPE_NAMES: Record<SearchType, string> = { events: 'Events', businesses: 'Businesses', quizzes: 'Quizzes' };
+export const TYPE_NAMES: Record<SearchType, string> = { events: 'Events', businesses: 'Businesses', quizzes: 'Quizzes', people: 'People' };
 
 type TypeFilterProps = {
     params: SearchParams;

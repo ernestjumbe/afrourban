@@ -19,12 +19,13 @@
 - [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, ISR every 5 minutes) render Wagtail CMS content fetched server-side. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
 - [Multiplayer quizzes](../quizzes/games/docs/implementation.md) keep one page up to date by asking a route handler for the game's state. They share the countdown, cloth and reviewed answers with solo quizzes.
 - [Search](../search/docs/implementation.md) reads the whole search from its address and reuses the lists' `WeekLoom`, `KindRows` and `QuizBlocks`. The header dialog is only a form that opens it.
+- [Member pages](../members/docs/implementation.md) show what Django lets the viewer see. Their server actions are shared with the account pages, games and notifications.
 - [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
 
 ## Patterns in use
 
 - Server-composed children pass through a client shell without requiring page modules to become client components.
 - Route-specific Zod schemas validate form input and external response shapes; see [registration implementation](../registration/docs/implementation.md).
-- No category index pages exist in the current route tree; links to them are future-facing UI. The only `/api` handler is Auth.js under `/api/auth`.
+- No category index pages exist in the current route tree; links to them are future-facing UI. Handlers under `/api` are Auth.js, the health probes and the [bell's count](../notifications/docs/implementation.md).
 - [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login`, `/password-reset/confirm` and `/legal/accept` are the only dynamic pages; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).
 - [Password reset](../password-reset/docs/implementation.md) requests an emailed link and sets a new password. Both pages are public.

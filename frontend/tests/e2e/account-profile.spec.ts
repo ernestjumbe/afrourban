@@ -18,6 +18,10 @@ test.describe('account profile', () => {
 
             await signIn(page, user, '/account/profile');
 
+            // Set at registration, and only staff can change it afterwards.
+            await expect(page.getByText('1 January 1990')).toBeVisible();
+            await expect(page.locator('[name="date_of_birth"]')).toHaveCount(0);
+
             await page.getByLabel('Display name').fill('Ama Owusu');
             await page.getByLabel('Bio').fill('Curating Lagos sounds.');
             await expect(page.getByText('22/500')).toBeVisible();

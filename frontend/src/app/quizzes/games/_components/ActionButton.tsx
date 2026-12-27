@@ -4,19 +4,19 @@ import { useState } from 'react';
 
 import { FormMessage } from '@/components/account/form-message';
 
-import type { GameActionResult } from '../_lib/action-result';
 
 type ActionButtonProps = {
     label: string;
     /** Who the action is about, for screen readers: several rows have the same button. */
     about?: string;
-    onPress: () => Promise<GameActionResult>;
+    onPress: () => Promise<{ ok: true } | { ok: false; message: string }>;
     /** Replaces the button once it is done. */
     doneMessage?: string;
+    className?: string;
 };
 
 /** The button that does something that cannot be undone. The words beside it say what happens. */
-export function ActionButton({ label, about, onPress, doneMessage }: ActionButtonProps) {
+export function ActionButton({ label, about, onPress, doneMessage, className = 'btn btn-danger' }: ActionButtonProps) {
     const [isPending, setIsPending] = useState(false);
     const [isDone, setIsDone] = useState(false);
     const [error, setError] = useState('');
@@ -46,7 +46,7 @@ export function ActionButton({ label, about, onPress, doneMessage }: ActionButto
 
     return (
         <>
-            <button type="button" onClick={() => void press()} aria-disabled={isPending} className="btn btn-danger">
+            <button type="button" onClick={() => void press()} aria-disabled={isPending} className={className}>
                 {isPending ? 'One moment…' : label}
                 {about ? <span className="sr-only"> {about}</span> : null}
             </button>

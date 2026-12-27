@@ -45,7 +45,7 @@ def test_profile_public_endpoint_omits_email_for_non_owned_profile():
     """Non-owned public profiles should redact email."""
 
     viewer = UserFactory(email="viewer@example.com")
-    subject = UserFactory(email="subject@example.com")
+    subject = UserFactory(email="subject@example.com", is_email_verified=True)
     ProfileFactory(user=viewer)
     ProfileFactory(user=subject)
 

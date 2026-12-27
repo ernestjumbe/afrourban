@@ -17,7 +17,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
 
     Attributes:
         email: Primary login identifier (unique, case-insensitive).
-        username: Account username (required after rollout backfill).
+        username: Account username (required, never an email address).
         username_changed_at: Timestamp of the most recent successful username change.
         is_active: Whether the user account is enabled.
         is_staff: Whether the user can access Django admin.
@@ -41,8 +41,8 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         max_length=USERNAME_STORAGE_MAX_LENGTH,
         db_index=True,
         help_text=(
-            "Account username. User-supplied values must match project username "
-            "rules; legacy rows may be backfilled from email."
+            "3-30 characters: letters, numbers, '_' or '.', with at least one "
+            "letter and not starting with '.'."
         ),
     )
     username_changed_at = models.DateTimeField(
@@ -74,7 +74,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     objects = CustomUserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS: list[str] = []
+    REQUIRED_FIELDS = ["username"]
 
     class Meta:
         verbose_name = "user"
@@ -88,6 +88,11 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
             models.CheckConstraint(
                 condition=~models.Q(username=""),
                 name="users_custom_username_non_empty",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(username__contains="@"),
+                name="users_custom_username_no_at_sign",
+                violation_error_message="A username cannot contain '@'.",
             ),
             models.UniqueConstraint(
                 Lower("username"),

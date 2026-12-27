@@ -6,8 +6,12 @@ import SearchPage from '@/app/search/page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 
+import { member } from '../members/fixtures';
+
 vi.mock('@/lib/api/access-token', () => ({ readAccessToken: vi.fn() }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn() }));
+vi.mock('@/app/members/actions', () => ({ followAction: vi.fn(), unfollowAction: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/form', () => ({ default: (props: React.FormHTMLAttributes<HTMLFormElement>) => <form {...props} /> }));
 
 const event = (id: number) => ({
@@ -42,7 +46,7 @@ const quiz = { id: 3, title: 'Music legends', difficulty: 'easy', question_count
 type Answer = { count?: number; results?: unknown[]; next?: string | null } | { status: number; fieldErrors?: Record<string, string[]>; message: string };
 
 /** Answer the lists by name. The two place lists always work. */
-function api(answers: { events?: Answer; organizations?: Answer; quizzes?: Answer }) {
+function api(answers: { events?: Answer; organizations?: Answer; quizzes?: Answer; members?: Answer }) {
     vi.mocked(djangoGet).mockImplementation(async (path: string) => {
         if (path.endsWith('/places/')) {
             const results = path.startsWith('/events') ? [{ country: 'Ghana', city: 'Accra' }] : [{ country: 'Ghana', city: 'Accra' }, { country: 'Brazil', city: 'Salvador' }];
@@ -109,6 +113,7 @@ describe('/search', () => {
 
         expect(requests()).toEqual([
             '/events/?search=music&page=1&page_size=4',
+            '/members/?search=music&page=1&page_size=4',
             '/organizations/?ordering=name&search=music&page=1&page_size=4',
             '/quizzes/?search=music&page=1&page_size=4',
         ]);
@@ -127,6 +132,7 @@ describe('/search', () => {
 
         expect(requests()).toEqual([
             '/events/?search=music&page=2&page_size=20',
+            '/members/?search=music&page=1&page_size=1',
             '/organizations/?ordering=name&search=music&page=1&page_size=1',
             '/quizzes/?search=music&page=1&page_size=1',
         ]);
@@ -137,12 +143,48 @@ describe('/search', () => {
         expect(document.querySelector('input[name="type"]')).toHaveValue('events');
     });
 
+    it('finds people, each with a link and a follow button', async () => {
+        const people = [member(), member({ username: 'kwame', name: 'Kwame Mensah', is_private: true, follow_state: 'requested' })];
+        api({ members: { count: 9, results: people } });
+        const { unmount } = await open({ q: 'am' });
+        const section = within(screen.getByRole('region', { name: 'People' }));
+
+        expect(section.getByRole('link', { name: 'Amara Okafor' })).toHaveAttribute('href', '/members/amara');
+        expect(section.getByRole('button', { name: 'Follow Amara Okafor' })).toBeInTheDocument();
+        expect(section.getByRole('button', { name: /^Requested/ })).toBeInTheDocument();
+        expect(section.getByRole('link', { name: 'See all 9 people' })).toHaveAttribute('href', '/search?q=am&type=people');
+        unmount();
+
+        await open({ q: 'am', type: 'people', page: '2' });
+        expect(requests()).toContain('/members/?search=am&page=2&page_size=20');
+        expect(screen.getByRole('link', { name: 'Amara Okafor' })).toBeInTheDocument();
+    });
+
+    it.each([
+        ['Amara Okafor', ['People', 'Events']],
+        ['AMARA', ['People', 'Events']],
+        ['am', ['Events', 'People']],
+    ])('puts people first only for a whole name or username: %s', async (q, headings) => {
+        api({ events: { results: [event(1)] }, members: { results: [member()] } });
+        await open({ q });
+
+        expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(headings);
+    });
+
+    it('says why there are no people for one letter', async () => {
+        api({ quizzes: { results: [quiz] } });
+        await open({ q: 'a' });
+
+        expect(requests().some((path) => path.startsWith('/members/'))).toBe(false);
+        expect(screen.getByText('People are only found by a word of at least 2 letters.')).toBeInTheDocument();
+    });
+
     it('leaves quizzes out when a place is set, also when they were asked for', async () => {
         api({ events: { results: [event(1)] }, organizations: { results: [business] } });
         await open({ place: 'Accra', type: 'quizzes' });
 
         expect(requests()).toEqual(['/events/?place=Accra&page=1&page_size=4', '/organizations/?ordering=name&place=Accra&page=1&page_size=4']);
-        expect(screen.getByText('Quizzes have no place, so they are not shown.')).toBeInTheDocument();
+        expect(screen.getByText('Quizzes and people have no place, so they are not shown.')).toBeInTheDocument();
         expect(within(typeFilter()!).queryByRole('link', { name: /Quizzes/ })).toBeNull();
         expect(within(typeFilter()!).getByRole('link', { name: /All/ })).toHaveAttribute('aria-current', 'page');
     });
@@ -152,7 +194,7 @@ describe('/search', () => {
         await open({ date: 'custom', from: '2099-01-01', to: '2099-01-02', type: 'businesses' });
 
         expect(requests()).toEqual(['/events/?date_from=2099-01-01&date_to=2099-01-02&page=1&page_size=20']);
-        expect(screen.getByText('Only events have a date, so businesses and quizzes are not shown.')).toBeInTheDocument();
+        expect(screen.getByText('Only events have a date, so businesses, quizzes and people are not shown.')).toBeInTheDocument();
         expect(typeFilter()).toBeNull();
         expect(screen.getByText('Event 1')).toBeInTheDocument();
     });

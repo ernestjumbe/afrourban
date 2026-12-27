@@ -10,6 +10,7 @@ import { readAccessToken } from '@/lib/api/access-token';
 import { pageMetadata } from '@/lib/share/metadata';
 
 import { CollapsibleSearch } from './_components/CollapsibleSearch';
+import { PeopleRows } from './_components/PeopleRows';
 import { ResultSections } from './_components/ResultSections';
 import { SearchForm } from './_components/SearchForm';
 import { TYPE_NAMES, TypeFilter } from './_components/TypeFilter';
@@ -78,12 +79,16 @@ function OneType({ type, params, results, title, body, aside }: OneTypeProps) {
         return <ListPage {...shared} result={results.businesses} renderItems={(businesses) => <KindRows businesses={businesses} />} />;
     }
 
+    if (type === 'people' && results.people) {
+        return <ListPage {...shared} result={results.people} renderItems={(people) => <PeopleRows people={people} />} />;
+    }
+
     return results.quizzes ? (
         <ListPage {...shared} result={results.quizzes} renderItems={(quizzes) => <QuizBlocks quizzes={quizzes} />} />
     ) : null;
 }
 
-/** `/search`: events, businesses and quizzes by word, place and date, for signed-in users. */
+/** `/search`: events, businesses, quizzes and people by word, place and date, for signed-in users. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
     const params = parseSearchParams(await searchParams);
 
@@ -91,7 +96,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         return (
             <ListSignIn
                 title="Search"
-                body="Log in to search events, businesses and quizzes."
+                body="Log in to search events, businesses, quizzes and people."
                 path={searchHref(params, { page: params.page })}
             />
         );
@@ -112,7 +117,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (!isSearch || placeError) {
         return (
             <div className="list-page">
-                <ListIntro title="Search" body="Find events, businesses and quizzes by word, place or date." aside={form} />
+                <ListIntro title="Search" body="Find events, businesses, quizzes and people by word, place or date." aside={form} />
                 {hasCriteria(params) ? null : (
                     <nav aria-label="Browse everything" className="empty-page__actions">
                         <Link href="/events" className="btn btn-line">

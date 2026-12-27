@@ -4,11 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { FormMessage } from '@/components/account/form-message';
 
+import type { LoadInTurn } from '../_lib/action-result';
 import { gamePath } from '../_lib/game-code';
 import { placeLabel } from '../_lib/ranking';
 import type { GameState } from '../_lib/schemas';
 
 type Story = { file: File; url: string; canShare: boolean };
+
+const sendNow: LoadInTurn = (request) => request();
 
 /** The ranking in one sentence, for people who cannot see the picture. */
 function describe(state: GameState): string {
@@ -23,26 +26,30 @@ function describe(state: GameState): string {
  * The story image. The file is loaded before anyone presses "Share image",
  * because browsers only open the share sheet right after a press.
  */
-export function StoryShare({ state }: { state: GameState }) {
+export function StoryShare({ state, send = sendNow }: { state: GameState; send?: LoadInTurn }) {
     const { code } = state;
     const [story, setStory] = useState<Story | null>(null);
     const [hasFailed, setHasFailed] = useState(false);
 
     const load = useCallback(async (): Promise<Story | null> => {
         try {
-            const response = await fetch(`${gamePath(code)}/story`, { redirect: 'manual' });
+            const answer = await send<{ ok: true; picture: Blob }>(async () => {
+                const response = await fetch(`${gamePath(code)}/story`, { redirect: 'manual' });
 
-            if (!response.ok) {
+                return response.ok ? { ok: true, picture: await response.blob() } : { ok: false, message: '' };
+            });
+
+            if (!answer.ok) {
                 return null;
             }
 
-            const file = new File([await response.blob()], `afrourban-quiz-${code}.png`, { type: 'image/png' });
+            const file = new File([answer.picture], `afrourban-quiz-${code}.png`, { type: 'image/png' });
 
             return { file, url: URL.createObjectURL(file), canShare: Boolean(navigator.canShare?.({ files: [file] })) };
         } catch {
             return null;
         }
-    }, [code]);
+    }, [code, send]);
 
     const show = useCallback((loaded: Story | null) => {
         setStory(loaded);

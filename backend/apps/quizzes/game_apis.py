@@ -14,12 +14,21 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.common.pagination import page_payload
+from apps.members.serializers import member_identity
 from apps.quizzes.apis import (
     BAD_REQUEST,
     CONFLICT,
     NOT_FOUND,
     _get_published_quiz_or_404,
     _user_responses,
+)
+from apps.quizzes.game_invite_serializers import (
+    InviteeListSerializer,
+    InviteeSerializer,
+    InviteesQuerySerializer,
+    InviteInputSerializer,
+    InviteStateSerializer,
 )
 from apps.quizzes.game_selectors import game_get_by_code, game_state
 from apps.quizzes.game_serializers import (
@@ -31,6 +40,8 @@ from apps.quizzes.game_services import (
     game_answer,
     game_create,
     game_id_for_code,
+    game_invite_create,
+    game_invitees,
     game_join,
     game_leave,
     game_name_report,
@@ -40,6 +51,7 @@ from apps.quizzes.game_services import (
 )
 from apps.quizzes.models import QuizGame, QuizGamePlayer
 from apps.quizzes.serializers import AnswerInputSerializer
+from apps.users.models import CustomUser
 
 GAMES_TAG = ["Quiz Games"]
 
@@ -67,6 +79,8 @@ class _GameApi(APIView):
 
         if isinstance(exc, QuizGame.DoesNotExist | QuizGamePlayer.DoesNotExist):
             exc = NotFound("Game not found.")
+        elif isinstance(exc, CustomUser.DoesNotExist):
+            exc = NotFound("Member not found.")
         return super().handle_exception(exc)
 
     def game_response(
@@ -334,3 +348,99 @@ class GamePlayerReportNameApi(_GameApi):
 
         game_name_report(user=request.user, code=code, player_id=player_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+_INVITE_ERRORS = "409 codes: `game_not_in_lobby`, `no_member_profile`"
+
+
+class GameInviteesApi(_GameApi):
+    """GET /api/v1/quizzes/games/{code}/invitees/"""
+
+    serializer_class = InviteeListSerializer
+
+    @extend_schema(
+        summary="List the followers the host can invite",
+        description=(
+            "Host only, in the lobby. People the host removed from the game are left "
+            f"out. {_INVITE_ERRORS}."
+        ),
+        operation_id="quizzes_games_invitees_list",
+        parameters=[InviteesQuerySerializer],
+        responses={
+            **_user_responses(
+                {status.HTTP_200_OK: InviteeListSerializer},
+                BAD_REQUEST,
+                NOT_FOUND,
+                CONFLICT,
+            ),
+            **_forbidden("`not_host`, `removed_from_game`"),
+        },
+        tags=GAMES_TAG,
+    )
+    def get(self, request: Request, code: str) -> Response:
+        """Return one page of followers."""
+
+        serializer = InviteesQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        query = serializer.validated_data
+        page, page_size = query["page"], query["page_size"]
+        people = game_invitees(user=request.user, code=code, search=query["search"])
+        start = (page - 1) * page_size
+        results = [
+            {
+                **member_identity(person, request=request),
+                "invite_state": person.invite_state,
+            }
+            for person in people[start : start + page_size]
+        ]
+        return Response(
+            page_payload(
+                request=request,
+                page=page,
+                page_size=page_size,
+                count=people.count(),
+                results=InviteeSerializer(results, many=True).data,
+            )
+        )
+
+
+class GameInviteApi(_GameApi):
+    """POST /api/v1/quizzes/games/{code}/invites/"""
+
+    serializer_class = InviteStateSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "quiz_game_invite"
+
+    @extend_schema(
+        summary="Invite a follower to a game",
+        description=(
+            "Host only, in the lobby, at most 20 for one game. The follower gets a "
+            "notification, but no seat. Inviting twice changes nothing. "
+            f"{_INVITE_ERRORS}, `not_a_follower`, `too_many_invites`, "
+            "`removed_from_game`."
+        ),
+        operation_id="quizzes_games_invite",
+        request=InviteInputSerializer,
+        responses={
+            **_user_responses(
+                {status.HTTP_200_OK: InviteStateSerializer},
+                BAD_REQUEST,
+                NOT_FOUND,
+                CONFLICT,
+            ),
+            **_forbidden("`not_host`, `removed_from_game`"),
+            status.HTTP_429_TOO_MANY_REQUESTS: OpenApiResponse(
+                description="Too many invites in the last hour."
+            ),
+        },
+        tags=GAMES_TAG,
+    )
+    def post(self, request: Request, code: str) -> Response:
+        """Invite."""
+
+        serializer = InviteInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        state = game_invite_create(
+            user=request.user, code=code, username=serializer.validated_data["username"]
+        )
+        return Response({"invite_state": state})

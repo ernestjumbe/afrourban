@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { displayFontClass } from '@/lib/display-font';
 import type { TopicClass } from '@/lib/topics';
 
-import type { RunGameAction } from '../_lib/action-result';
+import type { LoadInTurn, RunGameAction } from '../_lib/action-result';
 import { answerTime, isWinner, placeLabel } from '../_lib/ranking';
 import type { GameResult, GameState } from '../_lib/schemas';
+import { FollowPlayers } from './FollowPlayers';
 import { ReportNames } from './ReportName';
 
 function myTitle(results: GameResult[], myId: number): string {
@@ -33,6 +34,7 @@ type GameResultsProps = {
     state: GameState;
     topic: TopicClass;
     run: RunGameAction;
+    load: LoadInTurn;
     /** The game ended while the page was open, so the heading takes the focus and is read out. */
     hasJustEnded: boolean;
     /** The player's own cloth and answers, drawn on the server. Null until they have arrived. */
@@ -42,7 +44,7 @@ type GameResultsProps = {
 };
 
 /** The ranking for everyone, and below it the player's own answers. */
-export function GameResults({ state, topic, run, hasJustEnded, review, story }: GameResultsProps) {
+export function GameResults({ state, topic, run, load, hasJustEnded, review, story }: GameResultsProps) {
     const headingRef = useRef<HTMLHeadingElement>(null);
     const results = state.results ?? [];
     const myId = state.me.player_id;
@@ -87,6 +89,8 @@ export function GameResults({ state, topic, run, hasJustEnded, review, story }: 
                         ))}
                     </ol>
                     <p className="reading">The most right answers win. When two players have the same number, the faster one is ahead.</p>
+                    {/* After the review, like the story: the page may still be asking for it. */}
+                    {review ? <FollowPlayers results={results} load={load} /> : null}
                 </div>
                 {story}
                 <div className="game-results__actions">

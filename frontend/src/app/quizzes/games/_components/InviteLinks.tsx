@@ -6,8 +6,13 @@ import { gamePath } from '../_lib/game-code';
 
 const never = () => () => undefined;
 
+type InviteLinksProps = {
+    code: string;
+    quizTitle: string;
+};
+
 /** Ways to send the game's link. Sharing only shows where the browser can do it. */
-export function InviteLinks({ code, quizTitle }: { code: string; quizTitle: string }) {
+export function InviteLinks({ code, quizTitle }: InviteLinksProps) {
     const canShare = useSyncExternalStore(
         never,
         () => typeof navigator.share === 'function',

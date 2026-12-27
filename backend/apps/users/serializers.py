@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, cast
 
 import structlog
@@ -18,6 +19,11 @@ from rest_framework_simplejwt.serializers import (
 )
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
+from apps.profiles.age import MINIMUM_AGE, UNDER_MINIMUM_AGE_MESSAGE, is_under
+from apps.profiles.models import (
+    validate_date_of_birth_not_future,
+    validate_date_of_birth_not_too_old,
+)
 from apps.users.claims import build_token_claims, get_age_verification, get_user_policies
 from apps.users.services import (
     log_email_visibility_outcome,
@@ -160,7 +166,31 @@ class EmailVisibilitySerializerMixin:
         )
 
 
-class RegisterInputSerializer(serializers.Serializer):
+class NewAccountDateOfBirthMixin(serializers.Serializer):
+    """The required date of birth of a new account.
+
+    Someone under 13 is refused by the field itself, before `validate` looks up or logs
+    anything else from the form (FR-55).
+    """
+
+    date_of_birth = serializers.DateField(
+        validators=[
+            validate_date_of_birth_not_future,
+            validate_date_of_birth_not_too_old,
+        ],
+        help_text=(
+            "Date of birth (YYYY-MM-DD). The person must be at least 13. Never shown "
+            "to others."
+        ),
+    )
+
+    def validate_date_of_birth(self, value: date) -> date:
+        if is_under(MINIMUM_AGE, value):
+            raise serializers.ValidationError(UNDER_MINIMUM_AGE_MESSAGE)
+        return value
+
+
+class RegisterInputSerializer(NewAccountDateOfBirthMixin):
     """Input serializer for user registration.
 
     Validates registration data including email uniqueness,
@@ -809,11 +839,15 @@ class UsernameChangeOutputSerializer(serializers.Serializer):
 # =============================================================================
 
 
-class PasskeyRegisterOptionsInputSerializer(serializers.Serializer):
+class PasskeyRegisterOptionsInputSerializer(NewAccountDateOfBirthMixin):
     """Input serializer for passkey registration options."""
 
     email = serializers.EmailField(
         help_text="Email address for the new account",
+    )
+    username = serializers.CharField(
+        max_length=User.USERNAME_INPUT_MAX_LENGTH,
+        help_text="Username for the new account. The rules are those of registration.",
     )
     display_name = serializers.CharField(
         max_length=100,

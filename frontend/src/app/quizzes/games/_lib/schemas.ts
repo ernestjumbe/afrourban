@@ -49,6 +49,11 @@ const GameResultSchema = z.object({
     correct_count: z.number().int().nullable(),
     answer_time_ms: z.number().int().nullable(),
     has_left: z.boolean(),
+    /** Null for the player, for staff and for anyone without a page to open. Missing from an older API. */
+    member: z
+        .object({ username: z.string(), is_private: z.boolean(), follow_state: z.enum(['none', 'requested', 'following', 'self']) })
+        .nullable()
+        .optional(),
 });
 
 export type GameResult = z.infer<typeof GameResultSchema>;

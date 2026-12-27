@@ -14,6 +14,8 @@ from apps.events.models import Event, EventCategory
 from apps.legal.models import LegalPage, TermsAcceptance, TermsVersion
 from apps.legal.selectors import user_terms_status
 from apps.legal.tests.factories import make_legal_page
+from apps.members.models import Follow, FollowStatus
+from apps.members.selectors import PARTS, member_access, member_get
 from apps.organizations.models import Organization, OrganizationType
 from apps.quizzes.models import Question, Quiz, QuizDifficulty
 from apps.quizzes.selectors import quiz_eligible_question_ids
@@ -33,6 +35,7 @@ def _counts() -> dict[str, int]:
     return {
         "users": CustomUser.objects.count(),
         "organizations": Organization.objects.count(),
+        "follows": Follow.objects.count(),
         "events": Event.objects.count(),
         "quizzes": Quiz.objects.count(),
         "questions": Question.objects.count(),
@@ -178,3 +181,40 @@ def test_seeded_events_and_businesses_have_a_town_from_the_standard_list():
     assert not Event.objects.filter(location_type="physical", place=None).exists()
     assert not Organization.objects.filter(is_online_only=False, place=None).exists()
     assert not Organization.objects.filter(is_online_only=True).exclude(place=None)
+
+
+@override_settings(DEBUG=True)
+def test_seeded_members_have_ages_and_missing_dates_are_filled_in():
+    _seed()
+    nia = CustomUser.objects.get(username="nia.w").profile
+    amara = CustomUser.objects.get(username="amara").profile
+    assert (nia.age, nia.is_private) == (16, True)
+    assert (amara.age_verified, amara.is_private) == (True, False)
+
+    amara.date_of_birth = None
+    amara.save()
+    _seed()
+    amara.refresh_from_db()
+    assert amara.date_of_birth is not None
+    assert amara.is_private is False
+
+
+@override_settings(DEBUG=True)
+def test_seeds_follows_requests_and_a_full_profile():
+    _seed()
+
+    amara, kwame, zainab = (
+        CustomUser.objects.get(username=name)
+        for name in ("amara", "kwame.mensah", "zainab")
+    )
+    seen = member_get(viewer=kwame, username="amara")
+    assert member_access(viewer=kwame, member=seen).parts == set(PARTS)
+    assert Follow.objects.filter(follower=kwame, followed=amara).exists()
+    assert zainab.profile.is_private
+    waiting = Follow.objects.get(status=FollowStatus.REQUESTED)
+    assert (waiting.follower, waiting.followed) == (kwame, zainab)
+
+    # Someone who unfollows by hand is not made to follow again.
+    Follow.objects.filter(follower=kwame, followed=amara).delete()
+    _seed()
+    assert not Follow.objects.filter(follower=kwame, followed=amara).exists()

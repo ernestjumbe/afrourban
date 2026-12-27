@@ -56,10 +56,6 @@ def test_only_the_host_reports() -> None:
 def test_refused_reports() -> None:
     lobby = make_game_lobby(player_count=3)
     assert lobby.host is not None
-    seated_by_number = _guest(lobby)
-    assert seated_by_number.user is not None
-    seated_by_number.user.username = "someone@example.com"
-    seated_by_number.user.save()
     former = lobby.players.get(seat=3)
     assert former.user is not None
     former.user.is_active = False
@@ -68,7 +64,6 @@ def test_refused_reports() -> None:
 
     for game, player in (
         (lobby, lobby.players.get(seat=1)),
-        (lobby, seated_by_number),
         (lobby, former),
         (playing, _guest(playing)),
     ):

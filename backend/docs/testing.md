@@ -6,7 +6,7 @@
 `DJANGO_SETTINGS_MODULE=config.settings.test`, `pythonpath=["."]`, and
 `testpaths=["apps", "tests"]`. Run commands from `backend/` (or use
 `task test:backend` from the repository root). [conftest.py](../conftest.py)
-is currently empty.
+replaces pytest-django's `admin_user` fixture, because every account needs a username.
 
 [Test settings](../config/settings/test.py) use in-memory SQLite, local-memory cache and
 email, and MD5 password hashing for speed. These are test-only substitutes, not
@@ -77,7 +77,7 @@ too. Run them by hand after a change to locking, on a throwaway server:
 
 ```bash
 docker run -d --rm --name quiz-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17-alpine
-poetry run pytest apps/quizzes --ds=config.settings.test_postgres
+poetry run pytest apps/quizzes apps/members apps/notifications --ds=config.settings.test_postgres
 docker stop quiz-test-db
 ```
 

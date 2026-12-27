@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe('updateProfile', () => {
-    it('PATCHes the four editable fields and revalidates on success', async () => {
+    it('PATCHes the editable fields, without an empty date of birth, and revalidates', async () => {
         mocks.djangoSend.mockResolvedValue({ ok: true, status: 200, data: {} });
 
         const state = await updateProfile(initialFormState, profileForm());
@@ -38,11 +38,19 @@ describe('updateProfile', () => {
         expect(mocks.djangoSend).toHaveBeenCalledWith(
             'PATCH',
             '/profiles/me/',
-            { display_name: 'Ada', bio: 'Builder', phone_number: '', date_of_birth: null },
+            { display_name: 'Ada', bio: 'Builder', phone_number: '' },
             expect.anything(),
         );
         expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/profile');
         expect(state).toEqual({ status: 'success', message: 'Profile saved.' });
+    });
+
+    it('sends a first date of birth', async () => {
+        mocks.djangoSend.mockResolvedValue({ ok: true, status: 200, data: {} });
+
+        await updateProfile(initialFormState, profileForm({ date_of_birth: '1990-05-01' }));
+
+        expect(mocks.djangoSend.mock.calls[0][2]).toMatchObject({ date_of_birth: '1990-05-01' });
     });
 
     it('returns Zod field errors without calling the API', async () => {

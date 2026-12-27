@@ -6,6 +6,8 @@
 |---|---|---|
 | `/account` | — | redirects to `/account/profile` |
 | `/account/profile` | `GET /profiles/me/` | `updateProfile` → `PATCH /profiles/me/`; `uploadAvatar` / `removeAvatar` → `POST` / `DELETE /profiles/me/avatar/` |
+| `/account/followers` | `GET /members/me/privacy/`, `/members/me/requests/`, and the member's own `followers/` and `following/` | the shared [member actions](../../members/actions.ts) |
+| `/account/privacy` | `GET /members/me/privacy/`, `/members/me/blocked/` | `updatePrivacy` → `PATCH /members/me/privacy/`; unblock |
 | `/account/organizations` | `GET /organizations/?owner_scope=mine&page=N` | — |
 | `/account/organizations/new` | `GET /places/?search=` as the owner types | `createOrganization` → `POST /organizations/`, then redirect to the edit page with `?created=1` |
 | `/account/organizations/[id]/edit` | `GET /organizations/{id}/`, `GET /places/?search=` | `updateOrganization` → `PATCH`; `uploadLogo` / `removeLogo` → `/logo/` (field `logo`); `uploadCover` / `removeCover` → `/cover/` (field `cover_image`) |
@@ -16,7 +18,9 @@ Paths are relative to `API_URL`, which ends in `/api/v1`.
 ## Behaviour worth knowing
 
 - **Profile 404:** a user without a profile sees "Your profile isn't set up yet" rather than an error page.
-- **Date of birth:** empty sends `null`; the schema mirrors Django's "not in the future" and "not more than 120×365 days ago" rules.
+- **Date of birth:** set once. When Django has one, the form shows it as text and does not send the field. Without one, the field says that the profile stays private until then; an empty field is not sent. The rules, 13 years included, are in [date-of-birth.ts](../../../lib/date-of-birth.ts).
+- **Privacy form:** saved with `onSubmit` and a transition instead of `action`, because React would clear the checkboxes after an action. The private switch is locked under 18, with the reason beside it.
+- **Own username:** the followers and privacy pages take it from the privacy endpoint. The session can hold an old one after a change in another browser.
 - **Ownership:** the edit page calls `notFound()` when `owner_id` is not the session user, or on 403/404. Update, upload and remove actions re-fetch the organization and check the owner before mutating.
 - **Online-only organizations:** the town and address fields are hidden (not removed) and sent as `null`; physical organizations require both here. The API itself takes an organization without a place.
 - **Town field:** `PlacePicker` is an ARIA combobox over the `searchPlaces` server action. It waits 250 ms after typing and ignores late answers. The arrow keys mark a choice, and Enter or Tab takes the marked one. A choice is marked by itself only when it is the only one. Typing again clears `place_id`. `place_label` is only sent back so the text survives an error; it never goes to Django.

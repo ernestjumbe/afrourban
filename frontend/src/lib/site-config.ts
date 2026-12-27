@@ -23,7 +23,7 @@ export const legalNavigation: ReadonlyArray<{ slug: 'terms' | 'privacy' | 'cooki
 ];
 
 export const siteExtensionPoints = {
-    authRoutePrefixes: ['/account', '/saved', '/settings'],
+    authRoutePrefixes: ['/account', '/notifications', '/saved', '/settings'],
     bffRoutePrefix: '/api',
 };
 

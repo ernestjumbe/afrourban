@@ -1310,6 +1310,12 @@ components:
           nullable: true
           description: Return the whole-number score for completed attempts.
           readOnly: true
+        game_code:
+          type: string
+          nullable: true
+          description: Return the code of the multiplayer game, or ``None`` for a
+            solo attempt.
+          readOnly: true
         questions:
           type: array
           items:
@@ -1321,6 +1327,7 @@ components:
       required:
       - correct_count
       - ended_at
+      - game_code
       - id
       - questions
       - quiz
@@ -1369,9 +1376,16 @@ components:
           nullable: true
           description: Return the whole-number score for completed attempts.
           readOnly: true
+        game_code:
+          type: string
+          nullable: true
+          description: Return the code of the multiplayer game, or ``None`` for a
+            solo attempt.
+          readOnly: true
       required:
       - correct_count
       - ended_at
+      - game_code
       - id
       - quiz
       - resolved_count
@@ -1494,6 +1508,12 @@ components:
           nullable: true
           description: Return the whole-number score for completed attempts.
           readOnly: true
+        game_code:
+          type: string
+          nullable: true
+          description: Return the code of the multiplayer game, or ``None`` for a
+            solo attempt.
+          readOnly: true
         questions:
           type: array
           items:
@@ -1511,6 +1531,7 @@ components:
       - abandoned_attempt_id
       - correct_count
       - ended_at
+      - game_code
       - id
       - questions
       - quiz
@@ -1975,6 +1996,336 @@ components:
       - location_type
       - start_at
       - title
+    FollowState:
+      type: object
+      description: The caller's follow state after the change.
+      properties:
+        follow_state:
+          allOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          readOnly: true
+      required:
+      - follow_state
+    FollowStateEnum:
+      enum:
+      - none
+      - requested
+      - following
+      - self
+      type: string
+      description: |-
+        * `none` - none
+        * `requested` - requested
+        * `following` - following
+        * `self` - self
+    GameMe:
+      type: object
+      description: The caller's own place in the game.
+      properties:
+        player_id:
+          type: integer
+          readOnly: true
+        is_host:
+          type: boolean
+          readOnly: true
+        has_answered:
+          type: boolean
+          readOnly: true
+        selected_choice_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        attempt_id:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - attempt_id
+      - has_answered
+      - is_host
+      - player_id
+      - selected_choice_id
+    GamePlayer:
+      type: object
+      description: A player as shown to the others.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        seat:
+          type: integer
+          readOnly: true
+        is_host:
+          type: boolean
+          readOnly: true
+        is_away:
+          type: boolean
+          readOnly: true
+        has_answered:
+          type: boolean
+          readOnly: true
+        can_be_reported:
+          type: boolean
+          readOnly: true
+      required:
+      - can_be_reported
+      - has_answered
+      - id
+      - is_away
+      - is_host
+      - name
+      - seat
+    GamePreview:
+      type: object
+      description: The game as seen by someone who is not playing in it.
+      properties:
+        view:
+          allOf:
+          - $ref: '#/components/schemas/GamePreviewViewEnum'
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/GameQuiz'
+          readOnly: true
+        host_name:
+          type: string
+          readOnly: true
+          nullable: true
+        player_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        max_players:
+          type: integer
+          readOnly: true
+        can_join:
+          type: boolean
+          readOnly: true
+        my_status:
+          type: string
+          readOnly: true
+          nullable: true
+        my_name:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - can_join
+      - code
+      - host_name
+      - max_players
+      - my_name
+      - my_status
+      - player_count
+      - quiz
+      - status
+      - view
+    GamePreviewViewEnum:
+      enum:
+      - preview
+      type: string
+      description: '* `preview` - preview'
+    GameQuestion:
+      type: object
+      description: The open question. It never says which choice is right.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        time_limit_seconds:
+          type: integer
+          readOnly: true
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoiceOption'
+          readOnly: true
+      required:
+      - choices
+      - id
+      - text
+      - time_limit_seconds
+    GameQuiz:
+      type: object
+      description: The quiz of a game.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        question_count:
+          type: integer
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagSummary'
+          readOnly: true
+      required:
+      - id
+      - question_count
+      - tags
+      - title
+    GameResult:
+      type: object
+      description: One row of the ranking.
+      properties:
+        player_id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        place:
+          type: integer
+          readOnly: true
+          nullable: true
+        correct_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        answer_time_ms:
+          type: integer
+          readOnly: true
+          nullable: true
+        has_left:
+          type: boolean
+          readOnly: true
+        member:
+          allOf:
+          - $ref: '#/components/schemas/GameResultMember'
+          readOnly: true
+          nullable: true
+          description: Null for the caller, former players, people without a profile
+            page and anyone blocked, and always for staff.
+      required:
+      - answer_time_ms
+      - correct_count
+      - has_left
+      - member
+      - name
+      - place
+      - player_id
+    GameResultMember:
+      type: object
+      description: The profile of someone you played with, for following them.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+          readOnly: true
+        follow_state:
+          allOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          readOnly: true
+      required:
+      - follow_state
+      - is_private
+      - username
+    GameState:
+      type: object
+      description: The game as seen by one of its players.
+      properties:
+        view:
+          allOf:
+          - $ref: '#/components/schemas/GameStateViewEnum'
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        closed_reason:
+          type: string
+          readOnly: true
+        phase:
+          allOf:
+          - $ref: '#/components/schemas/PhaseEnum'
+          readOnly: true
+        phase_ends_in_ms:
+          type: integer
+          readOnly: true
+          nullable: true
+        quiz:
+          allOf:
+          - $ref: '#/components/schemas/GameQuiz'
+          readOnly: true
+        position:
+          type: integer
+          readOnly: true
+          nullable: true
+        total_questions:
+          type: integer
+          readOnly: true
+        max_players:
+          type: integer
+          readOnly: true
+        me:
+          allOf:
+          - $ref: '#/components/schemas/GameMe'
+          readOnly: true
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/GamePlayer'
+          readOnly: true
+        question:
+          allOf:
+          - $ref: '#/components/schemas/GameQuestion'
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameResult'
+          readOnly: true
+          nullable: true
+      required:
+      - closed_reason
+      - code
+      - max_players
+      - me
+      - phase
+      - phase_ends_in_ms
+      - players
+      - position
+      - question
+      - quiz
+      - results
+      - status
+      - total_questions
+      - view
+    GameStateViewEnum:
+      enum:
+      - player
+      type: string
+      description: '* `player` - player'
+    GameView:
+      oneOf:
+      - $ref: '#/components/schemas/GamePreview'
+      - $ref: '#/components/schemas/GameState'
+      discriminator:
+        propertyName: view
+        mapping:
+          preview: '#/components/schemas/GamePreview'
+          player: '#/components/schemas/GameState'
     HealthReady:
       type: object
       description: Serializer for the readiness endpoint response contract.
@@ -2017,6 +2368,95 @@ components:
       description: |-
         * `healthy` - healthy
         * `unhealthy` - unhealthy
+    InviteInput:
+      type: object
+      description: Who to invite.
+      properties:
+        username:
+          type: string
+          maxLength: 255
+      required:
+      - username
+    InviteState:
+      type: object
+      description: Whether the person is invited or already plays.
+      properties:
+        invite_state:
+          allOf:
+          - $ref: '#/components/schemas/InviteState205Enum'
+          readOnly: true
+      required:
+      - invite_state
+    InviteState205Enum:
+      enum:
+      - can_invite
+      - invited
+      - in_game
+      type: string
+      description: |-
+        * `can_invite` - can_invite
+        * `invited` - invited
+        * `in_game` - in_game
+    Invitee:
+      type: object
+      description: A follower of the host.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          readOnly: true
+          nullable: true
+        invite_state:
+          allOf:
+          - $ref: '#/components/schemas/InviteState205Enum'
+          readOnly: true
+      required:
+      - avatar
+      - invite_state
+      - name
+      - username
+    InviteeList:
+      type: object
+      description: One page of followers.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitee'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
+    KindEnum:
+      enum:
+      - quiz_invite
+      - follow_request
+      - request_accepted
+      - new_follower
+      type: string
+      description: |-
+        * `quiz_invite` - Quiz invite
+        * `follow_request` - Follow request
+        * `request_accepted` - Request accepted
+        * `new_follower` - New follower
     LegalBlock:
       type: object
       description: Schema-only description of one body block.
@@ -2082,6 +2522,223 @@ components:
           description: The refresh token to blacklist
       required:
       - refresh
+    MemberList:
+      type: object
+      description: One page of members.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberSummary'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
+    MemberProfile:
+      type: object
+      description: A profile page as the caller may see it. What is hidden is null.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          readOnly: true
+          nullable: true
+        is_private:
+          type: boolean
+          readOnly: true
+          description: The privacy in force. Following then needs approval.
+        follow_state:
+          readOnly: true
+          nullable: true
+          description: |-
+            Null when the caller has no member profile, as staff.
+
+            * `none` - none
+            * `requested` - requested
+            * `following` - following
+            * `self` - self
+          oneOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        bio:
+          type: string
+          readOnly: true
+          nullable: true
+        solo_quizzes:
+          allOf:
+          - $ref: '#/components/schemas/QuizPart'
+          readOnly: true
+          nullable: true
+        group_quizzes:
+          allOf:
+          - $ref: '#/components/schemas/QuizPart'
+          readOnly: true
+          nullable: true
+        following:
+          allOf:
+          - $ref: '#/components/schemas/PeoplePart'
+          readOnly: true
+          nullable: true
+        followers:
+          allOf:
+          - $ref: '#/components/schemas/PeoplePart'
+          readOnly: true
+          nullable: true
+        settings:
+          allOf:
+          - $ref: '#/components/schemas/ProfileSettings'
+          readOnly: true
+          nullable: true
+          description: Only on the caller's own profile.
+      required:
+      - avatar
+      - bio
+      - follow_state
+      - followers
+      - following
+      - group_quizzes
+      - is_private
+      - name
+      - settings
+      - solo_quizzes
+      - username
+    MemberSummary:
+      type: object
+      description: A member in a list. Make the data with ``member_summaries``.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          readOnly: true
+          nullable: true
+        is_private:
+          type: boolean
+          readOnly: true
+          description: The privacy in force. Following then needs approval.
+        follow_state:
+          readOnly: true
+          nullable: true
+          description: |-
+            Null when the caller has no member profile, as staff.
+
+            * `none` - none
+            * `requested` - requested
+            * `following` - following
+            * `self` - self
+          oneOf:
+          - $ref: '#/components/schemas/FollowStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - avatar
+      - follow_state
+      - is_private
+      - name
+      - username
+    Notification:
+      type: object
+      description: One notification. The last three fields are null unless it is an
+        invite.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_read:
+          type: boolean
+          readOnly: true
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/MemberSummary'
+          readOnly: true
+        quiz_title:
+          type: string
+          readOnly: true
+          nullable: true
+        invite_state:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/NotificationInviteStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        game_code:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Only while the invite is `open`.
+      required:
+      - actor
+      - created_at
+      - game_code
+      - id
+      - invite_state
+      - is_read
+      - kind
+      - quiz_title
+    NotificationInviteStateEnum:
+      enum:
+      - open
+      - started
+      - over
+      type: string
+      description: |-
+        * `open` - open
+        * `started` - started
+        * `over` - over
+    NotificationList:
+      type: object
+      description: One page of notifications.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     NullEnum:
       enum:
       - null
@@ -2512,17 +3169,28 @@ components:
       type: object
       description: Input serializer for passkey registration options.
       properties:
+        date_of_birth:
+          type: string
+          format: date
+          description: Date of birth (YYYY-MM-DD). The person must be at least 13.
+            Never shown to others.
         email:
           type: string
           format: email
           description: Email address for the new account
+        username:
+          type: string
+          description: Username for the new account. The rules are those of registration.
+          maxLength: 30
         display_name:
           type: string
           default: ''
           description: Optional display name (max 100 chars)
           maxLength: 100
       required:
+      - date_of_birth
       - email
+      - username
     PasswordChange:
       type: object
       description: |-
@@ -2813,6 +3481,33 @@ components:
           type: string
           nullable: true
           description: Updated physical address when the organization is not online-only.
+    PatchedPrivacy:
+      type: object
+      description: The caller's own settings. Only the five switches can be changed.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+        is_locked:
+          type: boolean
+          readOnly: true
+          description: 'Under 18 or without a date of birth: stays private.'
+        show_solo_quizzes:
+          type: boolean
+        show_group_quizzes:
+          type: boolean
+        show_following:
+          type: boolean
+        show_followers:
+          type: boolean
+        follower_count:
+          type: integer
+          readOnly: true
+        request_count:
+          type: integer
+          readOnly: true
     PatchedProfileOutput:
       type: object
       description: |-
@@ -2911,6 +3606,21 @@ components:
             one letter, not start with '.', and use only letters, numbers, '_' or
             '.'.
           maxLength: 30
+    PeoplePart:
+      type: object
+      description: The first people of a part of the profile page.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberSummary'
+          readOnly: true
+      required:
+      - count
+      - results
     Permission:
       type: object
       description: Serializer for permission data.
@@ -2957,6 +3667,20 @@ components:
       - message
       - role_permissions
       - user_id
+    PhaseEnum:
+      enum:
+      - lobby
+      - countdown
+      - question
+      - finished
+      - closed
+      type: string
+      description: |-
+        * `lobby` - lobby
+        * `countdown` - countdown
+        * `question` - question
+        * `finished` - finished
+        * `closed` - closed
     Place:
       type: object
       description: A town or city from the standard list.
@@ -3026,6 +3750,43 @@ components:
       - policy_id
       - policy_name
       - reason
+    Privacy:
+      type: object
+      description: The caller's own settings. Only the five switches can be changed.
+      properties:
+        username:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+        is_locked:
+          type: boolean
+          readOnly: true
+          description: 'Under 18 or without a date of birth: stays private.'
+        show_solo_quizzes:
+          type: boolean
+        show_group_quizzes:
+          type: boolean
+        show_following:
+          type: boolean
+        show_followers:
+          type: boolean
+        follower_count:
+          type: integer
+          readOnly: true
+        request_count:
+          type: integer
+          readOnly: true
+      required:
+      - follower_count
+      - is_locked
+      - is_private
+      - request_count
+      - show_followers
+      - show_following
+      - show_group_quizzes
+      - show_solo_quizzes
+      - username
     ProfileOutput:
       type: object
       description: |-
@@ -3112,7 +3873,8 @@ components:
         Used for GET /api/profiles/{user_id}/.
 
         Email is included only when the profile is owned by the requester.
-        Date of birth is not included; only age and age_verified are exposed.
+        Date of birth is not included. For everyone but the owner, age is null and
+        age_verified false, and the bio is empty when `can_see_details` is false.
       properties:
         user_id:
           type: integer
@@ -3159,6 +3921,27 @@ components:
       - display_name
       - email
       - user_id
+    ProfileSettings:
+      type: object
+      description: Which parts others may see.
+      properties:
+        show_solo_quizzes:
+          type: boolean
+          readOnly: true
+        show_group_quizzes:
+          type: boolean
+          readOnly: true
+        show_following:
+          type: boolean
+          readOnly: true
+        show_followers:
+          type: boolean
+          readOnly: true
+      required:
+      - show_followers
+      - show_following
+      - show_group_quizzes
+      - show_solo_quizzes
     QuestionOfTheDay:
       type: object
       description: The question of the day and a quiz it comes from.
@@ -3247,6 +4030,89 @@ components:
       - next
       - previous
       - results
+    QuizPart:
+      type: object
+      description: The first quizzes of a part of the profile page.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizRow'
+          readOnly: true
+      required:
+      - count
+      - results
+    QuizRow:
+      type: object
+      description: One quiz that the member played.
+      properties:
+        quiz_id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizTag'
+          readOnly: true
+        best_correct:
+          type: integer
+          readOnly: true
+        best_total:
+          type: integer
+          readOnly: true
+        last_played_at:
+          type: string
+          format: date-time
+          readOnly: true
+        best_place:
+          type: integer
+          readOnly: true
+          nullable: true
+        best_place_of:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: How many players finished that game. Null for `solo`.
+      required:
+      - best_correct
+      - best_place
+      - best_place_of
+      - best_total
+      - last_played_at
+      - quiz_id
+      - tags
+      - title
+    QuizRowList:
+      type: object
+      description: One page of quizzes on a profile.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizRow'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     QuizSummary:
       type: object
       description: Quiz reference embedded in attempts.
@@ -3260,6 +4126,19 @@ components:
       required:
       - id
       - title
+    QuizTag:
+      type: object
+      description: A tag of a quiz on a profile.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
     QuizWithProgress:
       type: object
       description: A published quiz in the caller's list, with the caller's own progress.
@@ -3311,6 +4190,27 @@ components:
       - tags
       - title
       - updated_at
+    ReadInput:
+      type: object
+      description: The newest notification that the user saw.
+      properties:
+        up_to_id:
+          type: integer
+          minimum: 1
+      required:
+      - up_to_id
+    ReasonEnum:
+      enum:
+      - name
+      - picture
+      - bio
+      - other
+      type: string
+      description: |-
+        * `name` - Name
+        * `picture` - Picture
+        * `bio` - Bio
+        * `other` - Something else
     RegisterInput:
       type: object
       description: |-
@@ -3319,6 +4219,11 @@ components:
         Validates registration data including email uniqueness,
         username requirements, and password confirmation matching.
       properties:
+        date_of_birth:
+          type: string
+          format: date
+          description: Date of birth (YYYY-MM-DD). The person must be at least 13.
+            Never shown to others.
         email:
           type: string
           format: email
@@ -3354,10 +4259,23 @@ components:
             A stale label returns 409 `terms_version_outdated`.
           maxLength: 50
       required:
+      - date_of_birth
       - email
       - password
       - password_confirm
       - username
+    ReportInput:
+      type: object
+      description: What is wrong with the profile.
+      properties:
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - reason
     ResendVerificationEmailInput:
       type: object
       description: Input serializer for resending a verification email.
@@ -3524,6 +4442,15 @@ components:
           writeOnly: true
       required:
       - token
+    UnreadCount:
+      type: object
+      description: How many notifications are unread.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+      required:
+      - count
     UserActivationOutput:
       type: object
       description: Output serializer for user activation/deactivation.

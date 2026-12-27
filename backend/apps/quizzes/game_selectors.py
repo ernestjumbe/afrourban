@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING, Any
 
 from django.db.models import Prefetch, QuerySet
 
+from apps.members.selectors import follow_states, members_visible_to
+from apps.profiles.names import member_name
+from apps.profiles.selectors import profile_is_private
 from apps.quizzes.models import (
     AttemptQuestionOutcome,
     GamePlayerStatus,
@@ -31,27 +34,12 @@ def normalize_game_code(text: str) -> str:
     return re.sub(r"[\s\-]+", "", text).upper()
 
 
-def _public_name(value: str) -> str | None:
-    """Return the trimmed name, or ``None`` if it is empty or an email address."""
-
-    name = value.strip()
-    return name if name and "@" not in name else None
-
-
-def user_game_name(user: CustomUser) -> str | None:
-    """Return the name other players see, or ``None`` if the seat number is used."""
-
-    profile = getattr(user, "profile", None)
-    display_name = _public_name(profile.display_name) if profile is not None else None
-    return display_name or _public_name(user.username)
-
-
 def player_name(player: QuizGamePlayer) -> str:
     """Return the player's name. It never contains an email address."""
 
     if player.user is None or not player.user.is_active:
         return FORMER_PLAYER
-    return user_game_name(player.user) or f"Player {player.seat}"
+    return member_name(player.user) or f"Player {player.seat}"
 
 
 def player_can_be_reported(player: QuizGamePlayer) -> bool:
@@ -60,7 +48,7 @@ def player_can_be_reported(player: QuizGamePlayer) -> bool:
     return (
         player.user is not None
         and player.user.is_active
-        and user_game_name(player.user) is not None
+        and member_name(player.user) is not None
     )
 
 
@@ -127,7 +115,7 @@ def _game_preview(
         "max_players": QuizGamePlayer.MAX_SEATS,
         "can_join": in_lobby and me is None and len(active) < QuizGamePlayer.MAX_SEATS,
         "my_status": me.status if me else None,
-        "my_name": user_game_name(user) if in_lobby else None,
+        "my_name": member_name(user) if in_lobby else None,
     }
 
 
@@ -149,8 +137,34 @@ def _phase(*, game: QuizGame, now: datetime) -> tuple[str, int | None]:
     return phase, max(0, (ends_at - now) // timedelta(milliseconds=1))
 
 
-def _results(players: list[QuizGamePlayer]) -> list[dict[str, Any]]:
+def _members_to_follow(
+    *, players: list[QuizGamePlayer], user: CustomUser
+) -> dict[int, dict[str, Any]]:
+    """Return the profiles of the others that this user may see (FR-29).
+
+    This is the only place where a game shows usernames, and only after the end.
+    """
+
+    ids = [p.user_id for p in players if p.user_id and p.user_id != user.pk]
+    states = follow_states(viewer=user, user_ids=ids)
+    if not states:
+        return {}
+    return {
+        member.pk: {
+            "username": member.username,
+            "is_private": profile_is_private(member.profile),
+            "follow_state": states[member.pk],
+        }
+        for member in members_visible_to(user).filter(pk__in=ids)
+    }
+
+
+def _results(
+    *, players: list[QuizGamePlayer], user: CustomUser
+) -> list[dict[str, Any]]:
     """The ranking. Whoever left comes last, without a score."""
+
+    members = _members_to_follow(players=players, user=user)
 
     return [
         {
@@ -160,6 +174,7 @@ def _results(players: list[QuizGamePlayer]) -> list[dict[str, Any]]:
             "correct_count": player.correct_count,
             "answer_time_ms": player.answer_time_ms,
             "has_left": player.place is None,
+            "member": members.get(player.user_id) if player.user_id else None,
         }
         for player in sorted(
             players, key=lambda p: (p.place is None, p.place or 0, p.seat or 0)
@@ -253,5 +268,5 @@ def game_state(*, game: QuizGame, user: CustomUser, now: datetime) -> dict[str, 
             for player in shown
         ],
         "question": question,
-        "results": _results(shown) if is_finished else None,
+        "results": _results(players=shown, user=user) if is_finished else None,
     }

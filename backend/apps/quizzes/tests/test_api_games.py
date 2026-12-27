@@ -83,7 +83,11 @@ def test_three_people_play_a_whole_game_without_leaks() -> None:
     names = ["Amina", "Leo", "Sara"]
     users = []
     for name in names:
-        user = UserFactory(email=f"{name.lower()}@secret.example")
+        user = UserFactory(
+            email=f"{name.lower()}@secret.example",
+            username=f"handle_{name.lower()}",
+            is_email_verified=True,
+        )
         Profile.objects.update_or_create(user=user, defaults={"display_name": name})
         users.append(user)
     clients = [_client(user) for user in users]
@@ -122,6 +126,8 @@ def test_three_people_play_a_whole_game_without_leaks() -> None:
         if body["status"] != "finished":
             assert not [word for word in FORBIDDEN_WHILE_PLAYING if word in text]
             assert body["results"] is None
+            assert "handle_" not in text and "username" not in text
+        assert "user_id" not in text
         if body["phase"] != "question":
             assert body["question"] is None
         seen.append(body)
@@ -159,6 +165,18 @@ def test_three_people_play_a_whole_game_without_leaks() -> None:
     final = [record(client.post(_url(code, "sync/"))) for client in clients]
     assert [row["name"] for row in final[0]["results"]] == names
     assert [row["correct_count"] for row in final[0]["results"]] == [3, 1, 0]
+    usernames = [
+        [row["member"] and row["member"]["username"] for row in state["results"]]
+        for state in final
+    ]
+    assert usernames == [
+        [None, "handle_leo", "handle_sara"],
+        ["handle_amina", None, "handle_sara"],
+        ["handle_amina", "handle_leo", None],
+    ]
+    for state in final:
+        for row in state["results"]:
+            del row["member"]
     assert final[0]["results"] == final[1]["results"] == final[2]["results"]
 
     leo_attempt = final[1]["me"]["attempt_id"]
@@ -180,17 +198,19 @@ def test_all_routes_need_a_login_and_hide_other_games() -> None:
         ("post", "start/"),
         ("post", "answers/"),
         ("post", "leave/"),
+        ("get", "invitees/"),
+        ("post", "invites/"),
         ("post", f"players/{target}/remove/"),
         ("post", f"players/{target}/report-name/"),
     ]
     stranger = _client()
-    answer = {"question_id": 1, "choice_id": 1}
+    answer = {"question_id": 1, "choice_id": 1, "username": "someone"}
     for method, action in routes:
         assert getattr(APIClient(), method)(_url(game, action)).status_code == 401
         unknown = getattr(stranger, method)(_url("AAAAAA", action), answer)
         assert unknown.status_code == 404
         if action not in ("", "join/"):
-            response = stranger.post(_url(game, action), answer)
+            response = getattr(stranger, method)(_url(game, action), answer)
             assert response.status_code == 404
             assert response.json()["detail"] == unknown.json()["detail"]
     assert APIClient().post(f"{BASE}{game.quiz_id}/games/").status_code == 401
@@ -254,11 +274,12 @@ def test_previews_show_no_names_after_the_lobby(make: Any) -> None:
     assert "results" not in preview
 
 
-def test_an_email_username_is_never_the_shown_name() -> None:
+def test_a_display_name_that_is_an_email_address_is_never_shown() -> None:
     game = make_game_lobby()
+    assert game.host is not None
+    Profile.objects.create(user=game.host, display_name=game.host.email)
     body = _client().get(_url(game)).json()
-    assert body["host_name"] == "Player 1"
-    assert body["my_name"] is None
+    assert body["host_name"] == game.host.username
 
 
 def test_opening_an_expired_lobby_closes_it() -> None:

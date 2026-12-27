@@ -28,7 +28,7 @@ describe('parseSearchParams', () => {
     it('counts invalid values as not set', () => {
         expect(parseSearchParams({})).toEqual(empty);
         expect(
-            parseSearchParams({ q: 'x'.repeat(101), place: 'x'.repeat(201), date: 'someday', from: '2027-01-01', type: 'people', page: '-1' }),
+            parseSearchParams({ q: 'x'.repeat(101), place: 'x'.repeat(201), date: 'someday', from: '2027-01-01', type: 'places', page: '-1' }),
         ).toEqual(empty);
         expect(parseSearchParams({ q: 'x'.repeat(100) }).q).toHaveLength(100);
     });
@@ -71,11 +71,19 @@ describe('searchDates', () => {
 
 describe('content types', () => {
     it('leaves out types that cannot match, and says why', () => {
-        expect(searchableTypes(parseSearchParams({ q: 'a' }))).toEqual({ types: ['events', 'businesses', 'quizzes'], note: '' });
+        expect(searchableTypes(parseSearchParams({ q: 'am' }))).toEqual({ types: ['events', 'businesses', 'quizzes', 'people'], note: '' });
         expect(searchableTypes(parseSearchParams({ place: 'Leeds' })).types).toEqual(['events', 'businesses']);
         expect(searchableTypes(parseSearchParams({ place: 'Leeds', date: 'today' }))).toEqual({
             types: ['events'],
-            note: 'Only events have a date, so businesses and quizzes are not shown.',
+            note: 'Only events have a date, so businesses, quizzes and people are not shown.',
+        });
+        expect(searchableTypes(parseSearchParams({ q: 'amara', place: 'Leeds' })).note).toBe('Quizzes and people have no place, so they are not shown.');
+    });
+
+    it.each(['a', 'a b', 'é'])('needs a word of two letters to find people: %s', (q) => {
+        expect(searchableTypes(parseSearchParams({ q }))).toEqual({
+            types: ['events', 'businesses', 'quizzes'],
+            note: 'People are only found by a word of at least 2 letters.',
         });
     });
 
@@ -106,6 +114,7 @@ describe('links and requests', () => {
             '/organizations/?ordering=name&search=jollof+%26+rice&place=Leeds&page=1&page_size=4',
         );
         expect(searchRequest('quizzes', params, options)).toBe('/quizzes/?search=jollof+%26+rice&page=1&page_size=4');
+        expect(searchRequest('people', params, options)).toBe('/members/?search=jollof+%26+rice&page=1&page_size=4');
     });
 });
 

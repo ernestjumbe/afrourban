@@ -83,7 +83,7 @@ export const SHARE_PAGES = {
     },
     search: {
         title: 'Search',
-        description: 'Find events, businesses and quizzes by word, place or date.',
+        description: 'Find events, businesses, quizzes and people by word, place or date.',
         path: '/search',
         headline: 'What are you looking for?',
         action: 'Start a search',
@@ -150,6 +150,39 @@ export const SHARE_PAGES = {
         description: 'Read and accept the new terms to keep using AfroUrban.',
         path: '/legal/accept',
         action: 'Read and accept',
+    },
+    // Names nobody: a shared link must not say who has an account.
+    member: {
+        title: 'Profile',
+        description: 'Log in to see what this member shares.',
+        headline: 'See this profile on AfroUrban',
+        action: 'See the profile',
+    },
+    'member-list': {
+        title: 'Profile list',
+        description: 'Part of a profile on AfroUrban. Log in to see it.',
+        headline: 'Quizzes and people on a profile',
+        action: 'See the list',
+    },
+    notifications: {
+        title: 'Notifications',
+        description: 'Invites, follow requests and new followers on AfroUrban.',
+        path: '/notifications',
+        action: 'See what is new',
+    },
+    'account-followers': {
+        title: 'Followers',
+        description: 'Who follows you on AfroUrban, and who you follow.',
+        path: '/account/followers',
+        headline: 'Your followers',
+        action: 'See your followers',
+    },
+    'account-privacy': {
+        title: 'Privacy',
+        description: 'Choose who sees your AfroUrban profile and what is on it.',
+        path: '/account/privacy',
+        headline: 'Your privacy',
+        action: 'Choose what people see',
     },
     account: {
         title: 'Account',

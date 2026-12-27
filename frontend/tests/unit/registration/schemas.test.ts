@@ -109,6 +109,7 @@ describe('RegistrationInputSchema', () => {
     const validInput = {
         username: 'kwame_mensah',
         email: 'kwame@example.com',
+        dateOfBirth: '1990-05-01',
         password: 'secure-password',
         passwordConfirm: 'secure-password',
         authMethod: 'password' as const,
@@ -165,6 +166,19 @@ describe('RegistrationInputSchema', () => {
         const input = { ...validInput, authMethod: 'magic-link' };
         const result = RegistrationInputSchema.safeParse(input);
         expect(result.success).toBe(false);
+    });
+
+    it.each(['passkey', 'password'] as const)('needs a date of birth of someone of 13 or over with a %s', (authMethod) => {
+        const messageFor = (dateOfBirth: unknown) =>
+            RegistrationInputSchema.safeParse({ ...validInput, authMethod, dateOfBirth }).error?.issues.find(
+                (issue) => issue.path[0] === 'dateOfBirth',
+            )?.message;
+        const thisYear = new Date().getFullYear();
+
+        expect(messageFor(null)).toBe('Enter your date of birth.');
+        expect(messageFor('')).toBe('Enter your date of birth.');
+        expect(messageFor(`${thisYear - 12}-01-01`)).toBe('You must be at least 13 to have an account.');
+        expect(messageFor(`${thisYear - 14}-01-01`)).toBeUndefined();
     });
 
     it('rejects empty username', () => {
@@ -244,6 +258,7 @@ describe('RegistrationInputSchema terms consent', () => {
         const result = RegistrationInputSchema.safeParse({
             username: 'kwame_m',
             email: 'kwame@example.com',
+            dateOfBirth: '1990-05-01',
             password: 'TestPass123!',
             passwordConfirm: 'TestPass123!',
             authMethod: 'password',

@@ -22,7 +22,7 @@ story image, and can each review their own answers.
 | --- | --- |
 | Pace | Together, in step: everyone gets the same question at the same time. |
 | Scoring | Number of right answers. Total answer time breaks ties. |
-| Invites | A private link and a short code. No friends list or username invites. |
+| Invites | A private link and a short code. No friends list or username invites. (Hosts can invite followers since [member profiles](../member-profiles/design.md).) |
 | Story image | Shows every player's name and score. The lobby tells players this. |
 | Time limit | At most 25 seconds for each question in a game. Solo quizzes do not change. |
 | Offensive names | The host can report a player's name to staff. |
@@ -425,7 +425,9 @@ Example state while a question is open:
 
 `results` has the ranking once the game is finished. The player's own review comes from the
 existing `GET attempts/<id>/`, which gains a nullable `game_code`. No response contains a
-user ID, username or email address of another player.
+user ID or email address of another player, and none contains a username before the end. In a
+finished game each result has a nullable `member` with the username, so that players can follow
+each other ([member profiles](../member-profiles/design.md), FR-29).
 
 DRF has no throttling configured, so add a scoped, per-user throttle to preview and join
 only (FR-10). Do not throttle sync.

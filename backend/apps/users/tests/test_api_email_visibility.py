@@ -15,7 +15,7 @@ def test_non_privileged_user_does_not_receive_non_owned_email():
     """Non-owned public profile payloads should omit email."""
 
     viewer = UserFactory()
-    subject = UserFactory(email="subject@example.com")
+    subject = UserFactory(email="subject@example.com", is_email_verified=True)
     ProfileFactory(user=viewer)
     ProfileFactory(user=subject)
 

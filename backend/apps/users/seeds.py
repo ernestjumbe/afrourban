@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
 from apps.legal.models import TermsVersion
 from apps.legal.services import terms_accept
+from apps.profiles.age import latest_birth_date
+from apps.profiles.services import date_of_birth_set
 from apps.users.services import user_create
 
 User = get_user_model()
@@ -34,6 +37,15 @@ class SeedUser:
     bio: str
     role: str = "member"  # member | superuser | legal_editor
     accepts_current_terms: bool = True
+    # Set for members who must stay under 18: the date is worked out from today.
+    age: int | None = None
+    born: date = date(1990, 5, 17)
+
+    @property
+    def date_of_birth(self) -> date:
+        if self.age is None:
+            return self.born
+        return latest_birth_date(self.age, date.today())
 
 
 SEED_USERS = [
@@ -75,6 +87,22 @@ SEED_USERS = [
         bio="Accepted an older Terms version, so she is asked to re-accept.",
         accepts_current_terms=False,
     ),
+    SeedUser(
+        key="thabo",
+        email="thabo@afrourban.test",
+        username="thabo_n",
+        display_name="Thabo Ndlovu",
+        bio="Plays amapiano sets and every music quiz.",
+        born=date(1996, 11, 2),
+    ),
+    SeedUser(
+        key="nia",
+        email="nia@afrourban.test",
+        username="nia.w",
+        display_name="Nia Wanjiru",
+        bio="At school in Leeds. Likes history quizzes.",
+        age=16,
+    ),
 ]
 
 
@@ -93,6 +121,7 @@ def _create(
         email=spec.email,
         password=password,
         username=spec.username,
+        date_of_birth=spec.date_of_birth,
         display_name=spec.display_name,
         terms_version=current_terms if spec.accepts_current_terms else None,
         ip_address=SEED_IP,
@@ -131,6 +160,8 @@ def seed_users(
 ) -> tuple[dict[str, object], list[str]]:
     """Create the seed accounts that do not exist yet. Idempotent.
 
+    Accounts seeded before the date of birth was required get theirs now.
+
     Returns every seed account by key, and the emails created on this run.
     """
     password = seed_password()
@@ -146,5 +177,12 @@ def seed_users(
                 previous_terms=previous_terms,
             )
             created.append(spec.email)
+        elif user.profile.date_of_birth is None:
+            profile = user.profile
+            date_of_birth_set(profile=profile, date_of_birth=spec.date_of_birth)
+            if spec.age is None:
+                # Private only because the date was missing: nobody chose it.
+                profile.is_private = False
+                profile.save(update_fields=["is_private", "updated_at"])
         users[spec.key] = user
     return users, created

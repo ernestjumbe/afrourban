@@ -34,8 +34,10 @@ Then open:
 | Mailpit (all outgoing email) | http://localhost:8025 |
 | Flower (Celery) | http://localhost:5557 |
 
-Set `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD` in `.env.local` to have
-a superuser created on start.
+Set `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD` and `DJANGO_SUPERUSER_USERNAME`
+in `.env.local` to have a superuser created on start. The username is 3-30 letters,
+numbers, `_` or `.`, never an email address. Without it the stack starts, but only prints
+what to add.
 
 Check the stack:
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone as dt_timezone
+from datetime import date, datetime, timezone as dt_timezone
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -17,6 +17,7 @@ pytestmark = pytest.mark.django_db
 User = get_user_model()
 
 PASSWORD = "TestPass123!"
+ADULT = date(1990, 1, 1)
 
 
 def _verified_member():  # type: ignore[no-untyped-def]
@@ -34,6 +35,7 @@ def test_user_create_refuses_email_of_pending_unverified_account():
             email=pending_user.email.upper(),
             password=PASSWORD,
             username="fresh_name",
+            date_of_birth=ADULT,
         )
 
     assert "email" in exc_info.value.detail
@@ -43,7 +45,12 @@ def test_user_create_refuses_email_of_pending_unverified_account():
 def test_user_create_still_supersedes_unverified_account_without_request():
     old_user = UserFactory(is_email_verified=False)
 
-    new_user = user_create(email=old_user.email, password=PASSWORD, username="fresh_name")
+    new_user = user_create(
+        email=old_user.email,
+        password=PASSWORD,
+        username="fresh_name",
+        date_of_birth=ADULT,
+    )
 
     assert not User.objects.filter(pk=old_user.pk).exists()
     assert new_user.email == old_user.email

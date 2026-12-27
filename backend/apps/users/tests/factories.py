@@ -24,7 +24,7 @@ class UserFactory(factory.django.DjangoModelFactory):
         skip_postgeneration_save = True
 
     email = factory.Sequence(lambda n: f"user{n}@example.com")
-    username = factory.LazyAttribute(lambda obj: obj.email)
+    username = factory.Sequence(lambda n: f"user{n}")
     password = factory.PostGenerationMethodCall("set_password", "TestPass123!")
     is_active = True
     is_staff = False
@@ -96,6 +96,7 @@ def registration_payload(
     password: str = "TestPass123!",
     username: str = "candidate_1",
     display_name: str = "Candidate",
+    date_of_birth: str = "1990-01-01",
 ) -> dict[str, str]:
     """Build a registration payload for username-aware tests."""
 
@@ -105,6 +106,7 @@ def registration_payload(
         "password_confirm": password,
         "username": username,
         "display_name": display_name,
+        "date_of_birth": date_of_birth,
     }
 
 

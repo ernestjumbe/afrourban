@@ -5,6 +5,7 @@
 [GameSyncer](../_lib/game-syncer.ts) asks for the state every 2 seconds in the lobby and every 1.5 seconds during play, once more just after a phase ends, and at once when the tab becomes visible. It stops when the game is over.
 
 - **One queue.** Syncs and actions wait for each other. Django's refresh tokens work once and production has two frontend copies, so two requests at once can sign a player out. For the same reason the story image loads only after the reviewed answers.
+- **`run()` and `load()`.** `run()` is for actions that answer with a game state. `load()` puts any other request in the same queue and returns its answer. It also works after the game, when the syncs have stopped.
 - **Lost.** `401`, `403`, `404`, `409` and redirects (login, new Terms) mean that this page no longer fits, so it reloads and the server decides what to show.
 - **Failed.** Anything else keeps the last state, shows "Reconnecting…" and retries after 2, 4 and then every 8 seconds.
 - It is a route handler, because Next.js runs server actions one after another and may refresh the page after each.
@@ -20,6 +21,12 @@ The question's heading takes the focus when it opens, and the result's heading w
 ## Reviewed answers
 
 They come from the server only after the end. `GameRoom` refreshes the page once, and the page then passes [GameReview](../_components/GameReview.tsx) in.
+
+## Inviting and following
+
+- `InviteFollowers` asks for nothing until the host opens it, and searches when the form is sent, not on each key. Opening it again loads the list again. It is gone when the game is full. It stands below the start button, so that its list never pushes that button away. On a phone the players' strips are further down, so a line at the start button names who is here.
+- Django decides who can be invited and says why not. An invite holds no place: it leads to the normal join page.
+- `FollowPlayers` waits for the reviewed answers, like the story image. It shows the others who have a page, and nothing when the player follows them all. `member` in the results is optional, because an older API does not send it.
 
 ## Story image
 

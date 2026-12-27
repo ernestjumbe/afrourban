@@ -20,12 +20,15 @@ pytestmark = pytest.mark.django_db
 
 
 def _player(*, username: str, display_name: str | None) -> QuizGamePlayer:
-    user = UserFactory(username=username)
+    user = UserFactory()
     Profile.objects.filter(user=user).delete()
     if display_name is not None:
         Profile.objects.create(user=user, display_name=display_name)
     player = QuizGamePlayerFactory(user=user, seat=3)
-    return QuizGamePlayer.objects.select_related("user__profile").get(pk=player.pk)
+    player = QuizGamePlayer.objects.select_related("user__profile").get(pk=player.pk)
+    # Set on the object only: the database refuses a username with "@".
+    player.user.username = username
+    return player
 
 
 @pytest.mark.parametrize(
