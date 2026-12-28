@@ -40,10 +40,12 @@ const event = {
     category: 'arts_culture',
     start_at: '2099-01-01T19:00:00Z',
     end_at: '2099-01-01T20:00:00Z',
+    timezone: 'Europe/Copenhagen',
     location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: '2300', venue: 'Pumpehuset', street: 'Main Street 1' },
     cover_image_url: null,
     tickets_url: 'https://example.com/tickets',
     is_bookmarked: false,
+    is_mine: false,
 };
 const business = {
     id: 7,
@@ -198,7 +200,7 @@ describe('event', () => {
 
         expect(screen.getByRole('link', { name: 'Get tickets' })).toHaveAttribute('href', 'https://example.com/tickets');
         expect(screen.getByRole('button', { name: 'Bookmark Book night' })).toBeInTheDocument();
-        expect(screen.getByText('Thursday 1 January 2099, 19:00 to 20:00 UTC')).toBeInTheDocument();
+        expect(screen.getByText('Thursday 1 January 2099, 20:00 to 21:00 local time')).toBeInTheDocument();
         expect(screen.getByText('Pumpehuset, Copenhagen, Denmark')).toBeInTheDocument();
         expect(screen.getByText('Main Street 1')).toBeInTheDocument();
         expect(screen.getByText('Copenhagen 2300, Denmark')).toBeInTheDocument();
@@ -209,6 +211,17 @@ describe('event', () => {
         );
         expect(screen.getByRole('link', { name: 'See more from this host' })).toHaveAttribute('href', '/businesses/7');
         expect(screen.getByRole('link', { name: 'Last book night' })).toHaveAttribute('href', '/events/2');
+    });
+
+    it('has an edit link for its host only', async () => {
+        api({ '/events/1/': event, [past]: list([]) });
+        const { unmount } = render(await pages[2]!.open('1'));
+        expect(screen.queryByRole('link', { name: 'Edit event' })).not.toBeInTheDocument();
+        unmount();
+
+        api({ '/events/1/': { ...event, is_mine: true }, [past]: list([]) });
+        render(await pages[2]!.open('1'));
+        expect(screen.getByRole('link', { name: 'Edit event' })).toHaveAttribute('href', '/account/hosting/1/edit');
     });
 
     it('says so when there is no street address, and has no map for an online event', async () => {
@@ -228,12 +241,12 @@ describe('event', () => {
     });
 
     it('says which event it is to signed-out visitors', async () => {
-        const { id, title, category, start_at, end_at } = event;
+        const { id, title, category, start_at, end_at, timezone } = event;
         vi.mocked(readAccessToken).mockResolvedValue(null);
         vi.mocked(djangoPublicGet).mockResolvedValue({
             ok: true,
             status: 200,
-            data: { id, title, category, start_at, end_at, location_type: 'physical', country: 'Denmark', city: 'Copenhagen' },
+            data: { id, title, category, start_at, end_at, timezone, location_type: 'physical', country: 'Denmark', city: 'Copenhagen' },
         });
 
         render(await pages[2]!.open('1'));

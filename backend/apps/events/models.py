@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from apps.common.timezones import DEFAULT_TIMEZONE, TIMEZONE_MAX_LENGTH
+from apps.events.local_time import local_days, timezone_get
 from apps.organizations.models import Organization
 
 
@@ -99,6 +104,29 @@ class Event(models.Model):
     end_at = models.DateTimeField(
         help_text="Scheduled event end date and time.",
     )
+    timezone = models.CharField(
+        max_length=TIMEZONE_MAX_LENGTH,
+        default=DEFAULT_TIMEZONE,
+        # The previous release saves events without it.
+        db_default=DEFAULT_TIMEZONE,
+        help_text="Time zone that the times are shown in, like Africa/Lagos.",
+    )
+    # Set on save. Date searches use them, because the database cannot work them out
+    # in the same way everywhere. Empty when the previous release saved the event.
+    starts_on = models.DateField(
+        blank=True,
+        null=True,
+        editable=False,
+        db_index=True,
+        help_text="First day of the event, where it takes place.",
+    )
+    ends_on = models.DateField(
+        blank=True,
+        null=True,
+        editable=False,
+        db_index=True,
+        help_text="Last day of the event, where it takes place.",
+    )
     location_type = models.CharField(
         max_length=LOCATION_TYPE_MAX_LENGTH,
         choices=EventLocationType.choices,
@@ -132,7 +160,7 @@ class Event(models.Model):
         max_length=POSTCODE_MAX_LENGTH,
         blank=True,
         null=True,
-        help_text="Postcode or zipcode for physical event locations.",
+        help_text="Postcode or zipcode for physical event locations, if there is one.",
     )
     location_venue = models.CharField(
         max_length=VENUE_MAX_LENGTH,
@@ -156,6 +184,21 @@ class Event(models.Model):
             "Town or city from the standard list. Its names are also in the country "
             "and city fields. Empty for online events."
         ),
+    )
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+        help_text="Where the address is. Empty when it was entered by hand.",
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
     )
     cover_image = models.ImageField(
         upload_to="events/covers/",
@@ -195,12 +238,36 @@ class Event(models.Model):
                 condition=models.Q(end_at__gt=models.F("start_at")),
                 name="events_event_end_after_start",
             ),
+            models.CheckConstraint(
+                condition=models.Q(latitude__isnull=True, longitude__isnull=True)
+                | models.Q(latitude__isnull=False, longitude__isnull=False),
+                name="events_event_both_coordinates",
+            ),
         ]
 
     def __str__(self) -> str:
         """Return the public event title."""
 
         return self.title
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Keep the local days in step with the times and the time zone."""
+
+        changed = kwargs.get("update_fields")
+        if changed is None or {"start_at", "end_at", "timezone"} & set(changed):
+            self.set_local_days()
+            if changed is not None:
+                kwargs["update_fields"] = {*changed, "starts_on", "ends_on"}
+        super().save(*args, **kwargs)
+
+    def set_local_days(self) -> None:
+        """Work out the first and last day from the times and the time zone."""
+
+        self.starts_on, self.ends_on = local_days(
+            start_at=self.start_at,
+            end_at=self.end_at,
+            timezone=timezone_get(name=self.timezone),
+        )
 
     @property
     def organizer_type(self) -> str:
@@ -246,6 +313,8 @@ class Event(models.Model):
             self.location_venue = None
             self.location_street = None
             self.place = None
+            self.latitude = None
+            self.longitude = None
             if self.location_web_url is None:
                 errors["location_web_url"] = [
                     "Web address is required for web event locations."
@@ -255,13 +324,7 @@ class Event(models.Model):
 
             required_physical_fields = (
                 ("location_country", self.location_country, "Country is required."),
-                ("location_state", self.location_state, "State is required."),
                 ("location_city", self.location_city, "City or town is required."),
-                (
-                    "location_postcode",
-                    self.location_postcode,
-                    "Postcode or zipcode is required.",
-                ),
             )
             for field_name, value, message in required_physical_fields:
                 if value is None:

@@ -161,6 +161,7 @@ REST_FRAMEWORK = {
         "member_search": "60/min",
         "member_follow": "60/hour",
         "profile_report": "10/hour",
+        "address_search": "30/min",
     },
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -222,6 +223,11 @@ QUIZZES_ANSWER_GRACE_SECONDS = int(os.environ.get("QUIZZES_ANSWER_GRACE_SECONDS"
 QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS = int(
     os.environ.get("QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS", "25")
 )
+
+# Address suggestions (apps/places/geoapify.py). Without a key, search is off and people
+# enter addresses by hand. The limit counts the requests of everyone in one UTC day.
+GEOAPIFY_API_KEY = get_secret("GEOAPIFY_API_KEY")
+GEOAPIFY_DAILY_LIMIT = int(get_secret("GEOAPIFY_DAILY_LIMIT", "2800"))
 
 # Wagtail CMS (legal pages). Content is served headless through /api/v1/legal/.
 WAGTAIL_SITE_NAME = "AfroUrban"
@@ -325,6 +331,8 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": False,
         },
+        # At DEBUG it writes whole addresses, with what people typed to find a place.
+        "urllib3": {"level": "INFO"},
     },
 }
 

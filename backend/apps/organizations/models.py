@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -64,6 +68,12 @@ def validate_web_address(value: str) -> None:
         raise ValidationError("Enter an address that starts with https:// or http://.")
 
 
+def build_physical_address(*, street: str, postcode: str | None) -> str:
+    """Write the parts of an address as one text. The town is kept apart."""
+
+    return f"{street}\n{postcode}" if postcode else street
+
+
 class Organization(models.Model):
     """Standalone organization profile owned by a registered user."""
 
@@ -71,6 +81,8 @@ class Organization(models.Model):
     TYPE_MAX_LENGTH = 32
     WEBSITE_MAX_LENGTH = 300
     PHONE_MAX_LENGTH = 40
+    STREET_MAX_LENGTH = 200
+    POSTCODE_MAX_LENGTH = 32
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -97,7 +109,37 @@ class Organization(models.Model):
     physical_address = models.TextField(
         blank=True,
         null=True,
-        help_text="Physical organization address when not online-only.",
+        help_text=(
+            "Physical organization address when not online-only. Made from the street "
+            "and postcode when there is a street."
+        ),
+    )
+    address_street = models.CharField(
+        max_length=STREET_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text="Street and number. Empty when only the whole address is known.",
+    )
+    address_postcode = models.CharField(
+        max_length=POSTCODE_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text="Postcode or zipcode, if the address has one.",
+    )
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+        help_text="Where the address is. Empty when it was entered by hand.",
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
     )
     place = models.ForeignKey(
         "places.Place",
@@ -161,6 +203,11 @@ class Organization(models.Model):
                 Lower("name"),
                 name="organizations_org_owner_name_ci_uniq",
             ),
+            models.CheckConstraint(
+                condition=models.Q(latitude__isnull=True, longitude__isnull=True)
+                | models.Q(latitude__isnull=False, longitude__isnull=False),
+                name="organizations_org_both_coordinates",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -174,7 +221,12 @@ class Organization(models.Model):
         super().clean()
 
         if self.is_online_only:
+            self.physical_address = None
             self.place = None
+            self.address_street = None
+            self.address_postcode = None
+            self.latitude = None
+            self.longitude = None
         elif not (self.physical_address or "").strip():
             raise ValidationError(
                 {

@@ -30,7 +30,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
         <div className="account-area">
             <header className="grid gap-6">
                 <h1 className="title">Your account</h1>
-                <AccountNav pathname={pathname} isStaff={session.user.isStaff} />
+                <AccountNav isStaff={session.user.isStaff} />
             </header>
             {children}
         </div>

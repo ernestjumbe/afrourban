@@ -94,7 +94,7 @@ def test_non_owner_patch_returns_403():
 
     assert response.status_code == 403
     data = response.json()
-    assert data["detail"] == "You do not have permission to modify this organization."
+    assert data["detail"] == "You do not have permission to modify this business."
 
 
 def test_authenticated_viewer_can_get_organization_detail_with_organization_fields(

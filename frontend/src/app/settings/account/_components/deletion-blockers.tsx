@@ -18,8 +18,8 @@ const BLOCKER_COPY: Record<string, { title: string; body: string }> = {
         body: 'Give another active account superuser status in the Django admin first, so the site is never left without one.',
     },
     owns_organizations: {
-        title: 'You still own organizations.',
-        body: 'Delete each one below before you delete your account. Deleting an organization also deletes its events, right away.',
+        title: 'You still own businesses.',
+        body: 'Delete each one below before you delete your account. Deleting a business also deletes its events, right away.',
     },
 };
 

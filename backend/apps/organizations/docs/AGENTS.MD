@@ -23,6 +23,7 @@ Standalone organization profiles owned by users, with authenticated browsing and
 
 - Organizations are separate from person profiles.
 - Organization names are case-insensitively unique per owner, not globally.
+- `physical_address` is made from the street and postcode when there is a street. Do not write one without the other: use the services.
 - Physical organizations require an address; online-only organizations store no address.
 - `place` links to the standard list of towns in the [places app](../../places/docs/AGENTS.MD). It is optional in the API; the website form asks for it.
 - Anyone can read an organization's name, description and category; any authenticated user can browse the rest; metadata and asset writes require owner or staff/superuser access.

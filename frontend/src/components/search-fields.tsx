@@ -71,7 +71,7 @@ export function SearchFields({ values, placeErrorId, datesErrorId, placeListId }
                     </label>
                 ))}
             </div>
-            <p className="search-form__message search-form__utc">Days are in UTC.</p>
+            <p className="search-form__message search-form__days">Days are local to each event.</p>
         </>
     );
 }

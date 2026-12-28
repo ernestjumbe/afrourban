@@ -1,9 +1,17 @@
 """Tests for looking up places."""
 
+import math
+
 import pytest
 from rest_framework.exceptions import ValidationError
 
-from apps.places.selectors import is_online, place_search, places_resolve
+from apps.places.selectors import (
+    address_place_match,
+    is_online,
+    place_nearest,
+    place_search,
+    places_resolve,
+)
 from apps.places.services import place_for_event, place_get_active
 from apps.places.tests.factories import make_country, make_place
 
@@ -182,3 +190,101 @@ def test_place_for_event_says_what_is_wrong(city, country, field, message):
         place_for_event(city=city, country=country, state="Texas")
 
     assert message in str(error.value.detail[field][0])
+
+
+# One degree of latitude is 111.19 km.
+KM = 1 / 111.195
+
+
+def _nearest(latitude, longitude, country_code="GB", **options):
+    return place_nearest(
+        country_code=country_code, latitude=latitude, longitude=longitude, **options
+    )
+
+
+def _match(city, latitude=51.5, longitude=0.0, country_code="GB"):
+    return address_place_match(
+        country_code=country_code, city=city, latitude=latitude, longitude=longitude
+    )
+
+
+def test_the_nearest_town_wins():
+    make_place("Far", latitude=51.3, longitude=0, population=9_000_000)
+    near = make_place("Near", latitude=51.4, longitude=0)
+
+    assert _nearest(51.5, 0) == near
+
+
+@pytest.mark.parametrize(("km", "found"), [(49, True), (51, False)])
+@pytest.mark.parametrize("latitude", [0.0, 51.5, -51.5, 70.0])
+def test_a_town_counts_up_to_50_km_away(km, found, latitude):
+    town = make_place("Town", latitude=latitude, longitude=10)
+
+    north = _nearest(latitude + km * KM, 10)
+    # A degree of longitude gets shorter towards the poles.
+    east = _nearest(latitude, 10 + km * KM / math.cos(math.radians(latitude)))
+
+    assert (north, east) == ((town, town) if found else (None, None))
+
+
+@pytest.mark.parametrize(("town", "address"), [(179.9, -179.9), (-179.9, 179.9)])
+def test_longitude_180_does_not_part_neighbours(town, address):
+    taveuni = make_place("Taveuni", "FJ", latitude=-16.8, longitude=town)
+
+    assert _nearest(-16.8, address, "FJ") == taveuni
+
+
+@pytest.mark.parametrize("pole", [90, -90])
+def test_every_longitude_is_near_a_pole(pole):
+    station = make_place("Station", latitude=pole * 0.999, longitude=170)
+
+    assert _nearest(pole, 0) == station
+    assert _nearest(pole * 0.999, -10) == station
+
+
+def test_towns_that_do_not_count_as_nearest():
+    make_place("Hidden", latitude=51.5, longitude=0, is_active=False)
+    make_place("Without coordinates")
+    make_place("Across the border", "DK", latitude=51.5, longitude=0)
+    own = make_place("Own country", latitude=51.2, longitude=0)
+
+    assert _nearest(51.5, 0) == own
+    assert _nearest(51.5, 0, max_km=10) is None
+
+
+def test_the_one_town_with_the_name_wins_over_a_nearer_one():
+    leeds = make_place("Leeds", "GB", "Loidis", latitude=53.8, longitude=-1.55)
+    make_place("Nearer", latitude=51.5, longitude=0)
+
+    assert _match("leeds") == (leeds, False)
+    assert _match("Loidis") == (leeds, False)
+
+
+def test_the_nearest_of_several_towns_with_the_name():
+    make_place("Newport", latitude=51.58, longitude=-3.0, population=150_000)
+    island = make_place("Newport", latitude=50.7, longitude=-1.29, population=25_000)
+    make_place("Newport", "US", latitude=50.7, longitude=-1.3)
+    make_place("Nearer", latitude=50.71, longitude=-1.3)
+
+    assert _match("Newport", 50.71, -1.3) == (island, False)
+
+
+def test_a_village_gets_the_nearest_town_and_says_so():
+    town = make_place("Town", latitude=51.4, longitude=0)
+
+    assert _match("Little Village") == (town, True)
+    assert _match(None) == (town, True)
+
+
+def test_a_hidden_town_is_not_matched_by_name():
+    make_place("Leeds", latitude=51.5, longitude=0, is_active=False)
+
+    assert _match("Leeds") == (None, False)
+
+
+def test_no_town_when_the_country_is_not_known_or_nothing_is_near():
+    make_place("Leeds", latitude=53.8, longitude=-1.55)
+
+    assert _match("Little Village") == (None, False)
+    assert _match("Leeds", country_code="") == (None, False)
+    assert _match("Leeds", country_code="XX") == (None, False)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import uuid
+from dataclasses import asdict, dataclass
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
 
 import structlog
@@ -13,7 +15,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from apps.organizations.models import Organization
+from apps.organizations.models import Organization, build_physical_address
 from apps.organizations.permissions import (
     IsOrganizationOwnerOrAdmin,
     IsOrganizationOwnerOrSuperuser,
@@ -21,7 +23,7 @@ from apps.organizations.permissions import (
     is_organization_owner,
 )
 from apps.places.models import Place
-from apps.places.services import place_get_active
+from apps.places.services import coordinates_validate, place_get_active
 
 if TYPE_CHECKING:
     from apps.users.models import CustomUser
@@ -31,10 +33,23 @@ logger = structlog.get_logger(__name__)
 _UNSET = object()
 ALLOWED_IMAGE_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
 MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024
-DUPLICATE_NAME_ERROR = "You already have an organization with this name."
+DUPLICATE_NAME_ERROR = "You already have a business with this name."
 PHYSICAL_ADDRESS_REQUIRED_ERROR = (
     "Physical address is required for organizations with a physical presence."
 )
+STREET_REQUIRED_ERROR = "Enter the street and number."
+ONE_ADDRESS_ERROR = "Send either the whole address or its street and postcode."
+
+
+@dataclass(frozen=True)
+class OrganizationAddress:
+    """The address fields of an organization, except its town. Empty when online-only."""
+
+    physical_address: str | None = None
+    address_street: str | None = None
+    address_postcode: str | None = None
+    latitude: Decimal | None = None
+    longitude: Decimal | None = None
 
 
 def normalize_organization_name(*, name: str) -> str:
@@ -106,6 +121,81 @@ def validate_presence_mode(
     return normalized_address
 
 
+def resolve_address(
+    *,
+    is_online_only: bool,
+    place: Place | None,
+    physical_address: str | None | object = _UNSET,
+    address_street: str | None | object = _UNSET,
+    address_postcode: str | None | object = _UNSET,
+    latitude: float | None | object = _UNSET,
+    longitude: float | None | object = _UNSET,
+    current: Organization | None = None,
+) -> OrganizationAddress:
+    """Work out the address to save from what was sent and what is saved now.
+
+    Street and postcode make up ``physical_address``. A client that knows only
+    ``physical_address`` replaces them, and saved coordinates are of the old address.
+    """
+
+    if is_online_only:
+        return OrganizationAddress()
+
+    def sent(value: object) -> str | None:
+        return normalize_contact_detail(
+            value=None if value is _UNSET else cast("str | None", value)
+        )
+
+    whole = sent(physical_address)
+    street = sent(address_street)
+    postcode = sent(address_postcode)
+    if whole and (street or postcode):
+        raise ValidationError({"physical_address": [ONE_ADDRESS_ERROR]})
+
+    if whole:
+        street = postcode = None
+        is_same_address = False
+    else:
+        if (
+            address_street is _UNSET
+            and physical_address is _UNSET
+            and current is not None
+        ):
+            street = current.address_street
+        if address_postcode is _UNSET and street and current is not None:
+            postcode = current.address_postcode
+        if street:
+            whole = build_physical_address(street=street, postcode=postcode)
+        elif address_street is not _UNSET or postcode:
+            raise ValidationError({"address_street": [STREET_REQUIRED_ERROR]})
+        elif physical_address is _UNSET and current is not None:
+            whole = current.physical_address
+        whole = validate_presence_mode(is_online_only=False, physical_address=whole)
+        is_same_address = (
+            current is not None
+            and (street, postcode) == (current.address_street, current.address_postcode)
+            and place == current.place
+        )
+
+    if latitude is not _UNSET or longitude is not _UNSET:
+        new_latitude, new_longitude = coordinates_validate(
+            latitude=None if latitude is _UNSET else cast("float | None", latitude),
+            longitude=None if longitude is _UNSET else cast("float | None", longitude),
+        )
+    elif is_same_address and current is not None:
+        new_latitude, new_longitude = current.latitude, current.longitude
+    else:
+        new_latitude, new_longitude = None, None
+
+    return OrganizationAddress(
+        physical_address=whole,
+        address_street=street,
+        address_postcode=postcode,
+        latitude=new_latitude,
+        longitude=new_longitude,
+    )
+
+
 def validate_place(
     *,
     is_online_only: bool,
@@ -146,22 +236,34 @@ def organization_create(
     description: str,
     organization_type: str,
     is_online_only: bool,
-    physical_address: str | None,
+    physical_address: str | None = None,
+    address_street: str | None = None,
+    address_postcode: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
     website_url: str | None = None,
     contact_email: str | None = None,
     contact_phone: str | None = None,
     place_id: int | None = None,
 ) -> Organization:
-    """Create an organization for the given owner."""
+    """Create an organization for the given owner.
+
+    The address is ``physical_address``, or a street with or without a postcode.
+    """
 
     normalized_name = normalize_organization_name(name=name)
 
     try:
-        normalized_address = validate_presence_mode(
-            is_online_only=is_online_only,
-            physical_address=physical_address,
-        )
         place = validate_place(is_online_only=is_online_only, place_id=place_id)
+        address = resolve_address(
+            is_online_only=is_online_only,
+            place=place,
+            physical_address=physical_address,
+            address_street=_UNSET if address_street is None else address_street,
+            address_postcode=address_postcode,
+            latitude=latitude,
+            longitude=longitude,
+        )
     except ValidationError:
         log_organization_outcome(
             outcome="create_validation_failed",
@@ -186,8 +288,8 @@ def organization_create(
         description=description,
         organization_type=organization_type,
         is_online_only=is_online_only,
-        physical_address=normalized_address,
         place=place,
+        **asdict(address),
         website_url=normalize_contact_detail(value=website_url),
         contact_email=normalize_contact_detail(value=contact_email),
         contact_phone=normalize_contact_detail(value=contact_phone),
@@ -236,6 +338,10 @@ def organization_update(
     organization_type: str | object = _UNSET,
     is_online_only: bool | object = _UNSET,
     physical_address: str | None | object = _UNSET,
+    address_street: str | None | object = _UNSET,
+    address_postcode: str | None | object = _UNSET,
+    latitude: float | None | object = _UNSET,
+    longitude: float | None | object = _UNSET,
     website_url: str | None | object = _UNSET,
     contact_email: str | None | object = _UNSET,
     contact_phone: str | None | object = _UNSET,
@@ -271,17 +377,7 @@ def organization_update(
     if is_online_only is not _UNSET:
         resulting_is_online_only = bool(is_online_only)
 
-    address_candidate: str | None
-    if physical_address is _UNSET:
-        address_candidate = organization.physical_address
-    else:
-        address_candidate = cast("str | None", physical_address)
-
     try:
-        normalized_address = validate_presence_mode(
-            is_online_only=resulting_is_online_only,
-            physical_address=address_candidate,
-        )
         place = validate_place(
             is_online_only=resulting_is_online_only,
             place_id=(
@@ -290,6 +386,16 @@ def organization_update(
                 else cast("int | None", place_id)
             ),
             current=organization.place,
+        )
+        address = resolve_address(
+            is_online_only=resulting_is_online_only,
+            place=place,
+            physical_address=physical_address,
+            address_street=address_street,
+            address_postcode=address_postcode,
+            latitude=latitude,
+            longitude=longitude,
+            current=organization,
         )
     except ValidationError:
         log_organization_outcome(
@@ -323,9 +429,10 @@ def organization_update(
         organization.is_online_only = resulting_is_online_only
         fields_to_update.append("is_online_only")
 
-    if organization.physical_address != normalized_address:
-        organization.physical_address = normalized_address
-        fields_to_update.append("physical_address")
+    for field, address_value in asdict(address).items():
+        if getattr(organization, field) != address_value:
+            setattr(organization, field, address_value)
+            fields_to_update.append(field)
 
     if organization.place != place:
         organization.place = place
@@ -462,7 +569,7 @@ def organization_branding_delete(
     )
 
 
-CONFIRM_NAME_MISMATCH_ERROR = "Type the organization name exactly to confirm."
+CONFIRM_NAME_MISMATCH_ERROR = "Type the business name exactly to confirm."
 
 
 @transaction.atomic

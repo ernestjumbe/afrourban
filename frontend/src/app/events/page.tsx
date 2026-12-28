@@ -39,11 +39,17 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
     // Without the places the list still works; only "Online" is offered then.
     const filterForm = <EventFilterForm filters={filters} places={places.ok ? places.data.results : []} />;
     const chosen = filterLabel(filters);
+    const create = (
+        <Link href="/account/hosting/new" className="btn btn-line">
+            Create event
+        </Link>
+    );
 
     if (result.ok && result.data.count === 0 && chosen) {
         return (
             <EmptyPage title="Events" body={`Nothing is coming up for “${chosen}”. Try another topic or place.`}>
                 {filterForm}
+                {create}
             </EmptyPage>
         );
     }
@@ -51,6 +57,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
     if (result.ok && result.data.count === 0) {
         return (
             <EmptyPage title="Events" body="No events are coming up.">
+                {create}
                 <Link href="/" className="btn btn-line">
                     Back to the homepage
                 </Link>
@@ -61,12 +68,13 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
     return (
         <ListPage
             title={result.ok ? `${result.data.count} ${result.data.count === 1 ? 'thing' : 'things'} coming up` : 'Events'}
-            body="Events week by week, soonest first. Press one to see more about it. Times are in UTC."
+            body="Events week by week, soonest first. Press one to see more about it. Times are local to each event, and online events name their time zone."
             path="/events"
             page={page}
             filters={filters}
             result={result}
             aside={filterForm}
+            action={create}
             renderItems={(events) => weaveWeeks(events).map((week) => <WeekLoom key={week.id} week={week} />)}
         />
     );

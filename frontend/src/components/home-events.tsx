@@ -21,7 +21,7 @@ export function HomeEvents({ events }: { events: EventItem[] }) {
                 {events.map((event) => (
                     <li key={event.id} className={`row ${eventTopic(event.category)}`}>
                         <span aria-hidden="true" className="row__mark" />
-                        <span className="home-events__day">{formatEventWeekday(event.start_at)}</span>
+                        <span className="home-events__day">{formatEventWeekday(event)}</span>
                         <Link href={`/events/${event.id}`} className={`row__title block-link ${displayFontClass(event.title)}`}>
                             {event.title}
                         </Link>

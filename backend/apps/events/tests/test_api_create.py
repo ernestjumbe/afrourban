@@ -12,7 +12,7 @@ from apps.users.tests.factories import UserFactory
 pytestmark = pytest.mark.django_db
 
 
-def test_create_personal_event_returns_201_and_assigns_authenticated_owner():
+def test_create_personal_event_returns_201_and_assigns_authenticated_owner(copenhagen):
     """Authenticated users should be able to create personal physical events."""
 
     user = UserFactory()
@@ -46,6 +46,14 @@ def test_create_personal_event_returns_201_and_assigns_authenticated_owner():
         "postcode": "2100",
         "venue": None,
         "street": None,
+        "place": {
+            "id": copenhagen.pk,
+            "name": "Copenhagen",
+            "region": "Capital Region",
+            "country": "Denmark",
+        },
+        "latitude": None,
+        "longitude": None,
     }
     assert data["cover_image_url"] is None
     assert data["tickets_url"] is None
@@ -86,6 +94,9 @@ def test_create_personal_event_defaults_category_to_other_for_web_location():
         "postcode": None,
         "venue": None,
         "street": None,
+        "place": None,
+        "latitude": None,
+        "longitude": None,
     }
 
 
@@ -134,7 +145,7 @@ def test_create_personal_event_rejects_incomplete_physical_location():
                 "type": "physical",
                 "country": "Denmark",
                 "state": "",
-                "city": "Copenhagen",
+                "city": "",
                 "postcode": "",
             },
         ),
@@ -145,8 +156,7 @@ def test_create_personal_event_rejects_incomplete_physical_location():
     data = response.json()
     assert data["detail"] == "Validation failed"
     assert data["errors"] == {
-        "location_state": ["State is required for physical event locations."],
-        "location_postcode": ["Postcode or zipcode is required for physical event locations."],
+        "location_city": ["City or town is required for physical event locations."],
     }
 
 
@@ -201,4 +211,4 @@ def test_create_organization_event_rejects_non_owner_with_403():
     assert response.status_code == 403
     data = response.json()
     assert data["title"] == "Forbidden"
-    assert data["detail"] == "You do not have permission to create an event for this organization."
+    assert data["detail"] == "You do not have permission to create an event for this business."

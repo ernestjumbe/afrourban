@@ -303,6 +303,21 @@
     font-size: 17px;
 }
 
+/* Title and details in one column, and the button beside them at every width. */
+.rows--detailed .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.rows--detailed :is(.row__title, .row__note) {
+    grid-column: 1;
+}
+
+.rows--detailed .row__action > * {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+}
+
 /* Above the link that covers the row, so that it can be pressed. */
 .row__action .btn {
     position: relative;
@@ -347,6 +362,15 @@
     .row__action .message,
     .bookmark__note {
         margin-top: 8px;
+    }
+
+    /* Always below the text: beside it only where the text happens to be short, the button jumps about. */
+    .rows:not(.rows--detailed) .row:has(.row__action) :is(.row__title, .row__note) {
+        flex-basis: 100%;
+    }
+
+    .rows--detailed .row__action .btn {
+        margin-top: 0;
     }
 }
 

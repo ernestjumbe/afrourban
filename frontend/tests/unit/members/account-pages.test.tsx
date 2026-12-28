@@ -23,7 +23,7 @@ vi.mock('@/app/members/actions', () => ({
     unblockAction: vi.fn(),
     unfollowAction: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => '/account/profile' }));
 
 /** Answer each path that starts with a key. Anything else is an empty list. */
 function api(answers: Record<string, ReturnType<typeof ok> | ReturnType<typeof failed>>) {
@@ -153,13 +153,14 @@ it('tells staff that they have no profile, and leaves the pages out of their men
     api({ '/members/me/': failed(409, 'no_member_profile', 'No profile.') });
     render(await PrivacyPage({ searchParams: Promise.resolve({}) }));
     render(await FollowersPage({ searchParams: Promise.resolve({}) }));
-    render(<AccountNav pathname="/account/profile" isStaff />);
+    render(<AccountNav isStaff />);
 
     expect(screen.getAllByText(/Staff accounts have no profile page/)).toHaveLength(2);
     expect(within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent)).toEqual([
         'Profile',
         'Saved events',
-        'Organizations',
+        'Hosting',
+        'Your businesses',
         'Settings',
     ]);
 });

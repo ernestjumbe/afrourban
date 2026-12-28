@@ -10,24 +10,33 @@ import {
     organizationTypeLabel,
     parseOrganizationId,
     PLACE_REQUIRED_MESSAGE,
-    placeLabel,
     type Organization,
+    organizationFormValues,
 } from '@/app/account/organizations/_lib/schemas';
+import { placeLabel } from '@/components/address/schemas';
 
 const base = {
     name: '  Kente Cuts  ',
     description: 'Fades and braids.',
     organization_type: 'barber',
     place_id: '4',
-    physical_address: '1 High Street',
+    address_street: '1 High Street',
 };
 
 describe('OrganizationInputSchema', () => {
     it('requires an address when the organization is not online-only', () => {
-        const result = OrganizationInputSchema.safeParse({ ...base, is_online_only: '', physical_address: '   ' });
+        const result = OrganizationInputSchema.safeParse({ ...base, is_online_only: '', address_street: '   ' });
 
         expect(result.success).toBe(false);
-        expect(result.error?.flatten().fieldErrors.physical_address).toEqual([ADDRESS_REQUIRED_MESSAGE]);
+        expect(result.error?.flatten().fieldErrors.address_street).toEqual([ADDRESS_REQUIRED_MESSAGE]);
+    });
+
+    it('shows the errors of the address together with the others', () => {
+        const result = OrganizationInputSchema.safeParse({ name: '', description: '', organization_type: '', is_online_only: '', contact_phone: 'x' });
+
+        expect(Object.keys(result.error?.flatten().fieldErrors ?? {}).sort()).toEqual(
+            ['address_street', 'contact_phone', 'description', 'name', 'organization_type', 'place_id'],
+        );
     });
 
     it.each(['', '0', 'Leeds', undefined])('requires a place from the list, not "%s"', (place_id) => {
@@ -47,14 +56,27 @@ describe('OrganizationInputSchema', () => {
         const result = OrganizationInputSchema.safeParse({ ...base, is_online_only: 'on' });
 
         expect(result.success).toBe(true);
-        expect(result.data).toMatchObject({ is_online_only: true, physical_address: null, place_id: null });
+        expect(result.data).toMatchObject({ is_online_only: true, address_street: null, address_postcode: null, latitude: null, longitude: null, place_id: null });
         expect(OrganizationInputSchema.safeParse({ ...base, place_id: '', is_online_only: 'on' }).success).toBe(true);
     });
 
     it('keeps a trimmed address and name for physical organizations', () => {
-        const result = OrganizationInputSchema.safeParse({ ...base, physical_address: ' 1 High Street ', is_online_only: null });
+        const result = OrganizationInputSchema.safeParse({ ...base, address_street: ' 1 High Street ', address_postcode: ' ', is_online_only: null });
 
-        expect(result.data).toMatchObject({ name: 'Kente Cuts', is_online_only: false, physical_address: '1 High Street' });
+        expect(result.data).toMatchObject({ name: 'Kente Cuts', is_online_only: false, address_street: '1 High Street', address_postcode: null });
+    });
+
+    it.each([
+        ['53.8', '-1.55', 53.8, -1.55],
+        ['0', '0', 0, 0],
+        ['', '', null, null],
+        ['53.8', '', null, null],
+        ['91', '0', null, null],
+        ['north', '0', null, null],
+    ])('sends both coordinates or neither: "%s", "%s"', (latitude, longitude, ...expected) => {
+        const data = OrganizationInputSchema.parse({ ...base, latitude, longitude });
+
+        expect([data.latitude, data.longitude]).toEqual(expected);
     });
 
     it('parses the checkbox: "on" is true, absent or empty is false', () => {
@@ -89,7 +111,7 @@ describe('OrganizationInputSchema', () => {
     it('rejects unknown organization types', () => {
         const result = OrganizationInputSchema.safeParse({ ...base, organization_type: 'spaceship' });
 
-        expect(result.error?.flatten().fieldErrors.organization_type).toEqual(['Choose an organization type.']);
+        expect(result.error?.flatten().fieldErrors.organization_type).toEqual(['Choose a type.']);
     });
 
     it('requires name and description and limits the name to 255 characters', () => {
@@ -153,5 +175,26 @@ describe('places', () => {
         expect(organizationAddress({ ...organization, place: leeds })).toEqual(['1 High Street', 'LS1 4AP', 'Leeds, United Kingdom']);
         expect(organizationAddress({ ...organization, place: leeds, physical_address: '1 High Street, LEEDS' })).toEqual(['1 High Street, LEEDS']);
         expect(organizationAddress({ ...organization, is_online_only: true })).toEqual([]);
+    });
+
+    it.each([
+        ['12 Leeds Road', null, ['12 Leeds Road', 'Leeds, United Kingdom']],
+        ['1 High Street', 'LS1 4AP', ['1 High Street', 'Leeds LS1 4AP, United Kingdom']],
+        ['1 High Street, LS1 4AP Leeds', 'LS1 4AP', ['1 High Street, LS1 4AP Leeds']],
+        ['1 High Street, Leeds', 'LS1 4AP', ['1 High Street, Leeds', 'LS1 4AP']],
+        ['1 High Street, LS1 4AP', 'LS1 4AP', ['1 High Street, LS1 4AP', 'Leeds, United Kingdom']],
+        ['1000 High Street', '1000', ['1000 High Street', 'Leeds 1000, United Kingdom']],
+    ])('shows town and postcode once: %s, %s', (address_street, address_postcode, lines) => {
+        const physical_address = [address_street, address_postcode].filter(Boolean).join('\n');
+
+        expect(organizationAddress({ ...organization, place: leeds, physical_address, address_street, address_postcode })).toEqual(lines);
+    });
+
+    it('puts an address from before the street was separate in the street field, in one line', () => {
+        expect(organizationFormValues(organization)).toMatchObject({ address_street: '1 High Street, LS1 4AP', address_postcode: '', latitude: '', longitude: '' });
+        expect(organizationFormValues({ ...organization, physical_address: 'x'.repeat(300) }).address_street).toHaveLength(200);
+        expect(
+            organizationFormValues({ ...organization, address_street: '2 Low Street', address_postcode: 'LS2', latitude: 0, longitude: -1.5 }),
+        ).toMatchObject({ address_street: '2 Low Street', address_postcode: 'LS2', latitude: '0', longitude: '-1.5' });
     });
 });

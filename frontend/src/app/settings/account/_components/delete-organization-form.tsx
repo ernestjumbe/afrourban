@@ -60,10 +60,10 @@ export function DeleteOrganizationForm({ organization }: DeleteOrganizationFormP
                         ref={openButtonRef}
                         type="button"
                         className="btn btn-danger"
-                        aria-label={`Delete organization ${organization.name}`}
+                        aria-label={`Delete business ${organization.name}`}
                         onClick={() => setIsOpen(true)}
                     >
-                        Delete organization
+                        Delete business
                     </button>
                 )}
             </div>
@@ -78,7 +78,7 @@ export function DeleteOrganizationForm({ organization }: DeleteOrganizationFormP
                     </p>
 
                     <label className="registration-field" htmlFor={inputId}>
-                        <span className="registration-field__label">Type the organization name</span>
+                        <span className="registration-field__label">Type the business name</span>
                         <div className={nameError ? 'registration-input-shell registration-input-shell--error' : 'registration-input-shell'}>
                             <input
                                 ref={inputRef}

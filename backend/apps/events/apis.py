@@ -19,13 +19,13 @@ from apps.events.bookmark_services import event_bookmark_add, event_bookmark_rem
 from apps.events.models import Event
 from apps.events.selectors import (
     bookmarked_event_list,
+    event_address_list,
     event_get_by_id,
     event_list,
     event_place_list,
     with_bookmarked,
 )
 from apps.events.serializers import (
-    EventBookmarkListQuerySerializer,
     EventBookmarkListSerializer,
     EventBookmarkSerializer,
     EventCoverOutputSerializer,
@@ -34,6 +34,8 @@ from apps.events.serializers import (
     EventDetailSerializer,
     EventListQuerySerializer,
     EventListResponseSerializer,
+    EventOwnListQuerySerializer,
+    EventOwnListSerializer,
     EventPlaceListSerializer,
     EventSummarySerializer,
     EventUpdateInputSerializer,
@@ -44,8 +46,11 @@ from apps.events.services import (
     event_create,
     event_update,
 )
+from apps.places.serializers import AddressListSerializer
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
     from apps.users.models import CustomUser
 
 logger = structlog.get_logger(__name__)
@@ -188,8 +193,11 @@ class EventCollectionApi(APIView):
                 title=event_title,
                 description=input_serializer.validated_data["description"],
                 category=input_serializer.validated_data.get("category"),
-                start_at=input_serializer.validated_data["start_at"],
-                end_at=input_serializer.validated_data["end_at"],
+                start_at=input_serializer.validated_data.get("start_at"),
+                end_at=input_serializer.validated_data.get("end_at"),
+                start_local=input_serializer.validated_data.get("start_local"),
+                end_local=input_serializer.validated_data.get("end_local"),
+                timezone=input_serializer.validated_data.get("timezone"),
                 location=input_serializer.validated_data["location"],
                 tickets_url=input_serializer.validated_data.get("tickets_url"),
             )
@@ -403,6 +411,64 @@ class EventCoverApi(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class EventMineCollectionApi(APIView):
+    """GET /api/v1/events/mine/"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = EventOwnListSerializer
+
+    @extend_schema(
+        summary="List the events the caller hosts",
+        description="Their own events and those of the businesses they own.",
+        operation_id="events_mine_list",
+        parameters=[EventOwnListQuerySerializer],
+        responses={status.HTTP_200_OK: EventOwnListSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List the caller's upcoming events (the default) or past ones."""
+
+        query = EventOwnListQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        return _event_page_response(
+            request=request,
+            queryset=with_bookmarked(
+                event_list(
+                    host=request.user, past=query.validated_data["when"] == "past"
+                ),
+                viewer=request.user,
+            ),
+            page=query.validated_data["page"],
+            page_size=query.validated_data["page_size"],
+        )
+
+
+class EventAddressCollectionApi(APIView):
+    """GET /api/v1/events/addresses/
+
+    Not logged: where somebody holds events is private.
+    """
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = AddressListSerializer
+
+    @extend_schema(
+        summary="List the addresses the caller used before",
+        description=(
+            "From their events and businesses, latest first, at most 5. There is no "
+            "way to ask for someone else's. `available` is always true."
+        ),
+        operation_id="events_addresses_list",
+        responses={status.HTTP_200_OK: AddressListSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        """List addresses to use again for another event."""
+
+        serializer = AddressListSerializer(
+            {"available": True, "results": event_address_list(user=request.user)}
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 class EventBookmarkCollectionApi(APIView):
     """GET /api/v1/events/bookmarks/"""
 
@@ -413,35 +479,21 @@ class EventBookmarkCollectionApi(APIView):
         summary="List the events the caller has bookmarked",
         description="Bookmarks are private: there is no way to ask for someone else's.",
         operation_id="events_bookmarks_list",
-        parameters=[EventBookmarkListQuerySerializer],
+        parameters=[EventOwnListQuerySerializer],
         responses={status.HTTP_200_OK: EventBookmarkListSerializer},
     )
     def get(self, request: Request) -> Response:
         """List the caller's upcoming bookmarks (the default) or past ones."""
 
-        query = EventBookmarkListQuerySerializer(data=request.query_params)
+        query = EventOwnListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        page = query.validated_data["page"]
-        page_size = query.validated_data["page_size"]
-
-        queryset = bookmarked_event_list(
-            user=request.user, past=query.validated_data["when"] == "past"
-        )
-        start = (page - 1) * page_size
-        serializer = EventDetailSerializer(
-            queryset[start : start + page_size],
-            many=True,
-            context={"request": request},
-        )
-        return Response(
-            page_payload(
-                request=request,
-                page=page,
-                page_size=page_size,
-                count=queryset.count(),
-                results=serializer.data,
+        return _event_page_response(
+            request=request,
+            queryset=bookmarked_event_list(
+                user=request.user, past=query.validated_data["when"] == "past"
             ),
-            status=status.HTTP_200_OK,
+            page=query.validated_data["page"],
+            page_size=query.validated_data["page_size"],
         )
 
 
@@ -490,3 +542,24 @@ def get_event_or_404(*, event_id: int, viewer: CustomUser | None = None) -> Even
         return event_get_by_id(event_id=event_id, viewer=viewer)
     except Event.DoesNotExist as exc:
         raise NotFound("Event not found.") from exc
+
+
+def _event_page_response(
+    *, request: Request, queryset: QuerySet[Event], page: int, page_size: int
+) -> Response:
+    """Answer with one page of full events. Load them with their viewer."""
+
+    start = (page - 1) * page_size
+    serializer = EventDetailSerializer(
+        queryset[start : start + page_size], many=True, context={"request": request}
+    )
+    return Response(
+        page_payload(
+            request=request,
+            page=page,
+            page_size=page_size,
+            count=queryset.count(),
+            results=serializer.data,
+        ),
+        status=status.HTTP_200_OK,
+    )

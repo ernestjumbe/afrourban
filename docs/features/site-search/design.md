@@ -4,6 +4,8 @@ Last Updated: 2026-12-25
 
 Status: implemented on 2026-12-25. See the [task list](tasks.md).
 
+> **Changed on 2026-12-28:** dates no longer mean UTC days. A date search compares with the days where each event is, and pages show local times. See [address search, event form and local times](../address-search/design.md).
+
 ## Context
 
 The search button in the header opens a dialog that says "Search does not cover the site yet" (`frontend/src/components/search-modal.tsx`). There is no search page. Members can narrow `/events` by topic and place and search `/businesses` by word, but they cannot ask "what is on in Leeds this weekend?" across the site.

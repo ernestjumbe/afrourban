@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import { PlaceSchema } from '@/components/address/schemas';
+
+import type { EventTimes } from './format';
+
 /** Mirrors `EventCategory` in `backend/apps/events/models.py`. */
 const CATEGORY_LABELS: Record<string, string> = {
     music: 'Music',
@@ -29,6 +33,8 @@ export const EventSchema = z.object({
     category: z.string(),
     start_at: z.string().datetime({ offset: true }),
     end_at: z.string().datetime({ offset: true }),
+    /** Where the event is, such as `Africa/Lagos`. The two times are exact moments. */
+    timezone: z.string(),
     location: z.object({
         type: z.string(),
         web_url: z.string().nullable(),
@@ -38,11 +44,18 @@ export const EventSchema = z.object({
         postcode: z.string().nullable(),
         venue: z.string().nullable(),
         street: z.string().nullable(),
+        /** The town in the standard list. */
+        place: PlaceSchema.nullish(),
+        /** Of the address that was chosen in the address search. */
+        latitude: z.number().nullish(),
+        longitude: z.number().nullish(),
     }),
     cover_image_url: z.string().nullable(),
     tickets_url: z.string().nullable(),
     /** Whether the person who asks has bookmarked it. */
     is_bookmarked: z.boolean(),
+    /** Whether it is the event of the person who asks, or of a business they own. Never true only for being staff. */
+    is_mine: z.boolean(),
 });
 
 export type EventItem = z.infer<typeof EventSchema>;
@@ -54,21 +67,35 @@ export const EventSummarySchema = z.object({
     category: z.string(),
     start_at: z.string().datetime({ offset: true }),
     end_at: z.string().datetime({ offset: true }),
+    /** Where the event is, such as `Africa/Lagos`. The two times are exact moments. */
+    timezone: z.string(),
     location_type: z.string(),
     country: z.string().nullable(),
     city: z.string().nullable(),
 });
 
+/** What the functions in `format.ts` need. */
+export function eventTimes({ start_at, end_at, timezone, location }: EventItem): EventTimes {
+    return { start_at, end_at, timezone, isOnline: location.type === 'web' };
+}
+
 /** The full address of an event at a place, a line each: venue, street, then town. */
 export function eventAddress({ location }: EventItem): string[] {
-    const town = [[location.city, location.postcode].filter(Boolean).join(' '), location.state, location.country];
+    // Django repeats the town as the state when it knows no other, and a city can be its own country.
+    const [state, country] = [location.state, location.country].map((name) => (name === location.city ? null : name));
+    const town = [[location.city, location.postcode].filter(Boolean).join(' '), state, country];
 
     return [location.venue, location.street, town.filter(Boolean).join(', ')].filter((line): line is string => Boolean(line));
 }
 
-/** A map search for the address. Nothing is sent to the map site until the link is pressed. */
-export function mapUrl(address: string[]): string {
-    return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: address.join(', ') })}`;
+type Coordinates = { latitude?: number | null; longitude?: number | null };
+
+/** The exact point on a map when it is known, otherwise a search for the address. Nothing is sent until the link is pressed. */
+export function mapUrl(address: string[], { latitude, longitude }: Coordinates = {}): string {
+    const hasPoint = typeof latitude === 'number' && typeof longitude === 'number';
+    const query = hasPoint ? `${latitude},${longitude}` : address.join(', ');
+
+    return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query })}`;
 }
 
 /** Where an event is, in one line. */

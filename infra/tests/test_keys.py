@@ -18,7 +18,8 @@ DEPLOY = SWARM / "deploy.sh"
 BACKEND_KEYS = SWARM / "env" / "backend.keys"
 FRONTEND_KEYS = SWARM / "env" / "frontend.keys"
 NAME = re.compile(r"^[A-Z][A-Z0-9_]*\??$")
-FRONTEND_DENY = ("SQL_", "AWS_", "RESEND", "SECRET_KEY", "VALKEY", "REDIS", "CELERY", "CF_ACCESS")
+FRONTEND_DENY = ("SQL_", "AWS_", "RESEND", "SECRET_KEY", "VALKEY", "REDIS", "CELERY", "CF_ACCESS",
+                 "GEOAPIFY")
 
 
 def parse(path) -> dict[str, bool]:
@@ -48,6 +49,8 @@ def test_backend_keys_match_the_shared_contract():
         "RESEND_API_KEY", "DEFAULT_FROM_EMAIL", "USERS_EMAIL_VERIFICATION_BASE_URL",
     }
     assert {"SENTRY_DSN", "SQL_SSLMODE", "GUNICORN_WORKERS"} <= set(keys) - required
+    # Without them, address search is off and nothing else changes.
+    assert {"GEOAPIFY_API_KEY", "GEOAPIFY_DAILY_LIMIT"} <= set(keys) - required
 
 
 def test_frontend_keys_hold_no_backend_secrets():

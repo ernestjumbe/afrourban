@@ -85,9 +85,9 @@ describe('parseDeletionFailure', () => {
     });
 
     it('maps confirm_name onto confirmName', () => {
-        const state = parseDeletionFailure(rejected(400, { errors: { confirm_name: ['Type the organization name exactly to confirm.'] } }));
+        const state = parseDeletionFailure(rejected(400, { errors: { confirm_name: ['Type the business name exactly to confirm.'] } }));
 
-        expect(state.fieldErrors).toEqual({ confirmName: ['Type the organization name exactly to confirm.'] });
+        expect(state.fieldErrors).toEqual({ confirmName: ['Type the business name exactly to confirm.'] });
     });
 
     it('turns deletion_blocked into a form message', () => {
@@ -171,11 +171,11 @@ describe('deleteOrganizationAction', () => {
     });
 
     it('maps a name mismatch onto the name field', async () => {
-        mocks.deleteOrganization.mockResolvedValue(rejected(400, { errors: { confirm_name: ['Type the organization name exactly to confirm.'] } }));
+        mocks.deleteOrganization.mockResolvedValue(rejected(400, { errors: { confirm_name: ['Type the business name exactly to confirm.'] } }));
 
         const state = await deleteOrganizationAction(IDLE_STATE, form({ organizationId: '7', confirmName: 'Alpha' }));
 
-        expect(state).toMatchObject({ status: 'error', fieldErrors: { confirmName: ['Type the organization name exactly to confirm.'] } });
+        expect(state).toMatchObject({ status: 'error', fieldErrors: { confirmName: ['Type the business name exactly to confirm.'] } });
         expect(mocks.revalidatePath).not.toHaveBeenCalled();
     });
 });

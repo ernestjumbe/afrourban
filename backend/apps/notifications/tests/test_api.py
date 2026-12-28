@@ -195,6 +195,7 @@ def test_a_changed_event_says_what_is_new_and_names_nobody() -> None:
             "venue": "The Shrine",
             "street": "Secret new street",
         },
+        timezone="Africa/Lagos",
     )
 
     response = _client(user).get(BASE)
@@ -214,6 +215,8 @@ def test_a_changed_event_says_what_is_new_and_names_nobody() -> None:
                 "title": "Afrobeat Night",
                 "start_at": "2027-01-02T19:00:00Z",
                 "end_at": "2027-01-02T23:00:00Z",
+                # Saved before events had a time zone.
+                "timezone": "UTC",
                 "place": {
                     "type": "physical",
                     "venue": None,
@@ -225,6 +228,7 @@ def test_a_changed_event_says_what_is_new_and_names_nobody() -> None:
                 "title": "Afrobeats Night",
                 "start_at": "2027-01-02T19:00:00Z",
                 "end_at": "2027-01-03T00:00:00Z",
+                "timezone": "Africa/Lagos",
                 "place": {
                     "type": "physical",
                     "venue": "The Shrine",
@@ -293,6 +297,7 @@ def test_a_removed_event_has_only_its_old_title_and_times(factory: Any) -> None:
             "title": "Afrobeat Night",
             "start_at": "2027-01-02T19:00:00Z",
             "end_at": "2027-01-02T23:00:00Z",
+            "timezone": "UTC",
             "place": None,
         },
         "new": None,

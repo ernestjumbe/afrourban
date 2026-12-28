@@ -55,11 +55,20 @@ Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
 
 - Authenticated users can list/filter and create organizations, retrieve details,
   and update organization profiles and branding subject to ownership/admin checks.
-  Organizations may be online-only or have a physical address.
+  Organizations may be online-only or have a physical address, with a street and postcode.
 - Events support creation, detail reads, updates, and cover upload/removal.
   An event has either a personal owner or an organization organizer, a validated
   schedule, and a physical or web location. A physical location can name its venue
   and street; both are optional.
+- **Hosting:** any signed-in user can create and edit events at `/account/hosting`, for themselves or for a
+  business they own, at a place or online, with a cover image. The host cannot be changed later. Only the host
+  can edit there, not staff. Events cannot be deleted, cancelled or copied on the site.
+- **Local times:** hosts enter the clock at the event, and every page, notification and share image shows it.
+  An online event names its time zone. Date searches use the days where the event is.
+- **Address search:** the event and business forms suggest addresses from Geoapify, through Django. It is off
+  without a key, and then addresses are entered by hand. The event form also offers the last 10 addresses that
+  the account's own events and businesses used ([design](features/address-search/design.md)). It has not been
+  switched on in production ([launch list](features/address-search/launch.md)).
 - Selected event changes have audit entries. The event list has upcoming events only,
   and can be narrowed by words, topic, place and date.
 - Any signed-in user, staff too, can bookmark an event, upcoming or past. **Only they can
@@ -141,7 +150,7 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
 - Each quiz, event and business has its own page. An event page names its host and
   venue; signed-out visitors see only its name, kind, time and city. A
   business page has its website, contact details, address with a map link, and upcoming
-  and past events, and an edit link for its owner; signed-out visitors see only its
+  and past events; it and an event page have an edit link for the owner; signed-out visitors see only its
   name, kind and description. Events cannot be followed.
 - The bookmark button is on the event page and in the opened details of an event on
   `/events`. One's own profile page shows the first bookmarks, coming up and past, and
@@ -162,7 +171,7 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
   signed-out visitors away from `/account`, `/notifications`, `/saved`, and `/settings`. Passkey
   login has no usable accounts until passkey registration is implemented.
 - The signed-in `/account` area edits the person profile (fields and avatar),
-  the organizations a user owns (create, list, edit, logo and cover; owners
+  the organizations a user owns and the events they host (create, list, edit, images; owners
   only, even for staff), and the username and password. All Django calls run
   on the Next.js server; Django media is served through a same-origin
   `/media/` proxy. See the [account notes](../frontend/src/app/account/docs/AGENTS.MD).

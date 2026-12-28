@@ -16,8 +16,8 @@ test.describe('search', () => {
         await page.getByRole('combobox', { name: 'Town or city' }).pressSequentially('accra, gh');
         await expect(page.getByRole('option', { name: /^Accra, .*Ghana$/ })).toBeVisible();
         await page.keyboard.press('Enter');
-        await page.getByLabel('Address', { exact: true }).fill('4 Oxford Street');
-        await page.getByRole('button', { name: 'Create organization' }).click();
+        await page.getByLabel('Street and number').fill('4 Oxford Street');
+        await page.getByRole('button', { name: 'Add business' }).click();
         await expect(page).toHaveURL(/created=1$/);
 
         for (const place of ['Accra', 'ghana', 'Accra, GH']) {

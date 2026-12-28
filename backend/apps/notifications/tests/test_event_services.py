@@ -78,6 +78,22 @@ def test_a_change_that_is_undone_leaves_nothing() -> None:
     assert _news(late) == [(B, A)]
 
 
+def test_the_time_zone_alone_is_not_a_change() -> None:
+    event, user = EventFactory.create(), UserFactory.create()
+    here, there = {**A, "timezone": "Europe/London"}, {**A, "timezone": "Africa/Lagos"}
+
+    # From before events had a time zone, and between two zones.
+    _change(event, A, here, user)
+    _change(event, here, there, user)
+    assert _news(user) == []
+
+    _change(event, here, {**B, "timezone": "Africa/Lagos"}, user)
+    assert _news(user) == [(here, {**B, "timezone": "Africa/Lagos"})]
+    # Undone, but in another zone.
+    _change(event, {**B, "timezone": "Africa/Lagos"}, there, user)
+    assert _news(user) == []
+
+
 def test_a_row_that_was_read_stays_and_a_second_one_is_made() -> None:
     event, user = EventFactory.create(), UserFactory.create()
     _change(event, A, B, user)

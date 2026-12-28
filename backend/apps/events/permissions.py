@@ -24,6 +24,17 @@ def is_personal_event_owner(*, user: Any, event: "Event") -> bool:
     )
 
 
+def is_event_owner(*, user: Any, event: "Event") -> bool:
+    """Return True when the event is the user's own or one of their businesses'.
+
+    Being staff does not make it true. Needs no query when the organization is loaded.
+    """
+
+    if event.organization_id is not None:
+        return is_organization_owner(user=user, organization=event.organization)
+    return is_personal_event_owner(user=user, event=event)
+
+
 def can_write_event(*, user: Any, event: "Event") -> bool:
     """Return True when the actor may mutate the event."""
 
@@ -33,13 +44,7 @@ def can_write_event(*, user: Any, event: "Event") -> bool:
     if getattr(user, "is_staff", False) or getattr(user, "is_superuser", False):
         return True
 
-    if event.owner_id is not None:
-        return is_personal_event_owner(user=user, event=event)
-
-    if event.organization_id is not None:
-        return is_organization_owner(user=user, organization=event.organization)
-
-    return False
+    return is_event_owner(user=user, event=event)
 
 
 class IsEventWriteActorOrAdmin(BasePermission):

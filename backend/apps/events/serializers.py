@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from rest_framework import serializers
@@ -9,13 +10,41 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.common.pagination import PageQuerySerializer, PageSerializer
 from apps.events.models import Event, EventCategory, EventLocationType
+from apps.events.permissions import is_event_owner
 from apps.events.services import (
     ORGANIZER_CONTEXT_IMMUTABLE_ERROR,
     validate_event_cover_image,
 )
+from apps.places.serializers import CoordinatesInputSerializer, PlaceSerializer
 
 
-class EventLocationInputSerializer(serializers.Serializer):
+_START_LOCAL_HELP = (
+    "What the clock at the event shows at the start, like `2027-01-10T18:00`, without "
+    "an offset. In place of `start_at`, and together with `end_local`."
+)
+_END_LOCAL_HELP = "The same for the end. In place of `end_at`."
+_TIMEZONE_HELP = (
+    "Time zone of an online event, like `Africa/Lagos`. An event at a place always "
+    "takes the one of its town."
+)
+
+
+class LocalDateTimeField(serializers.DateTimeField):
+    """A clock time, without the time zone that it is in."""
+
+    default_error_messages = {
+        "offset": "Send the time at the event, without a time zone or offset."
+    }
+
+    def enforce_timezone(self, value: datetime) -> datetime:
+        """Keep the time as it was sent, and refuse one that says where it is."""
+
+        if value.tzinfo is not None:
+            self.fail("offset")
+        return value
+
+
+class EventLocationInputSerializer(CoordinatesInputSerializer):
     """Nested input serializer for event location payloads."""
 
     type = serializers.ChoiceField(
@@ -40,7 +69,10 @@ class EventLocationInputSerializer(serializers.Serializer):
         allow_blank=True,
         allow_null=True,
         trim_whitespace=True,
-        help_text="State or region for physical event locations.",
+        help_text=(
+            "State or region for physical event locations. Taken from the town when "
+            "it is left out."
+        ),
     )
     city = serializers.CharField(
         required=False,
@@ -54,7 +86,7 @@ class EventLocationInputSerializer(serializers.Serializer):
         allow_blank=True,
         allow_null=True,
         trim_whitespace=True,
-        help_text="Postcode or zipcode for physical event locations.",
+        help_text="Postcode or zipcode for physical event locations, if there is one.",
     )
     venue = serializers.CharField(
         required=False,
@@ -110,10 +142,17 @@ class EventCreateInputSerializer(serializers.Serializer):
         help_text="Optional organization to create the event under.",
     )
     start_at = serializers.DateTimeField(
-        help_text="Scheduled event start date and time.",
+        required=False,
+        help_text="Exact start. Required unless the local times are sent.",
     )
     end_at = serializers.DateTimeField(
-        help_text="Scheduled event end date and time.",
+        required=False,
+        help_text="Exact end. Required unless the local times are sent.",
+    )
+    start_local = LocalDateTimeField(required=False, help_text=_START_LOCAL_HELP)
+    end_local = LocalDateTimeField(required=False, help_text=_END_LOCAL_HELP)
+    timezone = serializers.CharField(
+        required=False, allow_null=True, help_text=_TIMEZONE_HELP
     )
     location = EventLocationInputSerializer(
         help_text="Structured event location payload.",
@@ -154,6 +193,11 @@ class EventUpdateInputSerializer(serializers.Serializer):
         required=False,
         help_text="Updated event end date and time.",
     )
+    start_local = LocalDateTimeField(required=False, help_text=_START_LOCAL_HELP)
+    end_local = LocalDateTimeField(required=False, help_text=_END_LOCAL_HELP)
+    timezone = serializers.CharField(
+        required=False, allow_null=True, help_text=_TIMEZONE_HELP
+    )
     location = EventLocationInputSerializer(
         required=False,
         help_text="Updated structured event location payload.",
@@ -185,6 +229,40 @@ class EventUpdateInputSerializer(serializers.Serializer):
         return attrs
 
 
+class EventLocationSerializer(serializers.Serializer):
+    """Where an event is, with its whole address. For signed-in people only."""
+
+    type = serializers.CharField(source="location_type", read_only=True)
+    web_url = serializers.CharField(
+        source="location_web_url", read_only=True, allow_null=True
+    )
+    country = serializers.CharField(
+        source="location_country", read_only=True, allow_null=True
+    )
+    state = serializers.CharField(
+        source="location_state", read_only=True, allow_null=True
+    )
+    city = serializers.CharField(
+        source="location_city", read_only=True, allow_null=True
+    )
+    postcode = serializers.CharField(
+        source="location_postcode", read_only=True, allow_null=True
+    )
+    venue = serializers.CharField(
+        source="location_venue", read_only=True, allow_null=True
+    )
+    street = serializers.CharField(
+        source="location_street", read_only=True, allow_null=True
+    )
+    place = PlaceSerializer(
+        read_only=True,
+        allow_null=True,
+        help_text="The town in the standard list. Null for online and some old events.",
+    )
+    latitude = serializers.FloatField(read_only=True, allow_null=True)
+    longitude = serializers.FloatField(read_only=True, allow_null=True)
+
+
 class EventDetailSerializer(serializers.Serializer):
     """Output serializer for event detail and create responses."""
 
@@ -207,7 +285,11 @@ class EventDetailSerializer(serializers.Serializer):
     category = serializers.CharField(read_only=True)
     start_at = serializers.DateTimeField(read_only=True)
     end_at = serializers.DateTimeField(read_only=True)
-    location = serializers.SerializerMethodField()
+    timezone = serializers.CharField(
+        read_only=True,
+        help_text="Time zone to show the times in, like `Africa/Lagos`.",
+    )
+    location = EventLocationSerializer(source="*", read_only=True)
     cover_image_url = serializers.SerializerMethodField()
     tickets_url = serializers.URLField(read_only=True, allow_null=True)
     created_at = serializers.DateTimeField(read_only=True)
@@ -220,24 +302,22 @@ class EventDetailSerializer(serializers.Serializer):
         help_text="Whether the caller has bookmarked this event.",
     )
 
-    def get_location(self, obj: Event) -> dict[str, str | None]:
-        """Return the current event location in contract shape."""
-
-        return {
-            "type": obj.location_type,
-            "web_url": obj.location_web_url,
-            "country": obj.location_country,
-            "state": obj.location_state,
-            "city": obj.location_city,
-            "postcode": obj.location_postcode,
-            "venue": obj.location_venue,
-            "street": obj.location_street,
-        }
+    is_mine = serializers.SerializerMethodField(
+        help_text=(
+            "Whether the event is the caller's own or one of their businesses'. "
+            "Being staff does not make it true."
+        ),
+    )
 
     def get_cover_image_url(self, obj: Event) -> str | None:
         """Return the absolute cover-image URL when available."""
 
         return _build_media_url(self.context.get("request"), obj.cover_image)
+
+    def get_is_mine(self, obj: Event) -> bool:
+        """Tell the caller whether they own the event. Needs the request."""
+
+        return is_event_owner(user=self.context["request"].user, event=obj)
 
 
 class EventSummarySerializer(serializers.Serializer):
@@ -248,6 +328,10 @@ class EventSummarySerializer(serializers.Serializer):
     category = serializers.CharField(read_only=True)
     start_at = serializers.DateTimeField(read_only=True)
     end_at = serializers.DateTimeField(read_only=True)
+    timezone = serializers.CharField(
+        read_only=True,
+        help_text="Time zone to show the times in, like `Africa/Lagos`.",
+    )
     location_type = serializers.CharField(read_only=True)
     country = serializers.CharField(
         source="location_country", read_only=True, allow_null=True
@@ -315,11 +399,11 @@ class EventListQuerySerializer(serializers.Serializer):
     )
     date_from = serializers.DateField(
         required=False,
-        help_text="Only events that end after the start of this day (UTC).",
+        help_text="Only events that are on this day or later, by the calendar where they are.",
     )
     date_to = serializers.DateField(
         required=False,
-        help_text="Only events that start before the end of this day (UTC).",
+        help_text="Only events that are on this day or earlier, by the calendar where they are.",
     )
     page = serializers.IntegerField(
         required=False,
@@ -372,8 +456,8 @@ class EventListResponseSerializer(serializers.Serializer):
     results = EventDetailSerializer(many=True, read_only=True)
 
 
-class EventBookmarkListQuerySerializer(PageQuerySerializer):
-    """Query parameters of the caller's bookmarks."""
+class EventOwnListQuerySerializer(PageQuerySerializer):
+    """Query parameters of the caller's own lists: hosted events and bookmarks."""
 
     when = serializers.ChoiceField(
         choices=(("upcoming", "upcoming"), ("past", "past")),
@@ -384,6 +468,12 @@ class EventBookmarkListQuerySerializer(PageQuerySerializer):
             "`past`: events that have ended, latest first."
         ),
     )
+
+
+class EventOwnListSerializer(PageSerializer):
+    """One page of the events the caller hosts."""
+
+    results = EventDetailSerializer(many=True, read_only=True)
 
 
 class EventBookmarkListSerializer(PageSerializer):

@@ -71,7 +71,7 @@ passed, so **a failed deploy leaves the live colour untouched**.
 4. **Pick the idle colour.** The colour the gateway does not serve. On the very first
    deploy that is blue.
 5. **Release job.** A one-off container runs `python manage.py migrate --noinput` and then
-   `python manage.py places_load` with the **new** backend image and settings, while the
+   `python manage.py places_load` and `python manage.py events_set_local_days` with the **new** backend image and settings, while the
    live colour keeps serving. `places_load` reads the
    [standard place names](../../backend/apps/places/docs/setup.md) from a file in the image
    and does nothing when they are up to date; a new list takes about 15 seconds. See
@@ -234,7 +234,11 @@ showed green CI.
   value becomes a new Swarm secret; the standby keeps the old one, so a switch back
   restores the old configuration too.
 - **Adding a new setting:** add it to Terraform (`app_settings` or `app_secrets`) **and**
-  to the right keys file, in the same pull request.
+  to the right keys file, in the same pull request. A new name in `app_secrets` must also
+  be allowed in [`variables.tf`](../terraform/variables.tf).
+- **Address search** is off until `GEOAPIFY_API_KEY` is in `app_secrets`. To turn it off
+  again, make it blank, apply and deploy. `GEOAPIFY_DAILY_LIMIT` (default 2800) goes in
+  `app_settings`. The privacy page must name Geoapify before the key is set.
 
 ## Rolling back
 

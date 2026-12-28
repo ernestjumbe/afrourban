@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from rest_framework.exceptions import ValidationError
 
@@ -48,3 +49,5 @@ class Command(BaseCommand):
                 f"No match for event {event.pk}: {event.location_city}, "
                 f"{event.location_state}, {event.location_country}"
             )
+        # The towns that were found bring their time zone.
+        call_command("events_set_local_days", stdout=self.stdout)

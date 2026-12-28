@@ -2921,4 +2921,4 @@ wand = ["Wand (>=0.6,<1.0)"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.13"
-content-hash = "d085e4385474c068a97cc4fa5ce152e85212d3c8757034092af2173cd71bc256"
+content-hash = "91b0919446588dc2eb407c74f6d5de94317750f04489681a8cd9d817928b62ee"

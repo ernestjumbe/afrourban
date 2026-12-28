@@ -14,7 +14,11 @@ from django.utils import timezone
 
 from apps.events.locations import serialize_event_location
 from apps.events.models import Event
-from apps.notifications.services import event_change_notify, event_removal_notify
+from apps.notifications.services import (
+    event_change_notify,
+    event_facts_equal,
+    event_removal_notify,
+)
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -29,6 +33,8 @@ def event_snapshot(*, event: Event) -> dict[str, Any]:
         "title": event.title,
         "start_at": event.start_at.isoformat(),
         "end_at": event.end_at.isoformat(),
+        # How to show the times. A new one alone is not a change.
+        "timezone": event.timezone,
         "location": json.loads(serialize_event_location(event=event)),
     }
 
@@ -47,7 +53,7 @@ def event_change_announce(
     new = event_snapshot(event=event)
     now = timezone.now()
     was_over = datetime.fromisoformat(old["end_at"]) <= now
-    if old == new or (was_over and event.end_at <= now):
+    if event_facts_equal(old, new) or (was_over and event.end_at <= now):
         return
     holders = event.bookmarks.exclude(user_id=actor.pk)
     event_change_notify(

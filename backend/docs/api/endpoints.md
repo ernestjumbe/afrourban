@@ -38,8 +38,11 @@ their documentation visibility.
 | POST | `/api/v1/events/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/places/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/bookmarks/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/events/mine/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/events/addresses/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/organizations/places/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/places/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/places/addresses/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/events/{event_id}/summary/` | public | none | yes | yes |
 | GET | `/api/v1/organizations/{organization_id}/summary/` | public | none | yes | yes |
@@ -295,6 +298,12 @@ their documentation visibility.
 - The detail payload adds `website_url`, `contact_email` and `contact_phone`. Each is
   optional on create and `PATCH`, and a blank one is stored as `null`. A website must
   start with `http://` or `https://`. Collections leave these three out
+- The detail payload also adds `address_street`, `address_postcode`, `latitude` and
+  `longitude`, each `null` when unknown. To write an address, send `address_street` with
+  an optional `address_postcode`, and `physical_address` is built from them. Or send only
+  `physical_address`, which removes the parts. Both at once return `400`
+- Send `latitude` and `longitude` together or not at all. A changed street, postcode, town
+  or `physical_address` without new coordinates removes the saved ones
 - `summary/` needs no account and returns only `id`, `name`, `description` and
   `organization_type`
 - `place` is `{"id", "name", "region", "country"}` or `null`. Create and `PATCH` take
@@ -342,7 +351,7 @@ their documentation visibility.
   the kind is `quiz_invite`. The code is only there while the invite is `open`.
 - News about people has an `actor` and `event: null`. `event_changed` and `event_removed` have
   `actor: null` and an `event`: `id`, `category`, `changed` (some of `title`, `time`, `place`, in
-  that order), `old` and `new`, each with `title`, `start_at`, `end_at` and `place` (`type`,
+  that order), `old` and `new`, each with `title`, `start_at`, `end_at`, `timezone` and `place` (`type`,
   `venue`, `city`, `country`). For a removal `id`, `category`, `new` and `old.place` are null and
   `changed` is empty.
 - `place` in `changed` can also mean a new street, postcode, state or web address. Those are never
@@ -357,6 +366,12 @@ their documentation visibility.
   "country"}]}`. Whole-name matches come first, then standard
   names before other names, then the largest. A country or region
   after a comma narrows it. Fewer than 2 characters finds nothing
+- `POST /api/v1/places/addresses/` (authenticated, 30 a minute for each user) takes
+  `{"search": "<3 to 200 characters>"}` and returns `{"available", "results"}` with at most
+  5 addresses: `label`, `venue`, `street`, `postcode`, `state`, `place`,
+  `place_is_nearest`, `latitude` and `longitude`. `place` is the town in the standard list,
+  or `null`. `place_is_nearest` means that the address is in a smaller place nearby.
+  `available: false` comes with `200` when addresses cannot be searched now
 - The `place` filter on events and organizations takes a town, a country, or both
   separated by a comma ("London, Canada"), in any spelling in the standard list.
   `online` finds online events and online-only organizations. An unknown place
@@ -373,7 +388,9 @@ their documentation visibility.
   `GET`/`PATCH /api/v1/events/{event_id}/`,
   `GET /api/v1/events/{event_id}/summary/`,
   `POST`/`DELETE /api/v1/events/{event_id}/cover/`,
-  `GET /api/v1/events/bookmarks/`, and
+  `GET /api/v1/events/bookmarks/`,
+  `GET /api/v1/events/mine/`,
+  `GET /api/v1/events/addresses/`, and
   `POST`/`DELETE /api/v1/events/{event_id}/bookmark/`
 - `GET /api/v1/events/` lists events that have not ended (`end_at` in the
   future), soonest first, with `page` and `page_size` (default 20, maximum 100).
@@ -382,21 +399,33 @@ their documentation visibility.
   `city` narrow it further, and `places/` lists the countries and cities that
   have events which have not ended. `search` matches every word against the
   title, description, host, category, venue, city and country. `place` is a town,
-  a country or both (see [Places](#places)). `date_from` and `date_to` are UTC days,
-  both included, and match events that are on during any part of them. Items are the detail payload, where
+  a country or both (see [Places](#places)). `date_from` and `date_to` are days
+  where the event is, both included, and match events that are on during any part of them. Items are the detail payload, where
   `organization_name` is `null` for personal events
 - Create requests support both personal events and organization-owned events
   when the authenticated actor owns the selected organization
+- `start_at` and `end_at` are exact moments, and `timezone` (such as `Africa/Lagos`)
+  is the one to show them in
+- To write times, send `start_at` and `end_at`, or `start_local` and `end_local`:
+  the clock at the event, such as `2027-01-10T18:00`, without an offset. Send both
+  local times or neither, and never mix the two kinds. A time that the clock skips
+  returns `400`. An event at a place takes the time zone of its town. `timezone` can
+  be sent for an online event, and is `UTC` otherwise. A `PATCH` with only a new
+  location or `timezone` keeps the exact moments
 - Detail reads are available to any authenticated viewer. `summary/` needs no
-  account and returns only the title, category, times, location type, country and
+  account and returns only the title, category, times, time zone, location type, country and
   city
 - The city and country of a physical `location` must name one place in the standard
   list, in any known spelling, and are saved under their standard names. When
   several towns in the country share the name, `state` decides. Send
   `location.place_id` instead to pick the place directly; then country, state and
   city may be left out. A town that is not listed returns `400`
-- A physical `location` takes an optional `venue` and `street`. A `PATCH` replaces
-  the whole location, so leaving them out clears them
+- A physical `location` takes an optional `venue`, `street` and `postcode`. Without
+  `state`, it gets the region of the town. A `PATCH` replaces the whole location, so
+  leaving them out clears them
+- `location` also takes `latitude` and `longitude`, both or neither. A changed street,
+  postcode or town without new coordinates removes the saved ones. Full answers have
+  them, and the town as `place`. The public summary has neither
 - Metadata writes are limited to the personal event owner or the current owner
   of the event's organization
 - Successful updates to `title`, `start_at`, `end_at`, and `location` create
@@ -406,6 +435,13 @@ their documentation visibility.
 - `bookmarks/` lists the caller's own bookmarked events in the same form as the
   event list, with `when` (`upcoming` or `past`), `page` and `page_size`. It takes
   no user, so nobody can ask for someone else's
+- `mine/` lists the events that the caller hosts, personal ones and those of
+  businesses they own, with the same parameters as `bookmarks/`
+- `addresses/` returns up to 5 addresses that the caller's events and businesses
+  used, latest first and never only a town, in the form of `POST /api/v1/places/addresses/`. `available`
+  is always `true`
+- Every full event has `is_mine`: true when the caller owns it or its business. Being
+  staff does not make it true
 - `POST` on `bookmark/` returns `{"is_bookmarked": true}`, also when it was
   bookmarked already, and `404` for an unknown event. `DELETE` always returns
   `{"is_bookmarked": false}`

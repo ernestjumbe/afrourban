@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
@@ -15,10 +15,23 @@ from apps.events.models import (
     EventCategory,
     EventLocationType,
 )
-from apps.places.selectors import is_online, places_resolve_or_error
+from apps.organizations.models import Organization
+from apps.places.selectors import (
+    Address,
+    address_label,
+    is_online,
+    places_resolve_or_error,
+)
 
 if TYPE_CHECKING:
+    from decimal import Decimal
+
+    from apps.places.models import Place
     from apps.users.models import CustomUser
+
+# How many events, and how many businesses, are looked at for earlier addresses.
+_ADDRESS_SOURCES = 200
+_ADDRESS_RESULTS = 5
 
 
 def with_bookmarked(
@@ -44,6 +57,7 @@ def event_get_by_id(*, event_id: int, viewer: CustomUser | None = None) -> Event
         "owner",
         "organization",
         "organization__owner",
+        "place__country",
     ).prefetch_related(
         "audit_entries",
     )
@@ -90,9 +104,36 @@ def _start_of_day(day: date) -> datetime:
     return datetime.combine(day, time.min, tzinfo=UTC)
 
 
+def _on_or_after(day: date) -> Q:
+    """Match events that are still on that day, by the calendar where they are."""
+
+    return Q(ends_on__gte=day) | Q(
+        # Saved by a release that did not know local days: use the day in UTC.
+        ends_on__isnull=True,
+        end_at__gt=_start_of_day(day),
+    )
+
+
+def _on_or_before(day: date) -> Q:
+    """Match events that have begun by that day, by the calendar where they are."""
+
+    if day == date.max:  # Nothing starts after the last day that Python knows.
+        return Q()
+    return Q(starts_on__lte=day) | Q(
+        starts_on__isnull=True, start_at__lt=_start_of_day(day + timedelta(days=1))
+    )
+
+
+def _hosted_by(user: CustomUser) -> Q:
+    """Match the user's own events and those of the businesses they own."""
+
+    return Q(owner=user) | Q(organization__owner=user)
+
+
 def event_list(
     *,
     past: bool = False,
+    host: CustomUser | None = None,
     organization_id: int | None = None,
     category: str | None = None,
     location_type: str | None = None,
@@ -105,12 +146,16 @@ def event_list(
 ) -> QuerySet[Event]:
     """Return events that have not ended, soonest first, or past ones, latest first.
 
+    ``host`` keeps only the events of this user and of the businesses they own.
     ``country`` and ``city`` match whole names in any letter case. ``place`` is a
-    town, a country, both separated by a comma, or "online". The dates are UTC days,
-    both included, and match events that are on during any part of them.
+    town, a country, both separated by a comma, or "online". The dates are days
+    where the event is, both included, and match events that are on during any part of
+    them. Whether an event has ended, and the order, go by the exact moment.
     """
 
-    queryset = Event.objects.select_related("organization")
+    queryset = Event.objects.select_related("organization", "place__country")
+    if host is not None:
+        queryset = queryset.filter(_hosted_by(host))
     if organization_id is not None:
         queryset = queryset.filter(organization_id=organization_id)
     if category:
@@ -126,12 +171,9 @@ def event_list(
     if place:
         queryset = queryset.filter(_place_filter(place))
     if date_from:
-        queryset = queryset.filter(end_at__gt=_start_of_day(date_from))
-    # Nothing starts after the last day that Python knows.
-    if date_to and date_to < date.max:
-        queryset = queryset.filter(
-            start_at__lt=_start_of_day(date_to + timedelta(days=1))
-        )
+        queryset = queryset.filter(_on_or_after(date_from))
+    if date_to:
+        queryset = queryset.filter(_on_or_before(date_to))
 
     now = timezone.now()
     if past:
@@ -169,3 +211,117 @@ def event_place_list() -> list[dict[str, str]]:
             places.setdefault(key, {"country": country, "city": city})
 
     return [places[key] for key in sorted(places)]
+
+
+def _saved_address(
+    *,
+    venue: str | None,
+    street: str | None,
+    postcode: str | None,
+    state: str | None,
+    place: Place,
+    latitude: Decimal | None,
+    longitude: Decimal | None,
+) -> Address:
+    """Write an address that is already in the database the way a search does."""
+
+    return Address(
+        label=address_label(
+            street=street,
+            town=place.name,
+            postcode=postcode,
+            country=place.country.name,
+        ),
+        venue=venue or None,
+        street=street or None,
+        postcode=postcode or None,
+        state=state or None,
+        place=place,
+        place_is_nearest=False,
+        latitude=None if latitude is None else float(latitude),
+        longitude=None if longitude is None else float(longitude),
+    )
+
+
+def _address_key(address: Address) -> tuple[object, ...]:
+    """Return what makes two addresses the same, whatever their letters and spaces."""
+
+    texts = (address.venue, address.street, address.postcode)
+    place_id = address.place.pk if address.place else None
+    return (*(" ".join((text or "").split()).casefold() for text in texts), place_id)
+
+
+def event_address_list(*, user: CustomUser) -> list[Address]:
+    """Return the addresses this user used before, latest first, at most 5.
+
+    They come from the user's own events, those of the businesses they own, and those
+    businesses. Nobody gets another account's addresses here, staff neither. Addresses
+    in a town that staff have hidden are left out, because they cannot be saved again.
+    So are events with only a town or postcode, because the town field finds those.
+    """
+
+    events = (
+        Event.objects.filter(
+            _hosted_by(user),
+            location_type=EventLocationType.PHYSICAL,
+            place__is_active=True,
+        )
+        .select_related("place__country")
+        .order_by("-updated_at", "-pk")[:_ADDRESS_SOURCES]
+    )
+    organizations = (
+        Organization.objects.filter(
+            owner=user, is_online_only=False, place__is_active=True
+        )
+        .select_related("place__country")
+        .order_by("-updated_at", "-pk")[:_ADDRESS_SOURCES]
+    )
+
+    used = [
+        (
+            event.updated_at,
+            _saved_address(
+                venue=event.location_venue,
+                street=event.location_street,
+                postcode=event.location_postcode,
+                state=event.location_state,
+                place=cast("Place", event.place),
+                latitude=event.latitude,
+                longitude=event.longitude,
+            ),
+        )
+        for event in events
+        if event.location_venue or event.location_street
+    ]
+    used += [
+        (
+            organization.updated_at,
+            _saved_address(
+                venue=organization.name[: Event.VENUE_MAX_LENGTH],
+                street=organization.address_street
+                or _street_from_lines(organization.physical_address),
+                postcode=organization.address_postcode,
+                state=None,
+                place=cast("Place", organization.place),
+                latitude=organization.latitude,
+                longitude=organization.longitude,
+            ),
+        )
+        for organization in organizations
+    ]
+    used.sort(key=lambda item: item[0], reverse=True)
+
+    addresses: dict[tuple[object, ...], Address] = {}
+    for _, address in used:
+        kept = addresses.setdefault(_address_key(address), address)
+        if kept.latitude is None and address.latitude is not None:
+            # The same address, but this one also says where it is.
+            addresses[_address_key(address)] = address
+    return list(addresses.values())[:_ADDRESS_RESULTS]
+
+
+def _street_from_lines(address: str | None) -> str:
+    """Put an address from before the separate street on one line."""
+
+    lines = (line.strip() for line in (address or "").splitlines())
+    return ", ".join(line for line in lines if line)[: Event.STREET_MAX_LENGTH]

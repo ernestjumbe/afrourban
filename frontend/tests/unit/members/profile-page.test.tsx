@@ -184,10 +184,12 @@ describe('bookmarked events on a profile', () => {
         category: 'music',
         start_at: '2027-01-09T19:00:00Z',
         end_at: '2027-01-09T22:00:00Z',
+        timezone: 'Europe/London',
         location: { type: 'web', web_url: null, country: null, state: null, city: null, postcode: null, venue: null, street: null },
         cover_image_url: null,
         tickets_url: null,
         is_bookmarked: true,
+        is_mine: false,
     });
     const upcoming = ok(listOf([event(1, 'Afrobeats Night')], 7));
     const past = ok(listOf([event(2, 'Winter market')]));

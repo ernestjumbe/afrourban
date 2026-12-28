@@ -19,6 +19,27 @@ function placeName({ type, venue, city, country }: Place): string {
 
 const hasMoved = (before: Place, after: Place) => before.type !== after.type || placeName(before) !== placeName(after);
 
+type Facts = EventChanged['event']['new'];
+type Change = EventChanged['event']['changed'][number];
+
+const timeText = ({ place, ...times }: Facts) => formatEventTime({ ...times, isOnline: place.type === 'web' });
+
+/**
+ * What to tell. Django compares moments. For an event that moves from one place to
+ * another, people go by the clock: 18:00 in Leeds and 18:00 in Lagos is no new time,
+ * and 19:00 in Lagos is one, although it is the same moment as 18:00 in Leeds.
+ */
+function toldChanges({ changed, old, new: now }: EventChanged['event']): Change[] {
+    if (!changed.includes('place') || old.place.type === 'web' || now.place.type === 'web') {
+        return changed;
+    }
+
+    // An older time in UTC only looks different when the moment is the same.
+    const isNewTime = timeText(old) !== timeText(now) && (changed.includes('time') || old.timezone !== 'UTC');
+
+    return [...changed.filter((change) => change !== 'time'), ...(isNewTime ? (['time'] as const) : [])];
+}
+
 type Line = { text: string; isOld?: boolean };
 
 /** The API says that the place changed, but not a new street or web address. Those are on the event's page. */
@@ -31,12 +52,15 @@ function placeLines(before: Place, after: Place): Line[] {
 }
 
 /** What is new and what it was before, a line each. What decides whether somebody can come stands first. */
-function changeLines({ changed, old, new: now }: EventChanged['event']): Line[] {
+function changeLines(event: EventChanged['event']): Line[] {
+    const { old, new: now } = event;
+    const changed = toldChanges(event);
+
     return [
         ...(changed.includes('time')
             ? [
-                  { text: `New time: ${formatEventTime(now.start_at, now.end_at)}` },
-                  { text: `Before: ${formatEventTime(old.start_at, old.end_at)}`, isOld: true },
+                  { text: `New time: ${timeText(now)}` },
+                  { text: `Before: ${timeText(old)}`, isOld: true },
               ]
             : []),
         ...(changed.includes('place') ? placeLines(old.place, now.place) : []),
@@ -45,7 +69,10 @@ function changeLines({ changed, old, new: now }: EventChanged['event']): Line[] 
 }
 
 /** The news itself when there is one thing to say. The lines below say the rest. */
-function whatChanged({ changed, old, new: now }: EventChanged['event']): string {
+function whatChanged(event: EventChanged['event']): string {
+    const { old, new: now } = event;
+    const changed = toldChanges(event);
+
     if (changed.length === 1) {
         switch (changed[0]) {
             case 'time':
@@ -78,7 +105,7 @@ export function EventPicture({ item }: EventNewsProps) {
 /** What happened to the event. It never says who did it, and never "cancelled": we do not know that. */
 export function EventText({ item }: EventNewsProps) {
     const { title } = item.kind === 'event_changed' ? item.event.new : item.event.old;
-    const lines: Line[] = item.kind === 'event_changed' ? changeLines(item.event) : [{ text: `It was planned for ${formatEventDay(item.event.old.start_at)}.` }];
+    const lines: Line[] = item.kind === 'event_changed' ? changeLines(item.event) : [{ text: `It was planned for ${formatEventDay(item.event.old)}.` }];
 
     return (
         <>

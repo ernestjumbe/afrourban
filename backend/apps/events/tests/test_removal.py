@@ -55,6 +55,7 @@ def test_a_removal_keeps_only_the_title_and_the_times(
         "title": "Afrobeats Night",
         "start_at": event.start_at.isoformat(),
         "end_at": event.end_at.isoformat(),
+        "timezone": "UTC",
     }
 
     with django_capture_on_commit_callbacks(execute=True):

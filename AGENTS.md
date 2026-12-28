@@ -88,6 +88,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- address-search: Added address suggestions from Geoapify (`apps/places/geoapify.py`, `/api/v1/places/addresses/`, `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT`), local times for events (`timezone`, `starts_on`, `ends_on`, `start_local`/`end_local`, `events_set_local_days` on every start and release), separate street, postcode and coordinates, `/api/v1/events/mine/` and `/api/v1/events/addresses/`, and frontend `/account/hosting` to create and edit events
 - event-change-notifications: Added news about bookmarked events (kinds `event_changed` and `event_removed`, `event` in `/api/v1/notifications/`, `apps/events/announcements.py`, a `pre_delete` signal on `Event`), `HidePrivateRelationsMixin` for admin delete pages, and rows for them on `/notifications`
 - event-bookmarks: Added private event bookmarks (`EventBookmark`, `/api/v1/events/bookmarks/`, `/api/v1/events/{event_id}/bookmark/`, `is_bookmarked` in every full event), the bookmark button on `/events` and `/events/[eventId]`, a section on one's own profile page, and frontend `/account/events`
 - member-profiles: Added `apps/members` (`/api/v1/members/`: profiles, follows, requests, blocks, privacy, reports) and `apps/notifications` (`/api/v1/notifications/`, 90 days, daily cleanup at 03:30 UTC), a required date of birth (13 or older) at registration, a required username for every new account (`DJANGO_SUPERUSER_USERNAME`), game invites, people in `/search`, and frontend `/members/[username]`, `/notifications`, `/account/followers` and `/account/privacy` with a bell in the header
@@ -115,7 +116,8 @@ Python 3.13: Follow standard conventions
   [notifications](frontend/src/app/notifications/docs/AGENTS.MD)),
   [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD)
   (bookmarks [design](docs/features/event-bookmarks/design.md), change notifications
-  [design](docs/features/event-change-notifications/design.md)),
+  [design](docs/features/event-change-notifications/design.md), addresses, hosting and local times
+  [design](docs/features/address-search/design.md)),
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); multiplayer
   [design](docs/features/multiplayer-quiz/design.md) and
   [frontend](frontend/src/app/quizzes/games/docs/AGENTS.MD)),
@@ -153,6 +155,12 @@ Python 3.13: Follow standard conventions
   `is_bookmarked` is about the caller, so load events with their viewer (`with_bookmarked`).
 - News about an event is deleted and made again, never updated in place: reading marks every ID up to the
   newest one shown. `events` may import `notifications`, never the reverse. Never log who was told or how many.
+- `start_at` and `end_at` are exact moments, for order and "has ended". People enter and see the clock at the
+  event, in the event's `timezone`, and date searches use its local days. Format times only with `formatEvent*`.
+- Only `apps/places/geoapify.py` knows Geoapify. It gets the typed text and nothing about the person, and tests
+  never call it. Every address form must work by hand, because search can be off. Never log typed addresses.
+- `is_mine` in a full event says who may use the hosting pages. It is false for staff who do not own the event.
+  Addresses used before are private to the account.
 - The bell's request must never refresh the login. Use `peekDjangoAccessToken()` for anything in the background.
 - Towns come only from the standard list in `apps/places`; use `place_for_event` or a `place_id`, never
   free text. `/search` keeps the whole search in its address, and every filter runs in Django.

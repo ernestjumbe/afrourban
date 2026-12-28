@@ -1,7 +1,7 @@
 # Address Search, Event Form and Local Times Design
 
 **Feature directory**: `docs/features/address-search/`
-**Status**: Design
+**Status**: Built, not released. Address search is off until the [launch list](launch.md) is done. See the [task list](tasks.md).
 **Last Updated**: 2026-12-28
 **Scope**: `backend/apps/places/`, `backend/apps/events/`, `backend/apps/organizations/`, small changes in
 `backend/apps/notifications/`, and the frontend event, account, search and share code
@@ -87,7 +87,7 @@ Requirement numbers are stable. Tasks and tests should refer to them.
   coordinates, the saved ones must be removed.
 - **FR-7** When search is not available, the form must say "Address search is not available right now. Enter the
   address below." and must work by hand. When nothing is found it must say so in the same place.
-- **FR-8** The field must show "Powered by Geoapify" and "© OpenStreetMap contributors", with links. The footer
+- **FR-8** The field must show "Powered by Geoapify" and "© OpenStreetMap", with links. The footer
   must credit OpenStreetMap beside GeoNames, because saved addresses appear on other pages.
 
 ### 4.2 Previous addresses
@@ -233,7 +233,7 @@ New module `backend/apps/places/geoapify.py`. It is the only code that knows Geo
   Ask for 10, because unsuitable results are removed before 5 are shown. The cost is one credit either way.
 - Send the key in the `x-api-key` header, never in the address.
 - Use `requests`. It is already in `poetry.lock` through another package, so add it to `pyproject.toml`.
-  Connection and read timeouts are 3 seconds. Do not retry.
+  The timeouts are 3 seconds to connect and 6 to answer. Do not retry.
 - Keep results whose `result_type` is `amenity`, `building` or `street`. Any field can be missing.
 - `venue` is `name` for an amenity, otherwise empty. For the street, use "number street" or "street number",
   whichever appears in `formatted`, because the order differs by country.
@@ -381,6 +381,8 @@ site-search and event-change-notifications designs that UTC days and times are r
 
 ## 9. Open Questions
 
+The [launch list](launch.md) has the message to Geoapify, the proposed privacy text and the steps to switch on.
+
 These do not stop the work, but need an answer before address search is switched on in production.
 
 1. **May we keep results for good?** Geoapify's autocomplete page says results can be stored and cached. Its
@@ -391,6 +393,74 @@ These do not stop the work, but need an answer before address search is switched
    do not list. Ask in the same message. The next plan is $59 a month for 10,000 credits a day.
 3. **Privacy text:** the product owner must approve the new wording and decide whether a data processing
    agreement with Geoapify is needed.
+
+## 10. Changed or decided while building
+
+Where this section differs from the sections above, this section holds.
+
+**Found while planning**
+
+- The event answer did not say who owns the event of a business. Full answers have `is_mine`: true for the owner
+  of the event or its business, and never because someone is staff.
+- `PlacePicker` kept its own state, so it had to take a new value from its parent. React also resets a form after
+  a server action, so every field that an address fills in is controlled.
+- The time zone of the browser is known only after the page has loaded.
+- Only the public event summary changes in the public API schema.
+
+**Times**
+
+- `apps/common/timezones.py` is the one list of time zones, for places and events.
+- An event at a place without a link to the standard list keeps its time zone.
+- A new time zone alone keeps the exact moments of an online event, as a new place alone does for others.
+- `places_link` ends with `events_set_local_days`, because it links towns without `save()`.
+- An event that moves and keeps its clock time is told only as moved, not as having a new time.
+- A time zone that Node.js does not know is shown in UTC, so that one event cannot break a page.
+- Saving the event form sends no times when neither they nor the zone changed. A time that occurs twice when the
+  clocks go back would otherwise move by an hour.
+
+**Address search**
+
+- Sentry SDK 3 has no `before_send_transaction`, so traces are filtered in `before_send_span`. Outgoing requests
+  to all outside services get no Sentry trace headers.
+- Redirects from Geoapify are not followed, because the key would go along.
+- Real answers took up to 4 seconds, so the first limit of 3 seconds was too short.
+- The house number stands where it first stands beside the street in `formatted`. Districts can repeat the name.
+- The label of a suggestion has the real town, also when the filled-in town is only the nearest one.
+- A result with neither a street nor a venue is left out.
+- A single suggestion is not marked by itself, and Enter in the field never sends the form.
+- The credits stand between the label and the field. The list never covers them, and Tab goes from the field to
+  what it fills in. "© OpenStreetMap" is short enough for one line on a phone, and the guideline of the
+  OpenStreetMap Foundation accepts it. The footer has the longer form.
+- A business has no venue field, so a building without a street puts its name in the street field.
+- On the event form, a venue typed by hand stays when the chosen address has none. Changing the venue keeps the
+  coordinates.
+
+- "Used before" has at most 5 addresses, not 10, and leaves out events with neither a venue nor a street: on a
+  phone the longer list covered the whole form.
+- After half a second without an answer the field says "Searching…". After a choice it shows that the address
+  is filled in below, until the person types again.
+
+**Event pages**
+
+- When the businesses cannot all be loaded, the form says so, because the host is final.
+- The form sends the saved state or region back, although it does not show it. An older event could otherwise
+  count as moved.
+- The error of every field shows at once, also those that compare two fields. The business form does the same.
+- Both forms are long, so the message stands just above the button. After an error the first wrong field gets the
+  focus, and otherwise the button gets it back.
+- The event form has three groups: what, where and when. The times name the clock: "Local time in Lagos."
+- When neither list of events can be loaded, the page says so once.
+- In the week view an online event says whose time it is: "20:00 New York time".
+- The hosting list says when, where, what kind of event it is and who hosts it.
+- Both forms share `AddressFields`, and both lists of events in the account area share `EventLists`.
+
+**Known limits**
+
+- The frontend and backend must be released together. The new pages need `timezone` and `is_mine` from Django.
+- After a rollback, the previous release changes only `physical_address`, so street and postcode of a business that
+  is edited there stay behind.
+- When its owner saves a business with an old address of more than 200 characters, the rest is cut.
+- One 429 from Geoapify pauses the search for everyone for 5 minutes.
 
 ## Verification
 

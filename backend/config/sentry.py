@@ -2,6 +2,8 @@
 
 Bookmarks are private: nobody may learn who bookmarked an event, not from an error
 report either (docs/features/event-change-notifications/design.md, FR-23).
+
+So are the addresses that people look for (docs/features/address-search/design.md, FR-41).
 """
 
 from __future__ import annotations
@@ -11,13 +13,16 @@ from typing import Any
 
 import sentry_sdk
 
-# While one of these is on the stack, the variables hold who bookmarked an event.
-# All of the events API is here, because its answers say what the caller bookmarked.
+# While one of these is on the stack, the variables hold who bookmarked an event, or an
+# address that somebody looks for. All of the events API is here, because its answers
+# say what the caller bookmarked.
 _PRIVATE_MODULES = frozenset(
     {
         "apps.events.announcements",
         "apps.events.apis",
         "apps.events.bookmark_services",
+        "apps.places.apis",
+        "apps.places.geoapify",
     }
 )
 
@@ -25,17 +30,34 @@ _PRIVATE_MODULES = frozenset(
 # In a variable the line break is written as `\n`.
 _DATABASE_DETAIL = re.compile(r"(?:\s|\\n)*DETAIL:.*", re.DOTALL)
 
+# What somebody typed to find an address, in the web address of a request to Geoapify.
+_ADDRESS_SEARCH = re.compile(r"(/v1/geocode/\w+)\?[^\s'\"]*")
 
-def _without_details(value: Any) -> Any:
-    """Cut the row's values from database errors, wherever their text stands."""
+
+def _without_private_text(value: Any) -> Any:
+    """Cut row values and typed addresses, wherever they stand."""
 
     if isinstance(value, str):
-        return _DATABASE_DETAIL.sub(" [Filtered]", value)
+        value = _DATABASE_DETAIL.sub(" [Filtered]", value)
+        return _ADDRESS_SEARCH.sub(r"\1", value)
     if isinstance(value, dict):
-        return {key: _without_details(item) for key, item in value.items()}
+        if "geoapify.com" in str(value.get("url.full")):
+            # The same query again, on its own.
+            value = {key: item for key, item in value.items() if key != "url.query"}
+        return {key: _without_private_text(item) for key, item in value.items()}
     if isinstance(value, list):
-        return [_without_details(item) for item in value]
+        return [_without_private_text(item) for item in value]
     return value
+
+
+def scrub_step(step: Any, hint: dict[str, Any]) -> Any:
+    """Sentry's ``before_breadcrumb`` and ``before_send_span``.
+
+    Each request that Django makes becomes a breadcrumb of later reports and, when
+    traces are on, a span.
+    """
+
+    return _without_private_text(step)
 
 
 def scrub_event(event: Any, hint: dict[str, Any]) -> Any:
@@ -43,7 +65,7 @@ def scrub_event(event: Any, hint: dict[str, Any]) -> Any:
 
     # In every report: PostgreSQL checks foreign keys at the commit, when nothing on
     # the stack shows any more that people were being told.
-    event = _without_details(event)
+    event = _without_private_text(event)
     frames = [
         frame
         for error in (event.get("exception") or {}).get("values") or []
@@ -62,6 +84,10 @@ def sentry_init(*, dsn: str, **options: Any) -> None:
     sentry_sdk.init(
         dsn=dsn,
         before_send=scrub_event,
+        before_breadcrumb=scrub_step,
+        before_send_span=scrub_step,
+        # Other companies get no headers about our traces.
+        trace_propagation_targets=[],
         # Never send who the user is, or request bodies (they carry passwords on
         # register, login and password change). Nor the values in SQL: the latest
         # queries go with every report, also one about something else. Other

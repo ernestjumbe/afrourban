@@ -14,8 +14,8 @@
 # Deploy, in order (traffic moves only after every check has passed):
 #   0. the data stack (Valkey in the swarm) is deployed or confirmed unchanged
 #   1. idle colour = the one the gateway is not serving (blue on the very first deploy)
-#   2. release job: `manage.py migrate` and `places_load` with the NEW backend image, while
-#      the live colour keeps serving. Migrations must therefore be backward compatible (expand/contract),
+#   2. release job: `manage.py migrate`, `places_load` and `events_set_local_days` with the NEW
+#      backend image, while the live colour keeps serving. Migrations must therefore be backward compatible (expand/contract),
 #      see infra/docs/deployment.md.
 #   3. deploy the idle colour's stack, wait until every task is running and healthy
 #   4. smoke job inside the colour's network: backend readiness /api/v1/health/ready/
@@ -226,7 +226,8 @@ run_job() {
 job_name() { echo "${PROJECT}-$1-$(date -u +%H%M%S)-$RANDOM"; }
 
 # Migrations and the standard place names, with the new image and the new settings,
-# before any of its tasks start. The place names come from a file in the image.
+# before any of its tasks start. The place names come from a file in the image. They bring
+# time zones, which `events_set_local_days` copies to the events.
 release_job() {
   local color="$1" backend_secret="$2" load_env="$3"
   group "Release job (migrate, places) on $BACKEND_IMAGE"
@@ -239,7 +240,7 @@ release_job() {
     --env DJANGO_SETTINGS_MODULE=config.settings.production \
     --entrypoint "/bin/sh /etc/afrourban/load-env.sh entrypoint" \
     "$BACKEND_IMAGE" \
-    sh -c "python manage.py migrate --noinput && python manage.py places_load"
+    sh -c "python manage.py migrate --noinput && python manage.py places_load && python manage.py events_set_local_days"
   endgroup
 }
 

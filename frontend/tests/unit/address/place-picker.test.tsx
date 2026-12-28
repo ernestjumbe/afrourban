@@ -2,8 +2,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PlacePicker } from '@/app/account/organizations/_components/PlacePicker';
-import type { PlaceSearchResult } from '@/app/account/organizations/_lib/types';
+import { PlacePicker } from '@/components/address/PlacePicker';
+import type { PlaceSearchResult } from '@/components/address/schemas';
 
 afterEach(cleanup);
 

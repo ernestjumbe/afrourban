@@ -322,10 +322,21 @@
     line-height: 1.5;
 }
 
+.home-band__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
 .home-band .btn {
     border-color: var(--ground);
     background: var(--ground);
     color: var(--ink);
+}
+
+.home-band .btn-line {
+    background: transparent;
+    color: var(--ground);
 }
 
 .home-band .btn:hover {

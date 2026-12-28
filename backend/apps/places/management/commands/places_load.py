@@ -55,13 +55,34 @@ class Command(BaseCommand):
                     region=region,
                     country_id=country,
                     population=population,
+                    timezone=timezone,
+                    latitude=latitude,
+                    longitude=longitude,
                 )
-                for geoname_id, name, region, country, population, _ in places
+                for (
+                    geoname_id,
+                    name,
+                    region,
+                    country,
+                    population,
+                    timezone,
+                    latitude,
+                    longitude,
+                    _,
+                ) in places
             ],
             batch_size=BATCH_SIZE,
             update_conflicts=True,
             unique_fields=["geoname_id"],
-            update_fields=["name", "region", "country", "population"],
+            update_fields=[
+                "name",
+                "region",
+                "country",
+                "population",
+                "timezone",
+                "latitude",
+                "longitude",
+            ],
         )
 
         ids = dict(
@@ -105,5 +126,5 @@ class Command(BaseCommand):
 
         for code, _, name, others in countries:
             yield from rows(name, others, country_id=code)
-        for geoname_id, name, _, _, _, others in places:
+        for geoname_id, name, *_, others in places:
             yield from rows(name, others, place_id=ids[geoname_id])

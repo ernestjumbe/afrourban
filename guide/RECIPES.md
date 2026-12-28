@@ -10,7 +10,7 @@ The root layout already gives every page its header, footer and side margins. Pa
 2. Something to play. Signed in, the cloth: `QuizBlocks` with a `title`. Signed out, `DailyQuestion`: one question anyone can answer, with a new one every day. When there is nothing to play, the topic cloth.
 3. `HomeEvents`: the next four events. Left out when there are none.
 4. For visitors who are not signed in, section rows that say what is in each part. Ask for a login once, not on every row. Signed-in visitors are never asked to log in or sign up.
-5. `HomeBand`: open to every country, and one link. Never describe the site as limited to one region.
+5. `HomeBand`: open to every country, and one or two links. Never describe the site as limited to one region.
 
 Quizzes and events need an account in the API, so signed-out visitors get the question of the day and the section rows. The question's block is plain topic colour with the pattern on its edge, and its buttons take the block's colours. When stories exist they join the quizzes in the cloth: width is minutes, and only quizzes have a pattern.
 
@@ -96,6 +96,10 @@ The password reset pages (`frontend/src/app/password-reset/`) use the same layou
 1. `title` and the section links (from the account layout).
 2. For a person or organization, the identity header.
 3. One `AccountSection` for each thing that is saved on its own.
+
+The page to edit an event or organization has a link back to the list, the name with a link to its page, a section for the images, then the details. Images come after creating, because they need something to belong to. A new event or organization opens its edit page with a message that says so.
+
+`/account/hosting` and `/account/events` have two sections, "Coming up" and "Past", each with its own page links (`EventLists`). "Create event" is the gold button there. On `/events` it is a line button.
 
 ## Long text (legal pages, later stories)
 

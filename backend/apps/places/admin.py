@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.http import HttpRequest
 
+from apps.common.timezones import timezone_choices
 from apps.places.models import Country, Place, PlaceName
 from apps.places.names import normalize_place_name
 
@@ -118,9 +119,9 @@ class PlaceAdmin(OtherNamesMixin, admin.ModelAdmin):
     def get_fields(self, request: HttpRequest, obj: Place | None = None) -> list[str]:
         """Show the loaded names only where there are any."""
 
-        fields = ["name", "region", "country", "population", "is_active"]
+        fields = ["name", "region", "country", "timezone", "population", "is_active"]
         if obj is not None and obj.geoname_id is not None:
-            fields += ["geoname_id", "listed_names"]
+            fields += ["latitude", "longitude", "geoname_id", "listed_names"]
         return fields
 
     def get_readonly_fields(
@@ -133,7 +134,10 @@ class PlaceAdmin(OtherNamesMixin, admin.ModelAdmin):
                 "name",
                 "region",
                 "country",
+                "timezone",
                 "population",
+                "latitude",
+                "longitude",
                 "geoname_id",
                 "listed_names",
             )
@@ -146,7 +150,7 @@ class PlaceAdmin(OtherNamesMixin, admin.ModelAdmin):
         change: bool = False,
         **kwargs: Any,
     ) -> type[forms.ModelForm]:
-        """Refuse a place name that no search could match."""
+        """Refuse a name that no search could match, and ask for the time zone."""
 
         form = super().get_form(request, obj, change=change, **kwargs)
 
@@ -158,6 +162,11 @@ class PlaceAdmin(OtherNamesMixin, admin.ModelAdmin):
 
         if "name" in form.base_fields:
             form.clean_name = clean_name  # type: ignore[attr-defined]
+        if "timezone" in form.base_fields:
+            form.base_fields["timezone"] = forms.ChoiceField(
+                choices=[("", "---------"), *timezone_choices()],
+                help_text=form.base_fields["timezone"].help_text,
+            )
         return form
 
     def save_model(

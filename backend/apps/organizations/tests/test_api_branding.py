@@ -170,4 +170,4 @@ def test_non_owner_logo_upload_returns_403(settings, tmp_path):
 
     assert response.status_code == 403
     data = response.json()
-    assert data["detail"] == "You do not have permission to modify this organization."
+    assert data["detail"] == "You do not have permission to modify this business."

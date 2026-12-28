@@ -198,7 +198,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
                                     {line}
                                 </span>
                             ))}
-                            <a href={mapUrl(address)} rel="noopener noreferrer" className="text-link facts__link">
+                            <a href={mapUrl(address, business)} rel="noopener noreferrer" className="text-link facts__link">
                                 Open in Google Maps
                             </a>
                         </dd>

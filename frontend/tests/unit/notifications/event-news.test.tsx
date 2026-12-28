@@ -23,7 +23,52 @@ const LATER = { start_at: '2027-01-09T19:00:00Z', end_at: '2027-01-09T23:00:00Z'
 
 const CASES: Case[] = [
     ['the title', ['title'], { title: 'Afrobeat Night' }, {}, 'has a new name', ['It was called Afrobeat Night.']],
-    ['the time', ['time'], {}, LATER, 'has a new time', ['New time: Sat, 9 Jan 2027, 19:00 to 23:00 UTC', 'Before: Sat, 9 Jan 2027, 18:00 to 22:00 UTC']],
+    ['the time', ['time'], {}, LATER, 'has a new time', ['New time: Sat, 9 Jan 2027, 19:00 to 23:00 local time', 'Before: Sat, 9 Jan 2027, 18:00 to 22:00 local time']],
+    [
+        'the time of an older one, saved before events had a time zone',
+        ['time'],
+        { timezone: 'UTC' },
+        LATER,
+        'has a new time',
+        ['New time: Sat, 9 Jan 2027, 19:00 to 23:00 local time', 'Before: Sat, 9 Jan 2027, 18:00 to 22:00 UTC'],
+    ],
+    [
+        'a move to another time zone at the same clock time, which is no new time',
+        ['time', 'place'],
+        {},
+        { start_at: '2027-01-09T17:00:00Z', end_at: '2027-01-09T21:00:00Z', timezone: 'Africa/Lagos', place: LAGOS },
+        'has moved',
+        ['New place: The Shrine, Lagos, Nigeria', 'Before: Leeds, United Kingdom'],
+    ],
+    [
+        'a move that keeps the moment, but not the clock time',
+        ['place'],
+        {},
+        { timezone: 'Africa/Lagos', place: LAGOS },
+        'has changed',
+        [
+            'New time: Sat, 9 Jan 2027, 19:00 to 23:00 local time',
+            'Before: Sat, 9 Jan 2027, 18:00 to 22:00 local time',
+            'New place: The Shrine, Lagos, Nigeria',
+            'Before: Leeds, United Kingdom',
+        ],
+    ],
+    [
+        'the same for an older one in UTC, where only the way of writing differs',
+        ['place'],
+        { timezone: 'UTC' },
+        { timezone: 'Africa/Lagos', place: LAGOS },
+        'has moved',
+        ['New place: The Shrine, Lagos, Nigeria', 'Before: Leeds, United Kingdom'],
+    ],
+    [
+        'the time zone of an online event',
+        ['time'],
+        { place: ONLINE },
+        { start_at: '2027-01-09T17:00:00Z', end_at: '2027-01-09T21:00:00Z', timezone: 'Africa/Lagos', place: ONLINE },
+        'has a new time',
+        ['New time: Sat, 9 Jan 2027, 18:00 to 22:00 Lagos time', 'Before: Sat, 9 Jan 2027, 18:00 to 22:00 London time'],
+    ],
     ['the place', ['place'], {}, { place: LAGOS }, 'has moved', ['New place: The Shrine, Lagos, Nigeria', 'Before: Leeds, United Kingdom']],
     ['a place without a venue', ['place'], { place: LAGOS }, {}, 'has moved', ['New place: Leeds, United Kingdom', 'Before: The Shrine, Lagos, Nigeria']],
     ['a place to online', ['place'], { place: LAGOS }, { place: ONLINE }, 'has moved', ['New place: Online', 'Before: The Shrine, Lagos, Nigeria']],
@@ -34,9 +79,10 @@ const CASES: Case[] = [
         'everything, what decides whether to come first',
         ['title', 'time', 'place'],
         { title: 'Afrobeat Night' },
-        { ...LATER, place: LAGOS },
+        // 19:00 in Lagos.
+        { start_at: '2027-01-09T18:00:00Z', end_at: '2027-01-09T22:00:00Z', timezone: 'Africa/Lagos', place: LAGOS },
         'has changed',
-        ['New time: Sat, 9 Jan 2027, 19:00 to 23:00 UTC', 'Before: Sat, 9 Jan 2027, 18:00 to 22:00 UTC', 'New place: The Shrine, Lagos, Nigeria', 'Before: Leeds, United Kingdom', 'It was called Afrobeat Night.'],
+        ['New time: Sat, 9 Jan 2027, 19:00 to 23:00 local time', 'Before: Sat, 9 Jan 2027, 18:00 to 22:00 local time', 'New place: The Shrine, Lagos, Nigeria', 'Before: Leeds, United Kingdom', 'It was called Afrobeat Night.'],
     ],
 ];
 
@@ -109,7 +155,7 @@ describe('news about events', () => {
     it('marks what it was before, so that it stands back', async () => {
         const [row] = await open(changedEvent(1, ['time'], {}, LATER));
 
-        expect([...row!.querySelectorAll('.notification__detail--old')].map((line) => line.textContent)).toEqual(['Before: Sat, 9 Jan 2027, 18:00 to 22:00 UTC']);
+        expect([...row!.querySelectorAll('.notification__detail--old')].map((line) => line.textContent)).toEqual(['Before: Sat, 9 Jan 2027, 18:00 to 22:00 local time']);
     });
 
     it('stands between news about people, which keeps the one gold button', async () => {

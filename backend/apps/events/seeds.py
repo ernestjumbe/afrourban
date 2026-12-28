@@ -7,7 +7,7 @@ past events. Re-running the seed does not move existing events.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from django.utils import timezone
@@ -349,7 +349,7 @@ AMARAS_BOOKMARKS = ("Comedy Night: Auntie Said What?", "Youth Club Open Day")
 
 def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list[str]:
     """Create the seed events that do not exist yet. Idempotent by title."""
-    today = timezone.localtime().replace(minute=0, second=0, microsecond=0)
+    today = timezone.localdate()
     created: list[str] = []
     for spec in SEED_EVENTS:
         existing = Event.objects.filter(title=spec.title)
@@ -366,8 +366,9 @@ def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list
                     location_postcode=spec.location["postcode"],
                 )
             continue
-        start_at = (today + timedelta(days=spec.days_from_now)).replace(
-            hour=spec.start_hour
+        # What the clock at the event shows.
+        start = datetime.combine(
+            today + timedelta(days=spec.days_from_now), time(spec.start_hour)
         )
         organization = organizations[spec.organization] if spec.organization else None
         event_create(
@@ -375,8 +376,10 @@ def seed_events(*, users: dict[str, Any], organizations: dict[str, Any]) -> list
             organization_id=organization.pk if organization else None,
             title=spec.title,
             description=spec.description,
-            start_at=start_at,
-            end_at=start_at + timedelta(hours=spec.duration_hours),
+            start_local=start,
+            end_local=start + timedelta(hours=spec.duration_hours),
+            # For the online ones. The others take the one of their town.
+            timezone="Europe/London",
             location=spec.location,
             category=str(spec.category),
             tickets_url=spec.tickets_url,

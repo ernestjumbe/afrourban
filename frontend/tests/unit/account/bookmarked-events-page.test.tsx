@@ -22,10 +22,12 @@ const event = (id: number, title: string): EventItem => ({
     category: 'music',
     start_at: '2099-01-10T19:00:00Z',
     end_at: '2099-01-10T22:00:00Z',
+    timezone: 'Europe/London',
     location: { type: 'web', web_url: 'https://example.com/live', country: null, state: null, city: null, postcode: null, venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
     is_bookmarked: true,
+    is_mine: false,
 });
 
 const NEWS = 'We tell you in your notifications when the time, place or title changes, or when an upcoming event is removed.';

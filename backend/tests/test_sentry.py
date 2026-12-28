@@ -1,4 +1,4 @@
-"""Error reports do not say who bookmarked an event.
+"""Error reports do not say who bookmarked an event, or which address somebody looks for.
 
 Reports are made by the real SDK and caught just before they would be sent.
 """
@@ -7,12 +7,16 @@ from __future__ import annotations
 
 import json
 import logging
+import socket
+import threading
 from collections.abc import Callable, Iterator
 from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
 import pytest
 import sentry_sdk
+from django.core.cache import cache
 from django.db import IntegrityError, connection
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -24,6 +28,7 @@ from apps.events.models import Event, EventBookmark
 from apps.events.services import event_update
 from apps.events.tests.factories import EventBookmarkFactory, EventFactory
 from apps.notifications.models import Notification
+from apps.places import geoapify
 from apps.users.tests.factories import UserFactory
 from config.sentry import sentry_init
 
@@ -41,8 +46,10 @@ class _Caught(Transport):
     def __init__(self, reports: Reports) -> None:
         super().__init__()
         self.reports = reports
+        self.sent: list[bytes] = []
 
     def capture_envelope(self, envelope: Envelope) -> None:
+        self.sent.append(envelope.serialize())
         event = envelope.get_event()
         if event is not None:
             self.reports.append(dict(event))
@@ -200,3 +207,119 @@ def test_other_reports_keep_their_variables(reports: Reports) -> None:
 
     [report] = reports
     assert _frames(report)[-1]["vars"]["quiz_title"] == "'Highlife legends'"
+
+
+class _Geoapify(BaseHTTPRequestHandler):
+    """Geoapify on this computer, so that Sentry sees a real request."""
+
+    status = 200
+    seen: list[dict[str, str]] = []
+
+    def do_GET(self) -> None:
+        self.seen.append({name.lower(): text for name, text in self.headers.items()})
+        body = b'{"results": []}'
+        self.send_response(self.status)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args: Any) -> None:
+        pass
+
+
+@pytest.fixture
+def address_search(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> Iterator[type[_Geoapify]]:
+    server = HTTPServer(("127.0.0.1", 0), _Geoapify)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(_Geoapify, "seen", [])
+    monkeypatch.setattr(
+        "urllib3.util.connection.create_connection",
+        lambda address, *args, **options: socket.create_connection(
+            ("127.0.0.1", server.server_port), timeout=5
+        ),
+    )
+    monkeypatch.setattr(
+        geoapify,
+        "AUTOCOMPLETE_URL",
+        "http://api-eu.geoapify.com/v1/geocode/autocomplete",
+    )
+    settings.GEOAPIFY_API_KEY = "very-secret-key"
+    cache.clear()
+    yield _Geoapify
+    server.shutdown()
+    server.server_close()
+    cache.clear()
+
+
+# Not in a test's own variables, because reports have those too.
+SEARCH = "Hemmeligvej 7"
+SEARCH_WORD = SEARCH.split()[0]
+
+
+def _look_for_address() -> None:
+    try:
+        geoapify.address_autocomplete(text=SEARCH)
+    except geoapify.AddressSearchUnavailable:
+        pass
+
+
+def test_a_later_error_does_not_bring_the_typed_address(
+    reports: Reports, address_search: type[_Geoapify]
+) -> None:
+    _look_for_address()
+    sentry_sdk.capture_exception(ValueError("something else"))
+
+    [report] = reports
+    [crumb] = [
+        crumb
+        for crumb in report["breadcrumbs"]["values"]
+        if crumb.get("category") == "httplib"
+    ]
+    # That there was a request, and how it went, is still there.
+    assert crumb["data"]["url.full"].endswith("/v1/geocode/autocomplete")
+    assert crumb["data"]["http.response.status_code"] == 200
+    text = json.dumps(report)
+    assert SEARCH_WORD not in text
+    assert "very-secret-key" not in text
+
+
+def test_traces_do_not_hold_the_typed_address(
+    reports: Reports, address_search: type[_Geoapify]
+) -> None:
+    client = sentry_sdk.get_client()
+    client.options["traces_sample_rate"] = 1.0
+    with sentry_sdk.start_span(name="request", parent_span=None):
+        _look_for_address()
+    client.flush()
+
+    transport = client.transport
+    assert isinstance(transport, _Caught)
+    sent = b"".join(transport.sent).decode()
+    assert "/v1/geocode/autocomplete" in sent
+    assert SEARCH_WORD not in sent
+    assert "very-secret-key" not in sent
+    [headers] = address_search.seen
+    assert not {"sentry-trace", "baggage", "traceparent"} & set(headers)
+
+
+@pytest.mark.django_db
+def test_an_error_while_searching_holds_no_variables(
+    reports: Reports,
+    address_search: type[_Geoapify],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(result: Any) -> None:
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(geoapify, "_request", lambda text: [{"street": text}])
+    monkeypatch.setattr(geoapify, "_read", broken)
+    try:
+        geoapify.address_autocomplete(text=SEARCH)
+    except RuntimeError as error:
+        sentry_sdk.capture_exception(error)
+
+    [report] = reports
+    assert "address_autocomplete" in [frame["function"] for frame in _frames(report)]
+    assert SEARCH_WORD not in json.dumps(report)

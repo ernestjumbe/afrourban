@@ -1,38 +1,109 @@
-const DAY = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-});
-const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
+/** What decides how the time of an event is written. */
+export type EventTimes = {
+    start_at: string;
+    end_at: string;
+    /** Such as `Africa/Lagos`. */
+    timezone: string;
+    isOnline: boolean;
+};
 
-/**
- * When an event takes place. Events have no time zone of their own and the
- * server does not know the reader's, so times are UTC and say so.
- */
-export function formatEventTime(startAt: string, endAt: string): string {
-    const start = new Date(startAt);
-    const end = new Date(endAt);
-    const startDay = DAY.format(start);
-    const endDay = DAY.format(end);
+/** The day of an event is the same at a place and online. */
+type EventStart = Pick<EventTimes, 'start_at' | 'timezone'>;
 
-    return `${startDay}, ${TIME.format(start)} to ${startDay === endDay ? '' : `${endDay}, `}${TIME.format(end)} UTC`;
+const STYLES = {
+    day: { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+    shortDay: { weekday: 'short', day: 'numeric', month: 'short' },
+    headlineDay: { weekday: 'long', day: 'numeric', month: 'long' },
+    time: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+    date: { year: 'numeric', month: 'numeric', day: 'numeric' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+type Style = keyof typeof STYLES;
+type Formatters = { zone: string } & Record<Style, Intl.DateTimeFormat>;
+
+/** Making a formatter is slow, and a list has many events in few time zones. */
+const formattersByZone = new Map<string, Formatters>();
+
+function makeFormatters(zone: string): Formatters {
+    const make = (style: Style) => new Intl.DateTimeFormat('en-GB', { ...STYLES[style], timeZone: zone });
+
+    return { zone, day: make('day'), shortDay: make('shortDay'), headlineDay: make('headlineDay'), time: make('time'), date: make('date') };
 }
 
-/** The day an event starts, in UTC. */
-export function formatEventDay(startAt: string): string {
-    return DAY.format(new Date(startAt));
+function formattersFor(timezone: string): Formatters {
+    let formatters = formattersByZone.get(timezone);
+
+    if (!formatters) {
+        try {
+            formatters = makeFormatters(timezone);
+        } catch {
+            // Django can know a newer time zone than Node.js. One event must not break a whole list.
+            formatters = makeFormatters('UTC');
+        }
+
+        formattersByZone.set(timezone, formatters);
+    }
+
+    return formatters;
 }
 
-const SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** Whose clock it is: "local time" at a place, "London time" online, or "UTC". */
+export function clockName(zone: string, isOnline: boolean): string {
+    const name = zone.slice(zone.lastIndexOf('/') + 1).replaceAll('_', ' ');
+
+    if (name === 'UTC') {
+        return 'UTC';
+    }
+
+    return isOnline ? `${name} time` : 'local time';
+}
+
+/** The day where the event is, as the UTC midnight of that date, so that days can be counted. */
+export function localDay(instant: number, timezone: string): number {
+    const parts = formattersFor(timezone).date.formatToParts(instant);
+    const part = (type: 'year' | 'month' | 'day') => Number(parts.find((candidate) => candidate.type === type)?.value);
+
+    return Date.UTC(part('year'), part('month') - 1, part('day'));
+}
+
+/** What a clock there shows at that moment, as a `datetime-local` field takes it: `2027-01-10T18:00`. */
+export function localDateTime(instant: string, timezone: string): string {
+    const moment = new Date(instant);
+    const day = new Date(localDay(moment.getTime(), timezone)).toISOString().slice(0, 10);
+
+    return `${day}T${formattersFor(timezone).time.format(moment)}`;
+}
+
+/** When an event takes place, by the clock there. */
+export function formatEventTime({ start_at, end_at, timezone, isOnline }: EventTimes): string {
+    const { zone, day, time } = formattersFor(timezone);
+    const start = new Date(start_at);
+    const end = new Date(end_at);
+    const startDay = day.format(start);
+    const endDay = day.format(end);
+
+    return `${startDay}, ${time.format(start)} to ${startDay === endDay ? '' : `${endDay}, `}${time.format(end)} ${clockName(zone, isOnline)}`;
+}
+
+/** The time an event starts: `19:00` by the clock at a place, and `19:00 London time` when that is not clear. */
+export function formatEventStart({ start_at, timezone, isOnline }: Omit<EventTimes, 'end_at'>): string {
+    const { zone, time } = formattersFor(timezone);
+    const start = time.format(new Date(start_at));
+    const clock = clockName(zone, isOnline);
+
+    return clock === 'local time' ? start : `${start} ${clock}`;
+}
+
+/** The day an event starts, where it is. */
+export function formatEventDay({ start_at, timezone }: EventStart): string {
+    return formattersFor(timezone).day.format(new Date(start_at));
+}
 
 /** Like `formatEventDay` without the year, for short lists of what is next. */
-export function formatEventWeekday(startAt: string): string {
-    return SHORT_DAY.format(new Date(startAt));
+export function formatEventWeekday({ start_at, timezone }: EventStart): string {
+    return formattersFor(timezone).shortDay.format(new Date(start_at));
 }
 
-const HEADLINE_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -40,12 +111,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * out when it is this year, and so is the end day of an event that runs into the
  * next morning.
  */
-export function formatEventHeadline(startAt: string, endAt: string, now = new Date()): string {
-    const start = new Date(startAt);
-    const end = new Date(endAt);
-    const day = (date: Date) =>
-        `${HEADLINE_DAY.format(date)}${date.getUTCFullYear() === now.getUTCFullYear() ? '' : ` ${date.getUTCFullYear()}`}`;
+export function formatEventHeadline({ start_at, end_at, timezone, isOnline }: EventTimes, now = new Date()): string {
+    const { zone, headlineDay, time } = formattersFor(timezone);
+    const start = new Date(start_at);
+    const end = new Date(end_at);
+    const year = (date: Date) => new Date(localDay(date.getTime(), timezone)).getUTCFullYear();
+    const day = (date: Date) => `${headlineDay.format(date)}${year(date) === year(now) ? '' : ` ${year(date)}`}`;
     const endDay = end.getTime() - start.getTime() < DAY_MS ? '' : `${day(end)}, `;
 
-    return `${day(start)}, ${TIME.format(start)} to ${endDay}${TIME.format(end)} UTC`;
+    return `${day(start)}, ${time.format(start)} to ${endDay}${time.format(end)} ${clockName(zone, isOnline)}`;
 }

@@ -27,6 +27,10 @@ class EventFactsSerializer(serializers.Serializer):
     title = serializers.CharField(read_only=True)
     start_at = serializers.DateTimeField(read_only=True)
     end_at = serializers.DateTimeField(read_only=True)
+    timezone = serializers.CharField(
+        read_only=True,
+        help_text="The event's time zone at that moment, like `Africa/Lagos`.",
+    )
     place = EventNewsPlaceSerializer(
         read_only=True, allow_null=True, help_text="Null for a removed event."
     )

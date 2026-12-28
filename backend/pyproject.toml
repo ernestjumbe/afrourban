@@ -26,6 +26,7 @@ boto3 = "^1.45.1"
 sentry-sdk = {extras = ["celery", "django"], version = "^3.1.0"}
 cryptography = "^51.0.1"
 pyjwt = {version = "^2.12.1", extras = ["crypto"]}
+requests = "^2.34.2"
 
 [tool.poetry.group.dev.dependencies]
 django-extensions = "3.2.3"

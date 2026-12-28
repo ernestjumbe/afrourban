@@ -13,7 +13,9 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.common.timezones import DEFAULT_TIMEZONE
 from apps.events.announcements import event_change_announce, event_snapshot
+from apps.events.local_time import local_to_instant, timezone_get
 from apps.events.locations import (
     serialize_event_location,
     serialize_location_for_audit,
@@ -30,7 +32,11 @@ from apps.organizations.models import Organization
 from apps.organizations.permissions import is_organization_owner
 from apps.organizations.selectors import organization_get_by_id
 from apps.places.models import Place
-from apps.places.services import place_for_event, place_get_active
+from apps.places.services import (
+    coordinates_validate,
+    place_for_event,
+    place_get_active,
+)
 
 if TYPE_CHECKING:
     from apps.organizations.models import Organization as OrganizationModel
@@ -42,21 +48,24 @@ _UNSET = object()
 ALLOWED_IMAGE_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
 MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024
 END_BEFORE_START_ERROR = "End date and time must be later than the start date and time."
+TIME_REQUIRED_ERROR = "This field is required."
+TWO_KINDS_OF_TIME_ERROR = (
+    "Send either start_local and end_local, or start_at and end_at, not both."
+)
+BOTH_LOCAL_TIMES_ERROR = "Send start_local and end_local together."
 WEB_LOCATION_REQUIRED_ERROR = "Web address is required for web event locations."
 INVALID_LOCATION_TYPE_ERROR = "Location type must be either physical or web."
 ORGANIZATION_CREATE_PERMISSION_ERROR = (
-    "You do not have permission to create an event for this organization."
+    "You do not have permission to create an event for this business."
 )
 EVENT_WRITE_PERMISSION_ERROR = "You do not have permission to modify this event."
-ORGANIZATION_NOT_FOUND_ERROR = "Organization does not exist."
+ORGANIZATION_NOT_FOUND_ERROR = "This business does not exist."
 ORGANIZER_CONTEXT_IMMUTABLE_ERROR = (
     "Organizer context cannot be changed after creation."
 )
 PHYSICAL_LOCATION_REQUIRED_ERRORS = {
     "location_country": "Country is required for physical event locations.",
-    "location_state": "State is required for physical event locations.",
     "location_city": "City or town is required for physical event locations.",
-    "location_postcode": "Postcode or zipcode is required for physical event locations.",
 }
 
 
@@ -99,6 +108,56 @@ def validate_event_schedule(
         raise ValidationError({"end_at": [END_BEFORE_START_ERROR]})
 
 
+def event_timezone(
+    *, location_type: str, place_id: int | None, requested: str | None, current: str
+) -> str:
+    """Return the time zone of an event with this location.
+
+    An event at a place takes its town's. An online event takes the requested one, or
+    keeps the current one.
+    """
+
+    if location_type == EventLocationType.PHYSICAL:
+        if place_id is None:  # From before the standard list of places.
+            return current
+        place = Place.objects.only("timezone").get(pk=place_id)
+        return place.timezone or DEFAULT_TIMEZONE
+    if requested is None:
+        return current
+    return timezone_get(name=requested).key
+
+
+def event_times(
+    *,
+    start_at: datetime | None,
+    end_at: datetime | None,
+    start_local: datetime | None,
+    end_local: datetime | None,
+    timezone: str,
+) -> tuple[datetime | None, datetime | None]:
+    """Return the moments that were sent, as such or as the clock at the event."""
+
+    if start_local is None and end_local is None:
+        return start_at, end_at
+    if start_at is not None or end_at is not None:
+        raise ValidationError({"start_local": [TWO_KINDS_OF_TIME_ERROR]})
+
+    zone = timezone_get(name=timezone)
+    moments = []
+    errors: dict[str, Any] = {}
+    for field, local in (("start_local", start_local), ("end_local", end_local)):
+        if local is None:
+            errors[field] = [BOTH_LOCAL_TIMES_ERROR]
+            continue
+        try:
+            moments.append(local_to_instant(local=local, timezone=zone))
+        except ValidationError as exc:
+            errors[field] = exc.detail
+    if errors:
+        raise ValidationError(errors)
+    return moments[0], moments[1]
+
+
 def validate_event_location(
     *,
     location_type: str,
@@ -110,11 +169,14 @@ def validate_event_location(
     location_venue: str | None,
     location_street: str | None,
     place_id: int | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
 ) -> dict[str, Any]:
     """Validate and normalize the mutually exclusive event location payload.
 
     A physical location is saved with a place from the standard list, and with that
-    place's standard names. ``place_id`` picks it; otherwise the names do.
+    place's standard names. ``place_id`` picks it; otherwise the names do. A missing
+    state becomes the town's region, or its name when it has none.
     """
 
     normalized_location_type = normalize_location_type(location_type=location_type)
@@ -138,6 +200,8 @@ def validate_event_location(
             "location_venue": None,
             "location_street": None,
             "place_id": None,
+            "latitude": None,
+            "longitude": None,
         }
 
     if normalized_location_type == EventLocationType.PHYSICAL:
@@ -146,7 +210,6 @@ def validate_event_location(
             place = place_get_active(place_id=place_id)
             normalized_country = place.country.name
             normalized_city = place.name
-            normalized_state = normalized_state or place.region or place.name
 
         errors = {
             field_name: [message]
@@ -157,19 +220,9 @@ def validate_event_location(
                     PHYSICAL_LOCATION_REQUIRED_ERRORS["location_country"],
                 ),
                 (
-                    "location_state",
-                    normalized_state,
-                    PHYSICAL_LOCATION_REQUIRED_ERRORS["location_state"],
-                ),
-                (
                     "location_city",
                     normalized_city,
                     PHYSICAL_LOCATION_REQUIRED_ERRORS["location_city"],
-                ),
-                (
-                    "location_postcode",
-                    normalized_postcode,
-                    PHYSICAL_LOCATION_REQUIRED_ERRORS["location_postcode"],
                 ),
             )
             if value is None
@@ -184,17 +237,22 @@ def validate_event_location(
                 country=cast("str", normalized_country),
                 state=normalized_state,
             )
+        new_latitude, new_longitude = coordinates_validate(
+            latitude=latitude, longitude=longitude
+        )
 
         return {
             "location_type": str(EventLocationType.PHYSICAL),
             "location_web_url": None,
             "location_country": place.country.name,
-            "location_state": normalized_state,
+            "location_state": normalized_state or place.region or place.name,
             "location_city": place.name,
             "location_postcode": normalized_postcode,
             "location_venue": normalize_optional_text(value=location_venue),
             "location_street": normalize_optional_text(value=location_street),
             "place_id": place.pk,
+            "latitude": new_latitude,
+            "longitude": new_longitude,
         }
 
     raise ValidationError({"location_type": [INVALID_LOCATION_TYPE_ERROR]})
@@ -256,13 +314,20 @@ def event_create(
     organization_id: int | None = None,
     title: str,
     description: str,
-    start_at: datetime,
-    end_at: datetime,
     location: Mapping[str, Any],
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    start_local: datetime | None = None,
+    end_local: datetime | None = None,
+    timezone: str | None = None,
     category: str | None = None,
     tickets_url: str | None = None,
 ) -> Event:
-    """Create a personal or organization-owned event for the authenticated user."""
+    """Create a personal or organization-owned event for the authenticated user.
+
+    The times are either moments (``start_at``, ``end_at``) or what the clock at the
+    event shows (``start_local``, ``end_local``, without a time zone).
+    """
 
     actor = owner
     normalized_title = normalize_event_title(title=title)
@@ -275,7 +340,6 @@ def event_create(
     )
 
     try:
-        validate_event_schedule(start_at=start_at, end_at=end_at)
         normalized_location = validate_event_location(
             location_type=str(location.get("type", "")),
             location_web_url=location.get("web_url"),
@@ -286,7 +350,31 @@ def event_create(
             location_venue=location.get("venue"),
             location_street=location.get("street"),
             place_id=location.get("place_id"),
+            latitude=location.get("latitude"),
+            longitude=location.get("longitude"),
         )
+        event_zone = event_timezone(
+            location_type=normalized_location["location_type"],
+            place_id=normalized_location["place_id"],
+            requested=timezone,
+            current=DEFAULT_TIMEZONE,
+        )
+        starts, ends = event_times(
+            start_at=start_at,
+            end_at=end_at,
+            start_local=start_local,
+            end_local=end_local,
+            timezone=event_zone,
+        )
+        if starts is None or ends is None:
+            raise ValidationError(
+                {
+                    field: [TIME_REQUIRED_ERROR]
+                    for field, value in (("start_at", starts), ("end_at", ends))
+                    if value is None
+                }
+            )
+        validate_event_schedule(start_at=starts, end_at=ends)
     except ValidationError:
         log_event_outcome(
             outcome="create_validation_failed",
@@ -303,8 +391,9 @@ def event_create(
         title=normalized_title,
         description=normalized_description,
         category=normalized_category,
-        start_at=start_at,
-        end_at=end_at,
+        start_at=starts,
+        end_at=ends,
+        timezone=event_zone,
         tickets_url=normalized_tickets_url,
         **normalized_location,
     )
@@ -345,11 +434,18 @@ def event_update(
     category: str | object = _UNSET,
     start_at: datetime | object = _UNSET,
     end_at: datetime | object = _UNSET,
+    start_local: datetime | None = None,
+    end_local: datetime | None = None,
+    timezone: str | None = None,
     location: Mapping[str, Any] | object = _UNSET,
     tickets_url: str | None | object = _UNSET,
     organization_id: int | None | object = _UNSET,
 ) -> Event:
-    """Update one event while preserving organizer immutability and audit rows."""
+    """Update one event while preserving organizer immutability and audit rows.
+
+    Local times are the clock in the time zone after the change. Without new times,
+    a new location or time zone keeps the exact moments.
+    """
 
     _ensure_event_write_access(
         actor=actor,
@@ -384,15 +480,7 @@ def event_update(
     if category is not _UNSET:
         normalized_category = str(category)
 
-    resulting_start_at = event.start_at if start_at is _UNSET else cast("datetime", start_at)
-    resulting_end_at = event.end_at if end_at is _UNSET else cast("datetime", end_at)
-
     try:
-        validate_event_schedule(
-            start_at=resulting_start_at,
-            end_at=resulting_end_at,
-        )
-
         if location is _UNSET:
             normalized_location = {
                 "location_type": event.location_type,
@@ -404,6 +492,8 @@ def event_update(
                 "location_venue": event.location_venue,
                 "location_street": event.location_street,
                 "place_id": event.place_id,
+                "latitude": event.latitude,
+                "longitude": event.longitude,
             }
         else:
             location_data = cast("Mapping[str, Any]", location)
@@ -417,7 +507,35 @@ def event_update(
                 location_venue=location_data.get("venue"),
                 location_street=location_data.get("street"),
                 place_id=location_data.get("place_id"),
+                latitude=location_data.get("latitude"),
+                longitude=location_data.get("longitude"),
             )
+            if not {"latitude", "longitude"} & set(location_data) and all(
+                getattr(event, field) == normalized_location[field]
+                for field in ("location_street", "location_postcode", "place_id")
+            ):
+                # Still the same address, so the saved coordinates are still right.
+                normalized_location["latitude"] = event.latitude
+                normalized_location["longitude"] = event.longitude
+        event_zone = event_timezone(
+            location_type=cast("str", normalized_location["location_type"]),
+            place_id=cast("int | None", normalized_location["place_id"]),
+            requested=timezone,
+            current=event.timezone,
+        )
+        new_start_at, new_end_at = event_times(
+            start_at=None if start_at is _UNSET else cast("datetime", start_at),
+            end_at=None if end_at is _UNSET else cast("datetime", end_at),
+            start_local=start_local,
+            end_local=end_local,
+            timezone=event_zone,
+        )
+        resulting_start_at = new_start_at or event.start_at
+        resulting_end_at = new_end_at or event.end_at
+        validate_event_schedule(
+            start_at=resulting_start_at,
+            end_at=resulting_end_at,
+        )
     except ValidationError:
         log_event_outcome(
             outcome="update_validation_failed",
@@ -469,7 +587,7 @@ def event_update(
         event.category = normalized_category
         fields_to_update.append("category")
 
-    if start_at is not _UNSET and event.start_at != resulting_start_at:
+    if event.start_at != resulting_start_at:
         audit_changes.append(
             {
                 "field_name": str(EventAuditField.START_AT),
@@ -480,7 +598,7 @@ def event_update(
         event.start_at = resulting_start_at
         fields_to_update.append("start_at")
 
-    if end_at is not _UNSET and event.end_at != resulting_end_at:
+    if event.end_at != resulting_end_at:
         audit_changes.append(
             {
                 "field_name": str(EventAuditField.END_AT),
@@ -490,6 +608,10 @@ def event_update(
         )
         event.end_at = resulting_end_at
         fields_to_update.append("end_at")
+
+    if event.timezone != event_zone:
+        event.timezone = event_zone
+        fields_to_update.append("timezone")
 
     if location is not _UNSET:
         for field_name, value in normalized_location.items():

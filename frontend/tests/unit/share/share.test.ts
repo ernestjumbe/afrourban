@@ -86,10 +86,10 @@ describe('share tags', () => {
     });
 
     it('do not double the punctuation, and say when an event is over', () => {
-        const summary = { id: 1, title: 'Who said it?', category: 'music', start_at: '2020-01-01T19:00:00Z', end_at: '2020-01-01T20:00:00Z', location_type: 'web', country: null, city: null };
+        const summary = { id: 1, title: 'Who said it?', category: 'music', start_at: '2020-01-01T19:00:00Z', end_at: '2020-01-01T20:00:00Z', timezone: 'Africa/Lagos', location_type: 'web', country: null, city: null };
         const share = eventShare(summary);
 
-        expect(share.text).toMatch(/Online\. This event has ended$/);
+        expect(share.text).toMatch(/^Wednesday 1 January 2020, 20:00 to 21:00 Lagos time\. Online\. This event has ended$/);
         expect(itemMetadata(share, '/events/1').openGraph).toMatchObject({
             images: [{ alt: expect.stringMatching(/^Who said it\? .* This event has ended\. See this event\.$/) }],
         });

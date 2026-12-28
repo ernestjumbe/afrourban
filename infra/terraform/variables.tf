@@ -288,12 +288,12 @@ variable "deploy_firewall_token" {
 
 variable "app_secrets" {
   type        = map(string)
-  description = "Third-party credentials Terraform cannot create, written to the GitHub environment as secrets: RESEND_API_KEY (sending-only, restricted to var.resend's domain), and optionally SENTRY_DSN and SENTRY_FRONTEND_DSN. Keep them in the git-ignored production.secrets.tfvars. Empty values are skipped."
+  description = "Third-party credentials Terraform cannot create, written to the GitHub environment as secrets: RESEND_API_KEY (sending-only, restricted to var.resend's domain), and optionally SENTRY_DSN, SENTRY_FRONTEND_DSN and GEOAPIFY_API_KEY (address search; without it people enter addresses by hand). Keep them in the git-ignored production.secrets.tfvars. Empty values are skipped."
   sensitive   = true
 
   validation {
-    condition     = alltrue([for k in nonsensitive(keys(var.app_secrets)) : contains(["RESEND_API_KEY", "SENTRY_DSN", "SENTRY_FRONTEND_DSN"], k)])
-    error_message = "app_secrets accepts RESEND_API_KEY, SENTRY_DSN and SENTRY_FRONTEND_DSN."
+    condition     = alltrue([for k in nonsensitive(keys(var.app_secrets)) : contains(["RESEND_API_KEY", "SENTRY_DSN", "SENTRY_FRONTEND_DSN", "GEOAPIFY_API_KEY"], k)])
+    error_message = "app_secrets accepts RESEND_API_KEY, SENTRY_DSN, SENTRY_FRONTEND_DSN and GEOAPIFY_API_KEY."
   }
 
   validation {

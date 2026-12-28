@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 type HomeBandProps = {
     title: string;
     body: string;
-    /** One link. Inside the band `btn` takes the band's colours, so gold stays with the main button. */
+    /** One or two links, `btn` and then `btn btn-line`. They take the band's colours, so gold stays with the main button. */
     children: ReactNode;
 };
 
@@ -18,7 +18,7 @@ export function HomeBand({ title, body, children }: HomeBandProps) {
                     </h2>
                     <p className="home-band__body">{body}</p>
                 </div>
-                {children}
+                <div className="home-band__actions">{children}</div>
             </div>
         </section>
     );

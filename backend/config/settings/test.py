@@ -53,3 +53,7 @@ CELERY_TASK_EAGER_PROPAGATES = True
 PLACES_DATA_FILE = (
     BASE_DIR / "apps" / "places" / "tests" / "data" / "places_sample.jsonl.gz"  # noqa: F405
 )
+
+# Tests never use a real key, also when backend/.env has one.
+GEOAPIFY_API_KEY = ""
+GEOAPIFY_DAILY_LIMIT = 2800

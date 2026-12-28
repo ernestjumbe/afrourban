@@ -16,8 +16,8 @@ import { eventTopic } from '@/lib/topics';
 import { BookmarkButton } from '../_components/BookmarkButton';
 import { EventRows } from '../_components/EventRows';
 import { formatEventHeadline, formatEventTime } from '../_lib/format';
-import { categoryLabel, eventAddress, EventListSchema, eventPlace, EventSchema, mapUrl } from '../_lib/schemas';
-import { eventShare, eventSummaryPlace, getPublicEvent } from '../_lib/share';
+import { categoryLabel, eventAddress, EventListSchema, eventPlace, EventSchema, eventTimes, mapUrl } from '../_lib/schemas';
+import { eventShare, eventSummaryHeadline, eventSummaryPlace, getPublicEvent } from '../_lib/share';
 
 /** The tags name the event, from what anyone may see of it. */
 export async function generateMetadata({ params }: { params: Promise<{ eventId: string }> }): Promise<Metadata> {
@@ -31,7 +31,8 @@ export async function generateMetadata({ params }: { params: Promise<{ eventId: 
 const PAST_SHOWN = 3;
 
 type EventHeroProps = {
-    event: { title: string; category: string; start_at: string; end_at: string };
+    event: { title: string; category: string; end_at: string };
+    when: string;
     place: string;
     coverUrl?: string | null;
     /** The main button. */
@@ -39,7 +40,7 @@ type EventHeroProps = {
 };
 
 /** The event's name, day and place on its topic colour. */
-function EventHero({ event, place, coverUrl, children }: EventHeroProps) {
+function EventHero({ event, when, place, coverUrl, children }: EventHeroProps) {
     return (
         <section className={`detail-hero bleed ${eventTopic(event.category)}`}>
             <div aria-hidden="true" className="detail-hero__edge pattern-bars" />
@@ -47,7 +48,7 @@ function EventHero({ event, place, coverUrl, children }: EventHeroProps) {
                 <h1 className={`title ${displayFontClass(event.title)}`}>{event.title}</h1>
                 <div>
                     <div className="detail-hero__facts">
-                        <p>{formatEventHeadline(event.start_at, event.end_at)}</p>
+                        <p>{when}</p>
                         {place ? <p>{place}</p> : null}
                         {new Date(event.end_at) <= new Date() ? <p>This event has ended.</p> : null}
                     </div>
@@ -83,7 +84,7 @@ async function SignedOutEvent({ eventId }: { eventId: number }) {
             <Link href="/events" className="text-link detail__back">
                 All events
             </Link>
-            <EventHero event={event} place={eventSummaryPlace(event)}>
+            <EventHero event={event} when={eventSummaryHeadline(event)} place={eventSummaryPlace(event)}>
                 <Link href={`/login?callbackUrl=${encodeURIComponent(path)}`} className="btn btn-on-topic">
                     Log in to see more
                 </Link>
@@ -142,7 +143,12 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
             <Link href="/events" className="text-link detail__back">
                 All events
             </Link>
-            <EventHero event={event} place={[location.venue, eventPlace(event)].filter(Boolean).join(', ')} coverUrl={coverUrl}>
+            <EventHero
+                event={event}
+                when={formatEventHeadline(eventTimes(event))}
+                place={[location.venue, eventPlace(event)].filter(Boolean).join(', ')}
+                coverUrl={coverUrl}
+            >
                 <div className="empty-page__actions">
                     {!hasEnded && event.tickets_url ? (
                         <a href={event.tickets_url} rel="noopener noreferrer nofollow" className="btn btn-on-topic">
@@ -159,6 +165,11 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
                         refreshes
                         className="btn btn-on-topic-line"
                     />
+                    {event.is_mine ? (
+                        <Link href={`/account/hosting/${event.id}/edit`} className="btn btn-on-topic-line">
+                            Edit event
+                        </Link>
+                    ) : null}
                 </div>
             </EventHero>
             <div className="detail__columns">
@@ -169,7 +180,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
                 <dl className="facts">
                     <div>
                         <dt>When</dt>
-                        <dd>{formatEventTime(event.start_at, event.end_at)}</dd>
+                        <dd>{formatEventTime(eventTimes(event))}</dd>
                     </div>
                     <div>
                         <dt>Where</dt>
@@ -183,7 +194,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
                                 {location.street ? null : (
                                     <span className="facts__note">The host has not given a street address.</span>
                                 )}
-                                <a href={mapUrl(address)} rel="noopener noreferrer" className="text-link facts__link">
+                                <a href={mapUrl(address, location)} rel="noopener noreferrer" className="text-link facts__link">
                                     Open in Google Maps
                                 </a>
                             </dd>

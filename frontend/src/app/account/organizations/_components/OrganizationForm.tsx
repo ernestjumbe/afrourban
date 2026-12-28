@@ -1,8 +1,11 @@
 'use client';
 
-import { useActionState, useState, type ReactNode } from 'react';
+import { useActionState, useState } from 'react';
 
-import { FieldError, FormMessage, SubmitButton } from '@/components/account';
+import { describedBy, FieldError, FormField, FormMessage, inputShellClassName, SubmitButton } from '@/components/account';
+import { useFormResult } from '@/components/account/use-form-result';
+import { AddressFields } from '@/components/address/AddressFields';
+import type { AddressSearchResult, PlaceSearchResult } from '@/components/address/schemas';
 
 import {
     NAME_MAX_LENGTH,
@@ -11,8 +14,7 @@ import {
     WEBSITE_MAX_LENGTH,
     type OrganizationFormValues,
 } from '../_lib/schemas';
-import type { OrganizationFormState, PlaceSearchResult } from '../_lib/types';
-import { PlacePicker } from './PlacePicker';
+import type { OrganizationFormState } from '../_lib/types';
 
 type OrganizationFormProps = {
     mode: 'create' | 'edit';
@@ -20,14 +22,12 @@ type OrganizationFormProps = {
     action: (prev: OrganizationFormState, formData: FormData) => Promise<OrganizationFormState>;
     /** Server action behind the town field. */
     searchPlaces: (text: string) => Promise<PlaceSearchResult>;
+    /** Server action behind "Find the address". */
+    searchAddresses: (text: string) => Promise<AddressSearchResult>;
     initialValues: OrganizationFormValues;
 };
 
 const initialState: OrganizationFormState = { status: 'idle' };
-
-function shellClassName(hasError: boolean, extra = ''): string {
-    return `registration-input-shell${hasError ? ' registration-input-shell--error' : ''}${extra ? ` ${extra}` : ''}`;
-}
 
 /** Ways to reach the organization. All optional. */
 const CONTACT_FIELDS = [
@@ -57,37 +57,6 @@ const CONTACT_FIELDS = [
     },
 ] as const;
 
-type FieldProps = {
-    id: string;
-    label: string;
-    hint?: string;
-    errors?: string[];
-    children: ReactNode;
-};
-
-function Field({ id, label, hint, errors, children }: FieldProps) {
-    return (
-        <div className="registration-field">
-            <label htmlFor={id} className="registration-field__label">
-                {label}
-            </label>
-            {children}
-            {hint ? (
-                <p id={`${id}-hint`} className="registration-field__hint">
-                    {hint}
-                </p>
-            ) : null}
-            <FieldError id={`${id}-error`} messages={errors} />
-        </div>
-    );
-}
-
-function describedBy(id: string, errors?: string[], hint = false): string | undefined {
-    const ids = [hint ? `${id}-hint` : '', errors?.length ? `${id}-error` : ''].filter(Boolean);
-
-    return ids.length > 0 ? ids.join(' ') : undefined;
-}
-
 /**
  * Shared create/edit organization form.
  *
@@ -96,8 +65,9 @@ function describedBy(id: string, errors?: string[], hint = false): string | unde
  * action echoes the submitted `values`, which feed `defaultValue` so input
  * survives React's post-action form reset.
  */
-export function OrganizationForm({ mode, action, searchPlaces, initialValues }: OrganizationFormProps) {
+export function OrganizationForm({ mode, action, searchPlaces, searchAddresses, initialValues }: OrganizationFormProps) {
     const [state, formAction] = useActionState(action, initialState);
+    const form = useFormResult(state);
     const values = state.values ?? initialValues;
     const errors = state.fieldErrors ?? {};
 
@@ -120,16 +90,12 @@ export function OrganizationForm({ mode, action, searchPlaces, initialValues }: 
         description: `${idPrefix}-description`,
         type: `${idPrefix}-type`,
         online: `${idPrefix}-online`,
-        place: `${idPrefix}-place`,
-        address: `${idPrefix}-address`,
     };
 
     return (
-        <form action={formAction} className="grid gap-6" noValidate>
-            <FormMessage status={state.status} message={state.message} />
-
-            <Field id={ids.name} label="Name" errors={errors.name}>
-                <div className={shellClassName(Boolean(errors.name))}>
+        <form ref={form} action={formAction} className="grid gap-6" noValidate>
+            <FormField id={ids.name} label="Name" errors={errors.name}>
+                <div className={inputShellClassName(Boolean(errors.name))}>
                     <input
                         id={ids.name}
                         name="name"
@@ -142,10 +108,10 @@ export function OrganizationForm({ mode, action, searchPlaces, initialValues }: 
                         aria-describedby={describedBy(ids.name, errors.name)}
                     />
                 </div>
-            </Field>
+            </FormField>
 
-            <Field id={ids.description} label="Description" errors={errors.description}>
-                <div className={shellClassName(Boolean(errors.description), 'items-stretch')}>
+            <FormField id={ids.description} label="Description" errors={errors.description}>
+                <div className={inputShellClassName(Boolean(errors.description), 'items-stretch')}>
                     <textarea
                         id={ids.description}
                         name="description"
@@ -156,10 +122,10 @@ export function OrganizationForm({ mode, action, searchPlaces, initialValues }: 
                         aria-describedby={describedBy(ids.description, errors.description)}
                     />
                 </div>
-            </Field>
+            </FormField>
 
-            <Field id={ids.type} label="Type" errors={errors.organization_type}>
-                <div className={shellClassName(Boolean(errors.organization_type))}>
+            <FormField id={ids.type} label="Type" errors={errors.organization_type}>
+                <div className={inputShellClassName(Boolean(errors.organization_type))}>
                     <select
                         id={ids.type}
                         name="organization_type"
@@ -179,7 +145,7 @@ export function OrganizationForm({ mode, action, searchPlaces, initialValues }: 
                         ))}
                     </select>
                 </div>
-            </Field>
+            </FormField>
 
             <div className="grid gap-2">
                 <label htmlFor={ids.online} className="registration-terms">
@@ -199,50 +165,24 @@ export function OrganizationForm({ mode, action, searchPlaces, initialValues }: 
 
             {/* `hidden` does nothing on a grid, so the grid is inside. */}
             <div hidden={isOnlineOnly}>
-                <div className="grid gap-6">
-                    <Field
-                        id={ids.place}
-                        label="Town or city"
-                        hint="Used to find you in search. If yours is not listed, pick the nearest one."
-                        errors={errors.place_id}
-                    >
-                        <PlacePicker
-                            id={ids.place}
-                            initialId={values.place_id}
-                            initialLabel={values.place_label}
-                            hasError={Boolean(errors.place_id)}
-                            describedBy={describedBy(ids.place, errors.place_id, true)}
-                            search={searchPlaces}
-                        />
-                    </Field>
-                    <Field
-                        id={ids.address}
-                        label="Address"
-                        hint="Where members can find you."
-                        errors={errors.physical_address}
-                    >
-                        <div className={shellClassName(Boolean(errors.physical_address), 'items-stretch')}>
-                            <textarea
-                                id={ids.address}
-                                name="physical_address"
-                                rows={3}
-                                className="registration-input min-h-[4.5rem] resize-y"
-                                defaultValue={values.physical_address}
-                                autoComplete="street-address"
-                                aria-invalid={Boolean(errors.physical_address)}
-                                aria-describedby={describedBy(ids.address, errors.physical_address, true)}
-                            />
-                        </div>
-                    </Field>
-                </div>
+                <AddressFields
+                    idPrefix={idPrefix}
+                    initialValues={values}
+                    errors={errors}
+                    streetLabel="Street and number"
+                    streetHint="Where members can find you."
+                    townHint="Used to find you in search. If yours is not listed, pick the nearest one."
+                    searchPlaces={searchPlaces}
+                    searchAddresses={searchAddresses}
+                />
             </div>
 
             {CONTACT_FIELDS.map(({ name, label, hint, ...input }) => {
                 const id = `${idPrefix}-${name}`;
 
                 return (
-                    <Field key={name} id={id} label={label} hint={hint} errors={errors[name]}>
-                        <div className={shellClassName(Boolean(errors[name]))}>
+                    <FormField key={name} id={id} label={label} hint={hint} errors={errors[name]}>
+                        <div className={inputShellClassName(Boolean(errors[name]))}>
                             <input
                                 {...input}
                                 id={id}
@@ -253,13 +193,15 @@ export function OrganizationForm({ mode, action, searchPlaces, initialValues }: 
                                 aria-describedby={describedBy(id, errors[name], true)}
                             />
                         </div>
-                    </Field>
+                    </FormField>
                 );
             })}
 
+            {/* Beside the button, because the top of the form is out of sight from here. */}
+            <FormMessage status={state.status} message={state.message} />
             <div>
-                <SubmitButton pendingLabel={mode === 'create' ? 'Creating…' : 'Saving…'}>
-                    {mode === 'create' ? 'Create organization' : 'Save changes'}
+                <SubmitButton pendingLabel={mode === 'create' ? 'Adding…' : 'Saving…'}>
+                    {mode === 'create' ? 'Add business' : 'Save changes'}
                 </SubmitButton>
             </div>
         </form>

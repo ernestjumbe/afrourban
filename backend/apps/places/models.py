@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
+from apps.common.timezones import TIMEZONE_MAX_LENGTH
 from apps.places.names import MAX_KEY_LENGTH, normalize_place_name
 
 
@@ -57,8 +59,38 @@ class Place(models.Model):
         help_text="Clear this to hide the place from searches and new content.",
     )
 
+    timezone = models.CharField(
+        max_length=TIMEZONE_MAX_LENGTH,
+        blank=True,
+        default="",
+        # The previous release adds places without it.
+        db_default="",
+        help_text="Like Africa/Lagos. Events here use it. Empty counts as UTC.",
+    )
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+
     class Meta:
         ordering = ["name", "country_id", "region", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(latitude__isnull=True, longitude__isnull=True)
+                | Q(latitude__isnull=False, longitude__isnull=False),
+                name="places_place_both_coordinates",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return the name with what tells it apart."""

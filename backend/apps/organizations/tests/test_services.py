@@ -53,7 +53,7 @@ def test_organization_create_rejects_case_insensitive_duplicate_name_for_owner()
         )
 
     assert exc_info.value.detail == {
-        "name": ["You already have an organization with this name."]
+        "name": ["You already have a business with this name."]
     }
 
 
@@ -141,4 +141,4 @@ def test_organization_update_rejects_non_owner_actor():
             description="Unauthorized edit.",
         )
 
-    assert str(exc_info.value.detail) == "You do not have permission to modify this organization."
+    assert str(exc_info.value.detail) == "You do not have permission to modify this business."

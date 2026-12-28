@@ -123,6 +123,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 <Link href="/account/organizations/new" className="btn">
                     Add your business
                 </Link>
+                <Link href="/account/hosting/new" className="btn btn-line">
+                    Create event
+                </Link>
             </HomeBand>
         </div>
     );

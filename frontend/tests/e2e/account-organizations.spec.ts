@@ -9,27 +9,32 @@ test.describe('account organizations', () => {
         const owner = createTestUser('orgown');
 
         await signIn(page, owner, '/account/organizations');
-        await expect(page.getByText("You haven't added an organization yet.")).toBeVisible();
+        await expect(page.getByText("You haven't added a business yet.")).toBeVisible();
 
-        await page.getByRole('link', { name: /new organization/i }).first().click();
+        await page.getByRole('link', { name: 'Add a business' }).first().click();
         await page.getByLabel('Name').fill('Lagos Sound Collective');
         await page.getByLabel('Description').fill('Afrobeats nights and listening sessions.');
         await page.getByLabel('Type').selectOption('event_organizer');
-        await page.getByRole('button', { name: 'Create organization' }).click();
+        await page.getByRole('button', { name: 'Add business' }).click();
 
         // A physical organization needs a town and an address; the typed values survive the error.
         await expect(page.getByText('Choose your town or city from the list.')).toBeVisible();
-        await expect(page.getByText(/enter an address/i)).toBeVisible();
+        await expect(page.getByText(/enter a street and number/i)).toBeVisible();
         await expect(page.getByLabel('Type')).toHaveValue('event_organizer');
 
+        // Without a key for the address service, people are told and go on by hand.
+        await page.getByRole('combobox', { name: 'Find the address' }).pressSequentially('12 Broad');
+        await expect(page.getByText('Address search is not available right now. Enter the address below.')).toBeVisible();
         await page.getByRole('combobox', { name: 'Town or city' }).pressSequentially('lagos');
         await page.getByRole('option', { name: /^Lagos, .*Nigeria$/ }).click();
-        await page.getByLabel('Address', { exact: true }).fill('12 Broad Street, Lagos');
-        await page.getByRole('button', { name: 'Create organization' }).click();
+        await page.getByLabel('Street and number').fill('12 Broad Street');
+        await page.getByRole('button', { name: 'Add business' }).click();
 
         await expect(page).toHaveURL(/\/account\/organizations\/\d+\/edit\?created=1$/);
         await expect(page.getByRole('heading', { level: 2, name: 'Lagos Sound Collective' })).toBeVisible();
         const editPath = new URL(page.url()).pathname;
+        await expect(page.getByLabel('Street and number')).toHaveValue('12 Broad Street');
+        await expect(page.getByLabel('Postcode (optional)')).toHaveValue('');
         await expect(page.getByRole('combobox', { name: 'Town or city' })).toHaveValue(/^Lagos, .*Nigeria$/);
 
         // The owner has a town, so nothing asks for one.
@@ -40,7 +45,7 @@ test.describe('account organizations', () => {
         await waitForHydration(page);
 
         await page.getByRole('checkbox', { name: /online only/i }).check();
-        await expect(page.getByLabel('Address', { exact: true })).toBeHidden();
+        await expect(page.getByLabel('Street and number')).toBeHidden();
         await page.getByRole('button', { name: 'Save changes' }).click();
         await expect(page.getByText(/saved|updated/i).first()).toBeVisible();
 
@@ -59,7 +64,7 @@ test.describe('account organizations', () => {
         const otherPage = await otherContext.newPage();
 
         await signIn(otherPage, createTestUser('orgoth'), '/account/organizations');
-        await expect(otherPage.getByText("You haven't added an organization yet.")).toBeVisible();
+        await expect(otherPage.getByText("You haven't added a business yet.")).toBeVisible();
 
         const response = await otherPage.goto(editPath);
         expect(response?.status()).toBe(404);
