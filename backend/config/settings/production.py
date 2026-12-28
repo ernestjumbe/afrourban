@@ -17,9 +17,8 @@ Design: docs/features/infrastructure/design.md (FR-6, FR-7).
 import os
 from typing import Any
 
-import sentry_sdk
-
 from config.admin_access import validate_admin_access_settings
+from config.sentry import sentry_init
 
 from .base import *
 from .secrets import *
@@ -157,13 +156,9 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # ------------------------------------------------------------------ Sentry (optional)
 SENTRY_DSN = get_secret("SENTRY_DSN")
 if SENTRY_DSN:
-    sentry_sdk.init(
+    sentry_init(
         dsn=SENTRY_DSN,
         environment=get_secret("SENTRY_ENVIRONMENT", "production"),
         release=os.environ.get("SENTRY_RELEASE") or None,
         traces_sample_rate=float(get_secret("SENTRY_TRACES_SAMPLE_RATE", "0")),
-        # Never send who the user is, or request bodies (they carry passwords on
-        # register, login and password change). Other categories keep the SDK's
-        # default denylist scrubbing.
-        data_collection={"user_info": False, "http_bodies": []},
     )

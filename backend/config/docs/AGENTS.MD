@@ -52,7 +52,7 @@ key list is `infra/swarm/env/backend.keys` (design:
 | Media | DigitalOcean Spaces via django-storages: `media/` prefix, `public-read`, no signed URLs, no overwrite | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_CUSTOM_DOMAIN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
 | Email | Resend over SMTP (`smtp.resend.com:587`, TLS, user `resend`) | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
 | Admin access | `AdminAccessMiddleware` right after `AuthenticationMiddleware`; start-up fails if the hostname is set without team domain and audience | `ADMIN_HOSTNAME`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_ADMIN_AUD` |
-| Sentry | only when a DSN is set; no user identity or request bodies | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE` |
+| Sentry | only when a DSN is set, through [sentry.py](../sentry.py): no user identity, request bodies, SQL values or row values in database errors, and no local variables from the events API or when people are told about an event they bookmarked. Other reports keep their variables, which can show a user's email address. Logged errors are not sent | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE` |
 
 `SILENCED_SYSTEM_CHECKS` hides three deliberate `check --deploy` warnings (W005,
 W008, W021); the comment above it says why.

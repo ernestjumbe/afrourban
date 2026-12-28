@@ -367,7 +367,7 @@ recipe in `guide/RECIPES.md`, and `AGENTS.md`.
 3. **A removal locks the people it tells** until the rows are saved, so that no error names one of them.
 4. **An editor with a bookmark loses their unread news** about an earlier change by somebody else, because the unread rows of the event are deleted and the editor gets no new one (FR-4). They have just seen the event.
 5. **On a phone the button stands below the text.** Beside it, the lines had about 130 pixels.
-6. **Error reports.** Sentry gets the local variables of code that fails, which can include the IDs of the people to tell. See the closeout summary.
+6. **Error reports.** Sentry gets the local variables of code that fails, which could include the IDs of the people to tell. `backend/config/sentry.py` takes them out, also from errors of the events API, together with the values of SQL queries and of rows in PostgreSQL's error texts. Other reports keep their variables.
 
 ## 8. Success Metrics
 
