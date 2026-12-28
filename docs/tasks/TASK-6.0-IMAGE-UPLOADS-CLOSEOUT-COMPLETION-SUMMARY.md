@@ -39,7 +39,8 @@ themes, and a business cover that is added and removed.
 ## Not checked
 
 - **The CMS by hand.** Adding or editing an image there fails with "The modelsearch app was not found in INSTALLED_APPS", also
-  before this work. Its rules are tested on Wagtail's form and model. A separate task fixes the crash.
+  before this work. Its rules are tested on Wagtail's form and model. Fixed since in
+  [#36](https://github.com/ernestjumbe/afrourban/pull/36), with tests through the CMS pages.
 - **The whole app against Spaces.** Signing, limits and deleting were tried there in Phase 1, and the app itself locally.
   Step 4 of the launch notes covers it.
 - Whether Spaces really removes old versions by the expiry rules. They were only read back.

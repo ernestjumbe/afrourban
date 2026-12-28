@@ -49,9 +49,15 @@ The running release is not affected.
 
 Push a `v*` tag, as in [deployment](../../../infra/docs/deployment.md). The release brings the 1 GB worker limit and the 45 MB limit for admin pages. During a release both copies of the app run at once. Afterwards look at the droplet's free memory: it has 4 GB, and the limits of one copy with everything around it add up to about 3.3 GB.
 
+The same release adds Wagtail's search app ([#36](https://github.com/ernestjumbe/afrourban/pull/36)). Once the new release is live, fill its index **once**, or CMS search does not find the pages, images and documents that are there today. Find the live colour as in step 5, log in to the droplet, and replace `blue` if green is live:
+
+```bash
+docker exec -it "$(docker ps -qf name=afrourban-blue_backend | head -1)" /bin/sh /etc/afrourban/load-env.sh python manage.py update_index
+```
+
 ## 4. Try it
 
-With an ordinary account, add a profile picture, a business logo, a business cover and an event cover. Use a real phone photo of more than 5 MB. In Django admin, replace one of them.
+With an ordinary account, add a profile picture, a business logo, a business cover and an event cover. Use a real phone photo of more than 5 MB. In Django admin, replace one of them. In `/cms/images/`, add an image, find it by its title and delete it.
 
 - In the browser's network tab, the file goes to `…digitaloceanspaces.com` and is answered with 201 or 204. No other request carries it.
 - The page shows the new picture within a few seconds, and its file name ends in `-large.webp` or `-small.webp`.
@@ -95,7 +101,6 @@ Roll back as [described there](../../../infra/docs/deployment.md#rolling-back). 
 
 ## Known limits
 
-- **Staff cannot add or edit images in the CMS.** It fails with "The modelsearch app was not found in INSTALLED_APPS". This is older than this feature and needs its own fix.
 - Files that were left in storage before this feature are on no list. They are not deleted.
 - The expiry rules were read back from a test bucket, but nobody has yet seen Spaces remove an old version by them.
 - An unused picture can be opened by anyone with its exact address until it is deleted. Cloudflare or a browser may keep a copy for up to a day longer.
