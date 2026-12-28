@@ -6,13 +6,13 @@ export type SiteNavigationItem = {
 export const siteShell = {
     wordmark: 'AfroUrban',
     tagline: 'African lives, wherever they are lived',
-    description: 'Quizzes to play, events to go to and businesses to visit, from African lives wherever they are lived.',
+    description: 'Quizzes to play, events to go to and Brand Spaces to visit, from African lives wherever they are lived.',
 };
 
 const mainNavigation: SiteNavigationItem[] = [
     { label: 'Quizzes', href: '/quizzes' },
     { label: 'Events', href: '/events' },
-    { label: 'Businesses', href: '/businesses' },
+    { label: 'Brand Spaces', href: '/brand-spaces' },
 ];
 
 /** Legal pages linked from the footer (content managed in the Wagtail CMS). */

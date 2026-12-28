@@ -58,12 +58,12 @@ exists (matched by email, name or title) is left alone.
   `0.9`, then `1.0`. A live page that already has real content is never overwritten.
 - **Accounts** (all email-verified, `@afrourban.test`): `admin` (superuser, for
   `/admin/` and `/cms/`), `editor` ("Legal editors" group), `amara` and `kwame`
-  (organization and event owners), and `zainab`, who accepted only Terms `0.9` and is
+  (Brand Space and event owners), and `zainab`, who accepted only Terms `0.9` and is
   sent to `/legal/accept` after signing in. `thabo` is one more adult and `nia` is 16,
   so her profile is always private.
-- **Organizations:** twelve fictional businesses owned by Amara and Kwame, covering
-  every organization type, three of them online-only.
-- **Events:** 21 organization and personal events in every category, upcoming and
+- **Brand Spaces:** twelve fictional businesses owned by Amara and Kwame, covering
+  every type, three of them online-only.
+- **Events:** 21 Brand Space and personal events in every category, upcoming and
   past, in-person and online. Dates are relative to when the seed runs.
 - **Quizzes:** seven published quizzes with tags, across all three difficulties, each
   with more questions than it serves per attempt.

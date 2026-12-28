@@ -84,7 +84,7 @@ export function OrganizationForm({ mode, action, searchPlaces, searchAddresses, 
         setSubmissionCount((count) => count + 1);
     }
 
-    const idPrefix = `organization-${mode}`;
+    const idPrefix = `brand-space-${mode}`;
     const ids = {
         name: `${idPrefix}-name`,
         description: `${idPrefix}-description`,
@@ -201,7 +201,7 @@ export function OrganizationForm({ mode, action, searchPlaces, searchAddresses, 
             <FormMessage status={state.status} message={state.message} />
             <div>
                 <SubmitButton pendingLabel={mode === 'create' ? 'Adding…' : 'Saving…'}>
-                    {mode === 'create' ? 'Add business' : 'Save changes'}
+                    {mode === 'create' ? 'Add Brand Space' : 'Save changes'}
                 </SubmitButton>
             </div>
         </form>

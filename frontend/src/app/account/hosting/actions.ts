@@ -33,7 +33,7 @@ const LIST_PATH = '/account/hosting';
 const VALIDATION_MESSAGE = 'Please check the highlighted fields.';
 const NOT_FOUND_MESSAGE = 'This event could not be found.';
 const NOT_OWNER_MESSAGE = 'Only the host can change this event.';
-const NOT_YOUR_BUSINESS_MESSAGE = 'You can only host for yourself or for a business you own.';
+const NOT_YOUR_BUSINESS_MESSAGE = 'You can only host for yourself or for a Brand Space you own.';
 
 function editPath(id: number): string {
     return `${LIST_PATH}/${id}/edit`;

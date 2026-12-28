@@ -9,7 +9,7 @@ test.describe('search', () => {
         const user = createTestUser('search');
         const name = `Kente ${user.username.slice(-8)}`;
 
-        await signIn(page, user, '/account/organizations/new');
+        await signIn(page, user, '/account/brand-spaces/new');
         await page.getByLabel('Name').fill(name);
         await page.getByLabel('Description').fill('Cloth, cut to size.');
         await page.getByLabel('Type').selectOption('retail_store');
@@ -17,7 +17,7 @@ test.describe('search', () => {
         await expect(page.getByRole('option', { name: /^Accra, .*Ghana$/ })).toBeVisible();
         await page.keyboard.press('Enter');
         await page.getByLabel('Street and number').fill('4 Oxford Street');
-        await page.getByRole('button', { name: 'Add business' }).click();
+        await page.getByRole('button', { name: 'Add Brand Space' }).click();
         await expect(page).toHaveURL(/created=1$/);
 
         for (const place of ['Accra', 'ghana', 'Accra, GH']) {
@@ -29,9 +29,9 @@ test.describe('search', () => {
         await waitForHydration(page);
         const types = page.getByRole('navigation', { name: 'Content type' });
 
-        await types.getByRole('link', { name: /Businesses/ }).click();
-        await expect(page).toHaveURL(/type=businesses$/);
-        await expect(types.getByRole('link', { name: 'Businesses 1' })).toHaveAttribute('aria-current', 'page');
+        await types.getByRole('link', { name: /Brand Spaces/ }).click();
+        await expect(page).toHaveURL(/type=brand-spaces$/);
+        await expect(types.getByRole('link', { name: 'Brand Spaces 1' })).toHaveAttribute('aria-current', 'page');
         await expect(page.getByRole('heading', { level: 3, name })).toBeVisible();
 
         // Another place, and the type is kept.
@@ -39,7 +39,7 @@ test.describe('search', () => {
         await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click();
         await expect(page.getByRole('heading', { level: 1, name: / in Leeds$/ })).toBeVisible();
         await expect(page.getByText(/^Nothing found\./)).toBeVisible();
-        await expect(page).toHaveURL(/type=businesses/);
+        await expect(page).toHaveURL(/type=brand-spaces/);
 
         await page.getByRole('link', { name: 'Clear search' }).click();
         await expect(page).toHaveURL(/\/search$/);
@@ -50,7 +50,7 @@ test.describe('search', () => {
         const user = createTestUser('searchin');
 
         await signIn(page, user, '/search?place=Leeds&date=30-days');
-        await expect(page.getByText('Only events have a date, so businesses, quizzes and people are not shown.')).toBeVisible();
+        await expect(page.getByText('Only events have a date, so Brand Spaces, quizzes and people are not shown.')).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Content type' })).toHaveCount(0);
 
         await page.getByLabel('When').selectOption('Choose dates');

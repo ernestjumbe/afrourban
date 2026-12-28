@@ -32,11 +32,11 @@ test('homepage remains usable without backend content requests', async ({ page }
     await expect(page.getByRole('heading', { level: 1, name: '54 countries. How many do you know?' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveCount(1);
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Your businesses' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Your Brand Spaces' })).toHaveCount(0);
 });
 
 test('every main menu link opens its page', async ({ page }) => {
-    for (const name of ['Quizzes', 'Events', 'Businesses']) {
+    for (const name of ['Quizzes', 'Events', 'Brand Spaces']) {
         await page.goto('/');
         await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }).click();
 
@@ -45,7 +45,7 @@ test('every main menu link opens its page', async ({ page }) => {
 });
 
 test('the lists ask signed-out visitors to log in', async ({ page }) => {
-    for (const path of ['/quizzes', '/events', '/businesses']) {
+    for (const path of ['/quizzes', '/events', '/brand-spaces']) {
         await page.goto(path);
 
         await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveAttribute(

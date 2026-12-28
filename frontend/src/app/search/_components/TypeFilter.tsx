@@ -1,8 +1,6 @@
 import Link from 'next/link';
 
-import { searchHref, type SearchParams, type SearchType } from '../_lib/params';
-
-export const TYPE_NAMES: Record<SearchType, string> = { events: 'Events', businesses: 'Businesses', quizzes: 'Quizzes', people: 'People' };
+import { searchHref, TYPE_NAMES, type SearchParams, type SearchType } from '../_lib/params';
 
 type TypeFilterProps = {
     params: SearchParams;
@@ -19,7 +17,7 @@ export function TypeFilter({ params, counts, current }: TypeFilterProps) {
         // A total that leaves a type out would be wrong.
         { type: null, name: 'All', count: known.length === counts.length ? known.reduce((sum, count) => sum + count, 0) : null },
         // A type without results leads nowhere, but the chosen one has to stay to be seen.
-        ...counts.filter(({ type, count }) => count !== 0 || type === current).map(({ type, count }) => ({ type, name: TYPE_NAMES[type], count })),
+        ...counts.filter(({ type, count }) => count !== 0 || type === current).map(({ type, count }) => ({ type, name: TYPE_NAMES[type].heading, count })),
     ];
 
     return (

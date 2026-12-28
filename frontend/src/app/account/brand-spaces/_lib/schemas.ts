@@ -60,7 +60,7 @@ export const NAME_MAX_LENGTH = 255;
 export const WEBSITE_MAX_LENGTH = 300;
 export const PHONE_MAX_LENGTH = 40;
 
-export const ADDRESS_REQUIRED_MESSAGE = 'Enter a street and number, or mark the business as online only.';
+export const ADDRESS_REQUIRED_MESSAGE = 'Enter a street and number, or mark the Brand Space as online only.';
 export const PLACE_REQUIRED_MESSAGE = 'Choose your town or city from the list.';
 
 /** FormData keys submitted by `OrganizationForm`. */

@@ -211,4 +211,4 @@ def test_create_organization_event_rejects_non_owner_with_403():
     assert response.status_code == 403
     data = response.json()
     assert data["title"] == "Forbidden"
-    assert data["detail"] == "You do not have permission to create an event for this business."
+    assert data["detail"] == "You do not have permission to create an event for this Brand Space."

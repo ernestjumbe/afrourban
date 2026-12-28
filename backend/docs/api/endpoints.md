@@ -462,11 +462,11 @@ their documentation visibility.
   event list, with `when` (`upcoming` or `past`), `page` and `page_size`. It takes
   no user, so nobody can ask for someone else's
 - `mine/` lists the events that the caller hosts, personal ones and those of
-  businesses they own, with the same parameters as `bookmarks/`
-- `addresses/` returns up to 5 addresses that the caller's events and businesses
+  Brand Spaces they own, with the same parameters as `bookmarks/`
+- `addresses/` returns up to 5 addresses that the caller's events and Brand Spaces
   used, latest first and never only a town, in the form of `POST /api/v1/places/addresses/`. `available`
   is always `true`
-- Every full event has `is_mine`: true when the caller owns it or its business. Being
+- Every full event has `is_mine`: true when the caller owns it or its Brand Space. Being
   staff does not make it true
 - `POST` on `bookmark/` returns `{"is_bookmarked": true}`, also when it was
   bookmarked already, and `404` for an unknown event. `DELETE` always returns

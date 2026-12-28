@@ -23,9 +23,17 @@ export const DATE_CHOICES = [
 export type DateChoice = (typeof DATE_CHOICES)[number]['value'];
 
 /** Content types, in the order they are shown. */
-export const SEARCH_TYPES = ['events', 'businesses', 'quizzes', 'people'] as const;
+export const SEARCH_TYPES = ['events', 'brand-spaces', 'quizzes', 'people'] as const;
 
 export type SearchType = (typeof SEARCH_TYPES)[number];
+
+/** What people read for each type. "Brand Space" is a name, so it has capitals inside a sentence too. */
+export const TYPE_NAMES: Record<SearchType, { heading: string; inSentence: string }> = {
+    events: { heading: 'Events', inSentence: 'events' },
+    'brand-spaces': { heading: 'Brand Spaces', inSentence: 'Brand Spaces' },
+    quizzes: { heading: 'Quizzes', inSentence: 'quizzes' },
+    people: { heading: 'People', inSentence: 'people' },
+};
 
 /** Empty strings mean not set. */
 export type SearchParams = {
@@ -126,11 +134,11 @@ const PEOPLE_WORD_MIN_LENGTH = 2;
 /** The types that can match, and a sentence that explains why the others are not shown. */
 export function searchableTypes({ q, place, date }: SearchParams): { types: readonly SearchType[]; note: string } {
     if (date) {
-        return { types: ['events'], note: 'Only events have a date, so businesses, quizzes and people are not shown.' };
+        return { types: ['events'], note: 'Only events have a date, so Brand Spaces, quizzes and people are not shown.' };
     }
 
     if (place) {
-        return { types: ['events', 'businesses'], note: 'Quizzes and people have no place, so they are not shown.' };
+        return { types: ['events', 'brand-spaces'], note: 'Quizzes and people have no place, so they are not shown.' };
     }
 
     if (!q.split(/\s+/).some((word) => word.length >= PEOPLE_WORD_MIN_LENGTH)) {
@@ -169,15 +177,15 @@ export function searchHref(params: SearchParams, changes: Partial<SearchParams> 
 
 type RequestOptions = { page: number; pageSize: number; dates: SearchDates | null };
 
-const LIST_PATHS: Record<SearchType, string> = { events: '/events/', businesses: '/organizations/', quizzes: '/quizzes/', people: '/members/' };
+const LIST_PATHS: Record<SearchType, string> = { events: '/events/', 'brand-spaces': '/organizations/', quizzes: '/quizzes/', people: '/members/' };
 
-/** The Django list request for one type. Events come soonest first, businesses by name, quizzes newest first,
+/** The Django list request for one type. Events come soonest first, Brand Spaces by name, quizzes newest first,
  * and people you follow before others. */
 export function searchRequest(type: SearchType, { q, place }: SearchParams, { page, pageSize, dates }: RequestOptions): string {
     const query = new URLSearchParams({
-        ...(type === 'businesses' ? { ordering: 'name' } : {}),
+        ...(type === 'brand-spaces' ? { ordering: 'name' } : {}),
         ...(q ? { search: q } : {}),
-        ...(place && (type === 'events' || type === 'businesses') ? { place } : {}),
+        ...(place && (type === 'events' || type === 'brand-spaces') ? { place } : {}),
         ...(type === 'events' && dates?.from ? { date_from: dates.from } : {}),
         ...(type === 'events' && dates?.to ? { date_to: dates.to } : {}),
         page: String(page),
@@ -217,11 +225,12 @@ export function isOnline(place: string): boolean {
 
 const LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-/** The search in words, such as `“jollof” in Leeds this weekend` or `Events and businesses in Ghana`. */
+/** The search in words, such as `“jollof” in Leeds this weekend` or `Events and Brand Spaces in Ghana`. */
 export function describeSearch(params: SearchParams): string {
     const { q, place } = params;
     const chosen = chosenType(params);
-    const types = LIST.format(chosen ? [chosen] : searchableTypes(params).types);
+    const shown = chosen ? [chosen] : searchableTypes(params).types;
+    const types = LIST.format(shown.map((type) => TYPE_NAMES[type].inSentence));
 
     return [q ? `“${q}”` : types.charAt(0).toUpperCase() + types.slice(1), place && (isOnline(place) ? 'online' : `in ${place}`), describeDate(params)].filter(Boolean).join(' ');
 }

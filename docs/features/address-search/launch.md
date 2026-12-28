@@ -33,9 +33,9 @@ The privacy page must name Geoapify **before** the key is set in production (FR-
 
 > **Address search**
 >
-> When you look up an address for an event or a business, we send the text you typed to Geoapify, a company that finds addresses. The request comes from our server. We do not send your name, email address, account or IP address. We keep the addresses that were found for up to 24 hours, without a link to you, so that we do not have to ask again.
+> When you look up an address for an event or a Brand Space, we send the text you typed to Geoapify, a company that finds addresses. The request comes from our server. We do not send your name, email address, account or IP address. We keep the addresses that were found for up to 24 hours, without a link to you, so that we do not have to ask again.
 >
-> The address you save is stored with your event or business and shown on its page. When you create another event, we offer you the addresses you used before. Nobody else gets that list.
+> The address you save is stored with your event or Brand Space and shown on its page. When you create another event, we offer you the addresses you used before. Nobody else gets that list.
 
 The privacy text for bookmarks ([FR-28 there](../event-bookmarks/design.md)) and for members ([FR-53 there](../member-profiles/design.md)) is needed before the release itself.
 

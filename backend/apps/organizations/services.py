@@ -34,9 +34,9 @@ BRANDING_KINDS = {
     "logo": ImageKind.ORGANIZATION_LOGO,
     "cover_image": ImageKind.ORGANIZATION_COVER,
 }
-DUPLICATE_NAME_ERROR = "You already have a business with this name."
+DUPLICATE_NAME_ERROR = "You already have a Brand Space with this name."
 PHYSICAL_ADDRESS_REQUIRED_ERROR = (
-    "Physical address is required for organizations with a physical presence."
+    "Physical address is required for Brand Spaces with a physical presence."
 )
 STREET_REQUIRED_ERROR = "Enter the street and number."
 ONE_ADDRESS_ERROR = "Send either the whole address or its street and postcode."
@@ -550,7 +550,7 @@ def organization_branding_delete(
     )
 
 
-CONFIRM_NAME_MISMATCH_ERROR = "Type the business name exactly to confirm."
+CONFIRM_NAME_MISMATCH_ERROR = "Type the Brand Space name exactly to confirm."
 
 
 @transaction.atomic

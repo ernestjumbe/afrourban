@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 
-import { KindRows } from '@/app/businesses/_components/KindRows';
+import { KindRows } from '@/app/brand-spaces/_components/KindRows';
 import { WeekLoom } from '@/app/events/_components/WeekLoom';
 import { weaveWeeks } from '@/app/events/_lib/weeks';
 import { QuizBlocks } from '@/app/quizzes/_components/QuizBlocks';
@@ -13,7 +13,7 @@ import { CollapsibleSearch } from './_components/CollapsibleSearch';
 import { PeopleRows } from './_components/PeopleRows';
 import { ResultSections } from './_components/ResultSections';
 import { SearchForm } from './_components/SearchForm';
-import { TYPE_NAMES, TypeFilter } from './_components/TypeFilter';
+import { TypeFilter } from './_components/TypeFilter';
 import {
     chosenType,
     describeSearch,
@@ -23,6 +23,7 @@ import {
     searchDates,
     searchFilters,
     searchHref,
+    TYPE_NAMES,
     type RawSearchParams,
     type SearchParams,
     type SearchType,
@@ -40,7 +41,7 @@ function nothingFound(params: SearchParams, type: SearchType | null): string {
     const changes = [params.q && 'other words', params.place && 'another place', params.date && 'other dates'].filter(Boolean);
 
     return [
-        type ? `No ${TYPE_NAMES[type].toLowerCase()} found.` : 'Nothing found.',
+        type ? `No ${TYPE_NAMES[type].inSentence} found.` : 'Nothing found.',
         `Try ${changes.join(' or ')}${changes.length > 1 ? ', or search with less' : ''}.`,
         params.date ? 'Events that have ended are not included.' : '',
     ]
@@ -75,8 +76,8 @@ function OneType({ type, params, results, title, body, aside }: OneTypeProps) {
         );
     }
 
-    if (type === 'businesses' && results.businesses) {
-        return <ListPage {...shared} result={results.businesses} renderItems={(businesses) => <KindRows businesses={businesses} />} />;
+    if (type === 'brand-spaces' && results['brand-spaces']) {
+        return <ListPage {...shared} result={results['brand-spaces']} renderItems={(businesses) => <KindRows businesses={businesses} />} />;
     }
 
     if (type === 'people' && results.people) {
@@ -88,7 +89,7 @@ function OneType({ type, params, results, title, body, aside }: OneTypeProps) {
     ) : null;
 }
 
-/** `/search`: events, businesses, quizzes and people by word, place and date, for signed-in users. */
+/** `/search`: events, Brand Spaces, quizzes and people by word, place and date, for signed-in users. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
     const params = parseSearchParams(await searchParams);
 
@@ -96,7 +97,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         return (
             <ListSignIn
                 title="Search"
-                body="Log in to search events, businesses, quizzes and people."
+                body="Log in to search events, Brand Spaces, quizzes and people."
                 path={searchHref(params, { page: params.page })}
             />
         );
@@ -117,14 +118,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (!isSearch || placeError) {
         return (
             <div className="list-page">
-                <ListIntro title="Search" body="Find events, businesses, quizzes and people by word, place or date." aside={form} />
+                <ListIntro title="Search" body="Find events, Brand Spaces, quizzes and people by word, place or date." aside={form} />
                 {hasCriteria(params) ? null : (
                     <nav aria-label="Browse everything" className="empty-page__actions">
                         <Link href="/events" className="btn btn-line">
                             All events
                         </Link>
-                        <Link href="/businesses" className="btn btn-line">
-                            All businesses
+                        <Link href="/brand-spaces" className="btn btn-line">
+                            All Brand Spaces
                         </Link>
                         <Link href="/quizzes" className="btn btn-line">
                             All quizzes

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 
-import { organizationTypeLabel, type Organization } from '@/app/account/organizations/_lib/schemas';
+import { organizationTypeLabel, type Organization } from '@/app/account/brand-spaces/_lib/schemas';
 import { formatEventWeekday } from '@/app/events/_lib/format';
 import { categoryLabel, eventPlace, type EventItem } from '@/app/events/_lib/schemas';
 import { QuizBlocks } from '@/app/quizzes/_components/QuizBlocks';
@@ -10,11 +10,10 @@ import type { ApiResult } from '@/lib/api/django-client';
 import { displayFontClass } from '@/lib/display-font';
 import { businessKind, eventTopic, type TopicClass } from '@/lib/topics';
 
-import { searchHref, type SearchParams, type SearchType } from '../_lib/params';
+import { searchHref, TYPE_NAMES, type SearchParams, type SearchType } from '../_lib/params';
 import { businessesWithoutCountry, eventsWithoutCountry } from '../_lib/places';
 import type { SearchResults } from '../_lib/results';
 import { PeopleRows } from './PeopleRows';
-import { TYPE_NAMES } from './TypeFilter';
 
 type RowProps = { href: string; title: string; note: string; topic: TopicClass };
 
@@ -44,7 +43,7 @@ function businessRow(business: Organization): RowProps {
     const where = is_online_only ? 'online only' : place ? [...new Set([place.name, place.country])].filter(Boolean).join(', ') : physical_address;
 
     return {
-        href: `/businesses/${business.id}`,
+        href: `/brand-spaces/${business.id}`,
         title: business.name,
         note: [organizationTypeLabel(business.organization_type), where].filter(Boolean).join(', '),
         topic: businessKind(business.organization_type).topic,
@@ -66,15 +65,15 @@ function ResultSection<T>({ type, params, result, renderItems, hasOwnHeading = f
         return null;
     }
 
-    const name = TYPE_NAMES[type];
+    const { heading, inSentence } = TYPE_NAMES[type];
 
     return (
-        <section aria-label={name} className="result-section">
-            {result.ok && hasOwnHeading ? null : <h2 className="heading">{name}</h2>}
+        <section aria-label={heading} className="result-section">
+            {result.ok && hasOwnHeading ? null : <h2 className="heading">{heading}</h2>}
             {result.ok ? renderItems(result.data.results) : <FormMessage status="error" message={result.message} />}
             {result.ok && result.data.count > result.data.results.length ? (
                 <Link href={searchHref(params, { type })} className="text-link text-link--tall result-section__all">
-                    See all {result.data.count} {name.toLowerCase()}
+                    See all {result.data.count} {inSentence}
                 </Link>
             ) : null}
         </section>
@@ -89,7 +88,7 @@ function hasExactPerson(words: string, people: SearchResults['people']): boolean
 }
 
 /**
- * Some results of each type. Events and businesses are plain rows with their
+ * Some results of each type. Events and Brand Spaces are plain rows with their
  * topic colour; a pattern among mixed items means a quiz, so only quizzes have one.
  * People come last, unless the search is exactly someone's name.
  */
@@ -115,9 +114,9 @@ export function ResultSections({ params, results }: { params: SearchParams; resu
                 renderItems={(events) => rows(eventsWithoutCountry(params.place, events).map(eventRow))}
             />
             <ResultSection
-                type="businesses"
+                type="brand-spaces"
                 params={params}
-                result={results.businesses}
+                result={results['brand-spaces']}
                 renderItems={(businesses) => rows(businessesWithoutCountry(params.place, businesses).map(businessRow))}
             />
             <ResultSection
@@ -125,7 +124,7 @@ export function ResultSections({ params, results }: { params: SearchParams; resu
                 params={params}
                 result={results.quizzes}
                 hasOwnHeading
-                renderItems={(quizzes) => <QuizBlocks quizzes={quizzes} title={TYPE_NAMES.quizzes} />}
+                renderItems={(quizzes) => <QuizBlocks quizzes={quizzes} title={TYPE_NAMES.quizzes.heading} />}
             />
             {isPersonFirst ? null : people}
         </>

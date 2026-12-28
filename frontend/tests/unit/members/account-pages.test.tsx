@@ -160,7 +160,7 @@ it('tells staff that they have no profile, and leaves the pages out of their men
         'Profile',
         'Saved events',
         'Hosting',
-        'Your businesses',
+        'Your Brand Spaces',
         'Settings',
     ]);
 });

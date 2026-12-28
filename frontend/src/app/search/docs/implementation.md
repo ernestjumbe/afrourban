@@ -10,18 +10,19 @@
 | `place` | Town, city or country as typed, or `online`; up to 200 characters |
 | `date` | `today`, `weekend`, `7-days`, `30-days` or `custom` |
 | `from`, `to` | `YYYY-MM-DD`, only with `custom`; one of them is enough |
-| `type` | `events`, `businesses`, `quizzes` or `people`; empty means all |
+| `type` | `events`, `brand-spaces`, `quizzes` or `people`; empty means all |
 | `page` | Only used when one type is shown |
 
 `searchHref()` builds every link. It drops empty values and goes back to page 1 unless a page is given. A type alone is not a search.
 
 ## Which types can match
 
-A date leaves only events. A place leaves events and businesses. People need a word of at least 2 letters, because Django finds nobody with less. The line under the title says why the others are missing. When only one type can match, it is shown in full and there is no type filter.
+A date leaves only events. A place leaves events and Brand Spaces. People need a word of at least 2 letters, because Django finds nobody with less. The line under the title says why the others are missing. When only one type can match, it is shown in full and there is no type filter.
 
 ## What the page says
 
-- The title is the search in words (`describeSearch()`), such as "Events and businesses in Ghana". Without a search it is "Search".
+- `TYPE_NAMES` in `_lib/params.ts` has the words of each type: `heading`, and `inSentence` for use in a sentence. Never change their case in code, because "Brand Space" is a name.
+- The title is the search in words (`describeSearch()`), such as "Events and Brand Spaces in Ghana". Without a search it is "Search".
 - With no results, the line under the title says so once and suggests what to change. Types with no results are left out of the filter, except the chosen one.
 - Rows leave out the country when the search is for that country (`_lib/places.ts`). A search for a town keeps it, because "London" alone does not say which one.
 - On a phone, the form above results is one "Change search" button (`CollapsibleSearch`). It stays open when there is an error or nothing is found.

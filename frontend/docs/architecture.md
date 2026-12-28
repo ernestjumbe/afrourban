@@ -2,7 +2,7 @@
 
 ## Overview
 
-[Next.js configuration](../next.config.ts) selects standalone output. The workspace currently provides `/`, the signed-in lists `/quizzes`, `/events` and `/businesses` with a page for each item, quiz playing at `/quizzes/attempts/[attemptId]`, `/registration`, `/registration/email-verification`, `/login`, `/settings/account` and `/account-deletion/cancel`; it has no frontend database or populated content directory.
+[Next.js configuration](../next.config.ts) selects standalone output. The workspace currently provides `/`, the signed-in lists `/quizzes`, `/events` and `/brand-spaces` with a page for each item, quiz playing at `/quizzes/attempts/[attemptId]`, `/registration`, `/registration/email-verification`, `/login`, `/settings/account` and `/account-deletion/cancel`; it has no frontend database or populated content directory.
 
 ## Key design decisions
 

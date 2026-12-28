@@ -16,9 +16,9 @@ function open(pathname: string, isStaff = false) {
 
 describe('account navigation', () => {
     it('marks the section containing the current path as current', () => {
-        open('/account/organizations/4/edit');
+        open('/account/brand-spaces/4/edit');
 
-        expect(screen.getByRole('link', { name: 'Your businesses' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('link', { name: 'Your Brand Spaces' })).toHaveAttribute('aria-current', 'page');
         expect(screen.getByRole('link', { name: 'Profile' })).not.toHaveAttribute('aria-current');
     });
 
@@ -26,12 +26,12 @@ describe('account navigation', () => {
         const labels = () => screen.getAllByRole('link').map((link) => link.textContent);
         const { unmount } = open('/account/events');
 
-        expect(labels()).toEqual(['Profile', 'Followers', 'Privacy', 'Saved events', 'Hosting', 'Your businesses', 'Settings']);
+        expect(labels()).toEqual(['Profile', 'Followers', 'Privacy', 'Saved events', 'Hosting', 'Your Brand Spaces', 'Settings']);
         expect(screen.getByRole('link', { name: 'Saved events' })).toHaveAttribute('aria-current', 'page');
         unmount();
 
         open('/account/events', true);
-        expect(labels()).toEqual(['Profile', 'Saved events', 'Hosting', 'Your businesses', 'Settings']);
+        expect(labels()).toEqual(['Profile', 'Saved events', 'Hosting', 'Your Brand Spaces', 'Settings']);
     });
 
     it('brings the current link to the middle of the row, also after going to another page', () => {

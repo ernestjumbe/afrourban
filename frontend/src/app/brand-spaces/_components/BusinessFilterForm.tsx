@@ -12,7 +12,7 @@ type BusinessFilterFormProps = {
 /** Find businesses by word, place or kind. The choice is kept in the address, so it can be shared. */
 export function BusinessFilterForm({ search, kind }: BusinessFilterFormProps) {
     return (
-        <Form action="/businesses" role="search" aria-label="Businesses" className="list-filters">
+        <Form action="/brand-spaces" role="search" aria-label="Brand Spaces" className="list-filters">
             <label>
                 <span>Name, place or what they do</span>
                 {/* The keys reset the fields when the filters in the address change. */}
@@ -33,7 +33,7 @@ export function BusinessFilterForm({ search, kind }: BusinessFilterFormProps) {
                 Search
             </button>
             {search || kind ? (
-                <Link href="/businesses" className="text-link">
+                <Link href="/brand-spaces" className="text-link">
                     Clear filters
                 </Link>
             ) : null}

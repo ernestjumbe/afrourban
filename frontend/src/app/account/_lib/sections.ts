@@ -12,7 +12,7 @@ export const accountSections: readonly AccountSectionLink[] = [
     { label: 'Privacy', href: '/account/privacy', isForMembers: true },
     { label: 'Saved events', href: '/account/events' },
     { label: 'Hosting', href: '/account/hosting' },
-    { label: 'Your businesses', href: '/account/organizations' },
+    { label: 'Your Brand Spaces', href: '/account/brand-spaces' },
     { label: 'Settings', href: '/account/settings' },
 ];
 

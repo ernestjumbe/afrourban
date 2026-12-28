@@ -88,29 +88,30 @@ class Organization(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="organizations",
-        help_text="User who manages this organization profile.",
+        help_text="User who manages this Brand Space.",
     )
     name = models.CharField(
         max_length=NAME_MAX_LENGTH,
-        help_text="Public organization name.",
+        help_text="Public Brand Space name.",
     )
     description = models.TextField(
-        help_text="Public organization description or bio.",
+        help_text="Public Brand Space description or bio.",
     )
     organization_type = models.CharField(
+        "type",
         max_length=TYPE_MAX_LENGTH,
         choices=OrganizationType.choices,
-        help_text="Primary organization category.",
+        help_text="Primary Brand Space category.",
     )
     is_online_only = models.BooleanField(
         default=False,
-        help_text="Whether the organization operates online without a storefront.",
+        help_text="Whether the Brand Space operates online without a storefront.",
     )
     physical_address = models.TextField(
         blank=True,
         null=True,
         help_text=(
-            "Physical organization address when not online-only. Made from the street "
+            "Physical Brand Space address when not online-only. Made from the street "
             "and postcode when there is a street."
         ),
     )
@@ -177,20 +178,20 @@ class Organization(models.Model):
         upload_to="organizations/logos/",
         blank=True,
         null=True,
-        help_text="Optional organization logo.",
+        help_text="Optional Brand Space logo.",
     )
     cover_image = models.ImageField(
         upload_to="organizations/covers/",
         blank=True,
         null=True,
-        help_text="Optional organization cover image.",
+        help_text="Optional Brand Space cover image.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = "organization"
-        verbose_name_plural = "organizations"
+        verbose_name = "Brand Space"
+        verbose_name_plural = "Brand Spaces"
         ordering = ["-created_at", "name"]
         indexes = [
             models.Index(fields=["owner", "-created_at"]),
@@ -231,7 +232,7 @@ class Organization(models.Model):
             raise ValidationError(
                 {
                     "physical_address": [
-                        "Physical address is required for organizations with a physical presence."
+                        "Physical address is required for Brand Spaces with a physical presence."
                     ]
                 }
             )

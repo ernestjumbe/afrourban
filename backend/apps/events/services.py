@@ -54,10 +54,10 @@ BOTH_LOCAL_TIMES_ERROR = "Send start_local and end_local together."
 WEB_LOCATION_REQUIRED_ERROR = "Web address is required for web event locations."
 INVALID_LOCATION_TYPE_ERROR = "Location type must be either physical or web."
 ORGANIZATION_CREATE_PERMISSION_ERROR = (
-    "You do not have permission to create an event for this business."
+    "You do not have permission to create an event for this Brand Space."
 )
 EVENT_WRITE_PERMISSION_ERROR = "You do not have permission to modify this event."
-ORGANIZATION_NOT_FOUND_ERROR = "This business does not exist."
+ORGANIZATION_NOT_FOUND_ERROR = "This Brand Space does not exist."
 ORGANIZER_CONTEXT_IMMUTABLE_ERROR = (
     "Organizer context cannot be changed after creation."
 )

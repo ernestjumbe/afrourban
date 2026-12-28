@@ -32,12 +32,12 @@ describe('SiteNavigation', () => {
         const brandLink = screen.getByRole('link', { name: 'AfroUrban' });
 
         expect(brandLink.getAttribute('href')).toBe('/');
-        const businessLinks = screen.getAllByRole('link', { name: /businesses/i });
+        const businessLinks = screen.getAllByRole('link', { name: /brand spaces/i });
         const quizLinks = screen.getAllByRole('link', { name: /quizzes/i });
         const eventLinks = screen.getAllByRole('link', { name: /events/i });
 
         expect(businessLinks).toHaveLength(2);
-        expect(businessLinks.every((link) => link.getAttribute('href') === '/businesses')).toBe(true);
+        expect(businessLinks.every((link) => link.getAttribute('href') === '/brand-spaces')).toBe(true);
         expect(quizLinks).toHaveLength(2);
         expect(eventLinks).toHaveLength(2);
         expect(screen.getAllByRole('button', { name: 'Switch to light theme' })).toHaveLength(1);

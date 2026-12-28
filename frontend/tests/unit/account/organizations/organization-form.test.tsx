@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { OrganizationForm } from '@/app/account/organizations/_components/OrganizationForm';
-import { organizationFormValues } from '@/app/account/organizations/_lib/schemas';
+import { OrganizationForm } from '@/app/account/brand-spaces/_components/OrganizationForm';
+import { TownPrompt } from '@/app/account/brand-spaces/_components/TownPrompt';
+import { organizationFormValues } from '@/app/account/brand-spaces/_lib/schemas';
 import type { Address } from '@/components/address/schemas';
 
 afterEach(cleanup);
@@ -24,6 +25,20 @@ describe('OrganizationForm', () => {
 
         fireEvent.click(onlineOnly);
         expect(address).toBeVisible();
+    });
+
+    it('has the field that the link for a missing town points to', () => {
+        const organization = { id: 7, name: 'Kente Cuts' } as React.ComponentProps<typeof TownPrompt>['organization'];
+        render(
+            <>
+                <TownPrompt organization={organization} />
+                <OrganizationForm mode="edit" action={vi.fn()} searchPlaces={vi.fn()} searchAddresses={vi.fn()} initialValues={organizationFormValues()} />
+            </>,
+        );
+        const [path, id] = screen.getByRole('link', { name: 'Choose town for Kente Cuts' }).getAttribute('href')!.split('#');
+
+        expect(path).toBe('/account/brand-spaces/7/edit');
+        expect(screen.getByLabelText('Town or city')).toHaveAttribute('id', id);
     });
 
     it('prefills edit mode and offers all organization types', () => {
@@ -85,7 +100,7 @@ describe('OrganizationForm', () => {
 
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Lagos Sound Collective' } });
         fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'event_organizer' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Add business' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Brand Space' }));
 
         await waitFor(() => expect(screen.getByText(/Enter a street and number/)).toBeInTheDocument());
         expect(screen.getByLabelText('Type')).toHaveValue('event_organizer');
@@ -143,7 +158,7 @@ describe('OrganizationForm', () => {
             expect(screen.getByLabelText('Town or city')).toHaveValue('London, England, United Kingdom');
 
             const values = ['12 Mare Street', 'E8 3RH', '1', '51.5361', '-0.0573'];
-            await user.click(screen.getByRole('button', { name: 'Add business' }));
+            await user.click(screen.getByRole('button', { name: 'Add Brand Space' }));
             expect(await screen.findByText('No.')).toBeInTheDocument();
             expect(sent(action.mock.calls[0]![1])).toEqual(values);
             expect(sent()).toEqual(values);

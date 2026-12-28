@@ -13,7 +13,7 @@ A unit test fails for a page without them.
 
 - [metadata.ts](../../../lib/share/metadata.ts) builds the tags. A page's `openGraph` replaces its layout's, so each page gets the full set. Addresses never include the query: it can hold a token or a search.
 - General images are drawn once, during the build ([route](../[card]/route.ts)).
-- A quiz, event or business has its own image at `/og/quizzes/<id>.png` and so on. It uses only what the public API endpoints say, also for signed-in visitors, and can be cached for an hour. When Django does not answer, the general image is sent and not cached. An event's time is local to the event, as on its page.
+- A quiz, event or Brand Space has its own image at `/og/quizzes/<id>.png` and so on. It uses only what the public API endpoints say, also for signed-in visitors, and can be cached for an hour. When Django does not answer, the general image is sent and not cached. An event's time is local to the event, as on its page.
 - The [proxy](../../../proxy.ts) skips `/og/`, so the login and terms redirects never reach an image. Signed-out visitors, link previews included, are sent from `/account` and `/settings` to `/login`, so a shared link there shows the login preview.
 - `htmlLimitedBots` in [next.config.ts](../../../../next.config.ts) keeps the tags in `<head>` for every reader.
 - Prerendered pages take `SITE_URL` from the build (`SITE_URL` build argument in the [Dockerfile](../../../../Dockerfile)); the rest read it when they run.

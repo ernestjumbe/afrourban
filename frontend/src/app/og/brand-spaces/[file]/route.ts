@@ -1,9 +1,9 @@
-import { businessShare, getPublicBusiness } from '@/app/businesses/_lib/share';
+import { businessShare, getPublicBusiness } from '@/app/brand-spaces/_lib/share';
 import { businessKind } from '@/lib/topics';
 
 import { renderItemCard } from '../../_lib/render';
 
-/** `/og/businesses/<id>.png` */
+/** `/og/brand-spaces/<id>.png` */
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {
     return renderItemCard(
         (await params).file,
@@ -13,6 +13,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
 
             return { ...businessShare(business), item: { topic, pattern, fill: false } };
         },
-        'business',
+        'brand-space',
     );
 }

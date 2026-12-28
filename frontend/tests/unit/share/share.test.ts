@@ -48,6 +48,13 @@ describe('share tags', () => {
         expect(readFileSync(path.join(APP, 'layout.tsx'), 'utf8')).toContain("pageMetadata('home'");
     });
 
+    it('call the feature "Brand Space", and use the plain word only to explain it', () => {
+        const withWord = (word: RegExp) => Object.entries(SHARE_PAGES).filter((entry) => word.test(JSON.stringify(entry))).map(([key]) => key);
+
+        expect(withWord(/organi[sz]ation/i)).toEqual([]);
+        expect(withWord(/business/i)).toEqual(['brand-spaces', 'brand-space', 'new-brand-space']);
+    });
+
     it.each(Object.keys(SHARE_PAGES) as SharePageKey[])('%s has a title, description, image and call to action', (key) => {
         const { openGraph, twitter } = pageMetadata(key);
         const { title, description, action } = SHARE_PAGES[key];

@@ -562,7 +562,7 @@ email address) and a password.
 - [ ] `https://afrourban.co/admin/` returns 404 (Django isn't reachable on the public
       host). `https://admin.afrourban.co/admin/` reaches the Django login after the PIN.
 - [ ] Registering an account sends a verification email from `noreply@mail.afrourban.co`.
-- [ ] An uploaded organization logo loads from the Spaces URL.
+- [ ] An uploaded Brand Space logo loads from the Spaces URL.
 - [ ] Blue/green works: run the loop below in one terminal, tag and push `v0.1.1` on
       the same commit, and watch the colour change from blue to green with no `000` or
       `5xx` codes.

@@ -8,11 +8,11 @@ import { parsePage } from '@/lib/pagination';
 import { pageMetadata } from '@/lib/share/metadata';
 import { BUSINESS_KINDS } from '@/lib/topics';
 
-import { OrganizationListSchema } from '../account/organizations/_lib/schemas';
+import { OrganizationListSchema } from '../account/brand-spaces/_lib/schemas';
 import { BusinessFilterForm } from './_components/BusinessFilterForm';
 import { KindRows } from './_components/KindRows';
 
-export const metadata = pageMetadata('businesses', {
+export const metadata = pageMetadata('brand-spaces', {
     // The list needs an account, so there is nothing here for a search engine.
     robots: { index: false },
 });
@@ -24,15 +24,15 @@ type BusinessesPageProps = {
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
 
 const addBusiness = (
-    <Link href="/account/organizations/new" className="btn">
-        Add your business
+    <Link href="/account/brand-spaces/new" className="btn">
+        Add your Brand Space
     </Link>
 );
 
-/** `/businesses`: every organization, or those that match `?search=` and `?kind=`, for signed-in users. */
+/** `/brand-spaces`: every organization, or those that match `?search=` and `?kind=`, for signed-in users. */
 export default async function BusinessesPage({ searchParams }: BusinessesPageProps) {
     if (!(await readAccessToken())) {
-        return <ListSignIn title="Businesses" body="Log in to see the businesses, or to add your own." path="/businesses" />;
+        return <ListSignIn title="Brand Spaces" body="Log in to see the Brand Spaces, or to add your own." path="/brand-spaces" />;
     }
 
     const params = await searchParams;
@@ -51,7 +51,7 @@ export default async function BusinessesPage({ searchParams }: BusinessesPagePro
 
     if (result.ok && result.data.count === 0 && !search && !kind) {
         return (
-            <EmptyPage title="Businesses" body="No businesses are listed yet. If you run one, you can add it now.">
+            <EmptyPage title="Brand Spaces" body="No Brand Spaces are listed yet. If you run a business, crew or community, you can add it now.">
                 {addBusiness}
             </EmptyPage>
         );
@@ -61,7 +61,7 @@ export default async function BusinessesPage({ searchParams }: BusinessesPagePro
         <section className="list-page__add">
             <div>
                 <h2 className="heading">Run something? Put it on the cloth.</h2>
-                <p className="reading">Add your business and it shows up on this page.</p>
+                <p className="reading">Add your Brand Space and it shows up on this page.</p>
             </div>
             {addBusiness}
         </section>
@@ -69,11 +69,11 @@ export default async function BusinessesPage({ searchParams }: BusinessesPagePro
 
     if (result.ok && result.data.count === 0) {
         const body = search
-            ? `No business matches “${search}”${kind ? ` in ${kind.name}` : ''}. Try another word or place${kind ? ', or all kinds' : ''}.`
-            : `There are no businesses in ${kind?.name} yet.`;
+            ? `No Brand Space matches “${search}”${kind ? ` in ${kind.name}` : ''}. Try another word or place${kind ? ', or all kinds' : ''}.`
+            : `There are no Brand Spaces in ${kind?.name} yet.`;
 
         return (
-            <EmptyPage title="Businesses" body={body}>
+            <EmptyPage title="Brand Spaces" body={body}>
                 <BusinessFilterForm {...filters} />
             </EmptyPage>
         );
@@ -82,8 +82,8 @@ export default async function BusinessesPage({ searchParams }: BusinessesPagePro
     return (
         <ListPage
             title="Who cooks it, cuts it, sews it, plays it"
-            body="African-owned and African-inspired businesses, crews and communities, from A to Z in each row."
-            path="/businesses"
+            body="Brand Spaces for African-owned and African-inspired businesses, crews and communities, from A to Z in each row."
+            path="/brand-spaces"
             page={page}
             filters={filters}
             result={result}

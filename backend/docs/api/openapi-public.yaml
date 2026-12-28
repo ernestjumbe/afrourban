@@ -2798,8 +2798,8 @@ components:
       type: string
       description: |-
         * `avatar` - Profile picture
-        * `organization_logo` - Business logo
-        * `organization_cover` - Business cover
+        * `organization_logo` - Brand Space logo
+        * `organization_cover` - Brand Space cover
         * `event_cover` - Event cover
         * `quiz_choice` - Quiz picture
     ImageUploadState:

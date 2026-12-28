@@ -41,7 +41,7 @@ def can_delete_organization(*, user: Any, organization: "Organization") -> bool:
 class IsOrganizationOwnerOrAdmin(BasePermission):
     """Allow organization writes only to the owner or staff/superuser."""
 
-    message = "You do not have permission to modify this business."
+    message = "You do not have permission to modify this Brand Space."
 
     def has_permission(self, request: Request, view: APIView) -> bool:
         """Require authentication before object-level checks."""
@@ -65,7 +65,7 @@ class IsOrganizationOwnerOrAdmin(BasePermission):
 class IsOrganizationOwnerOrSuperuser(BasePermission):
     """Allow destructive organization operations to the owner or a superuser."""
 
-    message = "Only the owner can delete this business."
+    message = "Only the owner can delete this Brand Space."
 
     def has_permission(self, request: Request, view: APIView) -> bool:
         """Require authentication before object-level checks."""

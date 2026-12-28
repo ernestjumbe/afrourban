@@ -36,6 +36,6 @@ Scheduled activities with personal or organization ownership, validated location
 - Organizer context cannot be changed through the update API.
 - Bookmarks are private to the user who made them: never in the members API, the admin, a count or a log.
 - A new title, time or place is told to everyone with a bookmark but the editor, through [notifications](../../notifications/docs/AGENTS.MD). Code that changes these fields for a person must lock the event, take `event_snapshot()` before saving, and call `event_change_announce()` in the same transaction. Code that only tidies data must not.
-- `is_mine` in a full event is true for the owner of the event or of its business, and never because someone is staff. Give the serializer the request, or it is an error.
+- `is_mine` in a full event is true for the owner of the event or of its Brand Space, and never because someone is staff. Give the serializer the request, or it is an error.
 - Used addresses are private to the account. `event_address_list` takes only the caller.
 - `is_bookmarked` in a full event is about the caller. Load the event with its viewer, or the serializer default silently says `false`.

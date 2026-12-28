@@ -23,8 +23,8 @@ import {
     updateOrganization,
     uploadCover,
     uploadLogo,
-} from '@/app/account/organizations/actions';
-import type { OrganizationFormState } from '@/app/account/organizations/_lib/types';
+} from '@/app/account/brand-spaces/actions';
+import type { OrganizationFormState } from '@/app/account/brand-spaces/_lib/types';
 
 const UPLOAD = '9aaa7b59-eb8f-47b5-a986-fd3a5fddee33';
 const idle: OrganizationFormState = { status: 'idle' };
@@ -79,7 +79,7 @@ describe('organization actions', () => {
         mocks.djangoSend.mockResolvedValue({ ok: true, status: 201, data: organization({ id: 31 }) });
 
         await expect(createOrganization(idle, formData({ ...validFields, is_online_only: 'on' }))).rejects.toThrow(
-            'NEXT_REDIRECT /account/organizations/31/edit?created=1',
+            'NEXT_REDIRECT /account/brand-spaces/31/edit?created=1',
         );
 
         expect(mocks.djangoSend).toHaveBeenCalledWith(
@@ -101,11 +101,11 @@ describe('organization actions', () => {
             },
             expect.anything(),
         );
-        expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/organizations');
+        expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/brand-spaces');
     });
 
     it('shows a Django duplicate-name error on the name field', async () => {
-        const message = 'You already have a business with this name.';
+        const message = 'You already have a Brand Space with this name.';
         mocks.djangoSend.mockResolvedValue({
             ok: false,
             status: 400,
@@ -158,7 +158,7 @@ describe('organization actions', () => {
             expect.objectContaining({ name: 'Kente Cuts', is_online_only: false, place_id: 4, address_street: '1 High Street', address_postcode: 'LS1 4AP', latitude: 53.8, longitude: -1.55 }),
             expect.anything(),
         );
-        expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/organizations/12/edit');
+        expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/brand-spaces/12/edit');
     });
 
     it('rejects an update from a non-owner without calling PATCH, even for staff', async () => {
@@ -206,6 +206,6 @@ describe('organization actions', () => {
 
         expect(state.status).toBe('success');
         expect(mocks.djangoSend).toHaveBeenCalledWith('DELETE', '/organizations/12/cover/', null);
-        expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/organizations/12/edit');
+        expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/brand-spaces/12/edit');
     });
 });

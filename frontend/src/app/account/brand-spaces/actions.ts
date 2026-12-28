@@ -28,10 +28,10 @@ import type { OrganizationFormState } from './_lib/types';
  * re-checks ownership against the session.
  */
 
-const LIST_PATH = '/account/organizations';
+const LIST_PATH = '/account/brand-spaces';
 const VALIDATION_MESSAGE = 'Please check the highlighted fields.';
-const NOT_FOUND_MESSAGE = 'This business could not be found.';
-const NOT_OWNER_MESSAGE = 'Only the owner can change this business.';
+const NOT_FOUND_MESSAGE = 'This Brand Space could not be found.';
+const NOT_OWNER_MESSAGE = 'Only the owner can change this Brand Space.';
 
 type Asset = { path: 'logo' | 'cover'; label: string };
 
@@ -156,7 +156,7 @@ export async function updateOrganization(
 
     revalidateOrganization(organizationId);
 
-    return { ...formSuccess('Business saved.'), values };
+    return { ...formSuccess('Brand Space saved.'), values };
 }
 
 async function uploadAsset(asset: Asset, id: number, uploadId: string): Promise<ImageActionState> {

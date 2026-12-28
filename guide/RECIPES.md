@@ -14,7 +14,7 @@ The root layout already gives every page its header, footer and side margins. Pa
 
 Quizzes and events need an account in the API, so signed-out visitors get the question of the day and the section rows. The question's block is plain topic colour with the pattern on its edge, and its buttons take the block's colours. When stories exist they join the quizzes in the cloth: width is minutes, and only quizzes have a pattern.
 
-## List page (quizzes, events, businesses, later stories)
+## List page (quizzes, events, Brand Spaces, later stories)
 
 1. `title`, and one line that says what is here.
 2. Filters, if there is more than one screen of items: one `list-filters` form with a labelled field for each. Keep them in the address, and say what was chosen when nothing matches.
@@ -28,7 +28,7 @@ With nothing to list, use `EmptyPage` instead. Example: the empty case in `front
 | --- | --- | --- |
 | Events | `WeekLoom`, one for each week | Days |
 | Quizzes | `QuizBlocks` | Questions |
-| Businesses | `KindRows` | Nothing: blocks share the row |
+| Brand Spaces | `KindRows` | Nothing: blocks share the row |
 
 Example: `frontend/src/app/events/page.tsx`.
 
@@ -43,10 +43,10 @@ Example: `frontend/src/app/events/page.tsx`.
 
 Keep the whole search in the address. With nothing to search for, show the form and links to the three lists. With no results, keep the form open and suggest what to change.
 
-## Detail page (one quiz, event or business)
+## Detail page (one quiz, event or Brand Space)
 
 1. A link back to the list.
-2. The name in a topic block (`detail-hero`) with the facts and the main button (`btn-on-topic`) under it, or for a business its cover or pattern band, picture, name and description, then its main button (`btn`) and, for the owner, an edit link (`btn btn-line`). An event also has the bookmark button (`btn-on-topic-line`) for signed-in visitors, after it has ended too. Example: `frontend/src/app/businesses/[businessId]/page.tsx`.
+2. The name in a topic block (`detail-hero`) with the facts and the main button (`btn-on-topic`) under it, or for a Brand Space its cover or pattern band, picture, name and description, then its main button (`btn`) and, for the owner, an edit link (`btn btn-line`). An event also has the bookmark button (`btn-on-topic-line`) for signed-in visitors, after it has ended too. Example: `frontend/src/app/brand-spaces/[businessId]/page.tsx`.
 3. The facts, as a `facts` list.
 4. What belongs to it: the host, upcoming events, past events, earlier results.
 
@@ -94,10 +94,10 @@ The password reset pages (`frontend/src/app/password-reset/`) use the same layou
 `frontend/src/app/account/`
 
 1. `title` and the section links (from the account layout).
-2. For a person or organization, the identity header.
+2. For a person or Brand Space, the identity header.
 3. One `AccountSection` for each thing that is saved on its own.
 
-The page to edit an event or organization has a link back to the list, the name with a link to its page, a section for the images, then the details. Images come after creating, because they need something to belong to. A new event or organization opens its edit page with a message that says so.
+The page to edit an event or Brand Space has a link back to the list, the name with a link to its page, a section for the images, then the details. Images come after creating, because they need something to belong to. A new event or Brand Space opens its edit page with a message that says so.
 
 `/account/hosting` and `/account/events` have two sections, "Coming up" and "Past", each with its own page links (`EventLists`). "Create event" is the gold button there. On `/events` it is a line button.
 

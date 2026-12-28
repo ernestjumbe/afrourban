@@ -38,8 +38,8 @@ TERMS_SECTIONS = [
     _section(
         "about-these-terms",
         "About these terms",
-        "<p>These terms apply when you create an AfroUrban account, list an "
-        "organization or publish an event.</p>",
+        "<p>These terms apply when you create an AfroUrban account, list a "
+        "Brand Space or publish an event.</p>",
     ),
     _section(
         "your-account",
@@ -51,7 +51,7 @@ TERMS_SECTIONS = [
     _section(
         "content-you-publish",
         "Content you publish",
-        "<p>You keep ownership of the organizations and events you publish, and "
+        "<p>You keep ownership of the Brand Spaces and events you publish, and "
         "you give AfroUrban permission to show them on the site.</p>",
     ),
     _section(
@@ -66,7 +66,7 @@ PRIVACY_SECTIONS = [
     _section(
         "what-we-collect",
         "What we collect",
-        "<p>Your email address, username, profile details and the organizations "
+        "<p>Your email address, username, profile details and the Brand Spaces "
         "and events you create.</p>",
     ),
     _section(
@@ -78,10 +78,10 @@ PRIVACY_SECTIONS = [
     _section(
         "address-search",
         "Address search",
-        "<p>When you look up an address for an event or a business, we send the "
+        "<p>When you look up an address for an event or a Brand Space, we send the "
         "text you typed to Geoapify, a company that finds addresses. We do not tell "
         "them who you are. The address you save is stored with your event or "
-        "business and shown on its page.</p>",
+        "Brand Space and shown on its page.</p>",
     ),
     _section(
         "your-rights",

@@ -19,7 +19,7 @@ function detailLines(event: EventItem): string[] {
     ];
 }
 
-/** `/account/hosting`: the events of the signed-in user, and of the businesses they own. */
+/** `/account/hosting`: the events of the signed-in user, and of the Brand Spaces they own. */
 export default async function HostingPage({ searchParams }: { searchParams: Promise<EventListsQuery> }) {
     const lists = await loadEventLists('/events/mine/', await searchParams);
     const isEmpty = hasNoEvents(lists);
@@ -30,7 +30,7 @@ export default async function HostingPage({ searchParams }: { searchParams: Prom
                 <p className="reading">
                     {isEmpty
                         ? 'You have not created an event yet. Yours can be at a place in any country, or online.'
-                        : 'Events that you hold, for yourself or for your businesses.'}
+                        : 'Events that you hold, for yourself or for your Brand Spaces.'}
                 </p>
                 <Link href="/account/hosting/new" className={`${buttonClassName('primary')} shrink-0 self-start`}>
                     Create event

@@ -17,7 +17,7 @@ function EventDetail({ id, event, row }: { id: string; event: LoomEvent; row: nu
                 {event.host && event.hostId ? (
                     <p className="reading">
                         Hosted by{' '}
-                        <Link href={`/businesses/${event.hostId}`} className="text-link">
+                        <Link href={`/brand-spaces/${event.hostId}`} className="text-link">
                             {event.host}
                         </Link>
                     </p>

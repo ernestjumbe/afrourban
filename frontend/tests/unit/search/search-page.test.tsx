@@ -103,7 +103,7 @@ describe('/search', () => {
         expect(screen.getByRole('search')).toBeInTheDocument();
         expect(within(screen.getByRole('navigation', { name: 'Browse everything' })).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
             '/events',
-            '/businesses',
+            '/brand-spaces',
             '/quizzes',
         ]);
         expect(screen.queryByRole('link', { name: 'Clear search' })).toBeNull();
@@ -120,8 +120,8 @@ describe('/search', () => {
             '/organizations/?ordering=name&search=music&page=1&page_size=4',
             '/quizzes/?search=music&page=1&page_size=4',
         ]);
-        expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Events', 'Businesses', 'Quizzes']);
-        expect(within(typeFilter()!).getAllByRole('link').map((link) => link.textContent)).toEqual(['All 14', 'Events 12', 'Businesses 1', 'Quizzes 1']);
+        expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Events', 'Brand Spaces', 'Quizzes']);
+        expect(within(typeFilter()!).getAllByRole('link').map((link) => link.textContent)).toEqual(['All 14', 'Events 12', 'Brand Spaces 1', 'Quizzes 1']);
         expect(within(typeFilter()!).getByRole('link', { name: 'All 14' })).toHaveAttribute('aria-current', 'page');
         expect(screen.getByRole('link', { name: 'See all 12 events' })).toHaveAttribute('href', '/search?q=music&type=events');
         expect(screen.getAllByRole('link', { name: /^See all/ })).toHaveLength(1);
@@ -142,7 +142,7 @@ describe('/search', () => {
         expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/search?q=music&type=events&page=3');
         expect(screen.queryByText('Kente & Co.')).toBeNull();
         expect(within(typeFilter()!).getByRole('link', { name: 'Events 41' })).toHaveAttribute('aria-current', 'page');
-        expect(within(typeFilter()!).getByRole('link', { name: 'Businesses 2' })).toHaveAttribute('href', '/search?q=music&type=businesses');
+        expect(within(typeFilter()!).getByRole('link', { name: 'Brand Spaces 2' })).toHaveAttribute('href', '/search?q=music&type=brand-spaces');
         expect(document.querySelector('input[name="type"]')).toHaveValue('events');
     });
 
@@ -194,10 +194,10 @@ describe('/search', () => {
 
     it('shows only events when a date is set, without a type filter', async () => {
         api({ events: { results: [event(1)] } });
-        await open({ date: 'custom', from: '2099-01-01', to: '2099-01-02', type: 'businesses' });
+        await open({ date: 'custom', from: '2099-01-01', to: '2099-01-02', type: 'brand-spaces' });
 
         expect(requests()).toEqual(['/events/?date_from=2099-01-01&date_to=2099-01-02&page=1&page_size=20']);
-        expect(screen.getByText('Only events have a date, so businesses, quizzes and people are not shown.')).toBeInTheDocument();
+        expect(screen.getByText('Only events have a date, so Brand Spaces, quizzes and people are not shown.')).toBeInTheDocument();
         expect(typeFilter()).toBeNull();
         expect(screen.getByText('Event 1')).toBeInTheDocument();
     });
@@ -231,7 +231,7 @@ describe('/search', () => {
 
         expect(within(screen.getByRole('region', { name: 'Events' })).getByRole('alert')).toHaveTextContent('The service is unavailable.');
         expect(screen.getByRole('link', { name: 'Kente & Co.' })).toBeInTheDocument();
-        expect(within(typeFilter()!).getAllByRole('link').map((link) => link.textContent)).toEqual(['All', 'Events', 'Businesses 1']);
+        expect(within(typeFilter()!).getAllByRole('link').map((link) => link.textContent)).toEqual(['All', 'Events', 'Brand Spaces 1']);
     });
 
     it('repeats a search that finds nothing, keeps the form and mentions ended events only with a date', async () => {
@@ -255,7 +255,18 @@ describe('/search', () => {
         await open({ q: 'cloth', type: 'events' });
 
         expect(screen.getByText('No events found. Try other words.')).toBeInTheDocument();
-        expect(within(typeFilter()!).getByRole('link', { name: 'Businesses 1' })).toBeInTheDocument();
+        expect(within(typeFilter()!).getByRole('link', { name: 'Brand Spaces 1' })).toBeInTheDocument();
+    });
+
+    it('keeps the capitals of the name inside a sentence', async () => {
+        api({ events: { results: [event(1)] }, organizations: {}, quizzes: {} });
+        const { unmount } = await open({ q: 'cloth', type: 'brand-spaces' });
+        expect(screen.getByText('No Brand Spaces found. Try other words.')).toBeInTheDocument();
+        unmount();
+
+        api({ organizations: { count: 5, results: [business] } });
+        await open({ q: 'cloth' });
+        expect(screen.getByRole('link', { name: 'See all 5 Brand Spaces' })).toHaveAttribute('href', '/search?q=cloth&type=brand-spaces');
     });
 
     it('has one button for the form above results, which starts on the words and closes for a new search', async () => {

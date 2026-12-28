@@ -21,6 +21,7 @@ Standalone organization profiles owned by users, with authenticated browsing and
 
 ## Key concepts
 
+- People see the name "Brand Space", in messages and in the admin too. The code, the API and the database say "organization". See the [design](../../../../docs/features/brand-space-rename/design.md).
 - Organizations are separate from person profiles.
 - Organization names are case-insensitively unique per owner, not globally.
 - `physical_address` is made from the street and postcode when there is a street. Do not write one without the other: use the services.

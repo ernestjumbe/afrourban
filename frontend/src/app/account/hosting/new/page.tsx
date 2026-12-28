@@ -27,7 +27,7 @@ export default async function NewEventPage() {
                     {businesses === null ? (
                         <FormMessage
                             status="error"
-                            message="Your businesses could not be loaded, so this event can only be your own. To host for a business, try again later."
+                            message="Your Brand Spaces could not be loaded, so this event can only be your own. To host for a Brand Space, try again later."
                         />
                     ) : null}
                     <EventForm

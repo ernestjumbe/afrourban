@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { djangoPublicGet } from '@/lib/api/django-client';
 import { shortText, type ShareItem } from '@/lib/share/metadata';
 
-import { OrganizationPublicSchema } from '../../account/organizations/_lib/schemas';
+import { OrganizationPublicSchema } from '../../account/brand-spaces/_lib/schemas';
 
 type PublicBusiness = z.infer<typeof OrganizationPublicSchema>;
 
@@ -14,5 +14,5 @@ export const getPublicBusiness = cache((businessId: number) =>
 );
 
 export function businessShare(business: PublicBusiness): ShareItem {
-    return { title: business.name, text: shortText(business.description), action: 'See this business' };
+    return { title: business.name, text: shortText(business.description), action: 'See this Brand Space' };
 }
