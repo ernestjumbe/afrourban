@@ -48,6 +48,9 @@ INSTALLED_APPS = [
     "wagtail.snippets",
     "wagtail.documents",
     "wagtail.images",
+    # Saving images, documents and pages updates its index. Not together with
+    # "modelsearch": this app is a version of it, and only one may be installed.
+    "wagtail.search",
     "wagtail.admin",
     "wagtail.sites",
     "wagtail",
