@@ -54,8 +54,9 @@ with a new version label asks every user to accept it again. Settings:
 to show. It only runs with `DEBUG` on, and it is idempotent: anything that already
 exists (matched by email, name or title) is left alone.
 
-- **Legal pages:** Privacy and Cookie pages published as `1.0`; Terms published as
-  `0.9`, then `1.0`. A live page that already has real content is never overwritten.
+- **Legal pages:** Privacy and Cookie pages published as `1.1`; Terms published as
+  `0.9`, then `1.1`. Older sample pages are brought up to date. A live page that already
+  has real content is never overwritten.
 - **Accounts** (all email-verified, `@afrourban.test`): `admin` (superuser, for
   `/admin/` and `/cms/`), `editor` ("Legal editors" group), `amara` and `kwame`
   (Brand Space and event owners), and `zainab`, who accepted only Terms `0.9` and is

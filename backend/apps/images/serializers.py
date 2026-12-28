@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from rest_framework import serializers
 
-from apps.images.kinds import FAILURE_MESSAGES, KIND_CHOICES
+from apps.images.kinds import FAILURE_MESSAGES, KIND_CHOICES, LISTING_KINDS
 from apps.images.models import UploadStatus
 
 
@@ -16,6 +17,13 @@ class ImageUploadStartSerializer(serializers.Serializer):
         max_length=100, help_text="`image/jpeg`, `image/png` or `image/webp`."
     )
     size = serializers.IntegerField(help_text="Bytes, at most 10485760.")
+
+    def validate_kind(self, value: str) -> str:
+        """Refuse pictures for features that are switched off."""
+
+        if value in LISTING_KINDS and not settings.EVENTS_AND_BRAND_SPACES_ENABLED:
+            raise serializers.ValidationError("This kind of picture is not in use.")
+        return value
 
 
 class ImageUploadTargetSerializer(serializers.Serializer):

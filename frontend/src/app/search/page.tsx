@@ -7,7 +7,9 @@ import { weaveWeeks } from '@/app/events/_lib/weeks';
 import { QuizBlocks } from '@/app/quizzes/_components/QuizBlocks';
 import { ListIntro, ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { pageMetadata } from '@/lib/share/metadata';
+import { sharePage } from '@/lib/share/pages';
 
 import { CollapsibleSearch } from './_components/CollapsibleSearch';
 import { PeopleRows } from './_components/PeopleRows';
@@ -97,7 +99,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         return (
             <ListSignIn
                 title="Search"
-                body="Log in to search events, Brand Spaces, quizzes and people."
+                body={EVENTS_AND_BRAND_SPACES_ENABLED ? 'Log in to search events, Brand Spaces, quizzes and people.' : 'Log in to search quizzes and people.'}
                 path={searchHref(params, { page: params.page })}
             />
         );
@@ -118,15 +120,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (!isSearch || placeError) {
         return (
             <div className="list-page">
-                <ListIntro title="Search" body="Find events, Brand Spaces, quizzes and people by word, place or date." aside={form} />
+                <ListIntro title="Search" body={sharePage('search').description} aside={form} />
                 {hasCriteria(params) ? null : (
                     <nav aria-label="Browse everything" className="empty-page__actions">
-                        <Link href="/events" className="btn btn-line">
-                            All events
-                        </Link>
-                        <Link href="/brand-spaces" className="btn btn-line">
-                            All Brand Spaces
-                        </Link>
+                        {EVENTS_AND_BRAND_SPACES_ENABLED ? (
+                            <>
+                                <Link href="/events" className="btn btn-line">
+                                    All events
+                                </Link>
+                                <Link href="/brand-spaces" className="btn btn-line">
+                                    All Brand Spaces
+                                </Link>
+                            </>
+                        ) : null}
                         <Link href="/quizzes" className="btn btn-line">
                             All quizzes
                         </Link>

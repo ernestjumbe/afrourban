@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from apps.members.models import Follow, FollowStatus
 from apps.members.selectors import is_member, members_visible_to
-from apps.notifications.models import Notification, NotificationKind
+from apps.notifications.models import EVENT_KINDS, Notification, NotificationKind
 from apps.users.models import CustomUser
 
 
@@ -16,7 +17,7 @@ def notification_list_for(*, user: CustomUser) -> QuerySet[Notification]:
     News about people disappears when the follow, request, invite or account behind it
     is gone, or when either person blocks the other. Users without a profile page get
     none. News about a changed event shows while the user's bookmark exists, and news
-    about a removed one always.
+    about a removed one always. While events are switched off there is no news about them.
     """
 
     notifications = (
@@ -24,6 +25,8 @@ def notification_list_for(*, user: CustomUser) -> QuerySet[Notification]:
         .select_related("actor__profile", "game__quiz", "event")
         .order_by("-created_at", "-pk")
     )
+    if not settings.EVENTS_AND_BRAND_SPACES_ENABLED:
+        notifications = notifications.exclude(kind__in=EVENT_KINDS)
     # Through the reverse relations, because this app must not import `events` or
     # `quizzes`.
     bookmarks = user.event_bookmarks.filter(event=OuterRef("event"))

@@ -1,3 +1,4 @@
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { pageMetadata } from '@/lib/share/metadata';
 
 import { CancelDeletionForm, InvalidLink } from './_components/cancel-deletion-form';
@@ -26,7 +27,7 @@ export default async function CancelAccountDeletionPage({ searchParams }: Cancel
                 <h1 className="registration-intro__title registration-intro__title--wide">Changed your mind?</h1>
                 <p className="registration-intro__body">
                     A deleted account waits until its deletion date before anything is removed. Keep it before then, and everything comes
-                    back as it was: your profile, your events, and your sign-in.
+                    back as it was: your profile, {EVENTS_AND_BRAND_SPACES_ENABLED ? 'your events' : 'your quiz history'}, and your sign-in.
                 </p>
             </section>
 

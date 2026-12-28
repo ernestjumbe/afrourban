@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server';
 import { auth, isAuthConfigured } from '@/auth';
 import { SESSION_COOKIE_PATTERN, withoutUnchangedSessionCookie } from '@/lib/auth/session-writes';
 import { buildTermsAcceptUrl, isTermsGateExemptPath } from '@/lib/auth/terms-gate';
+import { isClosedPath } from '@/lib/features';
 import { siteExtensionPoints } from '@/lib/site-config';
 
 export function isReservedProtectedPath(pathname: string) {
@@ -117,6 +118,16 @@ const authenticatedProxy = auth((request) => {
 });
 
 export async function proxy(request: NextRequest) {
+    /*
+     * No page has the address `/not-open`, so the visitor gets "Page not found" with a 404. Before
+     * Auth.js, for two reasons: nobody should log in to be told that a page does not exist, and
+     * Auth.js puts the public address into the request. Behind the gateway Next.js would take a
+     * rewrite to that for another website.
+     */
+    if (isClosedPath(request.nextUrl.pathname)) {
+        return NextResponse.rewrite(new URL('/not-open', request.nextUrl));
+    }
+
     // Without AUTH_SECRET the site still serves public pages; login reports a configuration error.
     if (!isAuthConfigured()) {
         return continueRequest(request);

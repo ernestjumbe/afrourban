@@ -69,6 +69,9 @@ PLACES_DATA_FILE = (
     BASE_DIR / "apps" / "places" / "tests" / "data" / "places_sample.jsonl.gz"  # noqa: F405
 )
 
+# On, so that the tests of both features run. tests/test_quizzes_only.py turns it off.
+EVENTS_AND_BRAND_SPACES_ENABLED = True
+
 # Tests never use a real key, also when backend/.env has one.
 GEOAPIFY_API_KEY = ""
 GEOAPIFY_DAILY_LIMIT = 2800

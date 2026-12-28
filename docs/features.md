@@ -1,5 +1,9 @@
 # Feature inventory
 
+**Events and Brand Spaces are switched off for the launch:** only quizzes, profiles and what
+belongs to them are open to users. The sections below describe the features with the switch on.
+See [launching with quizzes only](features/quizzes-only-launch/launch.md).
+
 This describes source in the current checkout, including uncommitted registration
 work. Specifications and design guides are not evidence that a feature is complete.
 

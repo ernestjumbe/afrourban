@@ -1,3 +1,5 @@
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
+
 export type SiteNavigationItem = {
     label: string;
     href: string;
@@ -6,13 +8,19 @@ export type SiteNavigationItem = {
 export const siteShell = {
     wordmark: 'AfroUrban',
     tagline: 'African lives, wherever they are lived',
-    description: 'Quizzes to play, events to go to and Brand Spaces to visit, from African lives wherever they are lived.',
+    description: EVENTS_AND_BRAND_SPACES_ENABLED
+        ? 'Quizzes to play, events to go to and Brand Spaces to visit, from African lives wherever they are lived.'
+        : 'Quizzes about African lives, wherever they are lived. Play on your own or live with others.',
 };
 
 const mainNavigation: SiteNavigationItem[] = [
     { label: 'Quizzes', href: '/quizzes' },
-    { label: 'Events', href: '/events' },
-    { label: 'Brand Spaces', href: '/brand-spaces' },
+    ...(EVENTS_AND_BRAND_SPACES_ENABLED
+        ? [
+              { label: 'Events', href: '/events' },
+              { label: 'Brand Spaces', href: '/brand-spaces' },
+          ]
+        : []),
 ];
 
 /** Legal pages linked from the footer (content managed in the Wagtail CMS). */

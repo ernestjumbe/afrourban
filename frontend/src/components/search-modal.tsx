@@ -8,6 +8,7 @@ import { X } from 'lucide-react';
 import { parseSearchParams } from '@/app/search/_lib/params';
 import { suggestPlaces } from '@/app/search/actions';
 import { SearchFields } from '@/components/search-fields';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 
 type SearchModalProps = {
     isOpen: boolean;
@@ -37,6 +38,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     }, []);
 
     useEffect(() => {
+        if (!EVENTS_AND_BRAND_SPACES_ENABLED) {
+            return;
+        }
+
         let isHere = true;
 
         // Suggestions only: any place can be typed without them.

@@ -25,22 +25,39 @@ from apps.notifications.urls import (
     api_v1_urlpatterns as notifications_api_v1_urlpatterns,
 )
 from apps.organizations.urls import api_v1_urlpatterns as organizations_api_v1_urlpatterns
+from apps.organizations.urls import (
+    closed_api_v1_urlpatterns as organizations_closed_api_v1_urlpatterns,
+)
 from apps.places.urls import api_v1_urlpatterns as places_api_v1_urlpatterns
 from apps.profiles.urls import api_v1_urlpatterns as profiles_api_v1_urlpatterns
 from apps.quizzes.urls import api_v1_urlpatterns as quizzes_api_v1_urlpatterns
 from apps.users.urls import api_v1_urlpatterns as users_api_v1_urlpatterns
 
+# The standard place list and address search only serve events and Brand Spaces.
+_listing_urlpatterns = (
+    [
+        path("events/", include((events_api_v1_urlpatterns, "events-v1"))),
+        path(
+            "organizations/",
+            include((organizations_api_v1_urlpatterns, "organizations-v1")),
+        ),
+        path("places/", include((places_api_v1_urlpatterns, "places-v1"))),
+    ]
+    if settings.EVENTS_AND_BRAND_SPACES_ENABLED
+    else [
+        path(
+            "organizations/",
+            include((organizations_closed_api_v1_urlpatterns, "organizations-v1")),
+        ),
+    ]
+)
+
 api_v1_module_urlpatterns = [
     path("", include((health_api_v1_urlpatterns, "health-v1"))),
     path("", include((users_api_v1_urlpatterns, "users-v1"))),
     path("", include((quizzes_api_v1_urlpatterns, "quizzes-v1"))),
-    path("events/", include((events_api_v1_urlpatterns, "events-v1"))),
-    path(
-        "organizations/",
-        include((organizations_api_v1_urlpatterns, "organizations-v1")),
-    ),
+    *_listing_urlpatterns,
     path("images/", include((images_api_v1_urlpatterns, "images-v1"))),
-    path("places/", include((places_api_v1_urlpatterns, "places-v1"))),
     path("profiles/", include((profiles_api_v1_urlpatterns, "profiles-v1"))),
     path("members/", include((members_api_v1_urlpatterns, "members-v1"))),
     path(

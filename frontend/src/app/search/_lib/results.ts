@@ -4,6 +4,7 @@ import { OrganizationListSchema, type OrganizationList } from '@/app/account/bra
 import { EventListSchema } from '@/app/events/_lib/schemas';
 import { QuizListSchema } from '@/app/quizzes/_lib/schemas';
 import { djangoGet, type ApiResult } from '@/lib/api/django-client';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { MemberListSchema } from '@/lib/members/schemas';
 
 import { chosenType, searchableTypes, searchRequest, type SearchDates, type SearchParams, type SearchType } from './params';
@@ -61,6 +62,10 @@ const PlacesSchema = z.object({ results: z.array(z.object({ country: z.string(),
 
 /** Places with events or businesses now, to suggest while typing. Without them the search still works. */
 export async function loadPlaces(): Promise<string[]> {
+    if (!EVENTS_AND_BRAND_SPACES_ENABLED) {
+        return [];
+    }
+
     const answers = await Promise.all([djangoGet('/events/places/', PlacesSchema), djangoGet('/organizations/places/', PlacesSchema)]);
     const places = answers.flatMap((answer) => (answer.ok ? answer.data.results : []));
     const names = new Set(places.flatMap(({ country, city }) => [country, [city, country].filter(Boolean).join(', ')]));

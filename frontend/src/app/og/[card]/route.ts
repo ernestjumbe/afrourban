@@ -7,7 +7,7 @@ export const dynamic = 'force-static';
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-    return Object.keys(SHARE_PAGES).map((key) => ({ card: `${key}.png` }));
+    return Object.keys(SHARE_PAGES).filter(isSharePageKey).map((key) => ({ card: `${key}.png` }));
 }
 
 /** `/og/<page>.png`: the share image of a page that is the same for everyone. */

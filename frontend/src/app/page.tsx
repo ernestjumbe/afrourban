@@ -9,6 +9,8 @@ import { HomeSections } from '@/components/home-sections';
 import { TopicCloth, type Topic } from '@/components/topic-cloth';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
+import { siteShell } from '@/lib/site-config';
 
 import { EventListSchema } from './events/_lib/schemas';
 import { DailyQuestion } from './quizzes/_components/DailyQuestion';
@@ -17,7 +19,6 @@ import { getDailyQuestion } from './quizzes/_lib/daily-question';
 import { QuizListSchema } from './quizzes/_lib/schemas';
 
 const HERO_TITLE = '54 countries. How many do you know?';
-const HERO_BODY = 'Quizzes to play, events to go to and Brand Spaces to visit, from African lives wherever they are lived.';
 
 const QUIZ_COUNT = 8;
 const EVENT_COUNT = 4;
@@ -32,8 +33,12 @@ const topics: Topic[] = [
 /** For visitors who are not signed in. The lists need an account; the section says so once. */
 const sections = [
     { title: 'Quizzes', href: '/quizzes', note: 'Music, food, style and history' },
-    { title: 'Events', href: '/events', note: 'Nights out, classes and meet-ups' },
-    { title: 'Brand Spaces', href: '/brand-spaces', note: 'Places to eat, shop and get your hair done' },
+    ...(EVENTS_AND_BRAND_SPACES_ENABLED
+        ? [
+              { title: 'Events', href: '/events', note: 'Nights out, classes and meet-ups' },
+              { title: 'Brand Spaces', href: '/brand-spaces', note: 'Places to eat, shop and get your hair done' },
+          ]
+        : [{ title: 'Join a game', href: '/quizzes/join', note: 'Got a code? Play live with others' }]),
 ];
 
 const NOTICES: Record<string, string> = {
@@ -72,7 +77,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     const [quizzes, events] = isSignedIn
         ? await Promise.all([
               firstItems('/quizzes/', QuizListSchema, QUIZ_COUNT),
-              firstItems('/events/', EventListSchema, EVENT_COUNT),
+              EVENTS_AND_BRAND_SPACES_ENABLED ? firstItems('/events/', EventListSchema, EVENT_COUNT) : [],
           ])
         : [[], []];
     const daily = isSignedIn ? null : await getDailyQuestion();
@@ -83,7 +88,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             <HomeHero
                 content={{
                     title: HERO_TITLE,
-                    body: HERO_BODY,
+                    body: siteShell.description,
                     action: isSignedIn
                         ? { label: 'Play a quiz', href: '/quizzes' }
                         : { label: 'Create an account to play', href: '/registration' },
@@ -116,17 +121,28 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                     sections={sections}
                 />
             )}
-            <HomeBand
-                title="Play from anywhere. Host from anywhere."
-                body="Events and businesses from every country are welcome here, listed by the people who run them."
-            >
-                <Link href="/account/brand-spaces/new" className="btn">
-                    Add your Brand Space
-                </Link>
-                <Link href="/account/hosting/new" className="btn btn-line">
-                    Create event
-                </Link>
-            </HomeBand>
+            {EVENTS_AND_BRAND_SPACES_ENABLED ? (
+                <HomeBand
+                    title="Play from anywhere. Host from anywhere."
+                    body="Events and businesses from every country are welcome here, listed by the people who run them."
+                >
+                    <Link href="/account/brand-spaces/new" className="btn">
+                        Add your Brand Space
+                    </Link>
+                    <Link href="/account/hosting/new" className="btn btn-line">
+                        Create event
+                    </Link>
+                </HomeBand>
+            ) : (
+                <HomeBand title="Play together, from anywhere." body="Pick a quiz, share the code and play it live with up to six people.">
+                    <Link href="/quizzes" className="btn">
+                        Pick a quiz
+                    </Link>
+                    <Link href="/quizzes/join" className="btn btn-line">
+                        Join a game
+                    </Link>
+                </HomeBand>
+            )}
         </div>
     );
 }

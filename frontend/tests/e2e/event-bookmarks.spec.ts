@@ -1,14 +1,17 @@
 import { expect, test, type Browser } from '@playwright/test';
 
 import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, waitForHydration } from './support/django';
+import { listingsEnabled, listingsSkipReason } from './support/features';
 
 test('signed out, the bookmarked events lead to the login and back', async ({ page }) => {
+    test.skip(!listingsEnabled, listingsSkipReason);
     await page.goto('/account/events');
     await expect(page).toHaveURL(/\/login\?callbackUrl=%2Faccount%2Fevents$/);
 });
 
 test.describe('with Django', () => {
     test.skip(!djangoManage, djangoSkipReason);
+    test.skip(!listingsEnabled, listingsSkipReason);
     test.describe.configure({ timeout: 120_000 });
 
     async function newMember(browser: Browser, label: string, path: string) {

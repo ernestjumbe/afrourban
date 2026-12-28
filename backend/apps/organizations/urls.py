@@ -2,6 +2,7 @@
 
 Exported route groups:
 - `api_v1_urlpatterns` for canonical inclusion under `/api/v1/organizations/`
+- `closed_api_v1_urlpatterns` instead of it while Brand Spaces are switched off
 """
 
 from django.urls import path
@@ -9,6 +10,7 @@ from django.urls import path
 from apps.organizations.apis import (
     OrganizationCollectionApi,
     OrganizationCoverApi,
+    OrganizationDeleteApi,
     OrganizationDeletionSummaryApi,
     OrganizationDetailApi,
     OrganizationLogoApi,
@@ -38,6 +40,11 @@ api_v1_urlpatterns: list = [
         OrganizationCoverApi.as_view(),
         name="cover",
     ),
+]
+
+# Owners must still be able to delete theirs, or they could not delete their account.
+closed_api_v1_urlpatterns: list = [
+    path("<int:organization_id>/", OrganizationDeleteApi.as_view(), name="detail"),
 ]
 
 # Canonical versioned routes for module-level includes.

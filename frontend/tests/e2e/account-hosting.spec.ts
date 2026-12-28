@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, noisePng, trackCrossOriginRequests, waitForHydration } from './support/django';
+import { listingsEnabled, listingsSkipReason } from './support/features';
 
 test('signed out, the hosting pages lead to the login and back', async ({ page }) => {
+    test.skip(!listingsEnabled, listingsSkipReason);
     await page.goto('/account/hosting/new');
     await expect(page).toHaveURL(/\/login\?callbackUrl=%2Faccount%2Fhosting%2Fnew$/);
 });
@@ -15,6 +17,7 @@ const usedBefore = (page: Page) => page.getByRole('group', { name: 'Used before'
 /** The backend runs without a Geoapify key, so addresses are entered by hand. */
 test.describe('hosting with Django', () => {
     test.skip(!djangoManage, djangoSkipReason);
+    test.skip(!listingsEnabled, listingsSkipReason);
     test.describe.configure({ timeout: 120_000 });
     // Far from Lagos, so that a time of the browser would show.
     test.use({ timezoneId: 'America/Los_Angeles' });
