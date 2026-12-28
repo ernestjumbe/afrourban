@@ -29,4 +29,5 @@ This is a breaking change to `/api/v1/`: backend and frontend must be released t
 
 - **Adding or editing an image in the CMS fails** with "The modelsearch app was not found in INSTALLED_APPS". This was
   so before this work. The rules for CMS images are tested on Wagtail's form and model instead.
+  Fixed since in [#36](https://github.com/ernestjumbe/afrourban/pull/36).
 - `openapi-public.yaml` had not been regenerated for the address search. This update includes that too.
