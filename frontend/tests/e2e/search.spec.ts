@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 import { createTestUser, djangoManage, djangoSkipReason, signIn, waitForHydration } from './support/django';
+import { listingsEnabled, listingsSkipReason } from './support/features';
 
 test.describe('search', () => {
     test.skip(!djangoManage, djangoSkipReason);
+    test.skip(!listingsEnabled, listingsSkipReason);
 
     test('finds a new business by word, town and country, and narrows by type', async ({ page }) => {
         const user = createTestUser('search');

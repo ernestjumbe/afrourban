@@ -2,6 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 
 import { SearchFields } from '@/components/search-fields';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 
 import { hasCriteria, type SearchParams } from '../_lib/params';
 
@@ -16,7 +17,7 @@ type SearchFormProps = {
 /** The search, filled in with what is in the address. It keeps the content type and goes back to page 1. */
 export function SearchForm({ params, places, placeError, datesError }: SearchFormProps) {
     return (
-        <Form action="/search" role="search" aria-label="Events, Brand Spaces, quizzes and people" className="list-filters search-form">
+        <Form action="/search" role="search" aria-label={EVENTS_AND_BRAND_SPACES_ENABLED ? 'Events, Brand Spaces, quizzes and people' : 'Quizzes and people'} className="list-filters search-form">
             <SearchFields
                 values={params}
                 placeListId="search-places"

@@ -9,6 +9,7 @@ import { FollowButton } from '@/components/members/FollowButton';
 import { MemberRow } from '@/components/members/MemberRow';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { memberPath, parseUsername } from '@/lib/members/paths';
 import { MemberProfileSchema, type MemberProfile, type MemberSummary, type PartSetting, type QuizRow } from '@/lib/members/schemas';
 import { pageMetadata } from '@/lib/share/metadata';
@@ -147,7 +148,7 @@ export default async function MemberPage({ params }: { params: Promise<{ usernam
     const member = result.data;
     const isSelf = member.follow_state === 'self';
     // Nothing is even asked for on someone else's page.
-    const bookmarkedEvents = isSelf ? await BookmarkedEvents() : null;
+    const bookmarkedEvents = isSelf && EVENTS_AND_BRAND_SPACES_ENABLED ? await BookmarkedEvents() : null;
     const showsNothing = member.settings !== null && !Object.values(member.settings).some(Boolean);
     const seesNothing = !member.solo_quizzes && !member.group_quizzes && !member.following && !member.followers;
     const caption = [member.name === member.username ? '' : member.username, member.is_private ? 'Private profile' : ''].filter(Boolean).join(', ');

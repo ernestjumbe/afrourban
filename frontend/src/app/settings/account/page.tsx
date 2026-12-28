@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { auth, isAuthConfigured } from '@/auth';
 import { fetchAccountDeletionStatus } from '@/lib/auth/django';
 import { getDjangoAccessToken } from '@/lib/auth/session-token';
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { pageMetadata } from '@/lib/share/metadata';
 
 import { DeleteAccountForm } from './_components/delete-account-form';
@@ -47,7 +48,7 @@ export default async function AccountSettingsPage() {
             <section className="registration-intro">
                 <h1 className="registration-intro__title">Leaving AfroUrban.</h1>
                 <p className="registration-intro__body">
-                    Deleting your account removes your profile, your personal events, your quiz history, and your passkeys. Stories and
+                    Deleting your account removes your profile, {EVENTS_AND_BRAND_SPACES_ENABLED ? 'your personal events, ' : ''}your quiz history, and your passkeys. Stories and
                     quizzes you wrote for the editors stay published, without your name.
                 </p>
 

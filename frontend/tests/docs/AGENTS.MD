@@ -17,6 +17,7 @@ This tree separates fast schema/component checks from browser coverage. The logi
 - `unit/search/`: the search address, dates and Django requests, and the results page.
 - `unit/lib/api/`: access token, Django client and media proxy.
 - `unit/account/hosting/` and `unit/address/`: the event form, its data, actions and pages, and the address fields.
+- Events and Brand Spaces are switched off by default ([launch notes](../../../docs/features/quizzes-only-launch/launch.md)). Vitest runs with them on, except `unit/lib/quizzes-only.test.tsx`. Playwright skips their specs unless `NEXT_PUBLIC_EVENTS_AND_BRAND_SPACES_ENABLED=true` and the backend has them on too.
 - `e2e/account-hosting.spec.ts`: creating, editing and branding events, and using an address again; signed-in parts need `E2E_DJANGO_MANAGE`, with a backend that has no Geoapify key.
 - `e2e/event-bookmarks.spec.ts`: bookmarking an event and its privacy; signed-in parts need `E2E_DJANGO_MANAGE`.
 - `e2e/event-change-notifications.spec.ts`: news about a bookmarked event that changes and is removed; needs `E2E_DJANGO_MANAGE`. It makes its own event with `djangoShell()`.

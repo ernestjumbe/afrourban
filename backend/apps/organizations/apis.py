@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
 from apps.images.serializers import ImageUploadIdSerializer
@@ -226,10 +227,67 @@ class OrganizationCollectionApi(APIView):
         return Response(output_serializer.data, status=status.HTTP_201_CREATED)
 
 
-class OrganizationDetailApi(APIView):
-    """Authenticated organization detail read and mutation view."""
+class OrganizationDeleteApi(APIView):
+    """Deletion only. The one organization route while Brand Spaces are switched off."""
 
     permission_classes = [IsAuthenticated]
+    serializer_class: type[Serializer] = OrganizationDeleteInputSerializer
+
+    @extend_schema(
+        request=OrganizationDeleteInputSerializer,
+        responses={status.HTTP_204_NO_CONTENT: None},
+        description=(
+            "Permanently delete the organization, its events and their files. "
+            "Only the owner or a superuser may delete. `confirm_name` must match "
+            "the organization name (case-insensitive). There is no undo."
+        ),
+    )
+    def delete(self, request: Request, organization_id: int) -> Response:
+        """Delete the organization after a typed-name confirmation."""
+
+        input_serializer = OrganizationDeleteInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+
+        organization = get_organization_or_404(organization_id=organization_id)
+        organization_name = organization.name
+
+        try:
+            organization_delete(
+                organization=organization,
+                actor=request.user,
+                confirm_name=input_serializer.validated_data["confirm_name"],
+            )
+        except PermissionDenied:
+            log_organization_api_outcome(
+                request=request,
+                outcome="delete_permission_denied",
+                organization_name=organization_name,
+                organization_id=organization_id,
+                reason="not_owner_or_superuser",
+            )
+            raise
+        except ValidationError:
+            log_organization_api_outcome(
+                request=request,
+                outcome="delete_validation_failed",
+                organization_name=organization_name,
+                organization_id=organization_id,
+                reason="validation_error",
+            )
+            raise
+
+        log_organization_api_outcome(
+            request=request,
+            outcome="delete_success",
+            organization_name=organization_name,
+            organization_id=organization_id,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OrganizationDetailApi(OrganizationDeleteApi):
+    """Authenticated organization detail read and mutation view."""
+
     serializer_class = OrganizationUpdateInputSerializer
 
     @extend_schema(
@@ -293,57 +351,6 @@ class OrganizationDetailApi(APIView):
             context={"request": request},
         )
         return Response(output_serializer.data, status=status.HTTP_200_OK)
-
-    @extend_schema(
-        request=OrganizationDeleteInputSerializer,
-        responses={status.HTTP_204_NO_CONTENT: None},
-        description=(
-            "Permanently delete the organization, its events and their files. "
-            "Only the owner or a superuser may delete. `confirm_name` must match "
-            "the organization name (case-insensitive). There is no undo."
-        ),
-    )
-    def delete(self, request: Request, organization_id: int) -> Response:
-        """Delete the organization after a typed-name confirmation."""
-
-        input_serializer = OrganizationDeleteInputSerializer(data=request.data)
-        input_serializer.is_valid(raise_exception=True)
-
-        organization = get_organization_or_404(organization_id=organization_id)
-        organization_name = organization.name
-
-        try:
-            organization_delete(
-                organization=organization,
-                actor=request.user,
-                confirm_name=input_serializer.validated_data["confirm_name"],
-            )
-        except PermissionDenied:
-            log_organization_api_outcome(
-                request=request,
-                outcome="delete_permission_denied",
-                organization_name=organization_name,
-                organization_id=organization_id,
-                reason="not_owner_or_superuser",
-            )
-            raise
-        except ValidationError:
-            log_organization_api_outcome(
-                request=request,
-                outcome="delete_validation_failed",
-                organization_name=organization_name,
-                organization_id=organization_id,
-                reason="validation_error",
-            )
-            raise
-
-        log_organization_api_outcome(
-            request=request,
-            outcome="delete_success",
-            organization_name=organization_name,
-            organization_id=organization_id,
-        )
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class OrganizationSummaryApi(APIView):

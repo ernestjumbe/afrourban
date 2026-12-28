@@ -230,6 +230,14 @@ QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS = int(
     os.environ.get("QUIZZES_GAME_MAX_TIME_LIMIT_SECONDS", "25")
 )
 
+# Events and Brand Spaces are not open yet: only quizzes are. While this is off, their API
+# routes do not exist and nothing about them is shown. Accounts can still delete a Brand
+# Space they own, because it would stop them from deleting their account. The frontend has
+# its own switch (frontend/src/lib/features.ts); change both together.
+EVENTS_AND_BRAND_SPACES_ENABLED = os.environ.get(
+    "EVENTS_AND_BRAND_SPACES_ENABLED", "False"
+).lower() in ("true", "1", "yes")
+
 # Address suggestions (apps/places/geoapify.py). Without a key, search is off and people
 # enter addresses by hand. The limit counts the requests of everyone in one UTC day.
 GEOAPIFY_API_KEY = get_secret("GEOAPIFY_API_KEY")

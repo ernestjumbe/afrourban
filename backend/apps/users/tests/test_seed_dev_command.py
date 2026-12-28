@@ -62,15 +62,15 @@ def test_seeds_every_domain(monkeypatch):
 
     output = _seed()
 
-    # Legal: every page live; Terms published as 0.9 then 1.0.
+    # Legal: every page live; Terms published as 0.9 then 1.1.
     assert set(
         LegalPage.objects.filter(live=True).values_list("version", flat=True)
-    ) == {"1.0"}
+    ) == {"1.1"}
     assert list(
         TermsVersion.objects.order_by("published_at").values_list("version", flat=True)
     ) == [
         "0.9",
-        "1.0",
+        "1.1",
     ]
 
     # Accounts: verified, can sign in, and only Zainab must re-accept the Terms.

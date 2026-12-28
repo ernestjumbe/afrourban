@@ -1,3 +1,4 @@
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { siteShell } from '@/lib/site-config';
 
 export type SharePage = {
@@ -83,16 +84,18 @@ export const SHARE_PAGES = {
     },
     search: {
         title: 'Search',
-        description: 'Find events, Brand Spaces, quizzes and people by word, place or date.',
+        description: EVENTS_AND_BRAND_SPACES_ENABLED ? 'Find events, Brand Spaces, quizzes and people by word, place or date.' : 'Find quizzes and people.',
         path: '/search',
         headline: 'What are you looking for?',
         action: 'Start a search',
     },
     registration: {
         title: 'Create your account',
-        description: 'Join AfroUrban to play quizzes, find events and add your Brand Space. Free, takes a minute.',
+        description: EVENTS_AND_BRAND_SPACES_ENABLED
+            ? 'Join AfroUrban to play quizzes, find events and add your Brand Space. Free, takes a minute.'
+            : 'Join AfroUrban to play quizzes, on your own or live with others. Free, takes a minute.',
         path: '/registration',
-        headline: 'Play, go out, be found',
+        headline: EVENTS_AND_BRAND_SPACES_ENABLED ? 'Play, go out, be found' : 'Play on your own or together',
         action: 'Create your account',
     },
     'email-verification': {
@@ -166,7 +169,9 @@ export const SHARE_PAGES = {
     },
     notifications: {
         title: 'Notifications',
-        description: 'Invites, follow requests, new followers and changes to bookmarked events on AfroUrban.',
+        description: EVENTS_AND_BRAND_SPACES_ENABLED
+            ? 'Invites, follow requests, new followers and changes to bookmarked events on AfroUrban.'
+            : 'Invites, follow requests and new followers on AfroUrban.',
         path: '/notifications',
         action: 'See what is new',
     },
@@ -214,7 +219,7 @@ export const SHARE_PAGES = {
     },
     account: {
         title: 'Account',
-        description: 'Your AfroUrban profile, Brand Spaces and settings.',
+        description: EVENTS_AND_BRAND_SPACES_ENABLED ? 'Your AfroUrban profile, Brand Spaces and settings.' : 'Your AfroUrban profile and settings.',
         path: '/account',
         action: 'Open your account',
     },
@@ -271,6 +276,21 @@ export function sharePage(key: SharePageKey): SharePage {
     return SHARE_PAGES[key];
 }
 
+/** Pages of events and Brand Spaces. They have no image while these are switched off. */
+const LISTING_PAGES: readonly string[] = [
+    'events',
+    'event',
+    'brand-spaces',
+    'brand-space',
+    'account-events',
+    'hosting',
+    'new-event',
+    'edit-event',
+    'your-brand-spaces',
+    'new-brand-space',
+    'edit-brand-space',
+] satisfies SharePageKey[];
+
 export function isSharePageKey(value: string): value is SharePageKey {
-    return Object.hasOwn(SHARE_PAGES, value);
+    return Object.hasOwn(SHARE_PAGES, value) && (EVENTS_AND_BRAND_SPACES_ENABLED || !LISTING_PAGES.includes(value));
 }

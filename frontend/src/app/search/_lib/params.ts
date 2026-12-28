@@ -1,3 +1,4 @@
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { parsePage } from '@/lib/pagination';
 
 /*
@@ -26,6 +27,9 @@ export type DateChoice = (typeof DATE_CHOICES)[number]['value'];
 export const SEARCH_TYPES = ['events', 'brand-spaces', 'quizzes', 'people'] as const;
 
 export type SearchType = (typeof SEARCH_TYPES)[number];
+
+/** The types that are open. Without events and Brand Spaces nothing has a place or a date, so those are no part of a search. */
+const OPEN_TYPES: readonly SearchType[] = EVENTS_AND_BRAND_SPACES_ENABLED ? SEARCH_TYPES : ['quizzes', 'people'];
 
 /** What people read for each type. "Brand Space" is a name, so it has capitals inside a sentence too. */
 export const TYPE_NAMES: Record<SearchType, { heading: string; inSentence: string }> = {
@@ -74,17 +78,17 @@ function day(value: Param): string {
 
 /** Read the address. An invalid value counts as not set. */
 export function parseSearchParams(raw: RawSearchParams): SearchParams {
-    const choice = DATE_CHOICES.find(({ value }) => value === first(raw.date))?.value ?? '';
+    const choice = (EVENTS_AND_BRAND_SPACES_ENABLED && DATE_CHOICES.find(({ value }) => value === first(raw.date))?.value) || '';
     const from = choice === 'custom' ? day(raw.from) : '';
     const to = choice === 'custom' ? day(raw.to) : '';
 
     return {
         q: limited(raw.q, WORDS_MAX_LENGTH),
-        place: limited(raw.place, PLACE_MAX_LENGTH),
+        place: EVENTS_AND_BRAND_SPACES_ENABLED ? limited(raw.place, PLACE_MAX_LENGTH) : '',
         date: choice === 'custom' && !from && !to ? '' : choice,
         from,
         to,
-        type: SEARCH_TYPES.find((type) => type === first(raw.type)) ?? '',
+        type: OPEN_TYPES.find((type) => type === first(raw.type)) ?? '',
         page: parsePage(raw.page),
     };
 }
@@ -143,12 +147,12 @@ export function searchableTypes({ q, place, date }: SearchParams): { types: read
 
     if (!q.split(/\s+/).some((word) => word.length >= PEOPLE_WORD_MIN_LENGTH)) {
         return {
-            types: SEARCH_TYPES.filter((type) => type !== 'people'),
+            types: OPEN_TYPES.filter((type) => type !== 'people'),
             note: `People are only found by a word of at least ${PEOPLE_WORD_MIN_LENGTH} letters.`,
         };
     }
 
-    return { types: SEARCH_TYPES, note: '' };
+    return { types: OPEN_TYPES, note: '' };
 }
 
 /** The one type to list in full, or null to show some of each. A type that cannot match counts as not chosen. */

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { listingsEnabled } from './support/features';
+
 // ---------------------------------------------------------------------------
 // T041: Registration page rendering and basic interaction
 // ---------------------------------------------------------------------------
@@ -9,7 +11,7 @@ test.describe('Registration page', () => {
 
         const primaryNav = page.getByRole('navigation', { name: 'Primary' });
 
-        for (const label of ['Quizzes', 'Events', 'Brand Spaces', 'Log in']) {
+        for (const label of ['Quizzes', ...(listingsEnabled ? ['Events', 'Brand Spaces'] : []), 'Log in']) {
             await expect(primaryNav.getByRole('link', { name: label })).toBeVisible();
         }
 

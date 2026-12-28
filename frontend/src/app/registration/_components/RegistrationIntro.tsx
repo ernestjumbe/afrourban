@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
+
 /**
  * Intro beside the form for the registration page.
  *
@@ -14,8 +16,10 @@ export function RegistrationIntro() {
             </h1>
 
             <p className="registration-intro__body">
-                One account to play quizzes, find events, and add your own
-                Brand Space. Free, takes a minute, no algorithm.
+                {EVENTS_AND_BRAND_SPACES_ENABLED
+                    ? 'One account to play quizzes, find events, and add your own Brand Space.'
+                    : 'One account to play quizzes, on your own or live with others.'}{' '}
+                Free, takes a minute, no algorithm.
             </p>
 
             <ul className="registration-intro__list" role="list">

@@ -68,9 +68,9 @@ test.describe('Terms re-accept gate', () => {
     test('sends a signed-in user who must re-accept to /legal/accept', async ({ page, context, baseURL }) => {
         await context.addCookies([{ name: SESSION_COOKIE, value: await sessionCookie(true), url: baseURL! }]);
 
-        await page.goto('/events?page=2');
+        await page.goto('/quizzes?page=2');
 
-        await expect(page).toHaveURL(/\/legal\/accept\?callbackUrl=%2Fevents%3Fpage%3D2$/);
+        await expect(page).toHaveURL(/\/legal\/accept\?callbackUrl=%2Fquizzes%3Fpage%3D2$/);
         await expect(page.getByRole('heading', { level: 1, name: /terms of service have changed/i })).toBeVisible();
 
         // The gate must not catch the logo files.
@@ -84,7 +84,7 @@ test.describe('Terms re-accept gate', () => {
 
         await context.addCookies([{ name: SESSION_COOKIE, value, url: baseURL! }]);
         const sessionLoaded = page.waitForResponse('**/api/auth/session');
-        await page.goto('/events');
+        await page.goto('/quizzes');
         expect(await (await sessionLoaded).json()).toMatchObject({ termsNeedsAcceptance: true });
 
         const cookies = await context.cookies();

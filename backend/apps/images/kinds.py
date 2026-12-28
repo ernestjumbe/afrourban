@@ -39,6 +39,12 @@ KIND_CHOICES = [
 ]
 
 
+# Not accepted from the site while events and Brand Spaces are switched off.
+LISTING_KINDS = frozenset(
+    {ImageKind.ORGANIZATION_LOGO, ImageKind.ORGANIZATION_COVER, ImageKind.EVENT_COVER}
+)
+
+
 class FailureCode(StrEnum):
     """Why an image was refused."""
 

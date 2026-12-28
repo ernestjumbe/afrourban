@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, tinyPng, waitForHydration } from './support/django';
+import { listingsEnabled, listingsSkipReason } from './support/features';
 
 test.describe('account organizations', () => {
     test.skip(!djangoManage, djangoSkipReason);
+    test.skip(!listingsEnabled, listingsSkipReason);
 
     test('creates, edits and brands an organization only its owner can open', async ({ page, browser }) => {
         const owner = createTestUser('orgown');

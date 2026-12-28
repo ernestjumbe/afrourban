@@ -1,3 +1,5 @@
+import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
+
 export type AccountSectionLink = {
     label: string;
     href: string;
@@ -10,9 +12,13 @@ export const accountSections: readonly AccountSectionLink[] = [
     { label: 'Profile', href: '/account/profile' },
     { label: 'Followers', href: '/account/followers', isForMembers: true },
     { label: 'Privacy', href: '/account/privacy', isForMembers: true },
-    { label: 'Saved events', href: '/account/events' },
-    { label: 'Hosting', href: '/account/hosting' },
-    { label: 'Your Brand Spaces', href: '/account/brand-spaces' },
+    ...(EVENTS_AND_BRAND_SPACES_ENABLED
+        ? [
+              { label: 'Saved events', href: '/account/events' },
+              { label: 'Hosting', href: '/account/hosting' },
+              { label: 'Your Brand Spaces', href: '/account/brand-spaces' },
+          ]
+        : []),
     { label: 'Settings', href: '/account/settings' },
 ];
 

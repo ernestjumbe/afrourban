@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- quizzes-only-launch: Switched off events and Brand Spaces for the launch with one switch per side (`EVENTS_AND_BRAND_SPACES_ENABLED` in Django, `NEXT_PUBLIC_EVENTS_AND_BRAND_SPACES_ENABLED` at the frontend build, both off by default): their pages and API routes answer 404, no menu, search or text names them, and the sample legal pages cover quizzes only (version 1.1)
 - brand-space-rename: Renamed the feature people knew as "business" and "organization" to "Brand Space" in every text, share image, message and the Django admin, and moved its pages to `/brand-spaces`, `/account/brand-spaces`, `/og/brand-spaces/*.png` and `/search?type=brand-spaces` (no redirects); the code, API and database keep "organization"
 - image-uploads: Added `apps/images` (`/api/v1/images/uploads/`, signed browser uploads straight to Spaces up to 10 MB, two WebP sizes made in the worker, a deletion list with a daily cleanup at 04:00 UTC, `images_resize_existing`, `IMAGE_UPLOAD_DIRECT`), `upload_id` instead of files in the avatar, logo, cover and quiz choice APIs, small image addresses in every answer, and an upload field with progress
 - address-search: Added address suggestions from Geoapify (`apps/places/geoapify.py`, `/api/v1/places/addresses/`, `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT`), local times for events (`timezone`, `starts_on`, `ends_on`, `start_local`/`end_local`, `events_set_local_days` on every start and release), separate street, postcode and coordinates, `/api/v1/events/mine/` and `/api/v1/events/addresses/`, and frontend `/account/hosting` to create and edit events
@@ -145,6 +146,9 @@ Python 3.13: Follow standard conventions
 
 ## Key concepts
 
+- **Only quizzes are open.** Events and Brand Spaces are built but switched off ([what that means and how to open them](docs/features/quizzes-only-launch/launch.md)).
+  What this file says about them is true with the switch on. A new page, link or text about them must check
+  `EVENTS_AND_BRAND_SPACES_ENABLED` (`frontend/src/lib/features.ts`, `backend/config/settings/base.py`). Tests run with it on.
 - People see "Brand Space", always with both capitals. Code and the API say "organization", and older frontend code also says
   "business". Never change the case of the name in code. Addresses say `brand-spaces`.
 - Django apps live in `backend/apps/<domain>/` (`AppConfig.name = "apps.<domain>"`,

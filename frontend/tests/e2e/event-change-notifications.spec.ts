@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { createTestUser, djangoManage, djangoShell, djangoSkipReason, newProjectContext, signIn, waitForHydration } from './support/django';
+import { listingsEnabled, listingsSkipReason } from './support/features';
 
 /** An upcoming event of this test's own, so that seed events stay as they are. */
 function createEvent(title: string): number {
@@ -48,6 +49,7 @@ Event.objects.get(pk=${id}).delete()
 
 test.describe('with Django', () => {
     test.skip(!djangoManage, djangoSkipReason);
+    test.skip(!listingsEnabled, listingsSkipReason);
     test.describe.configure({ timeout: 120_000 });
 
     const bell = (page: Page) => page.getByRole('link', { name: /^Notifications/ });
