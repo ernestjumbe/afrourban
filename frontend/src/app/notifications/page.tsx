@@ -14,7 +14,7 @@ export const metadata = pageMetadata('notifications', { robots: { index: false }
 
 const PATH = '/notifications';
 
-/** `/notifications`: invites, follow requests and followers, the newest first. The proxy asks for a login. */
+/** `/notifications`: invites, follow requests, followers and changed events, the newest first. The proxy asks for a login. */
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
     const page = parsePage((await searchParams).page);
     const result = await djangoGet(`/notifications/?page=${page}`, NotificationListSchema);
@@ -25,7 +25,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
     return (
         <div className="list-page">
-            <ListIntro title="Notifications" body="Invites to games, follow requests and new followers. They are deleted after 90 days." />
+            <ListIntro title="Notifications" body="Invites to games, follow requests, new followers and changes to events you bookmarked. They are deleted after 90 days." />
             {result.ok ? (
                 // Not `ListPage`: the list has to stay when its last request is answered, to say what happened.
                 <>

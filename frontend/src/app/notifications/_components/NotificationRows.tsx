@@ -13,13 +13,14 @@ import { displayFontClass } from '@/lib/display-font';
 import type { MemberActionResult } from '@/lib/members/action-result';
 import { memberPath } from '@/lib/members/paths';
 
-import type { NotificationItem } from '../_lib/schemas';
+import type { NotificationItem, PeopleNews } from '../_lib/schemas';
 import { timeAgo } from '../_lib/time-ago';
+import { EventActions, EventPicture, EventText } from './EventNews';
 
 type Act = (action: () => Promise<MemberActionResult>, done: string) => Promise<MemberActionResult>;
 
 /** What the member did, after their name. */
-function whatHappened({ kind, quiz_title: quiz }: NotificationItem): ReactNode {
+function whatHappened({ kind, quiz_title: quiz }: PeopleNews): ReactNode {
     switch (kind) {
         case 'quiz_invite':
             return (
@@ -36,10 +37,21 @@ function whatHappened({ kind, quiz_title: quiz }: NotificationItem): ReactNode {
     }
 }
 
+function PeopleText({ item }: { item: PeopleNews }) {
+    return (
+        <p className="notification__text">
+            <Link href={memberPath(item.actor.username)} className={`notification__name ${displayFontClass(item.actor.name)}`}>
+                {item.actor.name}
+            </Link>{' '}
+            {whatHappened(item)}
+        </p>
+    );
+}
+
 /** An invite to a game that can still be joined. */
 const isOpenInvite = (item: NotificationItem) => item.invite_state === 'open' && item.game_code !== null;
 
-function RowActions({ item, isMain, act }: { item: NotificationItem; isMain: boolean; act: Act }) {
+function PeopleActions({ item, isMain, act }: { item: PeopleNews; isMain: boolean; act: Act }) {
     const { actor, game_code: code } = item;
 
     switch (item.kind) {
@@ -122,22 +134,19 @@ export function NotificationRows({ notifications, now, empty }: NotificationRows
                 <ul className="member-rows">
                     {notifications.map((item) => (
                         <li key={item.id} className={unread.has(item.id) ? 'member-row notification--unread' : 'member-row'}>
-                            <MemberPicture member={item.actor} />
+                            {item.actor ? <MemberPicture member={item.actor} /> : <EventPicture item={item} />}
                             <div className="member-row__who">
-                                <p className="notification__text">
-                                    <Link href={memberPath(item.actor.username)} className={`notification__name ${displayFontClass(item.actor.name)}`}>
-                                        {item.actor.name}
-                                    </Link>{' '}
-                                    {whatHappened(item)}
-                                </p>
+                                {item.actor ? <PeopleText item={item} /> : <EventText item={item} />}
                                 <span className="member-row__note">
                                     {unread.has(item.id) ? <strong className="notification__unread">Unread, </strong> : null}
                                     <time dateTime={item.created_at}>{timeAgo(item.created_at, now)}</time>
                                 </span>
                             </div>
-                            <div className="member-row__actions">
-                                <RowActions item={item} isMain={item.id === mainId} act={act} />
-                            </div>
+                            {item.kind === 'event_removed' ? null : (
+                                <div className="member-row__actions">
+                                    {item.actor ? <PeopleActions item={item} isMain={item.id === mainId} act={act} /> : <EventActions item={item} />}
+                                </div>
+                            )}
                         </li>
                     ))}
                 </ul>

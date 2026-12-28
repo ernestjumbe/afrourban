@@ -166,7 +166,7 @@ export const SHARE_PAGES = {
     },
     notifications: {
         title: 'Notifications',
-        description: 'Invites, follow requests and new followers on AfroUrban.',
+        description: 'Invites, follow requests, new followers and changes to bookmarked events on AfroUrban.',
         path: '/notifications',
         action: 'See what is new',
     },

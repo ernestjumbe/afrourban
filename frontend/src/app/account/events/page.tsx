@@ -18,6 +18,17 @@ const LISTS = [
     { when: 'past', title: 'Past', empty: 'No past events here yet.' },
 ] as const;
 
+/** Where a member hears about changes. */
+const News = () => (
+    <p className="reading">
+        We tell you in your{' '}
+        <Link href="/notifications" className="text-link">
+            notifications
+        </Link>{' '}
+        when the time, place or title changes, or when an upcoming event is removed.
+    </p>
+);
+
 type AccountEventsPageProps = {
     /** Each list has its own page number. */
     searchParams: Promise<Partial<Record<(typeof LISTS)[number]['when'], string | string[]>>>;
@@ -37,12 +48,15 @@ export default async function AccountEventsPage({ searchParams }: AccountEventsP
     // Said once, instead of two empty lists.
     if (lists.every(({ result }) => result.ok && result.data.count === 0)) {
         return (
-            <p className="reading">
-                You have not bookmarked any events yet.{' '}
-                <Link href="/events" className="text-link">
-                    Find an event
-                </Link>
-            </p>
+            <div className="flex flex-col gap-4">
+                <p className="reading">
+                    You have not bookmarked any events yet.{' '}
+                    <Link href="/events" className="text-link">
+                        Find an event
+                    </Link>
+                </p>
+                <News />
+            </div>
         );
     }
 
@@ -51,12 +65,15 @@ export default async function AccountEventsPage({ searchParams }: AccountEventsP
 
     return (
         <div className="flex flex-col gap-8">
-            <p className="reading">
-                Events you have bookmarked. Only you see them.{' '}
-                <Link href="/events" className="text-link">
-                    Find more events
-                </Link>
-            </p>
+            <div className="flex flex-col gap-4">
+                <p className="reading">
+                    Events you have bookmarked. Only you see them.{' '}
+                    <Link href="/events" className="text-link">
+                        Find more events
+                    </Link>
+                </p>
+                <News />
+            </div>
             {lists.map(({ when, title, empty, page, result }) => (
                 <section key={when} id={when} aria-labelledby={`${when}-heading`} className="panel people-section">
                     <h2 id={`${when}-heading`} className="heading-sm">
