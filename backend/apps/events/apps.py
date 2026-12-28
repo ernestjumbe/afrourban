@@ -9,3 +9,7 @@ class EventsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.events"
     label = "events"
+
+    def ready(self) -> None:
+        """Connect the signal that tells people about removed events."""
+        from apps.events import signals  # noqa: F401

@@ -13,8 +13,9 @@ Scheduled activities with personal or organization ownership, validated location
 - [models.py](../models.py): event categories, location modes, ownership/schedule constraints, audit records, and bookmarks.
 - [services.py](../services.py) and [permissions.py](../permissions.py): organizer resolution, authorized mutations, audit persistence, and cover lifecycle.
 - [bookmark_services.py](../bookmark_services.py): adding and removing bookmarks.
+- [announcements.py](../announcements.py) and [signals.py](../signals.py): telling people who bookmarked an event that it changed or was removed. [locations.py](../locations.py) has the one stored form of a location, for these and the audit.
 - [serializers.py](../serializers.py), [apis.py](../apis.py), and [urls.py](../urls.py): structured locations and HTTP orchestration.
-- [tests](../tests/): creation, detail, auditing, listing, cover, bookmark, selector, routing, and schema behavior.
+- [tests](../tests/): creation, detail, auditing, listing, cover, bookmark, announcement, removal, selector, routing, and schema behavior.
 
 ## Documentation
 
@@ -30,4 +31,5 @@ Scheduled activities with personal or organization ownership, validated location
 - Audit entries track selected changed fields, not every mutation.
 - Organizer context cannot be changed through the update API.
 - Bookmarks are private to the user who made them: never in the members API, the admin, a count or a log.
+- A new title, time or place is told to everyone with a bookmark but the editor, through [notifications](../../notifications/docs/AGENTS.MD). Code that changes these fields for a person must lock the event, take `event_snapshot()` before saving, and call `event_change_announce()` in the same transaction. Code that only tidies data must not.
 - `is_bookmarked` in a full event is about the caller. Load the event with its viewer, or the serializer default silently says `false`.

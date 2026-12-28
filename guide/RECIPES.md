@@ -67,7 +67,7 @@ Someone who does not exist, has blocked the visitor, or has no page gives the sa
 `frontend/src/app/notifications/page.tsx`
 
 1. `title` and one line on what is here and for how long.
-2. A list, newest first: picture, one sentence, and when. An unread row has a bar in the margin and the word "Unread". The newest game that can be joined has the gold button. The action stands in the row, so nothing has to be opened.
+2. A list, newest first: picture, one sentence, and when. News about an event has a square in the colour of its topic with a calendar instead of a picture, and a line for each thing that is new, followed by what it was before in `--ink-muted`. The picture stands beside the first line. On a phone the buttons of every row stand below the text, in line with it. A removed event has a neutral square with a crossed-out calendar, no link and no button. Say that it is not on AfroUrban any more, never "cancelled". An unread row has a bar in the margin and the word "Unread". The newest game that can be joined has the gold button, and all other buttons are line buttons. The action stands in the row, so nothing has to be opened.
 3. When an action removes a row, the focus moves to the list, and a message says what happened. An empty list says so.
 
 ## Playing a quiz

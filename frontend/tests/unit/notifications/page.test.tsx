@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { acceptAction, followAction } from '@/app/members/actions';
-import type { NotificationItem } from '@/app/notifications/_lib/schemas';
+import type { NotificationItem, PeopleNews } from '@/app/notifications/_lib/schemas';
 import { timeAgo } from '@/app/notifications/_lib/time-ago';
 import { markReadAction } from '@/app/notifications/actions';
 import NotificationsPage from '@/app/notifications/page';
@@ -18,13 +18,14 @@ vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn() }));
 vi.mock('@/app/notifications/actions', () => ({ markReadAction: vi.fn() }));
 vi.mock('@/app/members/actions', () => ({ acceptAction: vi.fn(), declineAction: vi.fn(), followAction: vi.fn(), unfollowAction: vi.fn() }));
 
-function item(id: number, kind: NotificationItem['kind'], changes: Partial<NotificationItem> = {}): NotificationItem {
+function item(id: number, kind: PeopleNews['kind'], changes: Partial<PeopleNews> = {}): PeopleNews {
     return {
         id,
         kind,
         created_at: '2026-12-26T12:00:00Z',
         is_read: true,
         actor: member(),
+        event: null,
         quiz_title: null,
         invite_state: null,
         game_code: null,
@@ -32,7 +33,7 @@ function item(id: number, kind: NotificationItem['kind'], changes: Partial<Notif
     };
 }
 
-const invite = (id: number, changes: Partial<NotificationItem>) => item(id, 'quiz_invite', { quiz_title: 'Highlife legends', ...changes });
+const invite = (id: number, changes: Partial<PeopleNews>) => item(id, 'quiz_invite', { quiz_title: 'Highlife legends', ...changes });
 const page = (query: { page?: string } = {}) => NotificationsPage({ searchParams: Promise.resolve(query) });
 const answer = (...items: NotificationItem[]) => vi.mocked(djangoGet).mockResolvedValue(ok(listOf(items)));
 const rows = () => screen.getAllByRole('listitem');

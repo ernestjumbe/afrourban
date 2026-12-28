@@ -3084,8 +3084,9 @@ paths:
     get:
       operationId: notifications_list
       description: 'Newest first, and only while they are true: a follow that ended,
-        a withdrawn request or a blocked person takes the notification away. Reading
-        the list does not mark anything as read.'
+        a withdrawn request, a blocked person or a removed bookmark takes the notification
+        away. News about an event never says who changed it. Reading the list does
+        not mark anything as read.'
       summary: List the caller's notifications
       parameters:
       - in: query
@@ -5488,6 +5489,16 @@ components:
         * `business_networking` - Business & Networking
         * `education_workshop` - Education & Workshop
         * `other` - Other
+    ChangedEnum:
+      enum:
+      - title
+      - time
+      - place
+      type: string
+      description: |-
+        * `title` - title
+        * `time` - time
+        * `place` - place
     ChoiceOption:
       type: object
       description: 'A choice as shown to a user: text or image only.'
@@ -5801,6 +5812,32 @@ components:
       - tickets_url
       - title
       - updated_at
+    EventFacts:
+      type: object
+      description: An event at one moment.
+      properties:
+        title:
+          type: string
+          readOnly: true
+        start_at:
+          type: string
+          format: date-time
+          readOnly: true
+        end_at:
+          type: string
+          format: date-time
+          readOnly: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/EventNewsPlace'
+          readOnly: true
+          nullable: true
+          description: Null for a removed event.
+      required:
+      - end_at
+      - place
+      - start_at
+      - title
     EventListResponse:
       type: object
       description: Pagination envelope serializer for event collection responses.
@@ -5886,6 +5923,66 @@ components:
       description: |-
         * `physical` - Physical
         * `web` - Web
+    EventNews:
+      type: object
+      description: What changed in an event. A removed event has only its old facts.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          nullable: true
+        category:
+          type: string
+          readOnly: true
+          nullable: true
+        changed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangedEnum'
+          readOnly: true
+          description: In this order. `place` also stands for a new street, postcode,
+            state or web address, which are only on the event itself.
+        old:
+          allOf:
+          - $ref: '#/components/schemas/EventFacts'
+          readOnly: true
+        new:
+          allOf:
+          - $ref: '#/components/schemas/EventFacts'
+          readOnly: true
+          nullable: true
+      required:
+      - category
+      - changed
+      - id
+      - new
+      - old
+    EventNewsPlace:
+      type: object
+      description: Where an event is, without the street, postcode, state or web address
+        (FR-25).
+      properties:
+        type:
+          type: string
+          readOnly: true
+          description: '`physical` or `web`.'
+        venue:
+          type: string
+          readOnly: true
+          nullable: true
+        city:
+          type: string
+          readOnly: true
+          nullable: true
+        country:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - city
+      - country
+      - type
+      - venue
     EventPlace:
       type: object
       description: A country and city with at least one event that has not ended.
@@ -6406,12 +6503,16 @@ components:
       - follow_request
       - request_accepted
       - new_follower
+      - event_changed
+      - event_removed
       type: string
       description: |-
         * `quiz_invite` - Quiz invite
         * `follow_request` - Follow request
         * `request_accepted` - Request accepted
         * `new_follower` - New follower
+        * `event_changed` - Event changed
+        * `event_removed` - Event removed
     LegalBlock:
       type: object
       description: Schema-only description of one body block.
@@ -6614,8 +6715,10 @@ components:
       - username
     Notification:
       type: object
-      description: One notification. The last three fields are null unless it is an
-        invite.
+      description: |-
+        One notification. The last three fields are null unless it is an invite.
+
+        News about an event has an `event` and no `actor`. All other news is the opposite.
       properties:
         id:
           type: integer
@@ -6635,6 +6738,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/MemberSummary'
           readOnly: true
+          nullable: true
+        event:
+          allOf:
+          - $ref: '#/components/schemas/EventNews'
+          readOnly: true
+          nullable: true
         quiz_title:
           type: string
           readOnly: true
@@ -6653,6 +6762,7 @@ components:
       required:
       - actor
       - created_at
+      - event
       - game_code
       - id
       - invite_state

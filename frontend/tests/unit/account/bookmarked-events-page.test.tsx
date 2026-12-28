@@ -28,6 +28,16 @@ const event = (id: number, title: string): EventItem => ({
     is_bookmarked: true,
 });
 
+const NEWS = 'We tell you in your notifications when the time, place or title changes, or when an upcoming event is removed.';
+
+/** The sentence is a paragraph of its own, with a link in it. */
+function expectNews() {
+    const link = within(screen.getByText(/We tell you in your/)).getByRole('link', { name: 'notifications' });
+
+    expect(link).toHaveAttribute('href', '/notifications');
+    expect(link.parentElement).toHaveTextContent(NEWS);
+}
+
 const list = (results: EventItem[], more = {}) => ({
     ok: true as const,
     status: 200,
@@ -59,6 +69,7 @@ describe('/account/events', () => {
 
         expect(section('Coming up').getByRole('link', { name: 'Afrobeats Night' })).toHaveAttribute('href', '/events/1');
         expect(section('Past').getByRole('link', { name: 'Winter market' })).toHaveAttribute('href', '/events/2');
+        expectNews();
         // Staff cannot use the members API.
         expect(vi.mocked(djangoGet).mock.calls.map(([path]) => path)).toEqual([UPCOMING, PAST]);
     });
@@ -93,6 +104,7 @@ describe('/account/events', () => {
 
         expect(screen.getByText(/You have not bookmarked any events yet\./)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Find an event' })).toHaveAttribute('href', '/events');
+        expectNews();
         expect(screen.queryByRole('region')).not.toBeInTheDocument();
     });
 

@@ -223,7 +223,7 @@ a.member-row__name:hover {
     cursor: not-allowed;
 }
 
-/* Notifications: rows of people with a sentence instead of a name. */
+/* Notifications: rows with a sentence instead of a name. */
 .notifications {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -255,6 +255,55 @@ a.member-row__name:hover {
 .notification__name:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
+}
+
+/* What is new about an event, a line each. The text font has every letter of a title or a place. */
+.notification__detail {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+/* What it was before. */
+.notification__detail--old {
+    color: var(--ink-muted);
+}
+
+/* Rows can be long, so the picture stands beside the first line and not in the middle. */
+.notifications .member-row > :first-child {
+    align-self: flex-start;
+}
+
+/* On a phone the text needs the width, so the buttons go below it, in line with it. 64px is the picture and the gap. */
+@media (max-width: 479px) {
+    .notifications .member-row__who {
+        flex-basis: 200px;
+    }
+
+    .notifications .member-row__actions {
+        flex-basis: 100%;
+        padding-left: 64px;
+    }
+}
+
+/* A square where people have a round picture. */
+.notification__event {
+    display: flex;
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    background: var(--topic);
+    color: var(--on-topic);
+}
+
+/* No topic: the panel colour would hardly show on the page. */
+.notification__event.topic-none {
+    border: 1px solid var(--thread);
 }
 
 .notification__unread {

@@ -6,6 +6,7 @@ from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from django.core.exceptions import ValidationError
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
+from apps.common.admin import HidePrivateRelationsMixin
 from apps.legal.admin import TermsAcceptanceInline
 from apps.users.models import (
     AccountDeletionRequest,
@@ -39,7 +40,7 @@ class CustomUserChangeForm(UserChangeForm):
 
 
 @admin.register(CustomUser)
-class CustomUserAdmin(BaseUserAdmin):
+class CustomUserAdmin(HidePrivateRelationsMixin, BaseUserAdmin):
     """Admin interface for CustomUser model.
 
     Customizes the default UserAdmin to work with email-based

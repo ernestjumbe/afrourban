@@ -14,3 +14,12 @@ It asks for the number when the page changes, every minute while the tab is visi
 - The first day says how long ago (`_lib/time-ago.ts`), counted from when the server drew the page, so that both sides write the same words. Later it is the date.
 - The newest game that can be joined has the page's one gold button.
 - An invite has the game's code only while the game can be joined.
+
+## News about events
+
+- `kind` decides the type. News about people has an `actor` and `event: null`; `event_changed` and `event_removed` have the opposite. Only a removal has no `id` and no `new`, so it has no link and no button.
+- **A changed event comes as a new notification with a new ID**, and the unread one before it is gone. So `MarkRead`, which marks every ID up to the newest one shown, never marks a change that came after the page was loaded. The bell, its count and the actions work as they did before.
+- `changed` says what to write. The page writes the time, the place and then the title, because the first two decide whether somebody can come. Below a new time or place stands what it was before, in the muted colour. With one change the heading says it: "has a new time", "has moved" or "has a new name". The API leaves out the street, the postcode, the state and the web address. When `place` changed but both places look the same, the row therefore says "The address has changed." or "The link to join has changed."
+- The square has the colour of the event's topic. A removed event has no category, so its square is neutral. So is that of a changed event in a category without a topic, and therefore the calendar of a removed event is crossed out.
+- The button is a line button. The gold one stays with game invites.
+- The lines below the title use the text font, which has every letter, so they do not need `displayFontClass`.

@@ -38,6 +38,11 @@ export function createTestUser(label: string, dateOfBirth?: string): TestUser {
     return user;
 }
 
+/** Run Python in `manage.py shell`, for what no command does. Returns what it prints. */
+export function djangoShell(code: string): string {
+    return execSync(`${djangoManage} shell`, { input: code, stdio: ['pipe', 'pipe', 'pipe'], encoding: 'utf8' });
+}
+
 /**
  * Sign in through the real login form and wait to land on `path`. A fresh user
  * has not accepted the Terms, so when the backend has published Terms this also

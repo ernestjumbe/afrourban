@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import uuid
 from datetime import datetime
@@ -14,6 +13,11 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.events.announcements import event_change_announce, event_snapshot
+from apps.events.locations import (
+    serialize_event_location,
+    serialize_location_for_audit,
+)
 from apps.events.models import (
     Event,
     EventAuditEntry,
@@ -194,34 +198,6 @@ def validate_event_location(
         }
 
     raise ValidationError({"location_type": [INVALID_LOCATION_TYPE_ERROR]})
-
-
-def serialize_location_for_audit(
-    *,
-    location_type: str,
-    location_web_url: str | None,
-    location_country: str | None,
-    location_state: str | None,
-    location_city: str | None,
-    location_postcode: str | None,
-    location_venue: str | None,
-    location_street: str | None,
-) -> str:
-    """Serialize the normalized event location state for audit persistence."""
-
-    return json.dumps(
-        {
-            "type": location_type,
-            "web_url": location_web_url,
-            "country": location_country,
-            "state": location_state,
-            "city": location_city,
-            "postcode": location_postcode,
-            "venue": location_venue,
-            "street": location_street,
-        },
-        sort_keys=True,
-    )
 
 
 def validate_event_cover_image(*, uploaded_file: UploadedFile) -> UploadedFile:
@@ -459,7 +435,7 @@ def event_update(
         else normalize_optional_text(value=cast("str | None", tickets_url))
     )
 
-    location_before = _serialize_event_location(event=event)
+    location_before = serialize_event_location(event=event)
     location_after = serialize_location_for_audit(
         location_type=str(normalized_location["location_type"]),
         location_web_url=cast("str | None", normalized_location["location_web_url"]),
@@ -554,12 +530,19 @@ def event_update(
         unique_fields_to_update.append("updated_at")
 
         with transaction.atomic():
+            old = None
+            if audit_changes:
+                # `event` can be out of date when two people edit at once.
+                locked = Event.objects.select_for_update().get(pk=event.pk)
+                old = event_snapshot(event=locked)
             event.save(update_fields=unique_fields_to_update)
             create_event_audit_entries(
                 event=event,
                 actor=actor,
                 changes=audit_changes,
             )
+            if old is not None:
+                event_change_announce(event_id=event.pk, old=old, actor=actor)
 
     log_event_outcome(
         outcome="update_success",
@@ -731,21 +714,6 @@ def log_event_outcome(
         reason=reason,
         audit_entry_count=audit_entry_count,
         details=details,
-    )
-
-
-def _serialize_event_location(*, event: Event) -> str:
-    """Serialize the current event location into the audit representation."""
-
-    return serialize_location_for_audit(
-        location_type=event.location_type,
-        location_web_url=event.location_web_url,
-        location_country=event.location_country,
-        location_state=event.location_state,
-        location_city=event.location_city,
-        location_postcode=event.location_postcode,
-        location_venue=event.location_venue,
-        location_street=event.location_street,
     )
 
 

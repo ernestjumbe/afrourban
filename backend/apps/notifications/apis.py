@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.common.pagination import PageQuerySerializer, page_payload
 from apps.members.serializers import member_summaries
-from apps.notifications.models import Notification
+from apps.notifications.models import EVENT_KINDS, Notification
 from apps.notifications.selectors import (
     notification_list_for,
     notification_unread_count,
@@ -63,6 +63,46 @@ def _invite_fields(*, notification: Notification, now: datetime) -> dict[str, An
     }
 
 
+def _event_facts(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Return what the page may show of a snapshot. The rest stays here (FR-25)."""
+
+    location = snapshot.get("location")
+    return {
+        "title": snapshot["title"],
+        "start_at": datetime.fromisoformat(snapshot["start_at"]),
+        "end_at": datetime.fromisoformat(snapshot["end_at"]),
+        "place": location
+        and {key: location[key] for key in ("type", "venue", "city", "country")},
+    }
+
+
+def _event_fields(*, notification: Notification) -> dict[str, Any] | None:
+    if notification.kind not in EVENT_KINDS:
+        return None
+    event, new = notification.event, notification.event_new
+    old: dict[str, Any] = notification.event_old or {}
+    changed = []
+    if new is not None:
+        facts = {
+            "title": ["title"],
+            "time": ["start_at", "end_at"],
+            # The whole location, so that a new street counts too.
+            "place": ["location"],
+        }
+        changed = [
+            fact
+            for fact, keys in facts.items()
+            if any(old[key] != new[key] for key in keys)
+        ]
+    return {
+        "id": event and event.pk,
+        "category": event and event.category,
+        "changed": changed,
+        "old": _event_facts(old),
+        "new": new and _event_facts(new),
+    }
+
+
 class NotificationListApi(APIView):
     """GET /api/v1/notifications/"""
 
@@ -73,7 +113,8 @@ class NotificationListApi(APIView):
         summary="List the caller's notifications",
         description=(
             "Newest first, and only while they are true: a follow that ended, a "
-            "withdrawn request or a blocked person takes the notification away. "
+            "withdrawn request, a blocked person or a removed bookmark takes the "
+            "notification away. News about an event never says who changed it. "
             "Reading the list does not mark anything as read."
         ),
         operation_id="notifications_list",
@@ -94,7 +135,7 @@ class NotificationListApi(APIView):
         start = (page - 1) * page_size
         shown = list(notifications[start : start + page_size])
 
-        actors = {n.actor_id: n.actor for n in shown}
+        actors = {n.actor.pk: n.actor for n in shown if n.actor is not None}
         summaries = dict(
             zip(actors, member_summaries(actors.values(), request=request), strict=True)
         )
@@ -105,7 +146,8 @@ class NotificationListApi(APIView):
                 "kind": notification.kind,
                 "created_at": notification.created_at,
                 "is_read": notification.read_at is not None,
-                "actor": summaries[notification.actor_id],
+                "actor": summaries.get(notification.actor_id),
+                "event": _event_fields(notification=notification),
                 **_invite_fields(notification=notification, now=now),
             }
             for notification in shown

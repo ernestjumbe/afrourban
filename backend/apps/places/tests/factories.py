@@ -11,6 +11,7 @@ COUNTRIES = {
     "DK": "Denmark",
     "GB": "United Kingdom",
     "GH": "Ghana",
+    "NG": "Nigeria",
     "SG": "Singapore",
     "US": "United States",
 }

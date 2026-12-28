@@ -12,9 +12,11 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.events.models import Event
+from apps.events.tests.factories import EventBookmarkFactory, EventFactory
 from apps.members.services import follow_create
 from apps.members.tests.factories import FollowFactory, MemberFactory
-from apps.notifications.models import Notification
+from apps.notifications.models import Notification, NotificationKind
 from apps.quizzes.game_services import game_invite_create
 from apps.quizzes.models import QuizGame
 from apps.quizzes.tests.factories import QuizGameFactory, QuizGamePlayerFactory
@@ -47,6 +49,39 @@ def _invite() -> tuple[QuizGame, CustomUser]:
     return game, guest
 
 
+OLD_LOCATION = {
+    "type": "physical",
+    "web_url": None,
+    "country": "United Kingdom",
+    "state": "Secret old state",
+    "city": "Leeds",
+    "postcode": "Secret old postcode",
+    "venue": None,
+    "street": "Secret old street",
+}
+OLD: dict[str, Any] = {
+    "title": "Afrobeat Night",
+    "start_at": "2027-01-02T19:00:00+00:00",
+    "end_at": "2027-01-02T23:00:00+00:00",
+    "location": OLD_LOCATION,
+}
+
+
+def _changed(user: CustomUser, *, event: Event | None = None, **new: Any) -> Event:
+    """Tell the user about a change, as the events app does."""
+
+    event = event or EventFactory.create(category="music")
+    EventBookmarkFactory.create(user=user, event=event)
+    Notification.objects.create(
+        recipient=user,
+        kind=NotificationKind.EVENT_CHANGED,
+        event=event,
+        event_old=OLD,
+        event_new={**OLD, **new},
+    )
+    return event
+
+
 def test_the_list_names_the_actor_and_holds_no_ids_of_people() -> None:
     user = MemberFactory.create()
     actor = MemberFactory.create(username="kwame", profile__display_name="Kwame")
@@ -67,6 +102,7 @@ def test_the_list_names_the_actor_and_holds_no_ids_of_people() -> None:
             "is_private": False,
             "follow_state": "none",
         },
+        "event": None,
         "quiz_title": None,
         "invite_state": None,
         "game_code": None,
@@ -131,11 +167,153 @@ def test_lists_are_paged_and_take_a_fixed_number_of_queries() -> None:
     assert len(client.get(page["next"]).json()["results"]) == 3
 
 
-def test_staff_get_an_empty_list() -> None:
-    client = _client(StaffUserFactory.create())
+def test_event_news_takes_a_fixed_number_of_queries() -> None:
+    user = MemberFactory.create()
+    client = _client(user)
+    seen = set()
+    for more in (1, 19):
+        for _ in range(more):
+            _changed(user, title="Afrobeats Night")
+        with CaptureQueriesContext(connection) as queries:
+            body = client.get(BASE, {"page_size": 20}).json()
+        seen.add(len(queries))
 
+    assert len(body["results"]) == 20
+    assert len(seen) == 1
+
+
+def test_a_changed_event_says_what_is_new_and_names_nobody() -> None:
+    user = MemberFactory.create()
+    event = _changed(
+        user,
+        title="Afrobeats Night",
+        end_at="2027-01-03T00:00:00+00:00",
+        location={
+            **OLD_LOCATION,
+            "country": "Nigeria",
+            "city": "Lagos",
+            "venue": "The Shrine",
+            "street": "Secret new street",
+        },
+    )
+
+    response = _client(user).get(BASE)
+
+    [item] = response.json()["results"]
+    assert item.pop("created_at")
+    assert item == {
+        "id": Notification.objects.get().pk,
+        "kind": "event_changed",
+        "is_read": False,
+        "actor": None,
+        "event": {
+            "id": event.pk,
+            "category": "music",
+            "changed": ["title", "time", "place"],
+            "old": {
+                "title": "Afrobeat Night",
+                "start_at": "2027-01-02T19:00:00Z",
+                "end_at": "2027-01-02T23:00:00Z",
+                "place": {
+                    "type": "physical",
+                    "venue": None,
+                    "city": "Leeds",
+                    "country": "United Kingdom",
+                },
+            },
+            "new": {
+                "title": "Afrobeats Night",
+                "start_at": "2027-01-02T19:00:00Z",
+                "end_at": "2027-01-03T00:00:00Z",
+                "place": {
+                    "type": "physical",
+                    "venue": "The Shrine",
+                    "city": "Lagos",
+                    "country": "Nigeria",
+                },
+            },
+        },
+        "quiz_title": None,
+        "invite_state": None,
+        "game_code": None,
+    }
+    assert b"Secret" not in response.content
+
+
+@pytest.mark.parametrize("field", ["street", "postcode", "state"])
+def test_a_new_address_is_a_new_place_but_is_not_told(field: str) -> None:
+    user = MemberFactory.create()
+    _changed(user, location={**OLD_LOCATION, field: "Secret"})
+
+    response = _client(user).get(BASE)
+
+    event = response.json()["results"][0]["event"]
+    assert event["changed"] == ["place"]
+    assert event["old"]["place"] == event["new"]["place"]
+    assert b"Secret" not in response.content
+
+
+def test_an_online_event_never_gives_its_web_address() -> None:
+    user = MemberFactory.create()
+    online = {**dict.fromkeys(OLD_LOCATION), "type": "web"}
+    _changed(user, location={**online, "web_url": "https://secret.example"})
+
+    response = _client(user).get(BASE)
+
+    event = response.json()["results"][0]["event"]
+    assert event["changed"] == ["place"]
+    assert event["new"]["place"] == {
+        "type": "web",
+        "venue": None,
+        "city": None,
+        "country": None,
+    }
+    assert b"secret.example" not in response.content
+
+
+@pytest.mark.parametrize("factory", [MemberFactory, StaffUserFactory])
+def test_a_removed_event_has_only_its_old_title_and_times(factory: Any) -> None:
+    user = factory.create()
+    Notification.objects.create(
+        recipient=user,
+        kind=NotificationKind.EVENT_REMOVED,
+        event_old={key: OLD[key] for key in ("title", "start_at", "end_at")},
+    )
+    client = _client(user)
+
+    [item] = client.get(BASE).json()["results"]
+
+    assert client.get(f"{BASE}unread-count/").json() == {"count": 1}
+    assert (item["kind"], item["actor"]) == ("event_removed", None)
+    assert item["event"] == {
+        "id": None,
+        "category": None,
+        "changed": [],
+        "old": {
+            "title": "Afrobeat Night",
+            "start_at": "2027-01-02T19:00:00Z",
+            "end_at": "2027-01-02T23:00:00Z",
+            "place": None,
+        },
+        "new": None,
+    }
+
+
+def test_staff_get_event_news_and_nothing_about_people() -> None:
+    staff = StaffUserFactory.create()
+    Notification.objects.create(
+        recipient=staff,
+        actor=MemberFactory.create(),
+        kind=NotificationKind.NEW_FOLLOWER,
+    )
+    client = _client(staff)
     assert client.get(BASE).json()["results"] == []
     assert client.get(f"{BASE}unread-count/").json() == {"count": 0}
+
+    _changed(staff, title="Afrobeats Night")
+    [item] = client.get(BASE).json()["results"]
+    assert item["kind"] == "event_changed"
+    assert client.get(f"{BASE}unread-count/").json() == {"count": 1}
 
 
 def test_signed_out_people_get_nothing_and_the_docs_say_so() -> None:

@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from apps.events.tests.factories import EventBookmarkFactory, EventFactory
 from apps.members.block_services import member_block
 from apps.members.services import (
     follow_create,
@@ -15,7 +16,7 @@ from apps.members.services import (
     request_decline,
 )
 from apps.members.tests.factories import MemberFactory, PrivateMemberFactory
-from apps.notifications.models import Notification
+from apps.notifications.models import Notification, NotificationKind
 from apps.notifications.selectors import (
     notification_list_for,
     notification_unread_count,
@@ -116,9 +117,52 @@ def test_everything_goes_with_the_account_behind_it(invited: Any) -> None:
     assert Notification.objects.filter(recipient=guest).count() == 2
 
 
-def test_an_account_without_a_profile_page_has_none(invited: Any) -> None:
+def test_a_changed_event_shows_only_while_it_is_bookmarked() -> None:
+    user = MemberFactory.create()
+    event, other = EventFactory.create(), EventFactory.create()
+    bookmark = EventBookmarkFactory.create(user=user, event=event)
+    EventBookmarkFactory.create(event=other)
+    for changed in (event, other):
+        Notification.objects.create(
+            recipient=user, kind=NotificationKind.EVENT_CHANGED, event=changed
+        )
+
+    assert [n.event for n in notification_list_for(user=user)] == [event]
+    assert _kinds(user) == ["event_changed"]
+    bookmark.delete()
+    assert _kinds(user) == []
+
+
+def test_a_removed_event_needs_no_bookmark() -> None:
+    user = MemberFactory.create()
+    Notification.objects.create(recipient=user, kind=NotificationKind.EVENT_REMOVED)
+
+    assert _kinds(user) == ["event_removed"]
+    assert _kinds(MemberFactory.create()) == []
+
+
+def test_blocking_the_organizer_does_not_hide_event_news(invited: Any) -> None:
+    host, guest = invited
+    event = EventFactory.create(owner=host)
+    EventBookmarkFactory.create(user=guest, event=event)
+    Notification.objects.create(
+        recipient=guest, kind=NotificationKind.EVENT_CHANGED, event=event
+    )
+    member_block(user=guest, username=host.username)
+
+    assert _kinds(guest) == ["event_changed"]
+
+
+def test_an_account_without_a_profile_page_has_only_event_news(invited: Any) -> None:
     _, guest = invited
     guest.is_staff = True
     guest.save()
-
     assert _kinds(guest) == []
+
+    event = EventBookmarkFactory.create(user=guest).event
+    for kind, about in (
+        (NotificationKind.EVENT_CHANGED, event),
+        (NotificationKind.EVENT_REMOVED, None),
+    ):
+        Notification.objects.create(recipient=guest, kind=kind, event=about)
+    assert _kinds(guest) == ["event_removed", "event_changed"]

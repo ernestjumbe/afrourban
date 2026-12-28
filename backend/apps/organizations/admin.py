@@ -2,11 +2,12 @@
 
 from django.contrib import admin
 
+from apps.common.admin import HidePrivateRelationsMixin
 from apps.organizations.models import Organization
 
 
 @admin.register(Organization)
-class OrganizationAdmin(admin.ModelAdmin):
+class OrganizationAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
     """Admin interface for organization records."""
 
     list_display = (
