@@ -82,7 +82,8 @@ class Event(models.Model):
         related_name="events",
         blank=True,
         null=True,
-        help_text="Organization that owns this event when not personal.",
+        verbose_name="Brand Space",
+        help_text="Brand Space that owns this event when not personal.",
     )
     title = models.CharField(
         max_length=TITLE_MAX_LENGTH,

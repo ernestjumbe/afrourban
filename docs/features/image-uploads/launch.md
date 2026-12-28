@@ -17,7 +17,7 @@ Edit the Privacy Policy in `/cms/`. Proposed text, which has not had a legal rev
 
 > **Pictures**
 >
-> When you add a picture to your profile, your business or an event, we make two smaller copies and delete the file you sent. The copies do not contain the details that cameras add, such as where a photo was taken. Pictures are stored with DigitalOcean, our hosting company. Anyone who has the address of a picture can open it.
+> When you add a picture to your profile, your Brand Space or an event, we make two smaller copies and delete the file you sent. The copies do not contain the details that cameras add, such as where a photo was taken. Pictures are stored with DigitalOcean, our hosting company. Anyone who has the address of a picture can open it.
 >
 > When you replace or remove a picture, it is no longer shown on our pages. We delete it after 7 days. If you delete your account, we delete your pictures within about a day of removing the account.
 >
@@ -57,7 +57,7 @@ docker exec -it "$(docker ps -qf name=afrourban-blue_backend | head -1)" /bin/sh
 
 ## 4. Try it
 
-With an ordinary account, add a profile picture, a business logo, a business cover and an event cover. Use a real phone photo of more than 5 MB. In Django admin, replace one of them. In `/cms/images/`, add an image, find it by its title and delete it.
+With an ordinary account, add a profile picture, a Brand Space logo, a Brand Space cover and an event cover. Use a real phone photo of more than 5 MB. In Django admin, replace one of them. In `/cms/images/`, add an image, find it by its title and delete it.
 
 - In the browser's network tab, the file goes to `…digitaloceanspaces.com` and is answered with 201 or 204. No other request carries it.
 - The page shows the new picture within a few seconds, and its file name ends in `-large.webp` or `-small.webp`.

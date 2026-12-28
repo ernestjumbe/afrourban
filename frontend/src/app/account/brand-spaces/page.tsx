@@ -20,14 +20,14 @@ import {
 import { publicMediaUrl } from '@/lib/api/media';
 import { pageMetadata } from '@/lib/share/metadata';
 
-export const metadata = pageMetadata('organizations');
+export const metadata = pageMetadata('your-brand-spaces');
 
 type OrganizationsPageProps = {
     searchParams: Promise<{ page?: string | string[] }>;
 };
 
 function pageHref(page: number): string {
-    return page <= 1 ? '/account/organizations' : `/account/organizations?page=${page}`;
+    return page <= 1 ? '/account/brand-spaces' : `/account/brand-spaces?page=${page}`;
 }
 
 function OrganizationRow({ organization, askForTown }: { organization: Organization; askForTown: boolean }) {
@@ -54,7 +54,7 @@ function OrganizationRow({ organization, askForTown }: { organization: Organizat
                 {askForTown ? <TownPrompt organization={organization} /> : null}
             </div>
 
-            <Link href={`/account/organizations/${organization.id}/edit`} className={`${buttonClassName('secondary')} shrink-0`}>
+            <Link href={`/account/brand-spaces/${organization.id}/edit`} className={`${buttonClassName('secondary')} shrink-0`}>
                 Edit
                 <span className="sr-only"> {organization.name}</span>
             </Link>
@@ -63,7 +63,7 @@ function OrganizationRow({ organization, askForTown }: { organization: Organizat
 }
 
 /**
- * Organizations list — `/account/organizations`
+ * Organizations list — `/account/brand-spaces`
  *
  * Server Component: lists the organizations the signed-in user owns
  * (`owner_scope=mine`), paginated with the API's `next`/`previous` (FR-13).
@@ -84,15 +84,15 @@ export default async function OrganizationsPage({ searchParams }: OrganizationsP
                         id="organizations-heading"
                         className="heading"
                     >
-                        Your businesses
+                        Your Brand Spaces
                     </h2>
                     <p className="reading mt-2">
                         The salons, kitchens, crews and communities you run on AfroUrban.
                     </p>
                 </div>
-                <Link href="/account/organizations/new" className={`${buttonClassName('primary')} shrink-0`}>
+                <Link href="/account/brand-spaces/new" className={`${buttonClassName('primary')} shrink-0`}>
                     <Plus aria-hidden="true" className="h-5 w-5" />
-                    Add a business
+                    Add a Brand Space
                 </Link>
             </header>
 
@@ -102,7 +102,7 @@ export default async function OrganizationsPage({ searchParams }: OrganizationsP
                 <div className="grid gap-6">
                     <div aria-hidden="true" className="threads h-24" />
                     <p className="heading-sm">
-                        {page > 1 ? 'No businesses on this page.' : "You haven't added a business yet."}
+                        {page > 1 ? 'No Brand Spaces on this page.' : "You haven't added a Brand Space yet."}
                     </p>
                     <p className="reading">
                         {page > 1 ? (
@@ -127,7 +127,7 @@ export default async function OrganizationsPage({ searchParams }: OrganizationsP
                     </ul>
 
                     {result.data.previous || result.data.next ? (
-                        <nav aria-label="Business pages" className="flex items-center justify-between gap-4">
+                        <nav aria-label="Brand Space pages" className="flex items-center justify-between gap-4">
                             {result.data.previous ? (
                                 <Link href={pageHref(page - 1)} rel="prev" className={buttonClassName('secondary')}>
                                     Previous

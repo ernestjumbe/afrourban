@@ -94,7 +94,7 @@ describe('createEvent', () => {
         mocks.djangoSend.mockResolvedValue(failed(403));
 
         expect((await createEvent(idle, form(values({ host: '5' })))).fieldErrors).toEqual({
-            host: ['You can only host for yourself or for a business you own.'],
+            host: ['You can only host for yourself or for a Brand Space you own.'],
         });
     });
 });

@@ -203,7 +203,7 @@ def test_event_create_rejects_non_owner_for_organization_event():
             tickets_url=None,
         )
 
-    assert str(exc_info.value.detail) == "You do not have permission to create an event for this business."
+    assert str(exc_info.value.detail) == "You do not have permission to create an event for this Brand Space."
 
 
 def test_event_update_persists_requested_metadata_and_audits_tracked_fields():

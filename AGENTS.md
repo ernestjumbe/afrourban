@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- brand-space-rename: Renamed the feature people knew as "business" and "organization" to "Brand Space" in every text, share image, message and the Django admin, and moved its pages to `/brand-spaces`, `/account/brand-spaces`, `/og/brand-spaces/*.png` and `/search?type=brand-spaces` (no redirects); the code, API and database keep "organization"
 - image-uploads: Added `apps/images` (`/api/v1/images/uploads/`, signed browser uploads straight to Spaces up to 10 MB, two WebP sizes made in the worker, a deletion list with a daily cleanup at 04:00 UTC, `images_resize_existing`, `IMAGE_UPLOAD_DIRECT`), `upload_id` instead of files in the avatar, logo, cover and quiz choice APIs, small image addresses in every answer, and an upload field with progress
 - address-search: Added address suggestions from Geoapify (`apps/places/geoapify.py`, `/api/v1/places/addresses/`, `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT`), local times for events (`timezone`, `starts_on`, `ends_on`, `start_local`/`end_local`, `events_set_local_days` on every start and release), separate street, postcode and coordinates, `/api/v1/events/mine/` and `/api/v1/events/addresses/`, and frontend `/account/hosting` to create and edit events
 - event-change-notifications: Added news about bookmarked events (kinds `event_changed` and `event_removed`, `event` in `/api/v1/notifications/`, `apps/events/announcements.py`, a `pre_delete` signal on `Event`), `HidePrivateRelationsMixin` for admin delete pages, and rows for them on `/notifications`
@@ -116,7 +117,7 @@ Python 3.13: Follow standard conventions
   [notifications](backend/apps/notifications/docs/AGENTS.MD) ([design](docs/features/member-profiles/design.md);
   frontend [members](frontend/src/app/members/docs/AGENTS.MD) and
   [notifications](frontend/src/app/notifications/docs/AGENTS.MD)),
-  [organizations](backend/apps/organizations/docs/AGENTS.MD), [events](backend/apps/events/docs/AGENTS.MD)
+  [organizations](backend/apps/organizations/docs/AGENTS.MD) (shown as "Brand Spaces", [design](docs/features/brand-space-rename/design.md)), [events](backend/apps/events/docs/AGENTS.MD)
   (bookmarks [design](docs/features/event-bookmarks/design.md), change notifications
   [design](docs/features/event-change-notifications/design.md), addresses, hosting and local times
   [design](docs/features/address-search/design.md)),
@@ -144,10 +145,12 @@ Python 3.13: Follow standard conventions
 
 ## Key concepts
 
+- People see "Brand Space", always with both capitals. Code and the API say "organization", and older frontend code also says
+  "business". Never change the case of the name in code. Addresses say `brand-spaces`.
 - Django apps live in `backend/apps/<domain>/` (`AppConfig.name = "apps.<domain>"`,
   label `<domain>`); `backend/config/` is project configuration only.
 - The frontend homepage shows the first quizzes and events to signed-in users and one public question of the day to everyone else (the four topics when there is none). `/quizzes`, `/events` and
-  `/businesses` are lists for signed-in users with a page for each item, and quizzes
+  `/brand-spaces` are lists for signed-in users with a page for each item, and quizzes
   can be played at `/quizzes/attempts/[attemptId]`. Registration does not sign the user in; `/login` does.
 - Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
   cookies and server-side refresh rotation against the Django token endpoints.

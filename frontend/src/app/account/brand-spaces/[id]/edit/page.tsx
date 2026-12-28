@@ -19,7 +19,7 @@ import { removeCover, removeLogo, updateOrganization, uploadCover, uploadLogo } 
 import { publicMediaUrl } from '@/lib/api/media';
 import { pageMetadata } from '@/lib/share/metadata';
 
-export const metadata = pageMetadata('edit-organization');
+export const metadata = pageMetadata('edit-brand-space');
 
 type EditOrganizationPageProps = {
     params: Promise<{ id: string }>;
@@ -27,7 +27,7 @@ type EditOrganizationPageProps = {
 };
 
 /**
- * Edit organization — `/account/organizations/[id]/edit`
+ * Edit organization — `/account/brand-spaces/[id]/edit`
  *
  * Server Component: identity header, then images and details.
  * Owners only: anyone else — staff included — gets `notFound()` (FR-18).
@@ -64,10 +64,10 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
     return (
         <div className="flex flex-col gap-8">
             <Link
-                href="/account/organizations"
+                href="/account/brand-spaces"
                 className="text-link self-start"
             >
-                All your businesses
+                All your Brand Spaces
             </Link>
 
             <IdentityHeader
@@ -79,7 +79,7 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
                 imageShape="square"
             />
 
-            {justCreated ? <FormMessage status="success" message="Business added. You can add a logo and cover image now." /> : null}
+            {justCreated ? <FormMessage status="success" message="Brand Space added. You can add a logo and cover image now." /> : null}
 
             <AccountSection title="Images" description="A square logo and a wide cover image.">
                 <OrganizationImages
@@ -96,7 +96,7 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
                 />
             </AccountSection>
 
-            <AccountSection title="Details" description="How your business appears in the directory.">
+            <AccountSection title="Details" description="How your Brand Space appears in the directory.">
                 <OrganizationForm
                     mode="edit"
                     searchPlaces={searchPlaces}

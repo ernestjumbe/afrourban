@@ -1,6 +1,6 @@
 # Search route orientation
 
-`/search`: events, businesses, quizzes and people by word, place and date, for signed-in users.
+`/search`: events, Brand Spaces, quizzes and people by word, place and date, for signed-in users.
 
 ## Quick reference
 

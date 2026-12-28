@@ -15,7 +15,7 @@ export function RegistrationIntro() {
 
             <p className="registration-intro__body">
                 One account to play quizzes, find events, and add your own
-                business. Free, takes a minute, no algorithm.
+                Brand Space. Free, takes a minute, no algorithm.
             </p>
 
             <ul className="registration-intro__list" role="list">

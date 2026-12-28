@@ -220,7 +220,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
                     <div className="detail__section">
                         <p className="detail__label">Hosted by</p>
                         <h2 className={`heading ${displayFontClass(event.organization_name)}`}>{event.organization_name}</h2>
-                        <Link href={`/businesses/${hostId}`} className="btn btn-line">
+                        <Link href={`/brand-spaces/${hostId}`} className="btn btn-line">
                             See more from this host
                         </Link>
                     </div>

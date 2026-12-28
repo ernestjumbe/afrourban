@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { OrganizationListSchema, type OrganizationList } from '@/app/account/organizations/_lib/schemas';
+import { OrganizationListSchema, type OrganizationList } from '@/app/account/brand-spaces/_lib/schemas';
 import { EventListSchema } from '@/app/events/_lib/schemas';
 import { QuizListSchema } from '@/app/quizzes/_lib/schemas';
 import { djangoGet, type ApiResult } from '@/lib/api/django-client';
@@ -11,7 +11,7 @@ import { chosenType, searchableTypes, searchRequest, type SearchDates, type Sear
 /** Results of the types that were asked for. */
 export type SearchResults = {
     events?: ApiResult<z.infer<typeof EventListSchema>>;
-    businesses?: ApiResult<OrganizationList>;
+    'brand-spaces'?: ApiResult<OrganizationList>;
     quizzes?: ApiResult<z.infer<typeof QuizListSchema>>;
     people?: ApiResult<z.infer<typeof MemberListSchema>>;
 };
@@ -44,12 +44,12 @@ export async function loadResults(params: SearchParams, dates: SearchDates | nul
 
     const [events, businesses, quizzes, people] = await Promise.all([
         request('events', EventListSchema),
-        request('businesses', OrganizationListSchema),
+        request('brand-spaces', OrganizationListSchema),
         request('quizzes', QuizListSchema),
         request('people', MemberListSchema),
     ]);
 
-    return { events, businesses, quizzes, people };
+    return { events, 'brand-spaces': businesses, quizzes, people };
 }
 
 /** Whether Django does not know the place. Every type gives the same answer. */

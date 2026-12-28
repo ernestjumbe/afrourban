@@ -71,18 +71,18 @@ describe('searchDates', () => {
 
 describe('content types', () => {
     it('leaves out types that cannot match, and says why', () => {
-        expect(searchableTypes(parseSearchParams({ q: 'am' }))).toEqual({ types: ['events', 'businesses', 'quizzes', 'people'], note: '' });
-        expect(searchableTypes(parseSearchParams({ place: 'Leeds' })).types).toEqual(['events', 'businesses']);
+        expect(searchableTypes(parseSearchParams({ q: 'am' }))).toEqual({ types: ['events', 'brand-spaces', 'quizzes', 'people'], note: '' });
+        expect(searchableTypes(parseSearchParams({ place: 'Leeds' })).types).toEqual(['events', 'brand-spaces']);
         expect(searchableTypes(parseSearchParams({ place: 'Leeds', date: 'today' }))).toEqual({
             types: ['events'],
-            note: 'Only events have a date, so businesses, quizzes and people are not shown.',
+            note: 'Only events have a date, so Brand Spaces, quizzes and people are not shown.',
         });
         expect(searchableTypes(parseSearchParams({ q: 'amara', place: 'Leeds' })).note).toBe('Quizzes and people have no place, so they are not shown.');
     });
 
     it.each(['a', 'a b', 'é'])('needs a word of two letters to find people: %s', (q) => {
         expect(searchableTypes(parseSearchParams({ q }))).toEqual({
-            types: ['events', 'businesses', 'quizzes'],
+            types: ['events', 'brand-spaces', 'quizzes'],
             note: 'People are only found by a word of at least 2 letters.',
         });
     });
@@ -110,12 +110,18 @@ describe('links and requests', () => {
         expect(searchRequest('events', params, options)).toBe(
             '/events/?search=jollof+%26+rice&place=Leeds&date_from=2027-01-01&page=1&page_size=4',
         );
-        expect(searchRequest('businesses', params, options)).toBe(
+        expect(searchRequest('brand-spaces', params, options)).toBe(
             '/organizations/?ordering=name&search=jollof+%26+rice&place=Leeds&page=1&page_size=4',
         );
         expect(searchRequest('quizzes', params, options)).toBe('/quizzes/?search=jollof+%26+rice&page=1&page_size=4');
         expect(searchRequest('people', params, options)).toBe('/members/?search=jollof+%26+rice&page=1&page_size=4');
     });
+});
+
+it('takes the old and any unknown type as all types', () => {
+    for (const type of ['businesses', 'organizations', 'x']) {
+        expect(parseSearchParams({ q: 'music', type }).type).toBe('');
+    }
 });
 
 it.each([
@@ -125,8 +131,8 @@ it.each([
     [{ date: 'custom', to: '2027-01-10' }, 'Events until 10 January 2027'],
     [{ date: 'custom', from: '2027-01-10', to: '2027-02-01' }, 'Events from 10 January 2027 to 1 February 2027'],
     [{ date: 'custom', from: '2027-01-10', to: '2027-01-10' }, 'Events on 10 January 2027'],
-    [{ place: 'Ghana' }, 'Events and businesses in Ghana'],
-    [{ place: 'Ghana', type: 'businesses' }, 'Businesses in Ghana'],
+    [{ place: 'Ghana' }, 'Events and Brand Spaces in Ghana'],
+    [{ place: 'Ghana', type: 'brand-spaces' }, 'Brand Spaces in Ghana'],
 ])('describes %o', (raw, words) => {
     expect(describeSearch(parseSearchParams(raw))).toBe(words);
 });

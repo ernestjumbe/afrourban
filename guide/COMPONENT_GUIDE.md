@@ -69,11 +69,11 @@ To choose between kinds of the same thing, such as at a place or online, use rad
 
 ## Topic of an item
 
-`lib/topics.ts` is the only place that decides which topic an event category, quiz tag or kind of business belongs to. Anything that is not clearly one of the four topics gets `topic-none`, which is the panel colour. Do not pick a topic class in a page. Always write the topic or category in words too.
+`lib/topics.ts` is the only place that decides which topic an event category, quiz tag or kind of Brand Space belongs to. Anything that is not clearly one of the four topics gets `topic-none`, which is the panel colour. Do not pick a topic class in a page. Always write the topic or category in words too.
 
 ## Patterns
 
-`pattern-diamond`, `pattern-check`, `pattern-weft` and `pattern-bars` take their two colours from the topic class on the same element or around it. Use them in a band or an edge, never behind words, with `aria-hidden="true"`. On the homepage and in mixed lists a pattern means a quiz. On the events and businesses pages it only marks an edge.
+`pattern-diamond`, `pattern-check`, `pattern-weft` and `pattern-bars` take their two colours from the topic class on the same element or around it. Use them in a band or an edge, never behind words, with `aria-hidden="true"`. On the homepage and in mixed lists a pattern means a quiz. On the events and Brand Spaces pages it only marks an edge.
 
 ## Week loom
 
@@ -85,7 +85,7 @@ To choose between kinds of the same thing, such as at a place or online, use rad
 
 ## Kind rows
 
-`KindRows` (`app/businesses/_components/KindRows.tsx`): one row for each kind of business, with a pattern band, the kind, then its businesses. Kinds with no business on the page are left out. `BUSINESS_KINDS` in `lib/topics.ts` says which types share a row: organizers and dance crews are Music, and shops have a row without a topic colour. It mirrors `ORGANIZATION_KIND_TYPES` in the API, so change both.
+`KindRows` (`app/brand-spaces/_components/KindRows.tsx`): one row for each kind of Brand Space, with a pattern band, the kind, then its Brand Spaces. Kinds with no Brand Space on the page are left out. `BUSINESS_KINDS` in `lib/topics.ts` says which types share a row: organizers and dance crews are Music, and shops have a row without a topic colour. It mirrors `ORGANIZATION_KIND_TYPES` in the API, so change both.
 
 ## Block link
 
@@ -131,7 +131,7 @@ Hover styles of answers are inside `@media (hover: hover)`. On a touch screen th
 
 ## Identity header
 
-`IdentityHeader` (`components/account/identity-header.tsx`): cover, picture, name, one plain line. A round picture is a person, a square one an organization. An organization without a cover has bare threads; a person has no cover at all, and no picture means initials.
+`IdentityHeader` (`components/account/identity-header.tsx`): cover, picture, name, one plain line. A round picture is a person, a square one a Brand Space. A Brand Space without a cover has bare threads; a person has no cover at all, and no picture means initials.
 
 ## Member rows
 
@@ -161,7 +161,7 @@ Show covers and quiz pictures with `imageSources` (`lib/images/`), which lets th
 
 ## Result sections
 
-`ResultSections` (`app/search/_components/ResultSections.tsx`): up to four items of each type that matches, and one "See all" link when there are more. Events and businesses are `rows` with a topic mark, quizzes are `QuizBlocks`, and people are member rows. People come last, or first when the search is exactly someone's name. A type that failed to load says so in its own section.
+`ResultSections` (`app/search/_components/ResultSections.tsx`): up to four items of each type that matches, and one "See all" link when there are more. Events and Brand Spaces are `rows` with a topic mark, quizzes are `QuizBlocks`, and people are member rows. People come last, or first when the search is exactly someone's name. A type that failed to load says so in its own section.
 
 ## Place picker
 

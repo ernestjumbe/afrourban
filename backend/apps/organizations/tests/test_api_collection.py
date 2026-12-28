@@ -87,7 +87,7 @@ def test_create_organization_rejects_same_owner_duplicate_name():
     data = response.json()
     assert data["detail"] == "Validation failed"
     assert data["errors"] == {
-        "name": ["You already have a business with this name."]
+        "name": ["You already have a Brand Space with this name."]
     }
 
 
@@ -114,7 +114,7 @@ def test_create_organization_requires_address_when_not_online_only():
     assert data["detail"] == "Validation failed"
     assert data["errors"] == {
         "physical_address": [
-            "Physical address is required for organizations with a physical presence."
+            "Physical address is required for Brand Spaces with a physical presence."
         ]
     }
 

@@ -20,7 +20,7 @@
 3. A town's **standard name wins**. GeoNames also lists "Bristol" for three US towns, so other names count only when no place has the text as its standard name.
 4. When the text names a country, other names of towns do not count: "USA" is not Yokkaichi in Japan. Two-letter codes are the exception, because "LA" can be Laos and Los Angeles.
 
-`place_search()`, for the business form, lists whole-name matches first, then places whose standard name starts with the text, then the rest, each group from the largest. Without that, Bo in Sierra Leone would never make the top ten. Text after a comma narrows by country or region.
+`place_search()`, for the Brand Space form, lists whole-name matches first, then places whose standard name starts with the text, then the rest, each group from the largest. Without that, Bo in Sierra Leone would never make the top ten. Text after a comma narrows by country or region.
 
 ## Address search
 
@@ -46,7 +46,7 @@ Each person can search 30 times a minute.
 
 **Privacy.** What people type can be where they live. Geoapify gets the text and nothing about the person. The endpoint is a `POST`, because access logs keep web addresses. Cache keys are hashes. Logs say only what kind of failure it was, and its status. [sentry.py](../../../config/sentry.py) removes the text from reports and traces. The key is only in a header, and redirects are not followed, so no other host can get it.
 
-`coordinates_validate()` in [services.py](../services.py) checks the coordinates that events and businesses save. They come from a browser, so they are only good for a map link.
+`coordinates_validate()` in [services.py](../services.py) checks the coordinates that events and Brand Spaces save. They come from a browser, so they are only good for a map link.
 
 ## The list
 

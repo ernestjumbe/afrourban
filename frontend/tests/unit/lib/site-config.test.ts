@@ -7,7 +7,7 @@ describe('site-config', () => {
         expect(getVisibleNavigationItems()).toEqual([
             { label: 'Quizzes', href: '/quizzes' },
             { label: 'Events', href: '/events' },
-            { label: 'Businesses', href: '/businesses' },
+            { label: 'Brand Spaces', href: '/brand-spaces' },
         ]);
         expect(siteShell.wordmark).toBe('AfroUrban');
     });

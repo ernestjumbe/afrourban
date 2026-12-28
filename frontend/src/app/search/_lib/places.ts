@@ -1,4 +1,4 @@
-import type { Organization } from '@/app/account/organizations/_lib/schemas';
+import type { Organization } from '@/app/account/brand-spaces/_lib/schemas';
 import type { EventItem } from '@/app/events/_lib/schemas';
 
 import { isOnline } from './params';

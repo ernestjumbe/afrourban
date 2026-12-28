@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('@/auth', () => ({ auth: vi.fn(async () => ({ user: { id: '1' } })) }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn() }));
 
-import OrganizationsPage from '@/app/account/organizations/page';
+import OrganizationsPage from '@/app/account/brand-spaces/page';
 import { djangoGet } from '@/lib/api/django-client';
 
 afterEach(cleanup);

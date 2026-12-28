@@ -12,7 +12,7 @@ import {
     PLACE_REQUIRED_MESSAGE,
     type Organization,
     organizationFormValues,
-} from '@/app/account/organizations/_lib/schemas';
+} from '@/app/account/brand-spaces/_lib/schemas';
 import { placeLabel } from '@/components/address/schemas';
 
 const base = {

@@ -17,7 +17,7 @@ import { getDailyQuestion } from './quizzes/_lib/daily-question';
 import { QuizListSchema } from './quizzes/_lib/schemas';
 
 const HERO_TITLE = '54 countries. How many do you know?';
-const HERO_BODY = 'Quizzes to play, events to go to and businesses to visit, from African lives wherever they are lived.';
+const HERO_BODY = 'Quizzes to play, events to go to and Brand Spaces to visit, from African lives wherever they are lived.';
 
 const QUIZ_COUNT = 8;
 const EVENT_COUNT = 4;
@@ -33,7 +33,7 @@ const topics: Topic[] = [
 const sections = [
     { title: 'Quizzes', href: '/quizzes', note: 'Music, food, style and history' },
     { title: 'Events', href: '/events', note: 'Nights out, classes and meet-ups' },
-    { title: 'Businesses', href: '/businesses', note: 'Places to eat, shop and get your hair done' },
+    { title: 'Brand Spaces', href: '/brand-spaces', note: 'Places to eat, shop and get your hair done' },
 ];
 
 const NOTICES: Record<string, string> = {
@@ -120,8 +120,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 title="Play from anywhere. Host from anywhere."
                 body="Events and businesses from every country are welcome here, listed by the people who run them."
             >
-                <Link href="/account/organizations/new" className="btn">
-                    Add your business
+                <Link href="/account/brand-spaces/new" className="btn">
+                    Add your Brand Space
                 </Link>
                 <Link href="/account/hosting/new" className="btn btn-line">
                     Create event

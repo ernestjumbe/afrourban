@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import BusinessPage from '@/app/businesses/[businessId]/page';
+import BusinessPage from '@/app/brand-spaces/[businessId]/page';
 import EventPage from '@/app/events/[eventId]/page';
 import QuizPage from '@/app/quizzes/[quizId]/page';
 import AttemptPage from '@/app/quizzes/attempts/[attemptId]/page';
@@ -79,7 +79,7 @@ const pages = [
     { path: '/quizzes/1', open: (id: string) => QuizPage({ params: Promise.resolve({ quizId: id }) }) },
     { path: '/quizzes/attempts/1', open: (id: string) => AttemptPage({ params: Promise.resolve({ attemptId: id }) }) },
     { path: '/events/1', open: (id: string) => EventPage({ params: Promise.resolve({ eventId: id }) }) },
-    { path: '/businesses/1', open: (id: string) => BusinessPage({ params: Promise.resolve({ businessId: id }) }) },
+    { path: '/brand-spaces/1', open: (id: string) => BusinessPage({ params: Promise.resolve({ businessId: id }) }) },
 ];
 
 beforeEach(() => {
@@ -209,7 +209,7 @@ describe('event', () => {
             'href',
             'https://www.google.com/maps/search/?api=1&query=Pumpehuset%2C+Main+Street+1%2C+Copenhagen+2300%2C+Denmark',
         );
-        expect(screen.getByRole('link', { name: 'See more from this host' })).toHaveAttribute('href', '/businesses/7');
+        expect(screen.getByRole('link', { name: 'See more from this host' })).toHaveAttribute('href', '/brand-spaces/7');
         expect(screen.getByRole('link', { name: 'Last book night' })).toHaveAttribute('href', '/events/2');
     });
 
@@ -321,7 +321,7 @@ describe('a business', () => {
             'href',
             'https://www.google.com/maps/search/?api=1&query=1+High+Street%2C+Leeds',
         );
-        expect(screen.queryByRole('link', { name: 'Edit this business' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Edit this Brand Space' })).not.toBeInTheDocument();
     });
 
     it('has an edit link for its owner, and nothing for details it lacks', async () => {
@@ -330,7 +330,7 @@ describe('a business', () => {
 
         render(await pages[3]!.open('7'));
 
-        expect(screen.getByRole('link', { name: 'Edit this business' })).toHaveAttribute('href', '/account/organizations/7/edit');
+        expect(screen.getByRole('link', { name: 'Edit this Brand Space' })).toHaveAttribute('href', '/account/brand-spaces/7/edit');
         expect(screen.queryByRole('link', { name: 'Visit website' })).not.toBeInTheDocument();
         expect(screen.queryByText('Contact')).not.toBeInTheDocument();
     });
@@ -346,7 +346,7 @@ describe('a business', () => {
         expect(djangoGet).not.toHaveBeenCalled();
         expect(screen.getByRole('heading', { level: 1, name: 'Griot Book Club' })).toBeInTheDocument();
         expect(screen.getByText('Readers.')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Log in to see more' })).toHaveAttribute('href', '/login?callbackUrl=%2Fbusinesses%2F7');
+        expect(screen.getByRole('link', { name: 'Log in to see more' })).toHaveAttribute('href', '/login?callbackUrl=%2Fbrand-spaces%2F7');
     });
 
     it('is not found for signed-out visitors when there is no such business', async () => {
@@ -376,7 +376,7 @@ describe('town of a business', () => {
         expect(screen.getByText(prompt)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Choose town for Griot Book Club' })).toHaveAttribute(
             'href',
-            '/account/organizations/7/edit#organization-edit-place',
+            '/account/brand-spaces/7/edit#brand-space-edit-place',
         );
         unmount();
 

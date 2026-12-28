@@ -1,9 +1,9 @@
 import { AddressListSchema, type Address } from '@/components/address/schemas';
 import { djangoGet } from '@/lib/api/django-client';
 
-import { OrganizationListSchema } from '../../organizations/_lib/schemas';
+import { OrganizationListSchema } from '../../brand-spaces/_lib/schemas';
 
-/** Addresses from the account's events and businesses, latest first. Without them the form still works. */
+/** Addresses from the account's events and Brand Spaces, latest first. Without them the form still works. */
 export async function loadPreviousAddresses(): Promise<Address[]> {
     const result = await djangoGet('/events/addresses/', AddressListSchema);
 

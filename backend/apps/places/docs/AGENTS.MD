@@ -1,6 +1,6 @@
 # Places
 
-The standard list of towns, cities and countries. Search, events and businesses all use it, so one place has one name on the site and is found by its other names too. See the [feature design](../../../../docs/features/site-search/design.md) and the [project orientation](../../../../docs/AGENTS.MD).
+The standard list of towns, cities and countries. Search, events and Brand Spaces all use it, so one place has one name on the site and is found by its other names too. See the [feature design](../../../../docs/features/site-search/design.md) and the [project orientation](../../../../docs/AGENTS.MD).
 
 ## Quick reference
 

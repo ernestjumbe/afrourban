@@ -104,7 +104,7 @@ def test_deleting_still_deletes_the_private_rows(
 def test_missing_permissions_and_protected_rows_stay(
     monkeypatch: pytest.MonkeyPatch, rf: RequestFactory
 ) -> None:
-    found = (["Organization: A"], {"organizations": 1}, {"event"}, ["Place: Leeds"])
+    found = (["Brand Space: A"], {"organizations": 1}, {"event"}, ["Place: Leeds"])
     monkeypatch.setattr(
         admin.ModelAdmin, "get_deleted_objects", lambda *args: found, raising=True
     )
@@ -117,10 +117,10 @@ def test_missing_permissions_and_protected_rows_stay(
 def test_rows_go_at_every_depth_without_leaving_empty_lists() -> None:
     hidden = "Event bookmark: EventBookmark(3)"
     title = "Event: Event bookmark: a workshop"
-    rows = ["User: a", ["Business: b", [title, [hidden]], hidden], "User: c", [hidden]]
+    rows = ["User: a", ["Brand Space: b", [title, [hidden]], hidden], "User: c", [hidden]]
 
     assert _without(rows, ("Event bookmark: ",)) == [
         "User: a",
-        ["Business: b", [title]],
+        ["Brand Space: b", [title]],
         "User: c",
     ]

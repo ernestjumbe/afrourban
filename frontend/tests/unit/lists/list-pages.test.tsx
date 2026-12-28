@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import BusinessesPage from '@/app/businesses/page';
+import BusinessesPage from '@/app/brand-spaces/page';
 import { weaveWeeks, type LoomWeek } from '@/app/events/_lib/weeks';
 import EventsPage from '@/app/events/page';
 import { weaveQuizzes } from '@/app/quizzes/_components/QuizBlocks';
@@ -23,7 +23,7 @@ vi.mock('@/app/quizzes/actions', () => ({ checkDailyAnswerAction: vi.fn() }));
 const pages = [
     { name: 'Quizzes', path: '/quizzes', Page: QuizzesPage },
     { name: 'Events', path: '/events', Page: EventsPage },
-    { name: 'Businesses', path: '/businesses', Page: BusinessesPage },
+    { name: 'Brand Spaces', path: '/brand-spaces', Page: BusinessesPage },
 ];
 
 const props = (page?: string) => ({ searchParams: Promise.resolve({ page }) });
@@ -321,7 +321,7 @@ it('puts businesses in a row for their kind', async () => {
     expect(shops).toHaveClass('topic-none');
     expect(within(shops).getByRole('listitem')).toHaveTextContent('Retail Store, online only');
     expect(screen.queryByRole('region', { name: 'Hair and style' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add your business' })).toHaveAttribute('href', '/account/organizations/new');
+    expect(screen.getByRole('link', { name: 'Add your Brand Space' })).toHaveAttribute('href', '/account/brand-spaces/new');
 });
 
 it('searches businesses and keeps the search in the page links', async () => {
@@ -333,14 +333,14 @@ it('searches businesses and keeps the search in the page links', async () => {
     expect(vi.mocked(djangoGet).mock.calls[0]?.[0]).toBe('/organizations/?ordering=name&page=1&search=hair+%26+beauty&kind=hair_style');
     expect(screen.getByRole('searchbox', { name: 'Name, place or what they do' })).toHaveValue('hair & beauty');
     expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveDisplayValue('Hair and style');
-    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/businesses?search=hair+%26+beauty&kind=hair_style&page=2');
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/brand-spaces?search=hair+%26+beauty&kind=hair_style&page=2');
     unmount();
 
     answer([]);
     render(await BusinessesPage(searchProps));
 
-    expect(screen.getByText(/No business matches “hair & beauty” in Hair and style/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/businesses');
+    expect(screen.getByText(/No Brand Space matches “hair & beauty” in Hair and style/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/brand-spaces');
 });
 
 it('ignores a kind that does not exist, and says when a kind is empty', async () => {
@@ -352,7 +352,7 @@ it('ignores a kind that does not exist, and says when a kind is empty', async ()
 
     answer([]);
     render(await BusinessesPage({ searchParams: Promise.resolve({ kind: 'shops' }) }));
-    expect(screen.getByText('There are no businesses in Shops yet.')).toBeInTheDocument();
+    expect(screen.getByText('There are no Brand Spaces in Shops yet.')).toBeInTheDocument();
 });
 
 it('falls back to page 1 for a bad page number', () => {

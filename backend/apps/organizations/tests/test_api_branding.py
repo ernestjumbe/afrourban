@@ -58,4 +58,4 @@ def test_non_owner_gets_403(path, kind, message):
     )
 
     assert response.status_code == 403
-    assert response.json()["detail"] == "You do not have permission to modify this business."
+    assert response.json()["detail"] == "You do not have permission to modify this Brand Space."

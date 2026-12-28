@@ -44,20 +44,20 @@ describe('DeleteOrganizationForm', () => {
         render(<DeleteOrganizationForm organization={organization} />);
 
         expect(screen.getByText('2 events, 1 upcoming')).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Delete business Alpha Kitchen' }));
+        await user.click(screen.getByRole('button', { name: 'Delete Brand Space Alpha Kitchen' }));
 
         expect(screen.getByText(/deletes Alpha Kitchen and 2 events immediately/)).toBeInTheDocument();
-        expect(screen.getByLabelText('Type the business name')).toHaveFocus();
+        expect(screen.getByLabelText('Type the Brand Space name')).toHaveFocus();
         const submit = screen.getByRole('button', { name: 'Delete Alpha Kitchen permanently' });
         expect(submit).toHaveTextContent('Delete permanently');
         expect(submit).toBeDisabled();
 
-        await user.type(screen.getByLabelText('Type the business name'), 'alpha kitchen');
+        await user.type(screen.getByLabelText('Type the Brand Space name'), 'alpha kitchen');
         expect(submit).toBeEnabled();
 
         await user.click(screen.getByRole('button', { name: 'Keep it' }));
         expect(screen.queryByRole('button', { name: 'Delete Alpha Kitchen permanently' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Delete business Alpha Kitchen' })).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'Delete Brand Space Alpha Kitchen' })).toHaveFocus();
     });
 });
 

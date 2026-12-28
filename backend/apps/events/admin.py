@@ -110,7 +110,7 @@ class EventAdmin(ProcessedImagesMixin, HidePrivateRelationsMixin, admin.ModelAdm
 
     list_display = (
         "title",
-        "organizer_type",
+        "organizer",
         "owner",
         "organization",
         "category",
@@ -196,6 +196,12 @@ class EventAdmin(ProcessedImagesMixin, HidePrivateRelationsMixin, admin.ModelAdm
         ),
         ("Timestamps", {"fields": ("created_at", "updated_at")}),
     )
+
+    @admin.display(description="Organizer type")
+    def organizer(self, obj: Event) -> str:
+        """Use the words people see. The API sends `Event.organizer_type` as it is."""
+
+        return "Brand Space" if obj.organization_id is not None else "Person"
 
     @admin.display(description="start (UTC)", ordering="start_at")
     def start_utc(self, obj: Event) -> datetime:

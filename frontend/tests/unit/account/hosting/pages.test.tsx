@@ -119,7 +119,7 @@ describe('/account/hosting/new', () => {
         api({ [ADDRESSES]: { available: true, results: [] }, [businesses(1)]: page([{ id: 5, name: 'Mama Put' }], { next: 'x' }) });
         await open();
 
-        expect(screen.getByRole('alert')).toHaveTextContent('Your businesses could not be loaded');
+        expect(screen.getByRole('alert')).toHaveTextContent('Your Brand Spaces could not be loaded');
         expect(screen.queryByLabelText('Host')).toBeNull();
     });
 });

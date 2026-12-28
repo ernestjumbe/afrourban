@@ -1,6 +1,6 @@
 # Account area orientation
 
-Signed-in pages under `/account` for editing the person profile, the organizations a user owns, and account settings. See the [feature design](../../../../../docs/features/profile-editing/design.md).
+Signed-in pages under `/account` for editing the person profile, the Brand Spaces a user owns, and account settings. See the [feature design](../../../../../docs/features/profile-editing/design.md).
 
 ## Quick reference
 
@@ -15,7 +15,7 @@ Signed-in pages under `/account` for editing the person profile, the organizatio
 - `privacy/`: private profile, what the profile shows, and blocked people.
 - `events/`: the events the user bookmarked, coming up and past. For staff too.
 - `hosting/`: the events the user hosts, coming up and past, `new/`, and `[eventId]/edit/` with the cover. For staff too, but only their own events.
-- `organizations/`: list (`?page=N`), `new/`, and `[id]/edit/` with logo and cover.
+- `brand-spaces/`: Brand Spaces, which the code calls organizations. List (`?page=N`), `new/`, and `[id]/edit/` with logo and cover.
 - `settings/`: username and password forms.
 - `_components/EventLists.tsx`: the two lists of `events/` and `hosting/`, each with its own page number.
 - `_components/AccountNav.tsx`, `_lib/sections.ts`: section navigation. Followers and Privacy are hidden for staff, who have no profile page (`NoProfile`).

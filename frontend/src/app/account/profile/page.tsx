@@ -36,7 +36,7 @@ export default async function ProfilePage() {
                     description="We couldn't find a profile for your account. Profiles are created when you register; please contact support if this persists."
                 >
                     <p className="reading">
-                        Your account settings and businesses are still available from the menu above.
+                        Your account settings and Brand Spaces are still available from the menu above.
                     </p>
                 </AccountSection>
             );

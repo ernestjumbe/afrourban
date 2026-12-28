@@ -53,7 +53,7 @@ def test_organization_create_rejects_case_insensitive_duplicate_name_for_owner()
         )
 
     assert exc_info.value.detail == {
-        "name": ["You already have a business with this name."]
+        "name": ["You already have a Brand Space with this name."]
     }
 
 
@@ -74,7 +74,7 @@ def test_organization_create_requires_physical_address_for_physical_presence():
 
     assert exc_info.value.detail == {
         "physical_address": [
-            "Physical address is required for organizations with a physical presence."
+            "Physical address is required for Brand Spaces with a physical presence."
         ]
     }
 
@@ -141,4 +141,4 @@ def test_organization_update_rejects_non_owner_actor():
             description="Unauthorized edit.",
         )
 
-    assert str(exc_info.value.detail) == "You do not have permission to modify this business."
+    assert str(exc_info.value.detail) == "You do not have permission to modify this Brand Space."

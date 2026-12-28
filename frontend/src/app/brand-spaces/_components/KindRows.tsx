@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { organizationAddress, organizationTypeLabel, type Organization } from '@/app/account/organizations/_lib/schemas';
+import { organizationAddress, organizationTypeLabel, type Organization } from '@/app/account/brand-spaces/_lib/schemas';
 import { displayFontClass } from '@/lib/display-font';
 import { groupByKind } from '@/lib/topics';
 
@@ -23,7 +23,7 @@ export function KindRows({ businesses }: { businesses: Organization[] }) {
                             <li key={business.id} className="kind-row__item">
                                 <div>
                                     <h3 className={`kind-row__title ${displayFontClass(business.name)}`}>
-                                        <Link href={`/businesses/${business.id}`} className="block-link">
+                                        <Link href={`/brand-spaces/${business.id}`} className="block-link">
                                             {business.name}
                                         </Link>
                                     </h3>

@@ -32,8 +32,8 @@ class ImageKind(StrEnum):
 
 KIND_CHOICES = [
     (ImageKind.AVATAR.value, "Profile picture"),
-    (ImageKind.ORGANIZATION_LOGO.value, "Business logo"),
-    (ImageKind.ORGANIZATION_COVER.value, "Business cover"),
+    (ImageKind.ORGANIZATION_LOGO.value, "Brand Space logo"),
+    (ImageKind.ORGANIZATION_COVER.value, "Brand Space cover"),
     (ImageKind.EVENT_COVER.value, "Event cover"),
     (ImageKind.QUIZ_CHOICE.value, "Quiz picture"),
 ]

@@ -46,7 +46,7 @@ If that token is near expiry, it calls `refreshTokens`. The proxy will already h
 ## UI rules
 
 - Below 900px the action panel comes before the intro (`.registration-page--panel-first`, CSS `order` only; the DOM keeps intro-first order).
-- Each organization's "Delete organization" button has the organization's name in its accessible name. Opening the confirmation moves focus to the name field; "Keep it" returns focus to the button.
+- Each organization's "Delete Brand Space" button has the organization's name in its accessible name. Opening the confirmation moves focus to the name field; "Keep it" returns focus to the button.
 - States with nothing to do offer a way out: "Back to AfroUrban" for admin-only blockers, and Log in for a refused cancel link instead of a retry that cannot work.
 
 - These pages use the Auth Page recipe: the editorial intro on the left and a `registration-form` panel on the right.

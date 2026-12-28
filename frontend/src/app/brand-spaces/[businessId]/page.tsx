@@ -18,14 +18,14 @@ import { parseId } from '@/lib/parse-id';
 import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { businessKind } from '@/lib/topics';
 
-import { TownPrompt } from '../../account/organizations/_components/TownPrompt';
+import { TownPrompt } from '../../account/brand-spaces/_components/TownPrompt';
 import {
     isOrganizationOwner,
     needsTown,
     organizationAddress,
     OrganizationSchema,
     organizationTypeLabel,
-} from '../../account/organizations/_lib/schemas';
+} from '../../account/brand-spaces/_lib/schemas';
 import { businessShare, getPublicBusiness } from '../_lib/share';
 
 /** The tags name the business, from what anyone may see of it. */
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ businessI
     const business = businessId ? await getPublicBusiness(businessId) : null;
     const extra = { robots: { index: false } };
 
-    return business?.ok ? itemMetadata(businessShare(business.data), `/businesses/${businessId}`, extra) : pageMetadata('business', extra);
+    return business?.ok ? itemMetadata(businessShare(business.data), `/brand-spaces/${businessId}`, extra) : pageMetadata('brand-space', extra);
 }
 
 const EVENTS_SHOWN = 20;
@@ -61,8 +61,8 @@ function BusinessHeader({ business, coverUrl, coverSmallUrl, logoUrl, children, 
 
     return (
         <>
-            <Link href="/businesses" className="text-link detail__back">
-                All businesses
+            <Link href="/brand-spaces" className="text-link detail__back">
+                All Brand Spaces
             </Link>
             {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
@@ -92,7 +92,7 @@ function BusinessHeader({ business, coverUrl, coverSmallUrl, logoUrl, children, 
 
 /** For visitors who are not signed in: which business this is. How to reach it needs an account. */
 async function SignedOutBusiness({ businessId }: { businessId: number }) {
-    const path = `/businesses/${businessId}`;
+    const path = `/brand-spaces/${businessId}`;
     const result = await getPublicBusiness(businessId);
 
     if (!result.ok) {
@@ -100,7 +100,7 @@ async function SignedOutBusiness({ businessId }: { businessId: number }) {
             notFound();
         }
 
-        return <ListSignIn title="Business" body="Log in to see this business." path={path} />;
+        return <ListSignIn title="Brand Space" body="Log in to see this Brand Space." path={path} />;
     }
 
     const business = result.data;
@@ -114,7 +114,7 @@ async function SignedOutBusiness({ businessId }: { businessId: number }) {
             </BusinessHeader>
             <dl className="facts facts--row">
                 <div>
-                    <dt>Kind of business</dt>
+                    <dt>Kind</dt>
                     <dd>{organizationTypeLabel(business.organization_type)}</dd>
                 </div>
             </dl>
@@ -131,7 +131,7 @@ async function SignedOutBusiness({ businessId }: { businessId: number }) {
     );
 }
 
-/** `/businesses/[businessId]`: who they are, what they host next and what they have hosted. */
+/** `/brand-spaces/[businessId]`: who they are, what they host next and what they have hosted. */
 export default async function BusinessPage({ params }: { params: Promise<{ businessId: string }> }) {
     const businessId = parseId((await params).businessId);
 
@@ -177,14 +177,14 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
                     </a>
                 ) : null}
                 {isOrganizationOwner(business, session?.user?.id) ? (
-                    <Link href={`/account/organizations/${business.id}/edit`} className="btn btn-line">
-                        Edit this business
+                    <Link href={`/account/brand-spaces/${business.id}/edit`} className="btn btn-line">
+                        Edit this Brand Space
                     </Link>
                 ) : null}
             </BusinessHeader>
             <dl className="facts facts--row">
                 <div>
-                    <dt>Kind of business</dt>
+                    <dt>Kind</dt>
                     <dd>{organizationTypeLabel(business.organization_type)}</dd>
                 </div>
                 {business.is_online_only ? (
