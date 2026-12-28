@@ -1,6 +1,6 @@
 # Notifications
 
-Tells members about follows, follow requests and game invites, inside the site only. See the [feature design](../../../../docs/features/member-profiles/design.md) and the [project orientation](../../../../docs/AGENTS.MD).
+Tells members about follows, follow requests and game invites, and every user about changes to events they bookmarked, inside the site only. See the designs of [member profiles](../../../../docs/features/member-profiles/design.md) and [event change notifications](../../../../docs/features/event-change-notifications/design.md), and the [project orientation](../../../../docs/AGENTS.MD).
 
 ## Quick reference
 
@@ -10,8 +10,8 @@ Tells members about follows, follow requests and game invites, inside the site o
 
 ## Structure
 
-- [models.py](../models.py): `Notification` and its four kinds.
-- [services.py](../services.py): `notification_create()`, marking as read, and deleting after 90 days.
+- [models.py](../models.py): `Notification`, its four kinds about people and two about events (`EVENT_KINDS`).
+- [services.py](../services.py): `notification_create()` for people, `event_change_notify()` and `event_removal_notify()` for events, marking as read, and deleting after 90 days.
 - [selectors.py](../selectors.py): `notification_list_for()`, which leaves out what is no longer true.
 - [apis.py](../apis.py), [serializers.py](../serializers.py): list, unread count, read.
 - [tasks.py](../tasks.py): the daily cleanup.
@@ -22,7 +22,9 @@ Tells members about follows, follow requests and game invites, inside the site o
 
 ## Key concepts
 
-- Call `notification_create()` in the transaction of the change that causes it.
-- Never delete a notification because its cause ended. The selector hides it.
+- Call `notification_create()` and `event_change_notify()` in the transaction of the change that causes them. `event_removal_notify()` comes after the commit.
+- Never delete news about people because its cause ended. The selector hides it.
+- Never update news about an event in place. Delete the unread row and create a new one, so that it gets a higher ID.
+- News about an event has no actor, and nobody may learn who was told or how many: do not log it.
 - The list and the count use the same selector, so the bell never counts something the page does not show.
-- `services.py` and `selectors.py` must not import from `quizzes`. Only `apis.py` may.
+- Nothing here imports `events`; `events` calls this app. `services.py` and `selectors.py` must not import from `quizzes` either. Only `apis.py` may.

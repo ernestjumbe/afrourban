@@ -42,9 +42,9 @@ Sources and details: [users](../backend/apps/users/docs/AGENTS.MD),
   the Django admin. The person blocked or reported is not told.
 - **Quizzes:** the host of a game can invite followers from the lobby, and players can
   follow each other after a game.
-- `/notifications` lists invites, follow requests and new followers, and the bell in the
-  header counts the unread ones. They are deleted after 90 days. There are no emails or push
-  messages about them.
+- `/notifications` lists invites, follow requests, new followers and changes to bookmarked
+  events, and the bell in the header counts the unread ones. They are deleted after 90 days.
+  There are no emails or push messages about them.
 
 Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
 [notifications](../backend/apps/notifications/docs/AGENTS.MD),
@@ -65,7 +65,12 @@ Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
 - Any signed-in user, staff too, can bookmark an event, upcoming or past. **Only they can
   see it:** other members, the event's host and the Django admin get no list and no count.
   Bookmarks go when the event or the account is deleted for good. There are no
-  reminders or alerts yet ([design](features/event-bookmarks/design.md)).
+  reminders ([design](features/event-bookmarks/design.md)).
+- **News about bookmarked events:** when the title, time or place changes, or an upcoming
+  event is removed, everyone who bookmarked it is told on the site, staff too. There is at
+  most one unread notification about changes to each event, with the old and the newest facts.
+  Nobody is named, the person who made the change is not told, and the host does not learn who
+  was told or how many ([design](features/event-change-notifications/design.md)).
 - Towns come from one standard list ([places app](../backend/apps/places/docs/AGENTS.MD)):
   GeoNames cities with over 15,000 people, worldwide. An event's town must be in it.
   Owners choose their business's town from it, and are asked to when it is missing.

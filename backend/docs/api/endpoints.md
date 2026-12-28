@@ -340,7 +340,15 @@ their documentation visibility.
   send the newest `id` as `up_to_id` to `read/`.
 - `quiz_title`, `invite_state` (`open`, `started`, `over`) and `game_code` are null unless
   the kind is `quiz_invite`. The code is only there while the invite is `open`.
-- Staff get an empty list and a count of 0.
+- News about people has an `actor` and `event: null`. `event_changed` and `event_removed` have
+  `actor: null` and an `event`: `id`, `category`, `changed` (some of `title`, `time`, `place`, in
+  that order), `old` and `new`, each with `title`, `start_at`, `end_at` and `place` (`type`,
+  `venue`, `city`, `country`). For a removal `id`, `category`, `new` and `old.place` are null and
+  `changed` is empty.
+- `place` in `changed` can also mean a new street, postcode, state or web address. Those are never
+  sent: read the event.
+- A changed event comes as a new notification with a new `id`, and the unread one before it is gone.
+- Accounts without a profile page, such as staff, get only news about events.
 
 ## Places
 

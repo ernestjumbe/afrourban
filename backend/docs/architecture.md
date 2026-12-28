@@ -56,7 +56,8 @@ Base settings share a Redis-compatible URL for cache, broker, and result backend
   to Django groups through `GroupPolicy`.
 - [Follow, Block, ProfileReport](../apps/members/models.py) connect two users. The
   [members app](../apps/members/docs/architecture.md) decides who sees which profile.
-- [Notification](../apps/notifications/models.py) tells one user what another did. A daily
+- [Notification](../apps/notifications/models.py) tells one user what another did,
+  or that a bookmarked event changed or was removed. A daily
   task deletes old ones.
 - [Organization](../apps/organizations/models.py) belongs to a user.
 - [Event](../apps/events/models.py) belongs to exactly one user or organization.

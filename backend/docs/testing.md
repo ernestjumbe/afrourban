@@ -77,7 +77,7 @@ too. Run them by hand after a change to locking, on a throwaway server:
 
 ```bash
 docker run -d --rm --name quiz-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17-alpine
-poetry run pytest apps/quizzes apps/members apps/notifications --ds=config.settings.test_postgres
+poetry run pytest apps/quizzes apps/members apps/notifications apps/events --ds=config.settings.test_postgres
 docker stop quiz-test-db
 ```
 

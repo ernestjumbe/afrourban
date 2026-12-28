@@ -88,7 +88,8 @@ the game forward. See the [multiplayer design](features/multiplayer-quiz/design.
 
 Members follow and block each other in `apps/members`. **One place decides who sees what:** its
 selectors. Other apps ask them and do not repeat the rules. `quizzes` may import `members` and
-`notifications`, never the other way round, except in the two apps' `apis.py`.
+`notifications`, never the other way round, except in the two apps' `apis.py`. `events` may import
+`notifications`, and `notifications` never imports `events`.
 
 Notifications use polling too: the bell asks the Next.js server for a number once a minute.
 **That request must never refresh the login.** Refresh tokens work once, and the frontend runs as
