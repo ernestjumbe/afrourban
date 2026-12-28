@@ -144,6 +144,9 @@ Requirement numbers are stable. Tasks and tests should refer to them.
   > delete your account, your bookmarks are deleted with it, after the 30 days in which you can
   > still cancel.
 
+  If [event change notifications](../event-change-notifications/design.md) are released together
+  with bookmarks, publish the text in FR-28 of that design instead. It covers both.
+
 ## 5. Non-Goals (Out of Scope)
 
 - Sharing bookmarks, or a privacy setting for them.
@@ -329,6 +332,8 @@ None. Both earlier questions were answered by the product owner on 2026-12-27:
 1. **Does the Privacy Policy need to mention bookmarks?** Yes. See FR-28. **Needed before release,
    not before building:** approved wording, published in the CMS.
 2. **Are alerts for changed events the next step?** Yes, as a separate feature after this one.
+   See the
+   [event change notifications design](../event-change-notifications/design.md).
    `apps/notifications` can carry them, and the `EventBookmark` table already says whom to tell, so
    nothing extra is built for it now.
 
