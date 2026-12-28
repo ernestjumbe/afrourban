@@ -56,6 +56,9 @@ Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
 - Authenticated users can list/filter and create organizations, retrieve details,
   and update organization profiles and branding subject to ownership/admin checks.
   Organizations may be online-only or have a physical address, with a street and postcode.
+- **Images** (profile picture, logo, covers) are JPEG, PNG or WebP up to 10 MB. The browser sends them
+  straight to storage, and a worker makes a large and a small copy without camera details. Images that
+  nothing uses are deleted after 7 days ([images app](../backend/apps/images/docs/AGENTS.MD)).
 - Events support creation, detail reads, updates, and cover upload/removal.
   An event has either a personal owner or an organization organizer, a validated
   schedule, and a physical or web location. A physical location can name its venue
@@ -85,8 +88,8 @@ Sources and details: [members](../backend/apps/members/docs/AGENTS.MD),
   Owners choose their business's town from it, and are asked to when it is missing.
   Staff can add towns and other spellings in the Django admin.
 - The owner or a superuser can delete an organization at once by typing its name.
-  Its events, their audit entries and its media files go with it. Plain staff
-  cannot.
+  Its events and their audit entries go with it, and its images 7 days later.
+  Plain staff cannot.
 
 Sources and details: [account deletion design](features/account-deletion/design.md),
 [organizations](../backend/apps/organizations/docs/architecture.md) and
@@ -191,7 +194,7 @@ and [frontend architecture](../frontend/docs/architecture.md).
 - Public and session-authenticated internal API documentation are implemented.
 - Compose defines worker, beat, and Flower services; Celery autodiscovers task
   modules. Beat runs the daily account deletion purge (03:00 UTC) and deletes
-  notifications older than 90 days (03:30 UTC).
+  notifications older than 90 days (03:30 UTC) and images that nothing uses (04:00 UTC).
 
 Details: [health](../backend/apps/health/docs/AGENTS.MD),
 [API infrastructure](../backend/docs/architecture.md), and

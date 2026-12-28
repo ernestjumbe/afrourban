@@ -114,7 +114,7 @@ describe('the sync route', () => {
         vi.mocked(djangoSend).mockResolvedValue(ok(questionState));
         const response = await sync('k7mpq4');
         expect(response.headers.get('Cache-Control')).toBe('no-store');
-        expect((await response.json()).question.choices[1].image_url).toBe('public:/media/e.t.png');
+        expect((await response.json()).question.choices[1]).toMatchObject({ image_url: 'public:/media/e.t.png', image_small_url: 'public:/media/e.t-small.png' });
     });
 
     it('answers 401 without a login, and passes on refusals', async () => {
@@ -129,7 +129,7 @@ describe('the sync route', () => {
 });
 
 describe('inviting followers', () => {
-    const invitee = { username: 'amara', name: 'Amara', avatar: null, invite_state: 'can_invite' };
+    const invitee = { username: 'amara', name: 'Amara', avatar: null, avatar_small: null, invite_state: 'can_invite' };
 
     it('lists them a page at a time, with a search', async () => {
         vi.mocked(djangoGet).mockResolvedValue(ok({ next: 'x', results: [invitee] }));

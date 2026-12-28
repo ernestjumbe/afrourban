@@ -34,6 +34,7 @@ ENVSUBST_FILTER = (
 )
 
 UPSTREAMS = """
+client_max_body_size 0;
 server {
     listen 3000;
     add_header X-Upstream frontend always;
@@ -232,6 +233,31 @@ def test_admin_host_serves_nothing_else(gateway, path):
     status, headers, _ = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
     assert status == 404
     assert "x-upstream" not in headers
+
+
+@pytest.mark.parametrize(
+    ("host", "path", "megabytes", "expected"),
+    [
+        (ADMIN_HOST, "/admin/quizzes/question/add/", 12, 200),
+        (ADMIN_HOST, "/admin/quizzes/question/add/", 44, 200),
+        (ADMIN_HOST, "/admin/quizzes/question/add/", 46, 413),
+        (APP_HOST, "/account/profile", 10, 200),
+        (APP_HOST, "/account/profile", 12, 413),
+    ],
+)
+def test_body_limits(gateway, host, path, megabytes, expected):
+    """Staff send up to four 10 MB pictures in one form; the public site stays at 11 MB."""
+    script = (
+        f"head -c {megabytes * 1024 * 1024} /dev/zero | curl --silent --output /dev/null "
+        "--write-out '%{http_code}' --http1.1 --max-time 20 --header 'Expect:' "
+        f"--header 'Host: {host}' --header 'Cf-Access-Jwt-Assertion: header.payload.signature' "
+        f"--data-binary @- http://127.0.0.1{path}"
+    )
+    completed = subprocess.run(
+        ["docker", "exec", gateway.container, "sh", "-c", script],
+        capture_output=True, text=True, timeout=40,
+    )
+    assert completed.stdout == str(expected), completed.stderr
 
 
 def test_template_never_proxies_the_public_server_to_the_backend():

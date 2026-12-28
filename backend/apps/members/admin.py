@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib import admin
+from django.core.files.storage import default_storage
 from django.db.models import F, QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
@@ -48,7 +49,7 @@ class ProfileReportAdmin(admin.ModelAdmin):
         "reported_name",
         "reported_username",
         "reported_bio",
-        "reported_avatar",
+        "reported_picture",
         "reported_user",
         "profile",
         "reported_by",
@@ -75,6 +76,20 @@ class ProfileReportAdmin(admin.ModelAdmin):
         """Show open reports first, then the newest."""
 
         return [F("handled_at").desc(nulls_first=True), "-created_at", "-id"]
+
+    @admin.display(description="Reported picture")
+    def reported_picture(self, obj: ProfileReport) -> str:
+        """Show the picture as it was. It stays until the report is handled."""
+
+        name = obj.reported_avatar
+        if not name:
+            return "-"
+        if not default_storage.exists(name):
+            return "The picture is no longer stored."
+        return format_html(
+            '<img src="{}" alt="The reported picture" style="max-width: 400px">',
+            default_storage.url(name),
+        )
 
     @admin.display(description="Change the profile")
     def profile(self, obj: ProfileReport) -> str:

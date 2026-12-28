@@ -122,6 +122,21 @@ def test_media_goes_to_spaces_with_stable_public_urls(production: ModuleType):
     assert production.STORAGES["staticfiles"]["BACKEND"].startswith("whitenoise.")
 
 
+def test_images_wait_in_a_private_place_and_are_sent_there_directly(
+    production: ModuleType,
+):
+    incoming = production.STORAGES["incoming_images"]
+    options = incoming["OPTIONS"]
+    assert incoming["BACKEND"] == "storages.backends.s3.S3Storage"
+    assert options["bucket_name"] == "afrourban-media"
+    assert options["location"] == "tmp/uploads"
+    assert options["default_acl"] == "private"
+    assert options["querystring_auth"] is True
+    assert options["addressing_style"] == "virtual"
+    assert options["signature_version"] == "s3v4"
+    assert production.IMAGE_UPLOAD_DIRECT is True
+
+
 def test_email_goes_through_resend(production: ModuleType):
     assert production.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend"
     assert production.EMAIL_HOST == "smtp.resend.com"

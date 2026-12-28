@@ -6,17 +6,17 @@ are used for all write operations (mutations).
 
 from __future__ import annotations
 
-import os
 import uuid
 from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.images.kinds import ImageKind
+from apps.images.services import image_upload_use
 from apps.profiles.age import MINIMUM_AGE, UNDER_MINIMUM_AGE_MESSAGE, is_under
 from apps.profiles.exceptions import date_of_birth_locked
 from apps.profiles.models import AgeVerificationStatus, Profile
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from apps.profiles.models import Policy
+    from apps.users.models import CustomUser
 
 
 @transaction.atomic
@@ -148,54 +149,23 @@ def profile_update(
     return profile
 
 
-def _generate_avatar_filename(original_name: str, user_id: int) -> str:
-    """Generate unique filename for avatar.
-
-    Args:
-        original_name: Original uploaded filename.
-        user_id: User ID for filename prefix.
-
-    Returns:
-        Unique filename with user ID and UUID.
-    """
-    ext = os.path.splitext(original_name)[1].lower()
-    unique_id = uuid.uuid4().hex[:8]
-    return f"{user_id}_{unique_id}{ext}"
-
-
 @transaction.atomic
-def avatar_upload(*, profile: Profile, avatar_file: UploadedFile) -> str:
-    """Upload new avatar image.
+def avatar_set(*, profile: Profile, user: CustomUser, upload_id: uuid.UUID) -> str:
+    """Use a finished upload as the profile picture, and return its address.
 
-    Deletes existing avatar if present before saving new one.
-
-    Args:
-        profile: The profile to update.
-        avatar_file: The uploaded image file.
-
-    Returns:
-        URL of the uploaded avatar.
+    The picture it replaces goes to the deletion list of the images app.
     """
-    # Delete existing avatar if present
-    if profile.avatar:
-        profile.avatar.delete(save=False)
-
-    # Generate unique filename
-    filename = _generate_avatar_filename(avatar_file.name, profile.user_id)
-    profile.avatar.save(filename, avatar_file, save=True)
-
+    profile.avatar = image_upload_use(  # type: ignore[assignment]
+        user=user, upload_id=upload_id, kind=ImageKind.AVATAR
+    )
+    profile.save(update_fields=["avatar", "updated_at"])
     return profile.avatar.url
 
 
 @transaction.atomic
 def avatar_delete(*, profile: Profile) -> None:
-    """Delete avatar image from profile.
-
-    Args:
-        profile: The profile to update.
-    """
+    """Remove the profile picture. The file goes to the deletion list."""
     if profile.avatar:
-        profile.avatar.delete(save=False)
         profile.avatar = None
         profile.save(update_fields=["avatar", "updated_at"])
 

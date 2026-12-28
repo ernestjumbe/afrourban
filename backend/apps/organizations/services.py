@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import uuid
 from dataclasses import asdict, dataclass
 from decimal import Decimal
@@ -10,11 +9,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.files.storage import default_storage
-from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.images.kinds import ImageKind
+from apps.images.services import image_upload_use
 from apps.organizations.models import Organization, build_physical_address
 from apps.organizations.permissions import (
     IsOrganizationOwnerOrAdmin,
@@ -31,8 +30,10 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _UNSET = object()
-ALLOWED_IMAGE_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
-MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024
+BRANDING_KINDS = {
+    "logo": ImageKind.ORGANIZATION_LOGO,
+    "cover_image": ImageKind.ORGANIZATION_COVER,
+}
 DUPLICATE_NAME_ERROR = "You already have a business with this name."
 PHYSICAL_ADDRESS_REQUIRED_ERROR = (
     "Physical address is required for organizations with a physical presence."
@@ -212,21 +213,6 @@ def validate_place(
     if current is not None and current.pk == place_id:
         return current
     return place_get_active(place_id=place_id)
-
-
-def validate_organization_image(*, uploaded_file: UploadedFile) -> UploadedFile:
-    """Validate image type and size for organization branding assets."""
-
-    if uploaded_file.size > MAX_IMAGE_FILE_SIZE:
-        raise ValidationError({"file": ["File size exceeds 5MB limit."]})
-
-    content_type = getattr(uploaded_file, "content_type", None)
-    if content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
-        raise ValidationError(
-            {"file": ["Unsupported file format. Use JPEG, PNG, or WebP."]}
-        )
-
-    return uploaded_file
 
 
 def organization_create(
@@ -479,14 +465,17 @@ def organization_update(
     return organization
 
 
-def organization_branding_upload(
+def organization_branding_set(
     *,
     organization: Organization,
     actor: "CustomUser",
     asset_kind: str,
-    uploaded_file: UploadedFile,
+    upload_id: uuid.UUID,
 ) -> str:
-    """Upload or replace one organization branding asset."""
+    """Use a finished upload as the logo or cover, and return its address.
+
+    The image it replaces goes to the deletion list of the images app.
+    """
 
     _ensure_organization_write_access(
         actor=actor,
@@ -496,7 +485,12 @@ def organization_branding_upload(
     )
 
     try:
-        validated_file = validate_organization_image(uploaded_file=uploaded_file)
+        with transaction.atomic():
+            file_name = image_upload_use(
+                user=actor, upload_id=upload_id, kind=BRANDING_KINDS[asset_kind]
+            )
+            setattr(organization, asset_kind, file_name)
+            organization.save(update_fields=[asset_kind, "updated_at"])
     except ValidationError:
         log_organization_branding_outcome(
             outcome="upload_validation_failed",
@@ -504,21 +498,9 @@ def organization_branding_upload(
             actor_user_id=getattr(actor, "pk", None),
             organization_id=organization.pk,
             asset_kind=asset_kind,
-            reason="invalid_file",
+            reason="upload_not_usable",
         )
         raise
-
-    existing_file = getattr(organization, asset_kind)
-    if existing_file:
-        existing_file.delete(save=False)
-
-    generated_name = _generate_organization_asset_filename(
-        original_name=validated_file.name,
-        organization_id=organization.pk,
-        asset_kind=asset_kind,
-    )
-    getattr(organization, asset_kind).save(generated_name, validated_file, save=False)
-    organization.save(update_fields=[asset_kind, "updated_at"])
 
     log_organization_branding_outcome(
         outcome="upload_success",
@@ -556,7 +538,6 @@ def organization_branding_delete(
         )
         return
 
-    existing_file.delete(save=False)
     setattr(organization, asset_kind, None)
     organization.save(update_fields=[asset_kind, "updated_at"])
 
@@ -579,13 +560,12 @@ def organization_delete(
     actor: "CustomUser",
     confirm_name: str,
 ) -> None:
-    """Permanently delete an organization, its events and their files.
+    """Permanently delete an organization and its events.
 
     Only the owner or a superuser may delete. The caller must type the
     organization name (case and surrounding whitespace are ignored). Events
-    and their audit entries are removed by the database cascade. Media files
-    are removed only after the transaction commits, so a rollback never
-    deletes files that are still referenced.
+    and their audit entries are removed by the database cascade. Their images
+    go to the deletion list of the images app.
     """
 
     _ensure_organization_delete_access(actor=actor, organization=organization)
@@ -602,17 +582,6 @@ def organization_delete(
         )
         raise ValidationError({"confirm_name": [CONFIRM_NAME_MISMATCH_ERROR]})
 
-    file_paths = [
-        field_file.name
-        for field_file in (organization.logo, organization.cover_image)
-        if field_file
-    ]
-    event_cover_paths = [
-        path
-        for path in organization.events.values_list("cover_image", flat=True)
-        if path
-    ]
-    file_paths.extend(event_cover_paths)
     deleted_event_count = organization.events.count()
 
     organization_id = organization.pk
@@ -620,7 +589,6 @@ def organization_delete(
     organization_name = organization.name
 
     organization.delete()
-    _delete_files_after_commit(paths=file_paths)
 
     log_organization_outcome(
         outcome="delete_success",
@@ -748,36 +716,3 @@ def _ensure_organization_delete_access(
         reason="not_owner_or_superuser",
     )
     raise PermissionDenied(IsOrganizationOwnerOrSuperuser.message)
-
-
-def _delete_files_after_commit(*, paths: list[str]) -> None:
-    """Delete stored files once the surrounding transaction commits."""
-
-    if not paths:
-        return
-
-    def _delete() -> None:
-        for path in paths:
-            try:
-                default_storage.delete(path)
-            except OSError as exc:
-                logger.warning(
-                    "organization_file_delete_failed",
-                    path=path,
-                    error=str(exc),
-                )
-
-    transaction.on_commit(_delete)
-
-
-def _generate_organization_asset_filename(
-    *,
-    original_name: str,
-    organization_id: int,
-    asset_kind: str,
-) -> str:
-    """Generate a predictable-unique filename for branding uploads."""
-
-    ext = os.path.splitext(original_name)[1].lower()
-    unique_id = uuid.uuid4().hex[:8]
-    return f"{organization_id}_{asset_kind}_{unique_id}{ext}"

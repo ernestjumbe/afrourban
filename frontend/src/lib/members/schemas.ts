@@ -18,6 +18,8 @@ export const MemberSummarySchema = z.object({
     username: z.string(),
     name: z.string(),
     avatar,
+    /** Null for a picture from before images were resized. */
+    avatar_small: avatar,
     /** The privacy in force: following then needs approval. */
     is_private: z.boolean(),
     follow_state: FollowStateSchema.nullable(),

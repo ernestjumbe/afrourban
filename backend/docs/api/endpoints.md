@@ -55,6 +55,10 @@ their documentation visibility.
 | PATCH | `/api/v1/profiles/me/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/profiles/me/avatar/` | authenticated | authenticated user | no | yes |
 | DELETE | `/api/v1/profiles/me/avatar/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/images/uploads/` | authenticated | authenticated user; staff for `quiz_choice` | no | yes |
+| GET | `/api/v1/images/uploads/{upload_id}/` | authenticated | uploader | no | yes |
+| POST | `/api/v1/images/uploads/{upload_id}/finish/` | authenticated | uploader | no | yes |
+| POST | `/api/v1/images/uploads/{upload_id}/file/` | authenticated | uploader; local development only | no | yes |
 | GET | `/api/v1/profiles/policies/{policy_id}/check/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/profiles/{user_id}/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/members/` | authenticated | authenticated user | no | yes |
@@ -265,6 +269,29 @@ their documentation visibility.
 - Container liveness is `GET /livez`, answered by the WSGI wrapper before Django;
   it is not part of the versioned API or the schema.
 
+## Images
+
+- Every image is sent in four steps. `POST /api/v1/images/uploads/` with `kind`,
+  `content_type` and `size` returns `id`, `url`, `fields`, `expires_at` and `max_bytes`.
+  Send a multipart `POST` to `url` with all `fields` first and `file` last, without
+  credentials, within 10 minutes. Then call `finish/`, and read the upload until its
+  `status` is `ready` or `failed`
+- `kind` is `avatar`, `organization_logo`, `organization_cover`, `event_cover` or
+  `quiz_choice` (staff only). JPEG, PNG and WebP are accepted, up to 10,485,760 bytes
+- `finish/` returns `202`, or `409 upload_missing` when no file arrived. Calling it again is
+  harmless
+- A failed upload has a `failure_code`: `wrong_type`, `too_large`, `too_many_pixels`
+  or `unreadable`. It is empty otherwise
+- Endpoints that use an image take JSON: `{"upload_id"}` for the profile picture, the logo
+  and both covers, and `image_upload_id` for a quiz choice. They return
+  `409 upload_not_ready` while the image is being prepared, and `400 upload_not_usable`
+  when the upload failed, was used, has another kind or belongs to someone else
+- An unused upload is forgotten after a day. Limit: 30 an hour for each user (`429`)
+- Beside each image address there is one for the small size: `avatar_small`,
+  `logo_small_url`, `cover_image_small_url` and `image_small_url`. It is `null` when there
+  is no image, and for older images with only one size
+- `file/` stands in for the bucket in local development. In production it returns `404`
+
 ## Organization Profiles
 
 - Namespace: `/api/v1/organizations/`
@@ -293,8 +320,8 @@ their documentation visibility.
   and `page_size` (clamped to `100`)
 - Collection and detail payloads expose organization-only fields:
   `id`, `owner_id`, `name`, `description`, `organization_type`,
-  `is_online_only`, `physical_address`, `place`, `logo_url`, `cover_image_url`,
-  `created_at`, and `updated_at`
+  `is_online_only`, `physical_address`, `place`, `logo_url`, `logo_small_url`,
+  `cover_image_url`, `cover_image_small_url`, `created_at`, and `updated_at`
 - The detail payload adds `website_url`, `contact_email` and `contact_phone`. Each is
   optional on create and `PATCH`, and a blank one is stored as `null`. A website must
   start with `http://` or `https://`. Collections leave these three out
@@ -317,8 +344,7 @@ their documentation visibility.
 - `DELETE /api/v1/organizations/{organization_id}/` takes JSON
   `{"confirm_name": "<organization name>"}` (case and surrounding whitespace
   ignored) and returns `204`. It permanently removes the organization, its
-  events and their audit entries, and the stored logo, cover and event cover
-  files. Only the owner or a superuser may delete; plain staff get `403`. A
+  events and their audit entries. Their images are deleted after 7 days. Only the owner or a superuser may delete; plain staff get `403`. A
   name mismatch returns `400` on `confirm_name`; an unknown id returns `404`
 - `GET /api/v1/organizations/{organization_id}/deletion-summary/` returns
   `{"event_count": int, "upcoming_event_count": int}` (upcoming means
@@ -430,8 +456,8 @@ their documentation visibility.
   of the event's organization
 - Successful updates to `title`, `start_at`, `end_at`, and `location` create
   immutable audit rows; organizer context remains immutable after creation
-- Cover-image uploads accept JPEG, PNG, and WebP files up to 5MB and follow the
-  same write-permission rules as metadata updates
+- `cover/` takes the `upload_id` of an [image](#images) and follows the same
+  write-permission rules as metadata updates
 - `bookmarks/` lists the caller's own bookmarked events in the same form as the
   event list, with `when` (`upcoming` or `past`), `page` and `page_size`. It takes
   no user, so nobody can ask for someone else's

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import os
+from uuid import uuid4
 
 import pytest
-from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.exceptions import ValidationError
 
+from apps.images.models import ImageDeletion
+from apps.images.tests.factories import ready_upload
 from apps.quizzes.exceptions import Conflict
 from apps.quizzes.models import Choice, Question, Quiz, QuizQuestion, Tag
 from apps.quizzes.services import (
@@ -29,7 +31,6 @@ from apps.quizzes.services import (
     tag_create,
     tag_delete,
     tag_update,
-    validate_choice_image,
 )
 from apps.quizzes.tests.factories import (
     QuestionFactory,
@@ -39,11 +40,11 @@ from apps.quizzes.tests.factories import (
     QuizQuestionFactory,
     TagFactory,
     TextChoiceFactory,
-    choice_uploaded_image,
+    make_image_choice,
     make_published_quiz,
     make_ready_question,
 )
-from apps.users.tests.factories import StaffUserFactory
+from apps.users.tests.factories import StaffUserFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -53,6 +54,10 @@ def media_root(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
     settings.MEDIA_URL = "/media/"
     return tmp_path
+
+
+def _listed() -> list[str]:
+    return list(ImageDeletion.objects.values_list("file_name", flat=True))
 
 
 def _stored_files(media_root) -> list[str]:
@@ -264,7 +269,7 @@ def test_choice_create_rejects_both_text_and_image(media_root):
     question = QuestionFactory()
 
     with pytest.raises(ValidationError):
-        choice_create(question=question, text="A", image=choice_uploaded_image())
+        choice_create(question=question, text="A", image_upload_id=uuid4())
 
     assert question.choices.count() == 0
     assert _stored_files(media_root) == []
@@ -277,144 +282,100 @@ def test_choice_create_rejects_text_over_255_characters():
     assert "text" in exc.value.detail
 
 
-@pytest.mark.parametrize(
-    ("content_type", "extension"),
-    [("image/jpeg", "jpg"), ("image/png", "png"), ("image/webp", "webp")],
-)
-def test_choice_create_stores_image_with_question_id_uuid_name(
-    media_root, content_type, extension
-):
-    question = QuestionFactory()
+def test_choice_create_uses_an_upload(media_root):
+    actor = UserFactory()
+    upload = ready_upload(owner=actor, kind="quiz_choice")
 
     choice = choice_create(
-        question=question,
-        image=choice_uploaded_image(name="photo.bin", content_type=content_type),
+        question=QuestionFactory(), actor=actor, image_upload_id=upload.pk
     )
 
+    choice.refresh_from_db()
     assert choice.text is None
-    (stored_name,) = _stored_files(media_root)
-    stem, _, ext = stored_name.partition(".")
-    prefix, _, token = stem.partition("-")
-    assert (prefix, ext) == (str(question.pk), extension)
-    assert len(token) == 32 and int(token, 16) >= 0
-    assert choice.image.name == f"quizzes/choices/{stored_name}"
+    assert choice.image.name == upload.file_name
 
 
-def test_validate_choice_image_accepts_allowed_types_and_5_mib():
-    image = SimpleUploadedFile("a.webp", b"x" * (5 * 1024 * 1024), "image/webp")
-
-    assert validate_choice_image(uploaded_file=image) is image
-
-
-@pytest.mark.parametrize("content_type", ["image/gif", "application/pdf", ""])
-def test_validate_choice_image_rejects_other_content_types(content_type):
-    with pytest.raises(ValidationError) as exc:
-        validate_choice_image(
-            uploaded_file=choice_uploaded_image(content_type=content_type)
-        )
-
-    assert "image" in exc.value.detail
-
-
-def test_validate_choice_image_rejects_files_over_5_mib():
-    image = SimpleUploadedFile("a.png", b"x" * (5 * 1024 * 1024 + 1), "image/png")
-
-    with pytest.raises(ValidationError) as exc:
-        validate_choice_image(uploaded_file=image)
-
-    assert "image" in exc.value.detail
-
-
-def test_choice_create_with_invalid_image_stores_nothing(media_root):
+def test_an_upload_stays_usable_when_the_choice_is_not_saved(media_root):
+    actor = UserFactory()
+    upload = ready_upload(owner=actor, kind="quiz_choice")
     question = QuestionFactory()
 
     with pytest.raises(ValidationError):
         choice_create(
-            question=question, image=choice_uploaded_image(content_type="image/gif")
+            question=question, actor=actor, image_upload_id=upload.pk, position=-1
+        )
+    choice = choice_create(question=question, text="A")
+    with pytest.raises(ValidationError):
+        choice_update(
+            actor=actor, choice=choice, image_upload_id=upload.pk, position=-1
         )
 
-    assert question.choices.count() == 0
-    assert _stored_files(media_root) == []
+    upload.refresh_from_db()
+    assert upload.status == "ready"
+    assert Choice.objects.get().text == "A"
 
 
-def test_choice_update_text_clears_image_and_deletes_file(media_root):
-    choice = choice_create(question=QuestionFactory(), image=choice_uploaded_image())
-    assert len(_stored_files(media_root)) == 1
+def test_choice_update_text_clears_and_lists_the_image(media_root):
+    choice = make_image_choice()
 
-    choice_update(choice=choice, text="  Now text ")
+    choice_update(actor=None, choice=choice, text="  Now text ")
 
     choice.refresh_from_db()
     assert choice.text == "Now text"
     assert not choice.image
-    assert _stored_files(media_root) == []
+    assert len(_listed()) == 1
 
 
-def test_choice_update_image_clears_text_and_replacement_deletes_old_file(media_root):
+def test_choice_update_image_clears_text(media_root):
+    actor = UserFactory()
+    upload = ready_upload(owner=actor, kind="quiz_choice")
     choice = choice_create(question=QuestionFactory(), text="Text")
 
-    choice_update(choice=choice, image=choice_uploaded_image())
-    choice.refresh_from_db()
-    (first_file,) = _stored_files(media_root)
-    assert choice.text is None
-    assert choice.image.name.endswith(first_file)
+    choice_update(actor=actor, choice=choice, image_upload_id=upload.pk)
 
-    choice_update(choice=choice, image=choice_uploaded_image(content_type="image/webp"))
     choice.refresh_from_db()
-    (second_file,) = _stored_files(media_root)
-    assert second_file != first_file
-    assert choice.image.name.endswith(second_file)
+    assert choice.text is None
+    assert choice.image.name == upload.file_name
 
 
 def test_choice_update_removing_only_content_is_rejected(media_root):
-    choice = choice_create(question=QuestionFactory(), image=choice_uploaded_image())
+    choice = make_image_choice()
 
     with pytest.raises(ValidationError):
-        choice_update(choice=choice, image=None)
+        choice_update(actor=None, choice=choice, image_upload_id=None)
 
-    assert len(_stored_files(media_root)) == 1
+    assert _listed() == []
     assert Choice.objects.get(pk=choice.pk).image
 
 
 def test_choice_update_removing_image_with_text_succeeds(media_root):
-    choice = choice_create(question=QuestionFactory(), image=choice_uploaded_image())
+    choice = make_image_choice()
 
-    choice_update(choice=choice, image=None, text="Replacement")
+    choice_update(actor=None, choice=choice, image_upload_id=None, text="Replacement")
 
     choice.refresh_from_db()
     assert choice.text == "Replacement" and not choice.image
-    assert _stored_files(media_root) == []
-
-
-def test_choice_update_invalid_image_keeps_existing_file(media_root):
-    choice = choice_create(question=QuestionFactory(), image=choice_uploaded_image())
-
-    with pytest.raises(ValidationError) as exc:
-        choice_update(
-            choice=choice, image=choice_uploaded_image(content_type="image/gif")
-        )
-
-    assert "image" in exc.value.detail
-    assert len(_stored_files(media_root)) == 1
+    assert len(_listed()) == 1
 
 
 def test_choice_update_position_and_blank_text_rejected():
     choice = choice_create(question=QuestionFactory(), text="A")
 
-    choice_update(choice=choice, position=5)
+    choice_update(actor=None, choice=choice, position=5)
     assert Choice.objects.get(pk=choice.pk).position == 5
 
     with pytest.raises(ValidationError):
-        choice_update(choice=choice, text="  ")
+        choice_update(actor=None, choice=choice, text="  ")
     assert Choice.objects.get(pk=choice.pk).text == "A"
 
 
-def test_choice_delete_removes_row_and_image_file(media_root):
-    choice = choice_create(question=QuestionFactory(), image=choice_uploaded_image())
+def test_choice_delete_removes_row_and_lists_the_image(media_root):
+    choice = make_image_choice()
 
     choice_delete(choice=choice)
 
     assert not Choice.objects.filter(pk=choice.pk).exists()
-    assert _stored_files(media_root) == []
+    assert len(_listed()) == 1
 
 
 # FR-7: single correct choice
@@ -436,7 +397,7 @@ def test_choice_update_marking_correct_unmarks_previous_correct_choice():
     first = choice_create(question=question, text="A", is_correct=True)
     second = choice_create(question=question, text="B")
 
-    choice_update(choice=second, is_correct=True)
+    choice_update(actor=None, choice=second, is_correct=True)
 
     first.refresh_from_db()
     assert (first.is_correct, Choice.objects.get(pk=second.pk).is_correct) == (
@@ -451,7 +412,7 @@ def test_failed_correct_switch_keeps_previous_correct_choice():
     second = choice_create(question=question, text="B")
 
     with pytest.raises(ValidationError):
-        choice_update(choice=second, is_correct=True, text="x" * 256)
+        choice_update(actor=None, choice=second, is_correct=True, text="x" * 256)
 
     first.refresh_from_db()
     assert first.is_correct is True
@@ -494,7 +455,7 @@ def test_active_question_accepts_changes_that_keep_it_valid():
     other = question.choices.filter(is_correct=False).first()
 
     choice_create(question=question, text="Extra")
-    choice_update(choice=other, is_correct=True)
+    choice_update(actor=None, choice=other, is_correct=True)
     choice_delete(choice=correct)
 
     assert question.choices.filter(is_correct=True).count() == 1
@@ -528,7 +489,7 @@ def test_active_question_rejects_unmarking_the_only_correct_choice():
     correct = question.choices.get(is_correct=True)
 
     with pytest.raises(ValidationError) as exc:
-        choice_update(choice=correct, is_correct=False)
+        choice_update(actor=None, choice=correct, is_correct=False)
 
     assert exc.value.detail[0].code == "question_not_ready"
     assert Choice.objects.get(pk=correct.pk).is_correct is True
@@ -571,16 +532,16 @@ def test_question_deactivate_rejected_in_published_quiz():
 # FR-11: deleting questions and choices
 
 
-def test_question_delete_removes_question_choices_and_image_files(media_root):
+def test_question_delete_removes_choices_and_lists_their_images(media_root):
     question = QuestionFactory()
-    choice_create(question=question, image=choice_uploaded_image())
+    make_image_choice(question=question)
     choice_create(question=question, text="B")
 
     question_delete(question=question)
 
     assert not Question.objects.filter(pk=question.pk).exists()
     assert Choice.objects.count() == 0
-    assert _stored_files(media_root) == []
+    assert len(_listed()) == 1
 
 
 def test_question_delete_allowed_in_unpublished_quiz():

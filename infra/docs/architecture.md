@@ -34,6 +34,9 @@ resources are in [DigitalOcean](digitalocean.md). Design:
 - **Valkey joins both colour networks** with the alias `valkey`.
 - PostgreSQL (managed) is reached over the private VPC; media goes to DigitalOcean
   Spaces over HTTPS. Neither runs in the swarm.
+- **Members' images do not pass through the swarm.** The browser sends them straight to
+  Spaces with a form that Django signed, and the Celery worker reads them from there.
+  Staff images (Django admin and the CMS) do pass through the gateway and Django.
 - The colour networks are *attachable*, so `deploy.sh`'s one-off jobs (migrations, smoke
   tests) can join them.
 
@@ -71,6 +74,9 @@ Things to notice:
 - nginx resolves `frontend-<colour>` and `backend-<colour>` **per request** through
   Docker's DNS (`resolver 127.0.0.11`), so it starts even when a colour does not exist
   yet and notices new containers within 10 seconds.
+- **Request sizes:** the admin host accepts bodies up to 45 MB, because one quiz question
+  form can hold several pictures of up to 10 MB. The public site accepts 11 MB, which is
+  only a ceiling: no image is sent there.
 - The visitor's IP comes from Cloudflare's `CF-Connecting-IP` header.
 
 ## Capacity
@@ -79,7 +85,7 @@ Droplet `s-2vcpu-4gb`. Memory **limits** (ceilings, not reservations):
 
 | Part | Limit |
 | --- | --- |
-| Live colour: backend 2 × 512M, frontend 2 × 512M, worker 512M, beat 256M | ≈ 2.8 GB |
+| Live colour: backend 2 × 512M, frontend 2 × 512M, worker 1G, beat 256M | ≈ 3.3 GB |
 | Standby colour (no worker or beat) | ≈ 2 GB |
 | Valkey (`maxmemory 256mb`) | 384M |
 | Edge: gateway 2 × 128M, cloudflared 2 × 128M | 512M |
@@ -88,6 +94,10 @@ The limits add up to more than 4 GB, but the processes use far less than their l
 when idle. `STANDBY=running` is the default. If the droplet's memory graphs show
 pressure, set `STANDBY=stopped` (Terraform `deploy_settings.standby`): the old colour is
 scaled to zero after a deploy and a switch back then takes a minute instead of seconds.
+
+The worker has 1 GB because it resizes images: one large image can take about 500 MB. It
+works on one image at a time, whatever its number of processes. The web containers never
+resize.
 
 PostgreSQL is a managed `db-s-1vcpu-1gb` single node.
 

@@ -19,7 +19,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
-from django.core.files.storage import default_storage
 from django.db import IntegrityError, transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -31,6 +30,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
 )
 
 from apps.emails.services import email_send
+from apps.images.services import image_deletions_expedite, image_uploads_unused_names
 from apps.profiles.models import Profile
 from apps.profiles.services import date_of_birth_set
 from apps.users.conf import app_settings
@@ -1613,21 +1613,6 @@ def _account_deletion_cancel_token() -> str:
     return secrets.token_urlsafe(48)[: AccountDeletionRequest.CANCEL_TOKEN_MAX_LENGTH]
 
 
-def _delete_files_after_commit(*, paths: list[str]) -> None:
-    """Delete stored files once the surrounding transaction commits."""
-    if not paths:
-        return
-
-    def _delete() -> None:
-        for path in paths:
-            try:
-                default_storage.delete(path)
-            except OSError as exc:
-                logger.warning("account_file_delete_failed", path=path, error=str(exc))
-
-    transaction.on_commit(_delete)
-
-
 @transaction.atomic
 def account_deletion_request(
     *,
@@ -1868,8 +1853,8 @@ def account_deletion_purge(
 
     Returns the new status (``purged`` or ``failed``), or None when the
     request is missing, no longer pending, or not yet due. The request row
-    is locked, so a cancel that races the purge is never lost. Files are
-    deleted only after the transaction commits.
+    is locked, so a cancel that races the purge is never lost. The images of
+    the account go in the next cleanup, without the usual 7 days.
     """
     from apps.users.models import AccountDeletionRequest, AccountDeletionStatus
     from apps.users.selectors import account_deletion_blockers
@@ -1904,18 +1889,14 @@ def account_deletion_purge(
                 )
                 return str(request_obj.status)
 
-            file_paths: list[str] = []
-            profile = Profile.objects.filter(user=user).first()
-            if profile is not None and profile.avatar:
-                file_paths.append(profile.avatar.name)
-            file_paths.extend(
-                path
-                for path in user.personal_events.values_list("cover_image", flat=True)
-                if path
-            )
-
+            # Deleting the account puts its images on the deletion list.
+            image_names = [
+                *Profile.objects.filter(user=user).values_list("avatar", flat=True),
+                *user.personal_events.values_list("cover_image", flat=True),
+                *image_uploads_unused_names(user=user),
+            ]
             user.delete()
-            _delete_files_after_commit(paths=file_paths)
+            image_deletions_expedite(names=[name for name in image_names if name])
 
         request_obj.user = None
         request_obj.status = AccountDeletionStatus.PURGED

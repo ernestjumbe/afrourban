@@ -133,6 +133,9 @@ backend as `SENTRY_RELEASE` and the frontend as `RELEASE_ID`, which the footer s
   - drop a column or table only once no live or standby release reads it
 - **Celery hands over** instead of overlapping. A task queued by the new code but run
   after a rollback runs on the old code, so task arguments must stay compatible too.
+- **Both colours use one bucket.** Images saved by the new release still show after a
+  rollback, because the fields hold ordinary file names. An older release does not know
+  the image upload endpoints, but it brings its own frontend, which does not use them.
 - **Valkey and Spaces are shared.** Valkey runs in `afrourban-data` on both colour
   networks as `valkey`, with append-only storage, `maxmemory 256mb` and `noeviction` (a
   full Valkey refuses writes instead of dropping queued tasks). It is not blue/green:

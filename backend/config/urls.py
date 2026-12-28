@@ -17,6 +17,7 @@ from config.api_schema import (
     PublicSchemaSwaggerView,
 )
 from apps.events.urls import api_v1_urlpatterns as events_api_v1_urlpatterns
+from apps.images.urls import api_v1_urlpatterns as images_api_v1_urlpatterns
 from apps.legal.urls import api_v1_urlpatterns as legal_api_v1_urlpatterns
 from apps.health.urls import api_v1_urlpatterns as health_api_v1_urlpatterns
 from apps.members.urls import api_v1_urlpatterns as members_api_v1_urlpatterns
@@ -38,6 +39,7 @@ api_v1_module_urlpatterns = [
         "organizations/",
         include((organizations_api_v1_urlpatterns, "organizations-v1")),
     ),
+    path("images/", include((images_api_v1_urlpatterns, "images-v1"))),
     path("places/", include((places_api_v1_urlpatterns, "places-v1"))),
     path("profiles/", include((profiles_api_v1_urlpatterns, "profiles-v1"))),
     path("members/", include((members_api_v1_urlpatterns, "members-v1"))),

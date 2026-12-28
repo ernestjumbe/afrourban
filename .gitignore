@@ -160,6 +160,8 @@ Thumbs.db
 
 # Media files
 media/
+# Images waiting to be resized (apps/images), in local development.
+backend/incoming/
 # The Next.js same-origin media proxy route is source code, not uploaded media.
 !frontend/src/app/media/
 

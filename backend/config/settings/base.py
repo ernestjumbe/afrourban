@@ -64,6 +64,8 @@ INSTALLED_APPS = [
     "apps.events",
     "apps.quizzes",
     "apps.legal",
+    # After wagtail.images, whose file deletion it replaces.
+    "apps.images",
 ]
 
 MIDDLEWARE = [
@@ -162,6 +164,7 @@ REST_FRAMEWORK = {
         "member_follow": "60/hour",
         "profile_report": "10/hour",
         "address_search": "30/min",
+        "image_upload": "30/hour",
     },
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -231,6 +234,10 @@ GEOAPIFY_DAILY_LIMIT = int(get_secret("GEOAPIFY_DAILY_LIMIT", "2800"))
 
 # Wagtail CMS (legal pages). Content is served headless through /api/v1/legal/.
 WAGTAIL_SITE_NAME = "AfroUrban"
+# The same rules for CMS images as for every other image (apps/images/kinds.py).
+WAGTAILIMAGES_MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+WAGTAILIMAGES_MAX_IMAGE_PIXELS = 25_000_000
+WAGTAILIMAGES_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
 # Staff emails from the CMS: branded HTML beside the plain text (apps/emails).
 WAGTAILADMIN_NOTIFICATION_USE_HTML = True
 WAGTAILADMIN_USER_PASSWORD_RESET_FORM = "apps.emails.forms.CmsPasswordResetForm"
@@ -245,6 +252,24 @@ LEGAL_REQUIRE_TERMS_ON_REGISTRATION = os.environ.get(
 LEGAL_TRUST_X_FORWARDED_FOR = os.environ.get(
     "LEGAL_TRUST_X_FORWARDED_FOR", "False"
 ).lower() in ("true", "1", "yes")
+
+# Images (apps/images). Originals wait in `incoming_images` until the worker has resized
+# them. They are private, so never put them below MEDIA_ROOT, which is served publicly.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+    "incoming_images": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "location": BASE_DIR.parent / "incoming",
+            "allow_overwrite": True,
+        },
+    },
+}
+# Whether browsers send images straight to storage (production) or through Django.
+IMAGE_UPLOAD_DIRECT = False
 
 # Structlog Configuration
 _debug = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")
@@ -326,6 +351,11 @@ LOGGING = {
             "level": "DEBUG",
             "propagate": False,
         },
+        "apps.images": {
+            "handlers": ["console"],
+            "level": "DEBUG",
+            "propagate": False,
+        },
         "apps.health": {
             "handlers": ["console"],
             "level": "DEBUG",
@@ -393,5 +423,10 @@ CELERY_BEAT_SCHEDULE = {
     "notifications-delete-old": {
         "task": "notifications.delete_old",
         "schedule": crontab(hour=3, minute=30),
+    },
+    # Images that nothing uses. After the account purge, whose images are due at once.
+    "images-cleanup": {
+        "task": "images.cleanup",
+        "schedule": crontab(hour=4, minute=0),
     },
 }

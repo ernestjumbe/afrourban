@@ -7,7 +7,6 @@ import { searchAddresses, searchPlaces } from '@/components/address/actions';
 import { djangoGet } from '@/lib/api/django-client';
 import { publicMediaUrl } from '@/lib/api/media';
 import { displayFontClass } from '@/lib/display-font';
-import { IMAGE_ACCEPT, MAX_IMAGE_BYTES } from '@/lib/forms/image-file';
 import { parseId } from '@/lib/parse-id';
 import { pageMetadata } from '@/lib/share/metadata';
 
@@ -73,13 +72,11 @@ export default async function EditEventPage({ params, searchParams }: EditEventP
                 <ImageUploadField
                     label="Cover image"
                     hidesLabel
-                    name="cover_image"
+                    kind="event_cover"
                     shape="banner"
                     currentUrl={publicMediaUrl(event.cover_image_url)}
                     uploadAction={uploadCover.bind(null, event.id)}
                     removeAction={removeCover.bind(null, event.id)}
-                    accept={IMAGE_ACCEPT}
-                    maxBytes={MAX_IMAGE_BYTES}
                 />
             </AccountSection>
 

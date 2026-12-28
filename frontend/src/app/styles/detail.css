@@ -576,9 +576,11 @@ button.answer {
     border-color: var(--error);
 }
 
+/* A fixed height: the browser picks one of two files, and the picture must not change size with it. */
 .answer__image {
     max-width: 100%;
-    max-height: 220px;
+    height: 220px;
+    object-fit: contain;
 }
 
 /* One strip for each question */

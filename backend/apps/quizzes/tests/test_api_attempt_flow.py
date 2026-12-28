@@ -12,7 +12,7 @@ from apps.quizzes.models import Choice, Quiz
 from apps.quizzes.tests.factories import (
     QuizAttemptFactory,
     QuizFactory,
-    choice_uploaded_image,
+    make_image_choice,
     make_published_quiz,
 )
 from apps.users.tests.factories import UserFactory
@@ -188,7 +188,7 @@ class TestServeQuestion:
         assert question["time_limit_seconds"] == 30
         assert len(question["choices"]) == 4
         for choice in question["choices"]:
-            assert set(choice) == {"id", "text", "image_url"}
+            assert set(choice) == {"id", "text", "image_url", "image_small_url"}
             assert choice["text"] is not None
             assert choice["image_url"] is None
         assert [c["text"] for c in question["choices"]] == [
@@ -381,7 +381,7 @@ class TestCompleteAttempt:
                 )
             )
             for choice in entry["choices"]:
-                assert set(choice) == {"id", "text", "image_url"}
+                assert set(choice) == {"id", "text", "image_url", "image_small_url"}
         wrong_entry = body["questions"][1]
         assert wrong_entry["selected_choice_id"] != wrong_entry["correct_choice_id"]
         assert not Choice.objects.get(id=wrong_entry["selected_choice_id"]).is_correct
@@ -403,21 +403,16 @@ class TestImageChoices:
     def image_quiz(self) -> Quiz:
         quiz = make_published_quiz(question_count=2, pool_size=3)
         for question in quiz.questions.all():
-            Choice.objects.create(
-                question=question,
-                image=choice_uploaded_image(),
-                is_correct=False,
-                position=10,
-            )
+            make_image_choice(question=question, is_correct=False, position=10)
         return quiz
 
     @staticmethod
     def _assert_image_choice(choice: dict[str, Any]) -> None:
         assert choice["text"] is None
         assert choice["image_url"].startswith(
-            "http://testserver/media/quizzes/choices/"
+            "http://testserver/media/images/quiz_choice/"
         )
-        assert choice["image_url"].endswith(".png")
+        assert choice["image_url"].endswith("-large.webp")
 
     def test_served_question_includes_absolute_image_url(self, client, image_quiz):
         attempt = _start(client, image_quiz)
@@ -432,7 +427,7 @@ class TestImageChoices:
         assert len(text_choices) == 4
         self._assert_image_choice(image_choices[0])
         assert choices[-1] == image_choices[0]
-        assert all(set(c) == {"id", "text", "image_url"} for c in choices)
+        assert all(set(c) == {"id", "text", "image_url", "image_small_url"} for c in choices)
 
     def test_review_includes_absolute_image_url(self, client, image_quiz):
         attempt = _start(client, image_quiz)

@@ -93,6 +93,7 @@ export const RegisterSuccessSchema = z.object({
     profile: z.object({
         display_name: z.string(),
         avatar: z.string().nullable(),
+        avatar_small: z.string().nullish(),
     }),
     created_at: z.string().datetime(),
 });

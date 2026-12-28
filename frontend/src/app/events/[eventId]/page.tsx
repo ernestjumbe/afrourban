@@ -8,6 +8,7 @@ import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { publicMediaUrl } from '@/lib/api/media';
+import { imageSources } from '@/lib/images/sources';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
 import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
@@ -35,12 +36,13 @@ type EventHeroProps = {
     when: string;
     place: string;
     coverUrl?: string | null;
+    coverSmallUrl?: string | null;
     /** The main button. */
     children?: ReactNode;
 };
 
 /** The event's name, day and place on its topic colour. */
-function EventHero({ event, when, place, coverUrl, children }: EventHeroProps) {
+function EventHero({ event, when, place, coverUrl, coverSmallUrl, children }: EventHeroProps) {
     return (
         <section className={`detail-hero bleed ${eventTopic(event.category)}`}>
             <div aria-hidden="true" className="detail-hero__edge pattern-bars" />
@@ -57,7 +59,11 @@ function EventHero({ event, when, place, coverUrl, children }: EventHeroProps) {
             </div>
             {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
-                <img src={coverUrl} alt="" className="detail-hero__image" />
+                <img
+                    {...imageSources('cover', coverUrl, coverSmallUrl, '(min-width: 1440px) 640px, (min-width: 768px) 44vw, 100vw')}
+                    alt=""
+                    className="detail-hero__image"
+                />
             ) : null}
         </section>
     );
@@ -148,6 +154,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
                 when={formatEventHeadline(eventTimes(event))}
                 place={[location.venue, eventPlace(event)].filter(Boolean).join(', ')}
                 coverUrl={coverUrl}
+                coverSmallUrl={publicMediaUrl(event.cover_image_small_url)}
             >
                 <div className="empty-page__actions">
                     {!hasEnded && event.tickets_url ? (

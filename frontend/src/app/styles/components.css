@@ -207,6 +207,19 @@
     margin: 0;
 }
 
+/* How much of a file has been sent */
+.upload-progress {
+    height: 4px;
+    margin-top: 8px;
+    background: var(--thread);
+}
+
+.upload-progress > span {
+    display: block;
+    height: 100%;
+    background: var(--action);
+}
+
 /* Images people upload, and the initials shown without one */
 .portrait {
     position: relative;

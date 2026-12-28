@@ -41,6 +41,7 @@ export const ProfileSchema = z.object({
     display_name: z.string(),
     bio: z.string(),
     avatar: z.string().nullable(),
+    avatar_small: z.string().nullish(),
     phone_number: z.string(),
     date_of_birth: z.string().nullable(),
     age: z.number().nullable(),
@@ -56,5 +57,6 @@ export type Profile = z.infer<typeof ProfileSchema>;
 /** `POST /profiles/me/avatar/` response (`AvatarOutputSerializer`). */
 export const AvatarResponseSchema = z.object({
     avatar: z.string().nullable(),
+    avatar_small: z.string().nullish(),
     message: z.string().optional(),
 });

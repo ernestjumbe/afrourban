@@ -6,6 +6,9 @@ Inherits from base settings with overrides suitable for the test runner:
 - No debug toolbar
 """
 
+import tempfile
+from pathlib import Path
+
 from .base import *  # noqa: F401,F403
 from .secrets import *  # noqa: F401,F403
 
@@ -48,6 +51,18 @@ USERS_USERNAME_CHANGE_COOLDOWN_DAYS = 7
 # Run Celery tasks in the test process: no broker needed.
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+
+# Files that a test writes without the `image_folders` fixture never reach the project.
+_TEST_FILES = Path(tempfile.gettempdir()) / "afrourban-tests"
+MEDIA_ROOT = _TEST_FILES / "media"
+MEDIA_URL = "/media/"
+STORAGES = {
+    **STORAGES,  # noqa: F405
+    "incoming_images": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": _TEST_FILES / "incoming", "allow_overwrite": True},
+    },
+}
 
 # A small list, so tests that load places stay quick.
 PLACES_DATA_FILE = (

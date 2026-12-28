@@ -1,6 +1,6 @@
 import { djangoPublicGet } from '@/lib/api/django-client';
-import { publicMediaUrl } from '@/lib/api/media';
 
+import { toPublicChoice } from './public-choice';
 import { DailyQuestionSchema, type DailyQuestionData } from './schemas';
 
 /** The question of the day, or null when there is none or Django cannot be reached. */
@@ -15,6 +15,6 @@ export async function getDailyQuestion(): Promise<DailyQuestionData | null> {
 
     return {
         quiz,
-        question: { ...question, choices: question.choices.map((choice) => ({ ...choice, image_url: publicMediaUrl(choice.image_url) })) },
+        question: { ...question, choices: question.choices.map(toPublicChoice) },
     };
 }

@@ -39,9 +39,17 @@ Droplet afrourban-production-app (reserved IP)            Docker Swarm: gateway,
 - **PostgreSQL** (`databases.tf`): version 17, `db-s-1vcpu-1gb`, private network; its
   firewall admits only the droplet tag plus `trusted_database_cidrs`.
 - **Spaces** (`spaces.tf`): bucket `afrourban-production-media`. The bucket is private
-  (nobody can list it); Django uploads each file as `public-read` under `media/`. GET/HEAD
-  CORS for the site, versioning on, `tmp/` expires after 2 days, and a key that can use
-  this bucket only.
+  (nobody can list it), with versioning on and a key that can use this bucket only.
+  - `media/` holds what the site shows, each file `public-read`. Files never expire; old
+    versions of replaced or deleted files go after 30 days.
+  - `tmp/uploads/` holds images exactly as people sent them. They are private, and the
+    Celery worker deletes them once they are resized. As a safety net, anything under
+    `tmp/` expires after 2 days, and its old versions 1 day later.
+  - CORS allows GET, HEAD and POST from the site's own address only. POST is there
+    because the browser sends images straight to the bucket, with a form Django signed.
+  - The app's daily image cleanup removes every version of an image it deletes, so those
+    cannot be recovered from old versions
+    ([design](../../docs/features/image-uploads/design.md)).
 - **Cloudflare** (`cloudflare.tf`, `access.tf`, `admin_access.tf`, `site_access.tf`,
   `email_dns.tf`): a tunnel whose routes send `afrourban.co`, `www` and `admin` to the
   gateway; their CNAME records; zone settings (SSL Full, Always Use HTTPS, TLS 1.2+);
@@ -282,4 +290,4 @@ task infra:validate   # terraform fmt, init -backend=false, validate, test; shel
 `terraform test` (`infra/terraform/tests/plan.tftest.hcl`) runs offline with mocked
 cloud providers. It checks resource names, the firewall, the tunnel hostnames, the
 GitHub secret names against Shared contracts, the Valkey database numbers, the
-pre-launch switch and the input validations.
+pre-launch switch, the bucket's expiry and CORS rules, and the input validations.

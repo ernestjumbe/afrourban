@@ -15,7 +15,7 @@ Members follow each other. A private member approves followers first. Each membe
 3. **Staff have no page.** They can open profiles like any signed-in user, with `follow_state` null. A follow from before they became staff gives them nothing.
 4. **Search never helps to test an email address.** It matches the username and the shown name. A display name with `@` is never shown, so it is not searched. A search needs one word of two characters.
 5. **Quiet endings.** Nobody is told about a declined request, a removed follower, a block or a report. Unblocking answers `204` even without a block or for an unknown username.
-6. **Reports are copies.** `ProfileReport` stores the name, username, bio and picture file name as they were. Staff can only mark a report as handled.
+6. **Reports are copies.** `ProfileReport` stores the name, username, bio and picture file name as they were. Staff can only mark a report as handled. The report page shows the picture. While a report is open, the [images app](../../images/docs/architecture.md) keeps that file.
 
 ## Changes and locks
 

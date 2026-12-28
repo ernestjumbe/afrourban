@@ -21,6 +21,8 @@ from django.utils.text import slugify
 from rest_framework.exceptions import APIException
 
 from apps.quizzes import services
+from apps.images.forms import ProcessedImagesMixin
+from apps.images.kinds import ImageKind
 from apps.quizzes.models import (
     Choice,
     Question,
@@ -147,11 +149,12 @@ class ChoiceInlineFormSet(BaseInlineFormSet):
         return super().save(commit=commit)
 
 
-class ChoiceInline(admin.TabularInline):
+class ChoiceInline(ProcessedImagesMixin, admin.TabularInline):
     """Choices edited on the question page."""
 
     model = Choice
     formset = ChoiceInlineFormSet
+    image_kinds = {"image": ImageKind.QUIZ_CHOICE}
     extra = 2
     fields = ("text", "image", "is_correct", "position")
     ordering = ("position", "id")
@@ -189,7 +192,7 @@ def _run_action(
 
 
 @admin.register(Question)
-class QuestionAdmin(admin.ModelAdmin):
+class QuestionAdmin(ProcessedImagesMixin, admin.ModelAdmin):
     """Admin interface for questions with inline choices."""
 
     inlines = (ChoiceInline,)

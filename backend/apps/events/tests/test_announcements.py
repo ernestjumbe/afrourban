@@ -16,13 +16,13 @@ from rest_framework.test import APIClient
 from apps.events.announcements import event_snapshot
 from apps.events.models import Event
 from apps.events.seeds import SEED_EVENTS, seed_events
-from apps.events.services import event_cover_upload, event_update
+from apps.events.services import event_cover_set, event_update
 from apps.events.tests.factories import (
     EventBookmarkFactory,
     EventFactory,
-    event_uploaded_image,
 )
 from apps.events.tests.test_places import _admin_data
+from apps.images.tests.factories import ready_upload
 from apps.notifications.models import Notification
 from apps.places.tests.factories import make_place
 from apps.users.models import CustomUser
@@ -82,17 +82,18 @@ def test_each_tracked_field_is_told(event: Event, fact: str) -> None:
 
 
 def test_other_fields_and_equal_values_are_not_told(
-    event: Event, settings: Any, tmp_path: Any
+    event: Event, image_folders: Any
 ) -> None:
-    settings.MEDIA_ROOT = tmp_path
     _update(
         event,
         description="New words.",
         category="music",
         tickets_url="https://example.com/t",
     )
-    event_cover_upload(
-        event=event, actor=event.owner, uploaded_file=event_uploaded_image()
+    event_cover_set(
+        event=event,
+        actor=event.owner,
+        upload_id=ready_upload(owner=event.owner, kind="event_cover").pk,
     )
     _update(event, title=f" {event.title} ", start_at=event.start_at)
 

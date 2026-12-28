@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
@@ -82,6 +83,41 @@ export const tinyPng = {
         'base64',
     ),
 };
+
+/** A PNG of random colours. Random pixels do not compress, so 1500 × 1500 is about 6.5 MB. */
+export function noisePng(width: number, height: number) {
+    const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+        const length = Buffer.alloc(4);
+        const checksum = Buffer.alloc(4);
+        length.writeUInt32BE(data.length);
+        checksum.writeUInt32BE(crc32(body));
+
+        return Buffer.concat([length, body, checksum]);
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    // 8 bits for each of red, green and blue.
+    header.set([8, 2, 0, 0, 0], 8);
+    const row = 1 + width * 3;
+    const pixels = randomBytes(row * height);
+
+    for (let y = 0; y < height; y += 1) {
+        pixels[y * row] = 0;
+    }
+
+    return {
+        name: 'photo.png',
+        mimeType: 'image/png',
+        buffer: Buffer.concat([
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            chunk('IHDR', header),
+            chunk('IDAT', deflateSync(pixels, { level: 1 })),
+            chunk('IEND', Buffer.alloc(0)),
+        ]),
+    };
+}
 
 /** Record every request the page makes that leaves the site's own origin (blob: and data: URLs excluded). */
 export function trackCrossOriginRequests(page: Page, siteOrigin: string): string[] {

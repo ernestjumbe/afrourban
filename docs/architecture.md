@@ -35,6 +35,8 @@ Browser -> Next.js pages and server actions -> Django API
                                              -> relational database
                                              -> media storage and email
                                              -> Geoapify (address suggestions, optional)
+Browser -> media storage (image uploads, with a form that Django signed)
+Celery worker -> media storage (makes both sizes, deletes what nothing uses)
 Django configuration -> Redis-compatible cache and Celery infrastructure
 ```
 
@@ -59,6 +61,9 @@ backend, Celery ─► managed PostgreSQL 17 (VPC) · Valkey (in the swarm) · S
   Next.js server. Django is reachable from outside only on the admin hostname, behind
   Cloudflare Access, and only for `/admin/` and `/static/`. The frontend calls Django
   inside the swarm at `http://backend:8000/api/v1`.
+- **Images do not pass through the BFF.** This is the one exception. A server action asks Django for a signed
+  form, and the browser sends the file to Spaces with it. A private original becomes two public files in the
+  worker. See the [images app](../backend/apps/images/docs/architecture.md).
 - **Blue/green.** Two complete copies of the app (blue and green) run on a single-node
   Docker Swarm. A release deploys to the idle copy, checks it, then switches the
   gateway. The database is shared, so migrations must work with the previous release.

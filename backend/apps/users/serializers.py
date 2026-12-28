@@ -19,6 +19,7 @@ from rest_framework_simplejwt.serializers import (
 )
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
+from apps.images.selectors import small_image_url
 from apps.profiles.age import MINIMUM_AGE, UNDER_MINIMUM_AGE_MESSAGE, is_under
 from apps.profiles.models import (
     validate_date_of_birth_not_future,
@@ -333,6 +334,11 @@ class ProfileOutputSerializer(serializers.Serializer):
 
     display_name = serializers.CharField(allow_blank=True)
     avatar = serializers.ImageField(allow_null=True)
+    avatar_small = serializers.SerializerMethodField()
+
+    def get_avatar_small(self, obj: Any) -> str | None:
+        """Return the small picture, or None when there is none."""
+        return small_image_url(file=obj.avatar, request=self.context.get("request"))
 
 
 class UserOutputSerializer(EmailVisibilitySerializerMixin, serializers.Serializer):
@@ -494,6 +500,7 @@ class AdminProfileSerializer(serializers.Serializer):
     display_name = serializers.CharField(allow_blank=True, read_only=True)
     bio = serializers.CharField(allow_blank=True, read_only=True)
     avatar = serializers.SerializerMethodField()
+    avatar_small = serializers.SerializerMethodField()
     phone_number = serializers.CharField(allow_blank=True, read_only=True)
     age_verification_status = serializers.CharField(read_only=True)
     age_verified_at = serializers.DateTimeField(read_only=True, allow_null=True)
@@ -506,6 +513,10 @@ class AdminProfileSerializer(serializers.Serializer):
                 return request.build_absolute_uri(obj.avatar.url)
             return obj.avatar.url
         return None
+
+    def get_avatar_small(self, obj: Any) -> str | None:
+        """Return the small picture, or None when there is none."""
+        return small_image_url(file=obj.avatar, request=self.context.get("request"))
 
 
 class PermissionSerializer(serializers.Serializer):

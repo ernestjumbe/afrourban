@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { publicMediaUrl } from '@/lib/api/media';
 import { displayFontClass } from '@/lib/display-font';
 
+import { toPublicChoice } from '../_lib/public-choice';
 import type { ReviewQuestion } from '../_lib/schemas';
 import { ChoiceLabel } from './ChoiceLabel';
 
@@ -18,7 +18,7 @@ function ReviewedQuestion({ question }: { question: ReviewQuestion }) {
 
                     return (
                         <li key={choice.id} className={`answer ${isRight ? 'is-right' : isPicked ? 'is-missed' : ''}`}>
-                            <ChoiceLabel choice={{ ...choice, image_url: publicMediaUrl(choice.image_url) }} number={index + 1} />
+                            <ChoiceLabel choice={toPublicChoice(choice)} number={index + 1} />
                             {isRight || isPicked ? (
                                 <small>{isRight ? (isPicked ? 'Your answer, right' : 'Right answer') : 'Your answer'}</small>
                             ) : null}

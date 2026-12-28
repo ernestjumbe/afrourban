@@ -2,20 +2,14 @@
 
 from __future__ import annotations
 
-import base64
 from datetime import timedelta
 
 import factory
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from apps.events.models import Event, EventBookmark
 from apps.organizations.tests.factories import OrganizationFactory
 from apps.users.tests.factories import UserFactory
-
-_PNG_1X1_BYTES = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+c4Z8AAAAASUVORK5CYII="
-)
 
 
 class EventFactory(factory.django.DjangoModelFactory):
@@ -157,17 +151,3 @@ def event_update_payload(
         },
         "tickets_url": tickets_url,
     }
-
-
-def event_uploaded_image(
-    *,
-    name: str = "event-cover.png",
-    content_type: str = "image/png",
-) -> SimpleUploadedFile:
-    """Create a minimal valid uploaded cover image for tests."""
-
-    return SimpleUploadedFile(
-        name=name,
-        content=_PNG_1X1_BYTES,
-        content_type=content_type,
-    )

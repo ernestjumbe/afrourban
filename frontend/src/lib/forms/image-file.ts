@@ -1,45 +1,29 @@
-import { z } from 'zod';
-
-// Shared image upload rules (client + server safe: no Node-only or next/* imports).
+// The rules for every image people upload (client + server safe: no Node-only or next/* imports).
 
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-export type AllowedImageType = (typeof ALLOWED_IMAGE_TYPES)[number];
-
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** 10 MB. Django and the storage refuse more, also when this check is skipped. */
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 /** Value for `<input type="file" accept>`. */
 export const IMAGE_ACCEPT = ALLOWED_IMAGE_TYPES.join(',');
 
+/** Shown under every image field before a file is chosen. */
+export const IMAGE_HINT = 'JPEG, PNG or WebP, up to 10 MB.';
+
 export const IMAGE_REQUIRED_MESSAGE = 'Choose an image to upload.';
 export const IMAGE_TYPE_MESSAGE = 'Use a JPEG, PNG or WebP image.';
-export const IMAGE_SIZE_MESSAGE = 'Images must be 5 MB or smaller.';
+export const IMAGE_SIZE_MESSAGE = 'Images must be 10 MB or smaller.';
 
-function isAllowedImageType(type: string): type is AllowedImageType {
-    return (ALLOWED_IMAGE_TYPES as readonly string[]).includes(type);
-}
-
-export const ImageFileSchema = z
-    .instanceof(File, { message: IMAGE_REQUIRED_MESSAGE })
-    .superRefine((file, ctx) => {
-        if (file.size === 0) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: IMAGE_REQUIRED_MESSAGE });
-            return;
-        }
-        if (!isAllowedImageType(file.type)) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: IMAGE_TYPE_MESSAGE });
-            return;
-        }
-        if (file.size > MAX_IMAGE_BYTES) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: IMAGE_SIZE_MESSAGE });
-        }
-    });
-
-/** Returns the first validation error message, or null when the file is valid. */
-export function validateImageFile(file: unknown): string | null {
-    const result = ImageFileSchema.safeParse(file);
-    if (result.success) {
-        return null;
+/** What is wrong with a chosen file, or null when it can be uploaded. */
+export function validateImageFile(file: Pick<File, 'type' | 'size'>): string | null {
+    if (file.size === 0) {
+        return IMAGE_REQUIRED_MESSAGE;
     }
-    return result.error.issues[0]?.message ?? IMAGE_REQUIRED_MESSAGE;
+
+    if (!ALLOWED_IMAGE_TYPES.some((type) => type === file.type)) {
+        return IMAGE_TYPE_MESSAGE;
+    }
+
+    return file.size > MAX_IMAGE_BYTES ? IMAGE_SIZE_MESSAGE : null;
 }

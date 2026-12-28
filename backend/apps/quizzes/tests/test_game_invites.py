@@ -208,6 +208,7 @@ def test_the_list_shows_each_followers_state(game: QuizGame, host: CustomUser) -
         "username": "amara",
         "name": "Amara Okafor",
         "avatar": None,
+        "avatar_small": None,
         "invite_state": "can_invite",
     }
     states = {row["username"]: row["invite_state"] for row in body["results"]}

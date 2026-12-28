@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import base64
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 import factory
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
+from apps.images.tests.factories import stored_image
 from apps.quizzes.models import (
     AttemptQuestionOutcome,
     AttemptStatus,
@@ -27,9 +26,6 @@ from apps.quizzes.models import (
 )
 from apps.users.tests.factories import UserFactory
 
-_PNG_1X1_BYTES = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+c4Z8AAAAASUVORK5CYII="
-)
 
 _T = TypeVar("_T")
 
@@ -274,15 +270,12 @@ def make_game_finished(*, player_count: int = 2, quiz: Quiz | None = None) -> Qu
     return game
 
 
-def choice_uploaded_image(
-    *,
-    name: str = "choice.png",
-    content_type: str = "image/png",
-) -> SimpleUploadedFile:
-    """Create a minimal valid uploaded choice image for tests."""
+def make_image_choice(*, question: Question | None = None, **fields: Any) -> Choice:
+    """Create a choice with a stored picture. Use the ``image_folders`` fixture."""
 
-    return SimpleUploadedFile(
-        name=name,
-        content=_PNG_1X1_BYTES,
-        content_type=content_type,
+    return Choice.objects.create(
+        question=question or QuestionFactory.create(),
+        text=None,
+        image=stored_image(kind="quiz_choice"),
+        **fields,
     )

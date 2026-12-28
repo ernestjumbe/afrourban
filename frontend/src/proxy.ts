@@ -136,7 +136,9 @@ export async function proxy(request: NextRequest) {
 // The bell's count (/api/notifications/count) skips the proxy, because the proxy refreshes the
 // login and a background request must not. Health probes (/api/live, /api/health) skip the proxy: they must not depend on
 // Auth.js or touch session cookies. The logo files and share images skip it too, or
-// the terms gate would redirect them.
+// the terms gate would redirect them. Local image uploads (/api/uploads/) skip it because Next.js
+// keeps at most 10 MB of a body for a request that passes the proxy: a 10 MB image and its form
+// fields would arrive cut off, without an error. That route checks the session itself.
 export const config = {
-    matcher: ['/((?!api/auth|api/live|api/health|api/notifications/count|_next/static|_next/image|favicon.ico|icon.svg|brand/|og/).*)'],
+    matcher: ['/((?!api/auth|api/live|api/health|api/notifications/count|api/uploads/|_next/static|_next/image|favicon.ico|icon.svg|brand/|og/).*)'],
 };

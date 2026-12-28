@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import cast
+from typing import Any, cast
 from unittest import mock
 
 import pytest
@@ -13,7 +13,11 @@ from django.utils import timezone
 
 from apps.events.models import Event, EventAuditEntry
 from apps.events.tests.factories import EventFactory
-from apps.organizations.tests.factories import OrganizationFactory, organization_uploaded_image
+from apps.images.models import DeletionReason, ImageDeletion
+from apps.images.services import image_deletion_list, images_cleanup
+from apps.images.tests.factories import ready_upload, stored_image
+from apps.members.models import ProfileReport
+from apps.organizations.tests.factories import OrganizationFactory
 from apps.profiles.models import Profile
 from apps.profiles.tests.factories import ProfileFactory
 from apps.quizzes.models import Quiz, QuizAttempt
@@ -137,38 +141,56 @@ def test_audit_entries_on_other_peoples_events_are_kept():
     assert Event.objects.filter(pk=someone_elses_event.pk).exists()
 
 
-def test_avatar_and_event_cover_files_removed_after_commit(
-    settings, tmp_path, django_capture_on_commit_callbacks
-):
-    settings.MEDIA_ROOT = tmp_path
+def _account_with_images() -> tuple[Any, set[str]]:
     user = UserFactory(is_active=False)
-    profile = ProfileFactory(
-        user=user, avatar=organization_uploaded_image(name="avatar.png")
+    avatar = stored_image(kind="avatar")
+    ProfileFactory(user=user, avatar=avatar)
+    cover = stored_image(kind="event_cover")
+    EventFactory(owner=user, cover_image=cover)
+    unused = ready_upload(owner=user, kind="avatar")
+    return user, {avatar, cover, unused.file_name}
+
+
+def test_images_go_in_the_next_cleanup(image_folders):
+    user, names = _account_with_images()
+    other = stored_image(kind="avatar")
+    image_deletion_list(name=other, reason=DeletionReason.REPLACED, source="")
+
+    account_deletion_purge(request_id=_due_request(user).pk)
+
+    now = timezone.now()
+    due = ImageDeletion.objects.filter(delete_after__lte=now)
+    assert {row.file_name for row in due} == names
+    images_cleanup(now=now)
+    assert not any(default_storage.exists(name) for name in names)
+    assert default_storage.exists(other)
+
+
+def test_a_failed_purge_lists_no_images(image_folders):
+    user, names = _account_with_images()
+
+    with (
+        mock.patch(
+            "apps.users.services.image_deletions_expedite", side_effect=RuntimeError
+        ),
+        pytest.raises(RuntimeError),
+    ):
+        account_deletion_purge(request_id=_due_request(user).pk)
+
+    assert not ImageDeletion.objects.exists()
+    assert all(default_storage.exists(name) for name in names)
+
+
+def test_the_reported_picture_goes_with_the_reported_account(image_folders):
+    user, names = _account_with_images()
+    ProfileReport.objects.create(
+        reported_user=user, reason="other", reported_avatar=user.profile.avatar.name
     )
-    event = EventFactory(
-        owner=user, cover_image=organization_uploaded_image(name="cover.png")
-    )
-    paths = [profile.avatar.name, event.cover_image.name]
-    assert all(default_storage.exists(path) for path in paths)
-    request_obj = _due_request(user)
 
-    with django_capture_on_commit_callbacks(execute=True):
-        account_deletion_purge(request_id=request_obj.pk)
+    account_deletion_purge(request_id=_due_request(user).pk)
+    images_cleanup(now=timezone.now())
 
-    assert not any(default_storage.exists(path) for path in paths)
-
-
-def test_files_kept_when_purge_does_not_commit(settings, tmp_path):
-    settings.MEDIA_ROOT = tmp_path
-    user = UserFactory(is_active=False)
-    profile = ProfileFactory(
-        user=user, avatar=organization_uploaded_image(name="avatar.png")
-    )
-    request_obj = _due_request(user)
-
-    account_deletion_purge(request_id=request_obj.pk)
-
-    assert default_storage.exists(profile.avatar.name)
+    assert not any(default_storage.exists(name) for name in names)
 
 
 def test_purge_due_purges_only_due_requests():

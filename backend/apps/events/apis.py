@@ -8,7 +8,6 @@ import structlog
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -29,7 +28,6 @@ from apps.events.serializers import (
     EventBookmarkListSerializer,
     EventBookmarkSerializer,
     EventCoverOutputSerializer,
-    EventCoverUploadSerializer,
     EventCreateInputSerializer,
     EventDetailSerializer,
     EventListQuerySerializer,
@@ -42,10 +40,11 @@ from apps.events.serializers import (
 )
 from apps.events.services import (
     event_cover_delete,
-    event_cover_upload,
+    event_cover_set,
     event_create,
     event_update,
 )
+from apps.images.serializers import ImageUploadIdSerializer
 from apps.places.serializers import AddressListSerializer
 
 if TYPE_CHECKING:
@@ -333,26 +332,25 @@ class EventCoverApi(APIView):
     """Authenticated event cover-image mutation view."""
 
     permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser]
-    serializer_class = EventCoverUploadSerializer
+    serializer_class = ImageUploadIdSerializer
 
     @extend_schema(
-        request=EventCoverUploadSerializer,
+        request=ImageUploadIdSerializer,
         responses={status.HTTP_200_OK: EventCoverOutputSerializer},
     )
     def post(self, request: Request, event_id: int) -> Response:
-        """Upload or replace an event cover image."""
+        """Use a finished upload as the cover image."""
 
-        input_serializer = EventCoverUploadSerializer(data=request.data)
+        input_serializer = ImageUploadIdSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
 
         event = get_event_or_404(event_id=event_id)
 
         try:
-            asset_url = event_cover_upload(
+            asset_url = event_cover_set(
                 event=event,
                 actor=request.user,
-                uploaded_file=input_serializer.validated_data["cover_image"],
+                upload_id=input_serializer.validated_data["upload_id"],
             )
         except PermissionDenied:
             log_event_cover_api_outcome(

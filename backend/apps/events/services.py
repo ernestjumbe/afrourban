@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import os
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Iterable, Mapping, cast
 
 import structlog
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -28,6 +26,8 @@ from apps.events.models import (
     EventLocationType,
 )
 from apps.events.permissions import can_write_event
+from apps.images.kinds import ImageKind
+from apps.images.services import image_upload_use
 from apps.organizations.models import Organization
 from apps.organizations.permissions import is_organization_owner
 from apps.organizations.selectors import organization_get_by_id
@@ -45,8 +45,6 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _UNSET = object()
-ALLOWED_IMAGE_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
-MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024
 END_BEFORE_START_ERROR = "End date and time must be later than the start date and time."
 TIME_REQUIRED_ERROR = "This field is required."
 TWO_KINDS_OF_TIME_ERROR = (
@@ -256,21 +254,6 @@ def validate_event_location(
         }
 
     raise ValidationError({"location_type": [INVALID_LOCATION_TYPE_ERROR]})
-
-
-def validate_event_cover_image(*, uploaded_file: UploadedFile) -> UploadedFile:
-    """Validate image type and size for event cover assets."""
-
-    if uploaded_file.size > MAX_IMAGE_FILE_SIZE:
-        raise ValidationError({"file": ["File size exceeds 5MB limit."]})
-
-    content_type = getattr(uploaded_file, "content_type", None)
-    if content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
-        raise ValidationError(
-            {"file": ["Unsupported file format. Use JPEG, PNG, or WebP."]}
-        )
-
-    return uploaded_file
 
 
 def resolve_event_organizer(
@@ -677,13 +660,16 @@ def event_update(
     return event
 
 
-def event_cover_upload(
+def event_cover_set(
     *,
     event: Event,
     actor: "CustomUser",
-    uploaded_file: UploadedFile,
+    upload_id: uuid.UUID,
 ) -> str:
-    """Upload or replace one event cover image."""
+    """Use a finished upload as the cover image, and return its address.
+
+    The image it replaces goes to the deletion list of the images app.
+    """
 
     _ensure_event_write_access(
         actor=actor,
@@ -692,7 +678,11 @@ def event_cover_upload(
     )
 
     try:
-        validated_file = validate_event_cover_image(uploaded_file=uploaded_file)
+        with transaction.atomic():
+            event.cover_image = image_upload_use(  # type: ignore[assignment]
+                user=actor, upload_id=upload_id, kind=ImageKind.EVENT_COVER
+            )
+            event.save(update_fields=["cover_image", "updated_at"])
     except ValidationError:
         log_event_outcome(
             outcome="cover_upload_validation_failed",
@@ -700,21 +690,9 @@ def event_cover_upload(
             actor_user_id=getattr(actor, "pk", None),
             owner_user_id=event.owner_id,
             organization_id=event.organization_id,
-            reason="invalid_file",
+            reason="upload_not_usable",
         )
         raise
-
-    existing_file = event.cover_image
-    if existing_file:
-        existing_file.delete(save=False)
-
-    generated_name = _generate_event_asset_filename(
-        original_name=validated_file.name,
-        event_id=event.pk,
-        asset_kind="cover",
-    )
-    event.cover_image.save(generated_name, validated_file, save=False)
-    event.save(update_fields=["cover_image", "updated_at"])
 
     log_event_outcome(
         outcome="cover_upload_success",
@@ -750,7 +728,6 @@ def event_cover_delete(
         )
         return
 
-    existing_file.delete(save=False)
     event.cover_image = None
     event.save(update_fields=["cover_image", "updated_at"])
 
@@ -859,16 +836,3 @@ def _ensure_event_write_access(
         reason="not_owner",
     )
     raise PermissionDenied(EVENT_WRITE_PERMISSION_ERROR)
-
-
-def _generate_event_asset_filename(
-    *,
-    original_name: str,
-    event_id: int,
-    asset_kind: str,
-) -> str:
-    """Generate a predictable-unique filename for event assets."""
-
-    ext = os.path.splitext(original_name)[1].lower()
-    unique_id = uuid.uuid4().hex[:8]
-    return f"{event_id}_{asset_kind}_{unique_id}{ext}"

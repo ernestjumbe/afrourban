@@ -48,6 +48,7 @@ backend/apps/notifications/  Notifications inside the site
 backend/apps/organizations/  Organization profiles and branding
 backend/apps/events/         Events and change auditing
 backend/apps/quizzes/        Quizzes, question bank, and attempts
+backend/apps/images/         Image uploads, sizes, and deleting images that nothing uses
 backend/apps/places/         Standard list of towns and countries (GeoNames)
 backend/apps/common/         Code shared by the domain apps (search words)
 backend/apps/legal/          Legal pages (Wagtail CMS, headless) and Terms acceptance
@@ -88,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- image-uploads: Added `apps/images` (`/api/v1/images/uploads/`, signed browser uploads straight to Spaces up to 10 MB, two WebP sizes made in the worker, a deletion list with a daily cleanup at 04:00 UTC, `images_resize_existing`, `IMAGE_UPLOAD_DIRECT`), `upload_id` instead of files in the avatar, logo, cover and quiz choice APIs, small image addresses in every answer, and an upload field with progress
 - address-search: Added address suggestions from Geoapify (`apps/places/geoapify.py`, `/api/v1/places/addresses/`, `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT`), local times for events (`timezone`, `starts_on`, `ends_on`, `start_local`/`end_local`, `events_set_local_days` on every start and release), separate street, postcode and coordinates, `/api/v1/events/mine/` and `/api/v1/events/addresses/`, and frontend `/account/hosting` to create and edit events
 - event-change-notifications: Added news about bookmarked events (kinds `event_changed` and `event_removed`, `event` in `/api/v1/notifications/`, `apps/events/announcements.py`, a `pre_delete` signal on `Event`), `HidePrivateRelationsMixin` for admin delete pages, and rows for them on `/notifications`
 - event-bookmarks: Added private event bookmarks (`EventBookmark`, `/api/v1/events/bookmarks/`, `/api/v1/events/{event_id}/bookmark/`, `is_bookmarked` in every full event), the bookmark button on `/events` and `/events/[eventId]`, a section on one's own profile page, and frontend `/account/events`
@@ -121,6 +123,8 @@ Python 3.13: Follow standard conventions
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); multiplayer
   [design](docs/features/multiplayer-quiz/design.md) and
   [frontend](frontend/src/app/quizzes/games/docs/AGENTS.MD)),
+  [images](backend/apps/images/docs/AGENTS.MD) ([design](docs/features/image-uploads/design.md),
+  [launch steps](docs/features/image-uploads/launch.md)),
   [places](backend/apps/places/docs/AGENTS.MD) (search [design](docs/features/site-search/design.md); frontend
   [search route](frontend/src/app/search/docs/AGENTS.MD)),
   [legal](backend/apps/legal/docs/AGENTS.MD) ([design](docs/features/legal-pages/design.md); frontend
@@ -162,6 +166,11 @@ Python 3.13: Follow standard conventions
 - `is_mine` in a full event says who may use the hosting pages. It is false for staff who do not own the event.
   Addresses used before are private to the account.
 - The bell's request must never refresh the login. Use `peekDjangoAccessToken()` for anything in the background.
+- Only `apps/images` writes, resizes or deletes image files. Other apps take an `upload_id` and call `image_upload_use`.
+  A replaced image waits 7 days on a list, and `QuerySet.update()` on an image field skips that list. Every image
+  field must be in `IMAGE_FIELDS`. Never log a file name. `images` names the models of other apps only as text, except the user model.
+- The browser sends image files straight to storage with a form that Django signed. This is the one exception to the
+  BFF rule: it still never calls Django.
 - Towns come only from the standard list in `apps/places`; use `place_for_event` or a `place_id`, never
   free text. `/search` keeps the whole search in its address, and every filter runs in Django.
 - Health reports application-process availability only, not dependency readiness.

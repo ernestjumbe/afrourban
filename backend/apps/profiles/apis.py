@@ -2,13 +2,13 @@
 
 Provides endpoints for profile management including:
 - GET/PATCH /me/ - View and update own profile
-- POST/DELETE /me/avatar/ - Upload and delete avatar
+- POST/DELETE /me/avatar/ - Set and remove the avatar
 - GET /{user_id}/ - View public profile
 """
 
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound
-from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -16,12 +16,12 @@ from rest_framework.views import APIView
 
 from django.utils import timezone
 
+from apps.images.serializers import ImageUploadIdSerializer
 from apps.members.selectors import member_access, members_visible_to
 from apps.profiles.models import Policy, Profile
 from apps.profiles.selectors import profile_get_by_user, profile_get_by_user_id
 from apps.profiles.serializers import (
     AvatarOutputSerializer,
-    AvatarUploadSerializer,
     PolicyCheckOutputSerializer,
     ProfileInputSerializer,
     ProfileOutputSerializer,
@@ -29,7 +29,7 @@ from apps.profiles.serializers import (
 )
 from apps.profiles.services import (
     avatar_delete,
-    avatar_upload,
+    avatar_set,
     policy_evaluate,
     profile_update,
 )
@@ -84,32 +84,35 @@ class ProfileMeApi(APIView):
 
 
 class ProfileAvatarApi(APIView):
-    """View for avatar upload and deletion.
+    """View for setting and removing the avatar.
 
-    POST: Upload a new avatar image.
+    POST: Use a finished upload (`/api/v1/images/uploads/`) as the avatar.
     DELETE: Remove current avatar.
     """
 
     permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser]
-    serializer_class = AvatarUploadSerializer
+    serializer_class = ImageUploadIdSerializer
 
+    @extend_schema(
+        request=ImageUploadIdSerializer, responses={200: AvatarOutputSerializer}
+    )
     def post(self, request: Request) -> Response:
-        """Upload a new avatar image.
+        """Use a finished upload as the avatar.
 
         Args:
-            request: HTTP request with avatar file.
+            request: HTTP request with the ID of the upload.
 
         Returns:
             Avatar URL and success message.
         """
-        serializer = AvatarUploadSerializer(data=request.data)
+        serializer = ImageUploadIdSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         profile = profile_get_by_user(user=request.user)
-        avatar_url = avatar_upload(
+        avatar_url = avatar_set(
             profile=profile,
-            avatar_file=serializer.validated_data["avatar"],
+            user=request.user,
+            upload_id=serializer.validated_data["upload_id"],
         )
 
         # Build full URL

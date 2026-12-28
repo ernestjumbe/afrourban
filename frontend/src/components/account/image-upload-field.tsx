@@ -1,9 +1,14 @@
 'use client';
 
 import { ImageUp, Loader2 } from 'lucide-react';
+import { unstable_rethrow } from 'next/navigation';
 import { type ChangeEvent, useEffect, useId, useRef, useState, useTransition } from 'react';
 
-import { validateImageFile } from '@/lib/forms/image-file';
+import { IMAGE_ACCEPT, IMAGE_HINT, validateImageFile } from '@/lib/forms/image-file';
+import { startImageUpload } from '@/lib/images/actions';
+import { UPLOAD_FAILED_MESSAGE } from '@/lib/images/messages';
+import type { ImageKind } from '@/lib/images/schemas';
+import { sendImage } from '@/lib/images/send';
 
 import { FieldError } from './field-error';
 import { FormMessage, type FormMessageStatus } from './form-message';
@@ -12,7 +17,8 @@ import { buttonClassName } from './styles';
 export type ImageUploadResult = {
     status: FormMessageStatus;
     message?: string;
-    fieldErrors?: Record<string, string[]>;
+    /** The image arrived but is not ready yet: Upload checks again without sending it again. */
+    pending?: boolean;
 };
 
 export type ImageRemoveResult = {
@@ -26,20 +32,14 @@ export type ImageUploadFieldProps = {
     label: string;
     /** Show the label to screen readers only, when the heading above says the same. */
     hidesLabel?: boolean;
-    /** FormData key the selected file is sent under. */
-    name: string;
+    /** What the image is for. It decides the stored sizes. */
+    kind: ImageKind;
     currentUrl: string | null;
     /** circle = avatar, square = logo, banner = wide cover. */
     shape: ImageUploadShape;
-    uploadAction: (formData: FormData) => Promise<ImageUploadResult>;
+    /** Attaches the upload with this ID. A Server Action. */
+    uploadAction: (uploadId: string) => Promise<ImageUploadResult>;
     removeAction?: () => Promise<ImageRemoveResult>;
-    accept?: string;
-    maxBytes?: number;
-    /**
-     * Client-side check run before uploading. Defaults to the shared JPEG/PNG/WebP, 5 MB rule.
-     * Server Components cannot pass functions to this client component, so leave it unset there.
-     */
-    validate?: (file: File) => string | null;
 };
 
 const frameClassNames: Record<ImageUploadShape, string> = {
@@ -48,33 +48,26 @@ const frameClassNames: Record<ImageUploadShape, string> = {
     banner: 'aspect-[16/5] w-full',
 };
 
-function formatBytes(bytes: number): string {
-    if (bytes >= 1024 * 1024) {
-        return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
-    }
-
-    return `${Math.round(bytes / 1024)} KB`;
-}
+/** Preparing starts when the whole file has been sent. */
+type Step = { name: 'uploading'; percent: number } | { name: 'preparing' };
 
 /**
- * Image picker with local preview, client-side validation, upload, and removal.
+ * Image picker with local preview, a check before uploading, upload with
+ * progress, and removal.
  *
  * `'use client'` boundary: owns file selection, object-URL previews, and
- * `window.confirm`. Uploads go through the supplied Server Action, never
- * directly to Django. Plain `<img>` is used because media is served by the
- * external Django host.
+ * `window.confirm`. The file goes from the browser straight to the storage. Our
+ * server and Django only say where to, and then attach it by its upload ID.
+ * Plain `<img>` is used because media is served by the external Django host.
  */
 export function ImageUploadField({
     label,
     hidesLabel = false,
-    name,
+    kind,
     currentUrl,
     shape,
     uploadAction,
     removeAction,
-    accept = 'image/jpeg,image/png,image/webp',
-    maxBytes,
-    validate = validateImageFile,
 }: ImageUploadFieldProps) {
     const inputId = useId();
     const hintId = `${inputId}-hint`;
@@ -83,6 +76,9 @@ export function ImageUploadField({
 
     const [file, setFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    /** An upload that arrived and is still being prepared. */
+    const [pendingUploadId, setPendingUploadId] = useState<string | null>(null);
+    const [step, setStep] = useState<Step | null>(null);
     const [clientError, setClientError] = useState<string | null>(null);
     const [result, setResult] = useState<ImageUploadResult>({ status: 'idle' });
     const [isPending, startTransition] = useTransition();
@@ -97,6 +93,7 @@ export function ImageUploadField({
     }, [previewUrl]);
 
     function resetSelection() {
+        setPendingUploadId(null);
         setFile(null);
         setPreviewUrl(null);
 
@@ -116,10 +113,7 @@ export function ImageUploadField({
             return;
         }
 
-        const error =
-            maxBytes !== undefined && selected.size > maxBytes
-                ? `Choose an image of ${formatBytes(maxBytes)} or less.`
-                : validate(selected);
+        const error = validateImageFile(selected);
 
         if (error) {
             setClientError(error);
@@ -127,8 +121,32 @@ export function ImageUploadField({
             return;
         }
 
+        setPendingUploadId(null);
         setFile(selected);
         setPreviewUrl(URL.createObjectURL(selected));
+    }
+
+    /** Send the file, unless it is already there, and attach it. */
+    async function upload(selected: File): Promise<ImageUploadResult> {
+        let uploadId = pendingUploadId;
+
+        if (!uploadId) {
+            const started = await startImageUpload(kind, selected.type, selected.size);
+
+            if (!started.ok) {
+                return { status: 'error', message: started.message };
+            }
+
+            await sendImage(selected, started.target, (percent) => setStep({ name: 'uploading', percent }));
+            uploadId = started.id;
+        }
+
+        setStep({ name: 'preparing' });
+
+        const response = await uploadAction(uploadId);
+        setPendingUploadId(response.pending ? uploadId : null);
+
+        return response;
     }
 
     function handleUpload() {
@@ -136,15 +154,25 @@ export function ImageUploadField({
             return;
         }
 
-        const formData = new FormData();
-        formData.append(name, file);
+        setResult({ status: 'idle' });
+        setStep(pendingUploadId ? { name: 'preparing' } : { name: 'uploading', percent: 0 });
 
         startTransition(async () => {
-            const response = await uploadAction(formData);
-            setResult(response);
+            try {
+                const response = await upload(file);
+                setResult(response);
 
-            if (response.status === 'success') {
-                resetSelection();
+                // After a failure the file stays, so that Upload can be pressed again.
+                if (response.status === 'success') {
+                    resetSelection();
+                }
+            } catch (error) {
+                // An expired login answers with a redirect, which Next.js throws.
+                unstable_rethrow(error);
+                setPendingUploadId(null);
+                setResult({ status: 'error', message: UPLOAD_FAILED_MESSAGE });
+            } finally {
+                setStep(null);
             }
         });
     }
@@ -160,14 +188,7 @@ export function ImageUploadField({
     }
 
     const displayUrl = previewUrl ?? currentUrl;
-    const errorMessages = [...(clientError ? [clientError] : []), ...(result.fieldErrors?.[name] ?? [])];
-    const describedBy = errorMessages.length > 0 ? `${hintId} ${errorId}` : hintId;
-    const formats = accept
-        .split(',')
-        .map((type) => type.trim().replace(/^image\//, '').replace(/^\./, '').toUpperCase().replace('WEBP', 'WebP'))
-        .filter(Boolean)
-        .join(', ');
-    const hint = `${formats}${maxBytes !== undefined ? `, up to ${formatBytes(maxBytes)}` : ''}.`;
+    const describedBy = clientError ? `${hintId} ${errorId}` : hintId;
 
     return (
         <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" aria-busy={isPending}>
@@ -196,10 +217,10 @@ export function ImageUploadField({
                             ref={inputRef}
                             id={inputId}
                             type="file"
-                            accept={accept}
+                            accept={IMAGE_ACCEPT}
                             className="peer sr-only"
                             aria-describedby={describedBy}
-                            aria-invalid={errorMessages.length > 0}
+                            aria-invalid={clientError !== null}
                             disabled={isPending}
                             onChange={handleChange}
                         />
@@ -234,10 +255,23 @@ export function ImageUploadField({
                         ) : null}
                     </div>
 
+                    {/* Always there, or screen readers miss the first change. The percentage is only shown: it would be read out all the time. */}
+                    <div role="status" className="text-[17px] empty:hidden">
+                        {step?.name === 'uploading' ? (
+                            <>
+                                Uploading… <span aria-hidden="true">{step.percent}%</span>
+                                <span aria-hidden="true" className="upload-progress block">
+                                    <span style={{ width: `${step.percent}%` }} />
+                                </span>
+                            </>
+                        ) : step ? (
+                            'Preparing image…'
+                        ) : null}
+                    </div>
                     <p id={hintId} className="registration-field__hint">
-                        {hint}
+                        {IMAGE_HINT}
                     </p>
-                    <FieldError id={errorId} messages={errorMessages} />
+                    <FieldError id={errorId} messages={clientError ? [clientError] : []} />
                 </div>
             </div>
         </fieldset>

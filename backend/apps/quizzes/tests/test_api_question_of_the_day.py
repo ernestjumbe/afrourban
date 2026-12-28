@@ -58,7 +58,7 @@ def test_anyone_gets_a_question_without_its_answer():
     assert set(data["question"]) == {"id", "text", "choices"}
     choices = data["question"]["choices"]
     assert len(choices) == 4
-    assert all(set(choice) == {"id", "text", "image_url"} for choice in choices)
+    assert all(set(choice) == {"id", "text", "image_url", "image_small_url"} for choice in choices)
 
 
 def test_question_stays_all_day_and_changes_the_next(now):

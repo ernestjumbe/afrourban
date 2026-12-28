@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
+from apps.images.models import ImageDeletion
+from apps.images.tests.factories import ready_upload
 from apps.quizzes.models import Choice, Question
 from apps.quizzes.tests.factories import (
     QuestionFactory,
@@ -17,7 +18,7 @@ from apps.quizzes.tests.factories import (
     QuizQuestionFactory,
     TagFactory,
     TextChoiceFactory,
-    choice_uploaded_image,
+    make_image_choice,
     make_ready_question,
 )
 from apps.users.tests.factories import StaffUserFactory
@@ -53,22 +54,11 @@ def _choice_url(question_id: int, choice_id: int) -> str:
     return f"{BASE}{question_id}/choices/{choice_id}/"
 
 
-def _image_choice(question: Question, *, is_correct: bool = False, position: int = 0):
-    """Create an image choice through the API so the file is really stored."""
+def _upload_id(client: APIClient) -> str:
+    """Return an upload of the staff member who makes the requests."""
 
-    client = APIClient()
-    client.force_authenticate(user=StaffUserFactory(is_superuser=True))
-    response = client.post(
-        _choices_url(question.pk),
-        {
-            "image": choice_uploaded_image(),
-            "is_correct": is_correct,
-            "position": position,
-        },
-        format="multipart",
-    )
-    assert response.status_code == 201
-    return Choice.objects.get(pk=response.json()["id"])
+    owner = client.handler._force_user  # type: ignore[attr-defined]
+    return str(ready_upload(owner=owner, kind="quiz_choice").pk)
 
 
 def _active_two_choice_question() -> Question:
@@ -356,8 +346,8 @@ def test_create_image_choice_returns_absolute_image_url(client, media_root):
 
     response = client.post(
         _choices_url(question.pk),
-        {"image": choice_uploaded_image(), "is_correct": True, "position": 0},
-        format="multipart",
+        {"image_upload_id": _upload_id(client), "is_correct": True, "position": 0},
+        format="json",
     )
 
     assert response.status_code == 201
@@ -375,8 +365,8 @@ def test_create_choice_with_text_and_image_returns_400(client):
 
     response = client.post(
         _choices_url(question.pk),
-        {"text": "Both", "image": choice_uploaded_image()},
-        format="multipart",
+        {"text": "Both", "image_upload_id": _upload_id(client)},
+        format="json",
     )
 
     assert response.status_code == 400
@@ -390,37 +380,6 @@ def test_create_choice_with_neither_text_nor_image_returns_400(client):
 
     assert response.status_code == 400
     assert Choice.objects.count() == 0
-
-
-def test_create_choice_rejects_unsupported_image_type(client, media_root):
-    question = QuestionFactory()
-
-    response = client.post(
-        _choices_url(question.pk),
-        {"image": choice_uploaded_image(name="a.gif", content_type="image/gif")},
-        format="multipart",
-    )
-
-    assert response.status_code == 400
-    assert "image" in response.json()["errors"]
-    assert Choice.objects.count() == 0
-    assert not any(media_root.rglob("*.*"))
-
-
-def test_create_choice_rejects_oversize_image(client, media_root):
-    question = QuestionFactory()
-    oversize = SimpleUploadedFile(
-        "big.png", b"\x89PNG" + b"0" * (5 * 1024 * 1024), content_type="image/png"
-    )
-
-    response = client.post(
-        _choices_url(question.pk), {"image": oversize}, format="multipart"
-    )
-
-    assert response.status_code == 400
-    assert "image" in response.json()["errors"]
-    assert Choice.objects.count() == 0
-    assert not any(media_root.rglob("*.*"))
 
 
 # Update choice
@@ -461,8 +420,8 @@ def test_update_choice_text_to_image_clears_text(client):
 
     response = client.patch(
         _choice_url(question.pk, choice.pk),
-        {"image": choice_uploaded_image()},
-        format="multipart",
+        {"image_upload_id": _upload_id(client)},
+        format="json",
     )
 
     assert response.status_code == 200
@@ -471,11 +430,9 @@ def test_update_choice_text_to_image_clears_text(client):
     assert data["image_url"].startswith("http://testserver/media/")
 
 
-def test_update_choice_image_to_text_clears_image_and_removes_file(client):
+def test_update_choice_image_to_text_clears_and_lists_the_image(client):
     question = QuestionFactory()
-    choice = _image_choice(question)
-    image_path = Path(choice.image.path)
-    assert image_path.is_file()
+    choice = make_image_choice(question=question)
 
     response = client.patch(
         _choice_url(question.pk, choice.pk), {"text": "Words"}, format="json"
@@ -485,7 +442,7 @@ def test_update_choice_image_to_text_clears_image_and_removes_file(client):
     data = response.json()
     assert data["text"] == "Words"
     assert data["image_url"] is None
-    assert not image_path.exists()
+    assert ImageDeletion.objects.get().file_name == choice.image.name
 
 
 def test_update_choice_with_text_and_image_returns_400(client):
@@ -494,29 +451,13 @@ def test_update_choice_with_text_and_image_returns_400(client):
 
     response = client.patch(
         _choice_url(question.pk, choice.pk),
-        {"text": "Both", "image": choice_uploaded_image()},
-        format="multipart",
+        {"text": "Both", "image_upload_id": _upload_id(client)},
+        format="json",
     )
 
     assert response.status_code == 400
     choice.refresh_from_db()
     assert choice.text == "Words"
-
-
-def test_update_choice_rejects_unsupported_image_type(client):
-    question = QuestionFactory()
-    choice = TextChoiceFactory(question=question, text="Words")
-
-    response = client.patch(
-        _choice_url(question.pk, choice.pk),
-        {"image": choice_uploaded_image(name="a.gif", content_type="image/gif")},
-        format="multipart",
-    )
-
-    assert response.status_code == 400
-    choice.refresh_from_db()
-    assert choice.text == "Words"
-    assert not choice.image
 
 
 def test_update_choice_of_other_question_returns_404(client):
@@ -533,17 +474,15 @@ def test_update_choice_of_other_question_returns_404(client):
 # Delete choice
 
 
-def test_delete_choice_removes_image_file(client):
+def test_delete_choice_lists_its_image(client):
     question = QuestionFactory()
-    choice = _image_choice(question)
-    image_path = Path(choice.image.path)
-    assert image_path.is_file()
+    choice = make_image_choice(question=question)
 
     response = client.delete(_choice_url(question.pk, choice.pk))
 
     assert response.status_code == 204
     assert not Choice.objects.filter(pk=choice.pk).exists()
-    assert not image_path.exists()
+    assert ImageDeletion.objects.get().file_name == choice.image.name
 
 
 def test_delete_unknown_choice_returns_404(client):
@@ -672,19 +611,17 @@ def test_deactivate_allowed_when_only_in_unpublished_quiz(client):
 # Delete question
 
 
-def test_delete_question_removes_it_and_its_image_files(client):
+def test_delete_question_removes_it_and_lists_its_images(client):
     question = QuestionFactory()
-    choice = _image_choice(question)
+    choice = make_image_choice(question=question)
     TextChoiceFactory(question=question, position=1)
-    image_path = Path(choice.image.path)
-    assert image_path.is_file()
 
     response = client.delete(_detail_url(question.pk))
 
     assert response.status_code == 204
     assert not Question.objects.filter(pk=question.pk).exists()
     assert not Choice.objects.filter(question_id=question.pk).exists()
-    assert not image_path.exists()
+    assert ImageDeletion.objects.get().file_name == choice.image.name
 
 
 def test_delete_question_used_in_attempt_returns_in_use(client):

@@ -744,6 +744,88 @@ components:
       - grace_days
       - scheduled_purge_at
       - status
+    Address:
+      type: object
+      description: An address to choose, ready to fill in a form.
+      properties:
+        label:
+          type: string
+          readOnly: true
+          description: Street, town, postcode and country in one line.
+        venue:
+          type: string
+          readOnly: true
+          nullable: true
+        street:
+          type: string
+          readOnly: true
+          nullable: true
+        postcode:
+          type: string
+          readOnly: true
+          nullable: true
+        state:
+          type: string
+          readOnly: true
+          nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
+          description: The town in the standard list. Null when none is near enough.
+        place_is_nearest:
+          type: boolean
+          readOnly: true
+          description: 'The address is not in this town: it is the nearest one in
+            the list.'
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - label
+      - latitude
+      - longitude
+      - place
+      - place_is_nearest
+      - postcode
+      - state
+      - street
+      - venue
+    AddressList:
+      type: object
+      description: Addresses to choose from.
+      properties:
+        available:
+          type: boolean
+          readOnly: true
+          description: False when addresses cannot be searched now. Not an error.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Address'
+          readOnly: true
+      required:
+      - available
+      - results
+    AddressSearchInput:
+      type: object
+      description: What somebody typed to find an address.
+      properties:
+        search:
+          type: string
+          description: Start of a street, address or venue name, in any country.
+          maxLength: 200
+          minLength: 3
+      required:
+      - search
     AdminChoice:
       type: object
       description: Staff output serializer for choices. It includes ``is_correct``.
@@ -763,6 +845,11 @@ components:
           nullable: true
           description: Return the absolute image URL when the choice has an image.
           readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
         is_correct:
           type: boolean
           readOnly: true
@@ -771,6 +858,7 @@ components:
           readOnly: true
       required:
       - id
+      - image_small_url
       - image_url
       - is_correct
       - position
@@ -778,17 +866,16 @@ components:
       - text
     AdminChoiceCreateInput:
       type: object
-      description: Input serializer for choice creation (JSON or multipart).
+      description: Input serializer for choice creation.
       properties:
         text:
           type: string
-          description: Choice text. Send exactly one of text and image.
+          description: Choice text. Send exactly one of text and image_upload_id.
           maxLength: 255
-        image:
+        image_upload_id:
           type: string
-          format: uri
-          description: Choice image (JPEG, PNG or WebP, max 5MB). Send exactly one
-            of text and image.
+          format: uuid
+          description: A finished upload. Send exactly one of text and image_upload_id.
         is_correct:
           type: boolean
           default: false
@@ -811,6 +898,11 @@ components:
           nullable: true
           description: Get avatar URL.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         phone_number:
           type: string
           readOnly: true
@@ -826,6 +918,7 @@ components:
       - age_verification_status
       - age_verified_at
       - avatar
+      - avatar_small
       - bio
       - display_name
       - phone_number
@@ -1540,19 +1633,23 @@ components:
       - started_at
       - status
       - total_questions
-    AvatarUpload:
+    AvatarOutput:
       type: object
-      description: |-
-        Input serializer for avatar upload.
-
-        Validates file type (JPEG, PNG, WebP) and size (max 5MB).
+      description: Output serializer for avatar upload response.
       properties:
         avatar:
           type: string
           format: uri
-          description: Profile picture (JPEG, PNG, or WebP, max 5MB)
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
       required:
       - avatar
+      - message
+    BlankEnum:
+      enum:
+      - ''
     CategoryEnum:
       enum:
       - music
@@ -1573,6 +1670,16 @@ components:
         * `business_networking` - Business & Networking
         * `education_workshop` - Education & Workshop
         * `other` - Other
+    ChangedEnum:
+      enum:
+      - title
+      - time
+      - place
+      type: string
+      description: |-
+        * `title` - title
+        * `time` - time
+        * `place` - place
     ChoiceOption:
       type: object
       description: 'A choice as shown to a user: text or image only.'
@@ -1589,8 +1696,14 @@ components:
           nullable: true
           description: Return the absolute image URL when the choice has an image.
           readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
       required:
       - id
+      - image_small_url
       - image_url
       - text
     CodeEnum:
@@ -1687,6 +1800,40 @@ components:
         * `easy` - Easy
         * `intermediate` - Intermediate
         * `difficult` - Difficult
+    EventBookmark:
+      type: object
+      description: Whether the caller has bookmarked the event now.
+      properties:
+        is_bookmarked:
+          type: boolean
+          readOnly: true
+      required:
+      - is_bookmarked
+    EventBookmarkList:
+      type: object
+      description: One page of the caller's bookmarked events.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     EventCoverOutput:
       type: object
       description: Output serializer for successful event cover mutations.
@@ -1701,16 +1848,6 @@ components:
       required:
       - asset_url
       - message
-    EventCoverUpload:
-      type: object
-      description: Input serializer for event cover-image uploads.
-      properties:
-        cover_image:
-          type: string
-          format: uri
-          description: Event cover image (JPEG, PNG, or WebP, max 5MB).
-      required:
-      - cover_image
     EventCreateInput:
       type: object
       description: Input serializer for personal and organization-owned event creates.
@@ -1746,11 +1883,25 @@ components:
         start_at:
           type: string
           format: date-time
-          description: Scheduled event start date and time.
+          description: Exact start. Required unless the local times are sent.
         end_at:
           type: string
           format: date-time
-          description: Scheduled event end date and time.
+          description: Exact end. Required unless the local times are sent.
+        start_local:
+          type: string
+          format: date-time
+          description: What the clock at the event shows at the start, like `2027-01-10T18:00`,
+            without an offset. In place of `start_at`, and together with `end_local`.
+        end_local:
+          type: string
+          format: date-time
+          description: The same for the end. In place of `end_at`.
+        timezone:
+          type: string
+          nullable: true
+          description: Time zone of an online event, like `Africa/Lagos`. An event
+            at a place always takes the one of its town.
         location:
           allOf:
           - $ref: '#/components/schemas/EventLocationInput'
@@ -1762,9 +1913,7 @@ components:
           description: Optional tickets or registration link.
       required:
       - description
-      - end_at
       - location
-      - start_at
       - title
     EventDetail:
       type: object
@@ -1805,17 +1954,23 @@ components:
           type: string
           format: date-time
           readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+          description: Time zone to show the times in, like `Africa/Lagos`.
         location:
-          type: object
-          additionalProperties:
-            type: string
-            nullable: true
-          description: Return the current event location in contract shape.
+          allOf:
+          - $ref: '#/components/schemas/EventLocation'
           readOnly: true
         cover_image_url:
           type: string
           nullable: true
           description: Return the absolute cover-image URL when available.
+          readOnly: true
+        cover_image_small_url:
+          type: string
+          nullable: true
+          description: Return the small cover image, or null when there is none.
           readOnly: true
         tickets_url:
           type: string
@@ -1830,13 +1985,26 @@ components:
           type: string
           format: date-time
           readOnly: true
+        is_bookmarked:
+          type: boolean
+          readOnly: true
+          default: false
+          description: Whether the caller has bookmarked this event.
+        is_mine:
+          type: boolean
+          description: Whether the event is the caller's own or one of their businesses'.
+            Being staff does not make it true.
+          readOnly: true
       required:
       - category
+      - cover_image_small_url
       - cover_image_url
       - created_at
       - description
       - end_at
       - id
+      - is_bookmarked
+      - is_mine
       - location
       - organization_id
       - organization_name
@@ -1844,8 +2012,40 @@ components:
       - owner_user_id
       - start_at
       - tickets_url
+      - timezone
       - title
       - updated_at
+    EventFacts:
+      type: object
+      description: An event at one moment.
+      properties:
+        title:
+          type: string
+          readOnly: true
+        start_at:
+          type: string
+          format: date-time
+          readOnly: true
+        end_at:
+          type: string
+          format: date-time
+          readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+          description: The event's time zone at that moment, like `Africa/Lagos`.
+        place:
+          allOf:
+          - $ref: '#/components/schemas/EventNewsPlace'
+          readOnly: true
+          nullable: true
+          description: Null for a removed event.
+      required:
+      - end_at
+      - place
+      - start_at
+      - timezone
+      - title
     EventListResponse:
       type: object
       description: Pagination envelope serializer for event collection responses.
@@ -1871,10 +2071,90 @@ components:
       - next
       - previous
       - results
+    EventLocation:
+      type: object
+      description: Where an event is, with its whole address. For signed-in people
+        only.
+      properties:
+        type:
+          type: string
+          readOnly: true
+        web_url:
+          type: string
+          readOnly: true
+          nullable: true
+        country:
+          type: string
+          readOnly: true
+          nullable: true
+        state:
+          type: string
+          readOnly: true
+          nullable: true
+        city:
+          type: string
+          readOnly: true
+          nullable: true
+        postcode:
+          type: string
+          readOnly: true
+          nullable: true
+        venue:
+          type: string
+          readOnly: true
+          nullable: true
+        street:
+          type: string
+          readOnly: true
+          nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
+          description: The town in the standard list. Null for online and some old
+            events.
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - city
+      - country
+      - latitude
+      - longitude
+      - place
+      - postcode
+      - state
+      - street
+      - type
+      - venue
+      - web_url
     EventLocationInput:
       type: object
       description: Nested input serializer for event location payloads.
       properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          nullable: true
+          description: From the chosen address suggestion, together with `longitude`.
+            Changing the address without new coordinates removes the saved ones.
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+          description: Goes together with `latitude`.
         type:
           allOf:
           - $ref: '#/components/schemas/EventLocationInputTypeEnum'
@@ -1895,7 +2175,8 @@ components:
         state:
           type: string
           nullable: true
-          description: State or region for physical event locations.
+          description: State or region for physical event locations. Taken from the
+            town when it is left out.
         city:
           type: string
           nullable: true
@@ -1903,7 +2184,8 @@ components:
         postcode:
           type: string
           nullable: true
-          description: Postcode or zipcode for physical event locations.
+          description: Postcode or zipcode for physical event locations, if there
+            is one.
         venue:
           type: string
           nullable: true
@@ -1931,6 +2213,91 @@ components:
       description: |-
         * `physical` - Physical
         * `web` - Web
+    EventNews:
+      type: object
+      description: What changed in an event. A removed event has only its old facts.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          nullable: true
+        category:
+          type: string
+          readOnly: true
+          nullable: true
+        changed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangedEnum'
+          readOnly: true
+          description: In this order. `place` also stands for a new street, postcode,
+            state or web address, which are only on the event itself.
+        old:
+          allOf:
+          - $ref: '#/components/schemas/EventFacts'
+          readOnly: true
+        new:
+          allOf:
+          - $ref: '#/components/schemas/EventFacts'
+          readOnly: true
+          nullable: true
+      required:
+      - category
+      - changed
+      - id
+      - new
+      - old
+    EventNewsPlace:
+      type: object
+      description: Where an event is, without the street, postcode, state or web address
+        (FR-25).
+      properties:
+        type:
+          type: string
+          readOnly: true
+          description: '`physical` or `web`.'
+        venue:
+          type: string
+          readOnly: true
+          nullable: true
+        city:
+          type: string
+          readOnly: true
+          nullable: true
+        country:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - city
+      - country
+      - type
+      - venue
+    EventOwnList:
+      type: object
+      description: One page of the events the caller hosts.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     EventPlace:
       type: object
       description: A country and city with at least one event that has not ended.
@@ -2001,6 +2368,18 @@ components:
       - start_at
       - timezone
       - title
+    FailureCodeEnum:
+      enum:
+      - too_large
+      - wrong_type
+      - too_many_pixels
+      - unreadable
+      type: string
+      description: |-
+        * `too_large` - Images must be 10 MB or smaller.
+        * `wrong_type` - Use a JPEG, PNG or WebP image.
+        * `too_many_pixels` - This image has too many pixels. Use a smaller version.
+        * `unreadable` - We could not read this image. Try another one.
     FollowState:
       type: object
       description: The caller's follow state after the change.
@@ -2373,6 +2752,113 @@ components:
       description: |-
         * `healthy` - healthy
         * `unhealthy` - unhealthy
+    ImageUploadFile:
+      type: object
+      description: The file itself. Local development only.
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
+    ImageUploadId:
+      type: object
+      description: The body of every endpoint that attaches an image.
+      properties:
+        upload_id:
+          type: string
+          format: uuid
+          description: An upload that is `ready`.
+      required:
+      - upload_id
+    ImageUploadStart:
+      type: object
+      description: What the browser knows about the file it wants to send.
+      properties:
+        kind:
+          $ref: '#/components/schemas/ImageUploadStartKindEnum'
+        content_type:
+          type: string
+          description: '`image/jpeg`, `image/png` or `image/webp`.'
+          maxLength: 100
+        size:
+          type: integer
+          description: Bytes, at most 10485760.
+      required:
+      - content_type
+      - kind
+      - size
+    ImageUploadStartKindEnum:
+      enum:
+      - avatar
+      - organization_logo
+      - organization_cover
+      - event_cover
+      - quiz_choice
+      type: string
+      description: |-
+        * `avatar` - Profile picture
+        * `organization_logo` - Business logo
+        * `organization_cover` - Business cover
+        * `event_cover` - Event cover
+        * `quiz_choice` - Quiz picture
+    ImageUploadState:
+      type: object
+      description: How far an upload has come.
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ImageUploadStateStatusEnum'
+        failure_code:
+          oneOf:
+          - $ref: '#/components/schemas/FailureCodeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - failure_code
+      - id
+      - status
+    ImageUploadStateStatusEnum:
+      enum:
+      - pending
+      - processing
+      - ready
+      - failed
+      - used
+      type: string
+      description: |-
+        * `pending` - Waiting for the file
+        * `processing` - Being prepared
+        * `ready` - Ready to use
+        * `failed` - Refused
+        * `used` - Used
+    ImageUploadTarget:
+      type: object
+      description: Where to send the file.
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: Address for a multipart POST.
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: Form fields to send before `file`.
+        expires_at:
+          type: string
+          format: date-time
+        max_bytes:
+          type: integer
+      required:
+      - expires_at
+      - fields
+      - id
+      - max_bytes
+      - url
     InviteInput:
       type: object
       description: Who to invite.
@@ -2416,12 +2902,17 @@ components:
           type: string
           readOnly: true
           nullable: true
+        avatar_small:
+          type: string
+          readOnly: true
+          nullable: true
         invite_state:
           allOf:
           - $ref: '#/components/schemas/InviteState205Enum'
           readOnly: true
       required:
       - avatar
+      - avatar_small
       - invite_state
       - name
       - username
@@ -2450,18 +2941,6 @@ components:
       - next
       - previous
       - results
-    KindEnum:
-      enum:
-      - quiz_invite
-      - follow_request
-      - request_accepted
-      - new_follower
-      type: string
-      description: |-
-        * `quiz_invite` - Quiz invite
-        * `follow_request` - Follow request
-        * `request_accepted` - Request accepted
-        * `new_follower` - New follower
     LegalBlock:
       type: object
       description: Schema-only description of one body block.
@@ -2566,6 +3045,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        avatar_small:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Null when there is only one size.
         is_private:
           type: boolean
           readOnly: true
@@ -2615,6 +3099,7 @@ components:
           description: Only on the caller's own profile.
       required:
       - avatar
+      - avatar_small
       - bio
       - follow_state
       - followers
@@ -2639,6 +3124,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        avatar_small:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Null when there is only one size.
         is_private:
           type: boolean
           readOnly: true
@@ -2658,21 +3148,24 @@ components:
           - $ref: '#/components/schemas/NullEnum'
       required:
       - avatar
+      - avatar_small
       - follow_state
       - is_private
       - name
       - username
     Notification:
       type: object
-      description: One notification. The last three fields are null unless it is an
-        invite.
+      description: |-
+        One notification. The last three fields are null unless it is an invite.
+
+        News about an event has an `event` and no `actor`. All other news is the opposite.
       properties:
         id:
           type: integer
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/NotificationKindEnum'
           readOnly: true
         created_at:
           type: string
@@ -2685,6 +3178,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/MemberSummary'
           readOnly: true
+          nullable: true
+        event:
+          allOf:
+          - $ref: '#/components/schemas/EventNews'
+          readOnly: true
+          nullable: true
         quiz_title:
           type: string
           readOnly: true
@@ -2703,6 +3202,7 @@ components:
       required:
       - actor
       - created_at
+      - event
       - game_code
       - id
       - invite_state
@@ -2719,6 +3219,22 @@ components:
         * `open` - open
         * `started` - started
         * `over` - over
+    NotificationKindEnum:
+      enum:
+      - quiz_invite
+      - follow_request
+      - request_accepted
+      - new_follower
+      - event_changed
+      - event_removed
+      type: string
+      description: |-
+        * `quiz_invite` - Quiz invite
+        * `follow_request` - Follow request
+        * `request_accepted` - Request accepted
+        * `new_follower` - New follower
+        * `event_changed` - Event changed
+        * `event_removed` - Event removed
     NotificationList:
       type: object
       description: One page of notifications.
@@ -2761,20 +3277,35 @@ components:
       required:
       - asset_url
       - message
-    OrganizationCoverUpload:
-      type: object
-      description: Input serializer for cover-image uploads.
-      properties:
-        cover_image:
-          type: string
-          format: uri
-          description: Organization cover image (JPEG, PNG, or WebP, max 5MB).
-      required:
-      - cover_image
     OrganizationCreateInput:
       type: object
       description: Input serializer for organization create requests.
       properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          nullable: true
+          description: From the chosen address suggestion, together with `longitude`.
+            Changing the address without new coordinates removes the saved ones.
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+          description: Goes together with `latitude`.
+        address_street:
+          type: string
+          nullable: true
+          description: Street and number. Send it in place of `physical_address`.
+          maxLength: 200
+        address_postcode:
+          type: string
+          nullable: true
+          description: Postcode or zipcode, if the address has one. Goes with a street.
+          maxLength: 32
         place_id:
           type: integer
           minimum: 1
@@ -2827,7 +3358,8 @@ components:
         physical_address:
           type: string
           nullable: true
-          description: Physical address when the organization is not online-only.
+          description: Whole address when the organization is not online-only. Send
+            this or `address_street`, not both.
       required:
       - description
       - is_online_only
@@ -2882,10 +3414,20 @@ components:
           nullable: true
           description: Return the absolute logo URL when available.
           readOnly: true
+        logo_small_url:
+          type: string
+          nullable: true
+          description: Return the small logo, or null when there is none.
+          readOnly: true
         cover_image_url:
           type: string
           nullable: true
           description: Return the absolute cover-image URL when available.
+          readOnly: true
+        cover_image_small_url:
+          type: string
+          nullable: true
+          description: Return the small cover image, or null when there is none.
           readOnly: true
         created_at:
           type: string
@@ -2895,6 +3437,24 @@ components:
           type: string
           format: date-time
           readOnly: true
+        address_street:
+          type: string
+          readOnly: true
+          nullable: true
+        address_postcode:
+          type: string
+          readOnly: true
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
         website_url:
           type: string
           readOnly: true
@@ -2908,14 +3468,20 @@ components:
           readOnly: true
           nullable: true
       required:
+      - address_postcode
+      - address_street
       - contact_email
       - contact_phone
+      - cover_image_small_url
       - cover_image_url
       - created_at
       - description
       - id
       - is_online_only
+      - latitude
+      - logo_small_url
       - logo_url
+      - longitude
       - name
       - organization_type
       - owner_id
@@ -2948,16 +3514,6 @@ components:
       - next
       - previous
       - results
-    OrganizationLogoUpload:
-      type: object
-      description: Input serializer for logo uploads.
-      properties:
-        logo:
-          type: string
-          format: uri
-          description: Organization logo (JPEG, PNG, or WebP, max 5MB).
-      required:
-      - logo
     OrganizationPlace:
       type: object
       description: A town with at least one organization.
@@ -3040,10 +3596,20 @@ components:
           nullable: true
           description: Return the absolute logo URL when available.
           readOnly: true
+        logo_small_url:
+          type: string
+          nullable: true
+          description: Return the small logo, or null when there is none.
+          readOnly: true
         cover_image_url:
           type: string
           nullable: true
           description: Return the absolute cover-image URL when available.
+          readOnly: true
+        cover_image_small_url:
+          type: string
+          nullable: true
+          description: Return the small cover image, or null when there is none.
           readOnly: true
         created_at:
           type: string
@@ -3054,11 +3620,13 @@ components:
           format: date-time
           readOnly: true
       required:
+      - cover_image_small_url
       - cover_image_url
       - created_at
       - description
       - id
       - is_online_only
+      - logo_small_url
       - logo_url
       - name
       - organization_type
@@ -3259,16 +3827,17 @@ components:
       - email
     PatchedAdminChoiceUpdateInput:
       type: object
-      description: Input serializer for partial choice updates (JSON or multipart).
+      description: Input serializer for partial choice updates.
       properties:
         text:
           type: string
-          description: New text. Removes the image. Never send together with image.
+          description: New text. Removes the image. Never send together with image_upload_id.
           maxLength: 255
-        image:
+        image_upload_id:
           type: string
-          format: uri
-          description: New image. Removes the text. Never send together with text.
+          format: uuid
+          description: A finished upload for a new image. Removes the text. Never
+            send together with text.
         is_correct:
           type: boolean
         position:
@@ -3420,6 +3989,20 @@ components:
           type: string
           format: date-time
           description: Updated event end date and time.
+        start_local:
+          type: string
+          format: date-time
+          description: What the clock at the event shows at the start, like `2027-01-10T18:00`,
+            without an offset. In place of `start_at`, and together with `end_local`.
+        end_local:
+          type: string
+          format: date-time
+          description: The same for the end. In place of `end_at`.
+        timezone:
+          type: string
+          nullable: true
+          description: Time zone of an online event, like `Africa/Lagos`. An event
+            at a place always takes the one of its town.
         location:
           allOf:
           - $ref: '#/components/schemas/EventLocationInput'
@@ -3433,6 +4016,31 @@ components:
       type: object
       description: Input serializer for organization patch requests.
       properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          nullable: true
+          description: From the chosen address suggestion, together with `longitude`.
+            Changing the address without new coordinates removes the saved ones.
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+          description: Goes together with `latitude`.
+        address_street:
+          type: string
+          nullable: true
+          description: Street and number. Send it in place of `physical_address`.
+          maxLength: 200
+        address_postcode:
+          type: string
+          nullable: true
+          description: Postcode or zipcode, if the address has one. Goes with a street.
+          maxLength: 32
         place_id:
           type: integer
           minimum: 1
@@ -3485,7 +4093,8 @@ components:
         physical_address:
           type: string
           nullable: true
-          description: Updated physical address when the organization is not online-only.
+          description: Updated whole address. Removes the saved street, postcode and
+            coordinates. Send this or `address_street`, not both.
     PatchedPrivacy:
       type: object
       description: The caller's own settings. Only the five switches can be changed.
@@ -3545,6 +4154,11 @@ components:
 
             Returns:
                 Absolute URL to avatar or None if no avatar.
+          readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
           readOnly: true
         phone_number:
           type: string
@@ -3825,6 +4439,11 @@ components:
             Returns:
                 Absolute URL to avatar or None if no avatar.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         phone_number:
           type: string
           readOnly: true
@@ -3860,6 +4479,7 @@ components:
       - age_verification_status
       - age_verified_at
       - avatar
+      - avatar_small
       - bio
       - created_at
       - date_of_birth
@@ -3906,6 +4526,11 @@ components:
             Returns:
                 Absolute URL to avatar or None if no avatar.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         age:
           type: integer
           readOnly: true
@@ -3921,6 +4546,7 @@ components:
       - age
       - age_verified
       - avatar
+      - avatar_small
       - bio
       - created_at
       - display_name

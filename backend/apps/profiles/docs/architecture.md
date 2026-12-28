@@ -31,5 +31,5 @@ Profiles separate editable person data from [authentication identity](../../user
 ## Patterns in use
 
 - [profile_update](../services.py) is transactional, ignores omitted/`None` fields, shallow-merges preferences, and updates `updated_at` only when fields are supplied.
-- [Avatar validation](../serializers.py) uses DRF `ImageField` plus JPEG/PNG/WebP content-type and 5 MiB size checks. [Avatar services](../services.py) delete the previous file and save a user-ID/UUID filename under `avatars/`. Database transactions do not roll back external file-storage operations.
+- [Avatar services](../services.py) attach a finished upload (`upload_id`) or remove the picture. Checking, resizing and deleting files belong to the [images app](../../images/docs/architecture.md). Answers have `avatar` and `avatar_small`; the small one is null for older pictures.
 - [Privacy tests](../tests/test_api_email_visibility.py) cover owner email retention and non-owner omission; [route tests](../tests/test_api_versioning.py) and [schema tests](../tests/test_api_docs.py) cover surface registration and public/internal documentation separation. They are not document-verification tests. See [user testing](../../users/docs/testing.md) for shared factories and focused privacy commands.

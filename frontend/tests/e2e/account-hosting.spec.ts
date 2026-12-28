@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, tinyPng, trackCrossOriginRequests, waitForHydration } from './support/django';
+import { createTestUser, djangoManage, djangoSkipReason, newProjectContext, signIn, noisePng, trackCrossOriginRequests, waitForHydration } from './support/django';
 
 test('signed out, the hosting pages lead to the login and back', async ({ page }) => {
     await page.goto('/account/hosting/new');
@@ -99,7 +99,7 @@ test.describe('hosting with Django', () => {
         await page.getByRole('button', { name: 'Save changes' }).click();
         await expect(page.getByText('Event saved.')).toBeVisible();
         const cover = page.getByRole('region', { name: 'Cover image' });
-        await cover.locator('input[type="file"]').setInputFiles(tinyPng);
+        await cover.locator('input[type="file"]').setInputFiles(noisePng(1200, 800));
         await cover.getByRole('button', { name: 'Upload' }).click();
         await expect(cover.getByText('Cover image updated.')).toBeVisible();
 
@@ -108,7 +108,7 @@ test.describe('hosting with Django', () => {
         await expect(page.getByText(/, 19:00 to 23:00 local time$/).first()).toBeVisible();
         const image = main.locator('img[src^="/media/"]').first();
         await expect(image).toBeVisible();
-        expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+        expect(await image.evaluate((element: HTMLImageElement) => element.decode().then(() => element.naturalWidth))).toBeGreaterThan(0);
 
         // Neither Django nor the address service is ever asked by the browser.
         expect(elsewhere).toEqual([]);

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { EventSchema, type EventItem } from '@/app/events/_lib/schemas';
 import { djangoGet, djangoSend, type ApiFailure } from '@/lib/api/django-client';
 import { formDataToStrings, formError, formSuccess, type FormState } from '@/lib/forms/form-state';
-import { ImageFileSchema, IMAGE_REQUIRED_MESSAGE } from '@/lib/forms/image-file';
+import { notReadyState, uploadRefusal, waitForImage, type ImageActionState } from '@/lib/images/ready';
 import { parseId } from '@/lib/parse-id';
 
 import {
@@ -156,20 +156,12 @@ export async function updateEvent(id: number, _prev: EventFormState, formData: F
     return { ...formSuccess('Event saved.'), values };
 }
 
-/** Upload or replace the cover image (FormData key `cover_image`). Bind `id` first. */
-export async function uploadCover(id: number, formData: FormData): Promise<FormState> {
+/** Attach an uploaded image as the cover. Bind `id` first. */
+export async function uploadCover(id: number, uploadId: string): Promise<ImageActionState> {
     const eventId = parseId(id);
 
     if (eventId === null) {
         return formError(NOT_FOUND_MESSAGE);
-    }
-
-    const file = ImageFileSchema.safeParse(formData.get('cover_image'));
-
-    if (!file.success) {
-        const message = file.error.issues[0]?.message ?? IMAGE_REQUIRED_MESSAGE;
-
-        return formError(message, { cover_image: [message] });
     }
 
     const own = await ownEvent(eventId);
@@ -178,13 +170,16 @@ export async function uploadCover(id: number, formData: FormData): Promise<FormS
         return own.error;
     }
 
-    const body = new FormData();
-    body.append('cover_image', file.data);
+    const ready = await waitForImage(uploadId);
 
-    const result = await djangoSend('POST', `/events/${eventId}/cover/`, body, EventCoverSchema);
+    if (!ready.ok) {
+        return notReadyState(ready);
+    }
+
+    const result = await djangoSend('POST', `/events/${eventId}/cover/`, { upload_id: uploadId }, EventCoverSchema);
 
     if (!result.ok) {
-        return apiError(result);
+        return uploadRefusal(result) ?? apiError(result);
     }
 
     revalidateEvent(eventId);
