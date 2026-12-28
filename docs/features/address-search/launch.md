@@ -44,7 +44,7 @@ The privacy text for bookmarks ([FR-28 there](../event-bookmarks/design.md)) and
 1. Add `GEOAPIFY_API_KEY` to `app_secrets` in `infra/terraform/production.secrets.tfvars`, which Git ignores.
 2. Plan and apply Terraform, as in [Settings and secrets](../../../infra/docs/deployment.md#settings-and-secrets). It writes the key into the GitHub `production` environment. Do not type it into GitHub.
 3. Deploy with a `v*` tag.
-4. On the site, open "Create an event" and look up an address. Suggestions show, and "Powered by Geoapify" stands under the field.
+4. On the site, open "Create an event" and look up an address. Suggestions show, and "Powered by Geoapify" stands above the field.
 5. After a day, look at the number of requests in Geoapify's dashboard. All accounts together stop at 2,800 a day.
 
 ## Switching it off
