@@ -34,7 +34,7 @@ function eventRow(event: EventItem): RowProps {
     return {
         href: `/events/${event.id}`,
         title: event.title,
-        note: [categoryLabel(event.category), formatEventWeekday(event.start_at), eventPlace(event)].filter(Boolean).join(', '),
+        note: [categoryLabel(event.category), formatEventWeekday(event), eventPlace(event)].filter(Boolean).join(', '),
         topic: eventTopic(event.category),
     };
 }

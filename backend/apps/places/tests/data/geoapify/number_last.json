@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "country": "Denmark",
+      "country_code": "dk",
+      "state": "Capital Region",
+      "city": "Copenhagen",
+      "result_type": "building",
+      "housenumber": "12",
+      "street": "Istedgade",
+      "postcode": "1650",
+      "lat": 55.67,
+      "lon": 12.56,
+      "formatted": "Istedgade 12, 1650 Copenhagen, Denmark"
+    },
+    {
+      "country": "Spain",
+      "country_code": "es",
+      "state": "Community of Madrid",
+      "city": "Madrid",
+      "result_type": "building",
+      "housenumber": "12",
+      "street": "Calle Mayor",
+      "postcode": "28013",
+      "lat": 40.4165,
+      "lon": -3.7065,
+      "formatted": "Calle Mayor, 12, 28013 Madrid, Spain"
+    }
+  ],
+  "query": {
+    "text": "left out"
+  }
+}

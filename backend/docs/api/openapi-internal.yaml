@@ -2032,13 +2032,15 @@ paths:
         schema:
           type: string
           format: date
-        description: Only events that end after the start of this day (UTC).
+        description: Only events that are on this day or later, by the calendar where
+          they are.
       - in: query
         name: date_to
         schema:
           type: string
           format: date
-        description: Only events that start before the end of this day (UTC).
+        description: Only events that are on this day or earlier, by the calendar
+          where they are.
       - in: query
         name: location_type
         schema:
@@ -2308,6 +2310,24 @@ paths:
                 $ref: '#/components/schemas/EventSummary'
           description: ''
       x-access-scope: public
+  /api/v1/events/addresses/:
+    get:
+      operationId: events_addresses_list
+      description: From their events and businesses, latest first, at most 5. There
+        is no way to ask for someone else's. `available` is always true.
+      summary: List the addresses the caller used before
+      tags:
+      - events
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressList'
+          description: ''
+      x-access-scope: authenticated
   /api/v1/events/bookmarks/:
     get:
       operationId: events_bookmarks_list
@@ -2350,6 +2370,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventBookmarkList'
+          description: ''
+      x-access-scope: authenticated
+  /api/v1/events/mine/:
+    get:
+      operationId: events_mine_list
+      description: Their own events and those of the businesses they own.
+      summary: List the events the caller hosts
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      - in: query
+        name: when
+        schema:
+          enum:
+          - upcoming
+          - past
+          type: string
+          default: upcoming
+          minLength: 1
+        description: |-
+          `upcoming`: events that have not ended, soonest first. `past`: events that have ended, latest first.
+
+          * `upcoming` - upcoming
+          * `past` - past
+      tags:
+      - events
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventOwnList'
           description: ''
       x-access-scope: authenticated
   /api/v1/events/places/:
@@ -3566,6 +3630,34 @@ paths:
                 $ref: '#/components/schemas/PlaceSearchResponse'
           description: ''
       x-access-scope: authenticated
+  /api/v1/places/addresses/:
+    post:
+      operationId: places_addresses_search
+      description: Find at most 5 addresses and venues, in every country.
+      tags:
+      - places
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressSearchInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddressSearchInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddressSearchInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressList'
+          description: ''
+      x-access-scope: authenticated
   /api/v1/profiles/{user_id}/:
     get:
       operationId: profiles_retrieve
@@ -4660,6 +4752,88 @@ components:
       - grace_days
       - scheduled_purge_at
       - status
+    Address:
+      type: object
+      description: An address to choose, ready to fill in a form.
+      properties:
+        label:
+          type: string
+          readOnly: true
+          description: Street, town, postcode and country in one line.
+        venue:
+          type: string
+          readOnly: true
+          nullable: true
+        street:
+          type: string
+          readOnly: true
+          nullable: true
+        postcode:
+          type: string
+          readOnly: true
+          nullable: true
+        state:
+          type: string
+          readOnly: true
+          nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
+          description: The town in the standard list. Null when none is near enough.
+        place_is_nearest:
+          type: boolean
+          readOnly: true
+          description: 'The address is not in this town: it is the nearest one in
+            the list.'
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - label
+      - latitude
+      - longitude
+      - place
+      - place_is_nearest
+      - postcode
+      - state
+      - street
+      - venue
+    AddressList:
+      type: object
+      description: Addresses to choose from.
+      properties:
+        available:
+          type: boolean
+          readOnly: true
+          description: False when addresses cannot be searched now. Not an error.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Address'
+          readOnly: true
+      required:
+      - available
+      - results
+    AddressSearchInput:
+      type: object
+      description: What somebody typed to find an address.
+      properties:
+        search:
+          type: string
+          description: Start of a street, address or venue name, in any country.
+          maxLength: 200
+          minLength: 3
+      required:
+      - search
     AdminChoice:
       type: object
       description: Staff output serializer for choices. It includes ``is_correct``.
@@ -5706,11 +5880,25 @@ components:
         start_at:
           type: string
           format: date-time
-          description: Scheduled event start date and time.
+          description: Exact start. Required unless the local times are sent.
         end_at:
           type: string
           format: date-time
-          description: Scheduled event end date and time.
+          description: Exact end. Required unless the local times are sent.
+        start_local:
+          type: string
+          format: date-time
+          description: What the clock at the event shows at the start, like `2027-01-10T18:00`,
+            without an offset. In place of `start_at`, and together with `end_local`.
+        end_local:
+          type: string
+          format: date-time
+          description: The same for the end. In place of `end_at`.
+        timezone:
+          type: string
+          nullable: true
+          description: Time zone of an online event, like `Africa/Lagos`. An event
+            at a place always takes the one of its town.
         location:
           allOf:
           - $ref: '#/components/schemas/EventLocationInput'
@@ -5722,9 +5910,7 @@ components:
           description: Optional tickets or registration link.
       required:
       - description
-      - end_at
       - location
-      - start_at
       - title
     EventDetail:
       type: object
@@ -5765,12 +5951,13 @@ components:
           type: string
           format: date-time
           readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+          description: Time zone to show the times in, like `Africa/Lagos`.
         location:
-          type: object
-          additionalProperties:
-            type: string
-            nullable: true
-          description: Return the current event location in contract shape.
+          allOf:
+          - $ref: '#/components/schemas/EventLocation'
           readOnly: true
         cover_image_url:
           type: string
@@ -5795,6 +5982,11 @@ components:
           readOnly: true
           default: false
           description: Whether the caller has bookmarked this event.
+        is_mine:
+          type: boolean
+          description: Whether the event is the caller's own or one of their businesses'.
+            Being staff does not make it true.
+          readOnly: true
       required:
       - category
       - cover_image_url
@@ -5803,6 +5995,7 @@ components:
       - end_at
       - id
       - is_bookmarked
+      - is_mine
       - location
       - organization_id
       - organization_name
@@ -5810,6 +6003,7 @@ components:
       - owner_user_id
       - start_at
       - tickets_url
+      - timezone
       - title
       - updated_at
     EventFacts:
@@ -5827,6 +6021,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+          description: The event's time zone at that moment, like `Africa/Lagos`.
         place:
           allOf:
           - $ref: '#/components/schemas/EventNewsPlace'
@@ -5837,6 +6035,7 @@ components:
       - end_at
       - place
       - start_at
+      - timezone
       - title
     EventListResponse:
       type: object
@@ -5863,10 +6062,90 @@ components:
       - next
       - previous
       - results
+    EventLocation:
+      type: object
+      description: Where an event is, with its whole address. For signed-in people
+        only.
+      properties:
+        type:
+          type: string
+          readOnly: true
+        web_url:
+          type: string
+          readOnly: true
+          nullable: true
+        country:
+          type: string
+          readOnly: true
+          nullable: true
+        state:
+          type: string
+          readOnly: true
+          nullable: true
+        city:
+          type: string
+          readOnly: true
+          nullable: true
+        postcode:
+          type: string
+          readOnly: true
+          nullable: true
+        venue:
+          type: string
+          readOnly: true
+          nullable: true
+        street:
+          type: string
+          readOnly: true
+          nullable: true
+        place:
+          allOf:
+          - $ref: '#/components/schemas/Place'
+          readOnly: true
+          nullable: true
+          description: The town in the standard list. Null for online and some old
+            events.
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - city
+      - country
+      - latitude
+      - longitude
+      - place
+      - postcode
+      - state
+      - street
+      - type
+      - venue
+      - web_url
     EventLocationInput:
       type: object
       description: Nested input serializer for event location payloads.
       properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          nullable: true
+          description: From the chosen address suggestion, together with `longitude`.
+            Changing the address without new coordinates removes the saved ones.
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+          description: Goes together with `latitude`.
         type:
           allOf:
           - $ref: '#/components/schemas/EventLocationInputTypeEnum'
@@ -5887,7 +6166,8 @@ components:
         state:
           type: string
           nullable: true
-          description: State or region for physical event locations.
+          description: State or region for physical event locations. Taken from the
+            town when it is left out.
         city:
           type: string
           nullable: true
@@ -5895,7 +6175,8 @@ components:
         postcode:
           type: string
           nullable: true
-          description: Postcode or zipcode for physical event locations.
+          description: Postcode or zipcode for physical event locations, if there
+            is one.
         venue:
           type: string
           nullable: true
@@ -5983,6 +6264,31 @@ components:
       - country
       - type
       - venue
+    EventOwnList:
+      type: object
+      description: One page of the events the caller hosts.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     EventPlace:
       type: object
       description: A country and city with at least one event that has not ended.
@@ -6028,6 +6334,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+          description: Time zone to show the times in, like `Africa/Lagos`.
         location_type:
           type: string
           readOnly: true
@@ -6047,6 +6357,7 @@ components:
       - id
       - location_type
       - start_at
+      - timezone
       - title
     FollowState:
       type: object
@@ -6835,6 +7146,31 @@ components:
       type: object
       description: Input serializer for organization create requests.
       properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          nullable: true
+          description: From the chosen address suggestion, together with `longitude`.
+            Changing the address without new coordinates removes the saved ones.
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+          description: Goes together with `latitude`.
+        address_street:
+          type: string
+          nullable: true
+          description: Street and number. Send it in place of `physical_address`.
+          maxLength: 200
+        address_postcode:
+          type: string
+          nullable: true
+          description: Postcode or zipcode, if the address has one. Goes with a street.
+          maxLength: 32
         place_id:
           type: integer
           minimum: 1
@@ -6887,7 +7223,8 @@ components:
         physical_address:
           type: string
           nullable: true
-          description: Physical address when the organization is not online-only.
+          description: Whole address when the organization is not online-only. Send
+            this or `address_street`, not both.
       required:
       - description
       - is_online_only
@@ -6955,6 +7292,24 @@ components:
           type: string
           format: date-time
           readOnly: true
+        address_street:
+          type: string
+          readOnly: true
+          nullable: true
+        address_postcode:
+          type: string
+          readOnly: true
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
         website_url:
           type: string
           readOnly: true
@@ -6968,6 +7323,8 @@ components:
           readOnly: true
           nullable: true
       required:
+      - address_postcode
+      - address_street
       - contact_email
       - contact_phone
       - cover_image_url
@@ -6975,7 +7332,9 @@ components:
       - description
       - id
       - is_online_only
+      - latitude
       - logo_url
+      - longitude
       - name
       - organization_type
       - owner_id
@@ -7480,6 +7839,20 @@ components:
           type: string
           format: date-time
           description: Updated event end date and time.
+        start_local:
+          type: string
+          format: date-time
+          description: What the clock at the event shows at the start, like `2027-01-10T18:00`,
+            without an offset. In place of `start_at`, and together with `end_local`.
+        end_local:
+          type: string
+          format: date-time
+          description: The same for the end. In place of `end_at`.
+        timezone:
+          type: string
+          nullable: true
+          description: Time zone of an online event, like `Africa/Lagos`. An event
+            at a place always takes the one of its town.
         location:
           allOf:
           - $ref: '#/components/schemas/EventLocationInput'
@@ -7493,6 +7866,31 @@ components:
       type: object
       description: Input serializer for organization patch requests.
       properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          nullable: true
+          description: From the chosen address suggestion, together with `longitude`.
+            Changing the address without new coordinates removes the saved ones.
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+          description: Goes together with `latitude`.
+        address_street:
+          type: string
+          nullable: true
+          description: Street and number. Send it in place of `physical_address`.
+          maxLength: 200
+        address_postcode:
+          type: string
+          nullable: true
+          description: Postcode or zipcode, if the address has one. Goes with a street.
+          maxLength: 32
         place_id:
           type: integer
           minimum: 1
@@ -7545,7 +7943,8 @@ components:
         physical_address:
           type: string
           nullable: true
-          description: Updated physical address when the organization is not online-only.
+          description: Updated whole address. Removes the saved street, postcode and
+            coordinates. Send this or `address_street`, not both.
     PatchedPrivacy:
       type: object
       description: The caller's own settings. Only the five switches can be changed.

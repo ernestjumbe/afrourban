@@ -34,6 +34,8 @@ const EventFactsSchema = z.object({
     title: z.string(),
     start_at: z.string().datetime({ offset: true }),
     end_at: z.string().datetime({ offset: true }),
+    /** The one the event had at that moment. */
+    timezone: z.string(),
     place: EventPlaceSchema,
 });
 

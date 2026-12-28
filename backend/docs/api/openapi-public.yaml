@@ -1976,6 +1976,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+          description: Time zone to show the times in, like `Africa/Lagos`.
         location_type:
           type: string
           readOnly: true
@@ -1995,6 +1999,7 @@ components:
       - id
       - location_type
       - start_at
+      - timezone
       - title
     FollowState:
       type: object

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import { auth } from '@/auth';
 import { AccountSection, FormMessage, IdentityHeader } from '@/components/account';
+import { searchAddresses, searchPlaces } from '@/components/address/actions';
 import { djangoGet } from '@/lib/api/django-client';
 
 import { OrganizationForm } from '../../_components/OrganizationForm';
@@ -14,7 +15,7 @@ import {
     organizationTypeLabel,
     parseOrganizationId,
 } from '../../_lib/schemas';
-import { removeCover, removeLogo, searchPlaces, updateOrganization, uploadCover, uploadLogo } from '../../actions';
+import { removeCover, removeLogo, updateOrganization, uploadCover, uploadLogo } from '../../actions';
 import { publicMediaUrl } from '@/lib/api/media';
 import { pageMetadata } from '@/lib/share/metadata';
 
@@ -66,7 +67,7 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
                 href="/account/organizations"
                 className="text-link self-start"
             >
-                All organizations
+                All your businesses
             </Link>
 
             <IdentityHeader
@@ -77,9 +78,9 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
                 imageShape="square"
             />
 
-            {justCreated ? <FormMessage status="success" message="Organization created — add a logo and cover." /> : null}
+            {justCreated ? <FormMessage status="success" message="Business added. You can add a logo and cover image now." /> : null}
 
-            <AccountSection title="Images" description="A square logo and a wide cover image. JPEG, PNG or WebP, up to 5 MB.">
+            <AccountSection title="Images" description="A square logo and a wide cover image.">
                 <OrganizationImages
                     logo={{
                         url: publicMediaUrl(organization.logo_url),
@@ -94,10 +95,11 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
                 />
             </AccountSection>
 
-            <AccountSection title="Details" description="How your organization appears in the directory.">
+            <AccountSection title="Details" description="How your business appears in the directory.">
                 <OrganizationForm
                     mode="edit"
                     searchPlaces={searchPlaces}
+                    searchAddresses={searchAddresses}
                     action={updateOrganization.bind(null, organization.id)}
                     initialValues={organizationFormValues(organization)}
                 />

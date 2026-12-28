@@ -50,6 +50,10 @@ USERS_ACCOUNT_DELETION_GRACE_DAYS?
 QUIZZES_ANSWER_GRACE_SECONDS?
 GUNICORN_WORKERS?
 
+# --- Address suggestions (optional: without the key, people enter addresses by hand)
+GEOAPIFY_API_KEY?
+GEOAPIFY_DAILY_LIMIT?
+
 # --- Sentry (optional: blank or missing SENTRY_DSN turns it off)
 SENTRY_DSN?
 SENTRY_ENVIRONMENT?

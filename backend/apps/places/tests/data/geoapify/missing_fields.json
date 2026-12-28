@@ -1,0 +1,62 @@
+{
+  "results": [
+    {
+      "country_code": "gh",
+      "result_type": "building",
+      "housenumber": "5",
+      "street": "Oxford Street",
+      "lat": 5.556,
+      "lon": -0.182
+    },
+    {
+      "result_type": "street",
+      "street": "No country",
+      "lat": 1.0,
+      "lon": 1.0
+    },
+    {
+      "result_type": "street",
+      "street": "No latitude",
+      "country_code": "gh",
+      "lon": 1.0
+    },
+    {
+      "result_type": "street",
+      "street": "Text as a number",
+      "country_code": "gh",
+      "lat": "1.0",
+      "lon": 1.0
+    },
+    {
+      "result_type": "street",
+      "street": "Off the earth",
+      "country_code": "gh",
+      "lat": 91,
+      "lon": 1.0
+    },
+    {
+      "result_type": "building",
+      "name": "Nothing to write on an envelope",
+      "country_code": "gh",
+      "lat": 1.0,
+      "lon": 1.0
+    },
+    {
+      "street": "No type",
+      "country_code": "gh",
+      "lat": 1.0,
+      "lon": 1.0
+    },
+    "not an object",
+    {
+      "result_type": "street",
+      "street": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+      "country_code": "gh",
+      "lat": 1.0,
+      "lon": 1.0
+    }
+  ],
+  "query": {
+    "text": "left out"
+  }
+}

@@ -49,6 +49,16 @@ def notification_create(
     Notification.objects.create(recipient=recipient, actor=actor, kind=kind, game=game)
 
 
+def event_facts_equal(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """Whether two snapshots of an event say the same.
+
+    The time zone only says how to show the times. It does not count, also because
+    snapshots from before events had one would all look changed.
+    """
+
+    return {**old, "timezone": None} == {**new, "timezone": None}
+
+
 @transaction.atomic
 def event_change_notify(
     *,
@@ -87,7 +97,7 @@ def event_change_notify(
                 event_new=new,
             )
             for recipient_id in recipient_ids
-            if known.get(recipient_id, old) != new
+            if not event_facts_equal(known.get(recipient_id, old), new)
         ],
         batch_size=_BATCH_SIZE,
     )

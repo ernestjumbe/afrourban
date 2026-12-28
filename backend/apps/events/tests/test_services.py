@@ -109,7 +109,7 @@ def test_event_create_rejects_end_at_not_later_than_start_at():
 
 
 def test_event_create_requires_complete_physical_location():
-    """Physical personal events should require all address components."""
+    """Physical events need a town and a country. The rest of the address is optional."""
 
     owner = UserFactory()
 
@@ -125,15 +125,14 @@ def test_event_create_requires_complete_physical_location():
                 "type": "physical",
                 "country": "Denmark",
                 "state": "",
-                "city": "Copenhagen",
+                "city": "",
                 "postcode": "",
             },
             tickets_url=None,
         )
 
     assert exc_info.value.detail == {
-        "location_state": ["State is required for physical event locations."],
-        "location_postcode": ["Postcode or zipcode is required for physical event locations."],
+        "location_city": ["City or town is required for physical event locations."],
     }
 
 
@@ -204,7 +203,7 @@ def test_event_create_rejects_non_owner_for_organization_event():
             tickets_url=None,
         )
 
-    assert str(exc_info.value.detail) == "You do not have permission to create an event for this organization."
+    assert str(exc_info.value.detail) == "You do not have permission to create an event for this business."
 
 
 def test_event_update_persists_requested_metadata_and_audits_tracked_fields():

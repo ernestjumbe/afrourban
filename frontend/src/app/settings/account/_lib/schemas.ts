@@ -12,7 +12,7 @@ export const DeleteAccountInputSchema = z.object({
 
 export const DeleteOrganizationInputSchema = z.object({
     organizationId: z.coerce.number().int().positive(),
-    confirmName: z.string().trim().min(1, 'Type the organization name to confirm'),
+    confirmName: z.string().trim().min(1, 'Type the business name to confirm'),
 });
 
 export type DeleteAccountInput = z.infer<typeof DeleteAccountInputSchema>;

@@ -1,11 +1,12 @@
 import Link from 'next/link';
 
 import { AccountSection } from '@/components/account';
+import { searchAddresses, searchPlaces } from '@/components/address/actions';
 import { pageMetadata } from '@/lib/share/metadata';
 
 import { OrganizationForm } from '../_components/OrganizationForm';
 import { organizationFormValues } from '../_lib/schemas';
-import { createOrganization, searchPlaces } from '../actions';
+import { createOrganization } from '../actions';
 
 export const metadata = pageMetadata('new-organization');
 
@@ -22,16 +23,17 @@ export default function NewOrganizationPage() {
                 href="/account/organizations"
                 className="text-link self-start"
             >
-                All organizations
+                All your businesses
             </Link>
             <AccountSection
-                title="New organization"
-                description="Start with the essentials. You can add a logo and cover image once it's created."
+                title="Add a business"
+                description="Start with the essentials. You can add a logo and cover image once it's added."
             >
                 <OrganizationForm
                     mode="create"
                     action={createOrganization}
                     searchPlaces={searchPlaces}
+                    searchAddresses={searchAddresses}
                     initialValues={organizationFormValues()}
                 />
             </AccountSection>

@@ -1,15 +1,15 @@
 import { displayFontClass } from '@/lib/display-font';
 import { eventTopic, type TopicClass } from '@/lib/topics';
 
-import { formatEventTime } from './format';
-import { categoryLabel, eventPlace, type EventItem } from './schemas';
+import { formatEventStart, formatEventTime, localDay } from './format';
+import { categoryLabel, eventPlace, eventTimes, type EventItem } from './schemas';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** For days that `localDay` has made: midnights in UTC that stand for a date. */
 const utc = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
 const COLUMN_DAY = utc({ weekday: 'short', day: 'numeric' });
 const EVENT_DAY = utc({ weekday: 'short', day: 'numeric', month: 'short' });
-const START_TIME = utc({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const DAY_ONLY = utc({ day: 'numeric' });
 const DAY_MONTH = utc({ day: 'numeric', month: 'long' });
 const DAY_MONTH_YEAR = utc({ day: 'numeric', month: 'long', year: 'numeric' });
@@ -23,7 +23,7 @@ export type LoomEvent = {
     category: string;
     place: string;
     day: string;
-    /** Start time in UTC, such as `19:00`. */
+    /** Start time where the event is, such as `19:00`, or `19:00 London time` online. */
     time: string;
     when: string;
     description: string;
@@ -47,10 +47,6 @@ export type LoomWeek = {
     events: LoomEvent[];
 };
 
-function startOfDay(time: number): number {
-    return Math.floor(time / DAY_MS) * DAY_MS;
-}
-
 function weekLabel(monday: number): string {
     const start = new Date(monday);
     const end = new Date(monday + 6 * DAY_MS);
@@ -62,18 +58,24 @@ function weekLabel(monday: number): string {
 }
 
 /**
- * Sort events into weeks, Monday to Sunday in UTC. A block covers every day the
+ * Sort events into weeks, Monday to Sunday where each event is. A block covers every day the
  * event runs. An event that runs past Sunday stops at the edge of the week it
  * starts in; its full dates are in `when`. Events that share a day go on
  * separate rows.
+ *
+ * Events come in the order in which they start. Far apart, that is not always the
+ * order of their days, so they are sorted by day first.
  */
 export function weaveWeeks(events: EventItem[]): LoomWeek[] {
     const weeks = new Map<number, { week: LoomWeek; rowEnds: number[] }>();
 
-    for (const event of events) {
-        const firstDay = startOfDay(Date.parse(event.start_at));
+    const byDay = events
+        .map((event) => ({ event, firstDay: localDay(Date.parse(event.start_at), event.timezone) }))
+        .sort((a, b) => a.firstDay - b.firstDay);
+
+    for (const { event, firstDay } of byDay) {
         // An event that ends at midnight does not run on the next day.
-        const lastDay = Math.max(firstDay, startOfDay(Date.parse(event.end_at) - 1));
+        const lastDay = Math.max(firstDay, localDay(Date.parse(event.end_at) - 1, event.timezone));
         const column = ((new Date(firstDay).getUTCDay() + 6) % 7) + 1;
         const monday = firstDay - (column - 1) * DAY_MS;
         const span = Math.min((lastDay - firstDay) / DAY_MS + 1, 8 - column);
@@ -105,8 +107,8 @@ export function weaveWeeks(events: EventItem[]): LoomWeek[] {
             category: categoryLabel(event.category),
             place: eventPlace(event),
             day: EVENT_DAY.format(firstDay),
-            time: START_TIME.format(Date.parse(event.start_at)),
-            when: formatEventTime(event.start_at, event.end_at),
+            time: formatEventStart(eventTimes(event)),
+            when: formatEventTime(eventTimes(event)),
             description: event.description,
             host: event.organization_name,
             hostId: event.organization_id,

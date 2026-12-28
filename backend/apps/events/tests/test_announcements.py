@@ -44,7 +44,7 @@ LAGOS = {
 def event() -> Event:
     """An upcoming event that one person bookmarked."""
 
-    make_place("Lagos", "NG", region="Lagos")
+    make_place("Lagos", "NG", region="Lagos", timezone="Africa/Lagos")
     # As in the database, so that comparing it with a stored snapshot is fair.
     start = (timezone.now() + timedelta(days=7)).replace(microsecond=0)
     event = EventFactory.create(title="Afrobeat Night", start_at=start)
@@ -77,7 +77,8 @@ def test_each_tracked_field_is_told(event: Event, fact: str) -> None:
     assert row.event == event
     assert row.event_old == before
     assert row.event_new == event_snapshot(event=Event.objects.get(pk=event.pk))
-    assert {key for key in before if before[key] != row.event_new[key]} == {fact}
+    changed = {key for key in before if before[key] != row.event_new[key]}
+    assert changed - {"timezone"} == {fact}
 
 
 def test_other_fields_and_equal_values_are_not_told(

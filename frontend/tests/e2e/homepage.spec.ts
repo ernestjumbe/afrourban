@@ -32,7 +32,7 @@ test('homepage remains usable without backend content requests', async ({ page }
     await expect(page.getByRole('heading', { level: 1, name: '54 countries. How many do you know?' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toHaveCount(1);
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Organizations' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Your businesses' })).toHaveCount(0);
 });
 
 test('every main menu link opens its page', async ({ page }) => {

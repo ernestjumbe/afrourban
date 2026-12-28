@@ -30,7 +30,7 @@ A date leaves only events. A place leaves events and businesses. People need a w
 
 - All types: 4 items of each. One type: 20 items of it, and 1 of each other type, only for its count.
 - Results and the two place lists for suggestions are requested at the same time. When the suggestions fail, the search still works.
-- Days are in UTC, like the event pages. "This weekend" is Saturday and Sunday, or only Sunday on a Sunday.
+- An event matches on the days where it takes place. The shortcuts start from the day in UTC, because the server does not know the reader's time zone. "This weekend" is Saturday and Sunday, or only Sunday on a Sunday.
 - Django answers an unknown place with a `place` field error. The page shows it once beside the form, with no results.
 - People are matched by the start of their username or of a word in their name, never by email. Those you follow come first.
 - One type that fails shows its error in its own section; the others stay.
@@ -45,7 +45,7 @@ Signed-out visitors get `ListSignIn` with the full address. When a session ends 
 
 ## Styles
 
-`styles/search.css` has the form and `styles/search-results.css` the type filter and sections. With `:has()`, the from and to fields show only for "Choose dates", side by side, and "Days are in UTC" only when a date is set.
+`styles/search.css` has the form and `styles/search-results.css` the type filter and sections. With `:has()`, the from and to fields show only for "Choose dates", side by side, and "Days are local to each event." only when a date is set.
 
 ## Tests
 

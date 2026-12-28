@@ -138,12 +138,17 @@ run "sentry_dsn_written_when_set" {
   command = plan
 
   variables {
-    app_secrets = { RESEND_API_KEY = "re_test", SENTRY_DSN = "https://key@example.test/1" }
+    app_secrets = { RESEND_API_KEY = "re_test", SENTRY_DSN = "https://key@example.test/1", GEOAPIFY_API_KEY = "geoapify_test" }
   }
 
   assert {
     condition     = contains(local.secret_names, "SENTRY_DSN") && !contains(local.secret_names, "SENTRY_FRONTEND_DSN")
     error_message = "Only non-blank Sentry DSNs become secrets."
+  }
+
+  assert {
+    condition     = contains(local.secret_names, "GEOAPIFY_API_KEY")
+    error_message = "The Geoapify key must reach the GitHub environment."
   }
 }
 

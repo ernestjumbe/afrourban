@@ -29,6 +29,7 @@ def _place_data(name, *names):
         "name": name,
         "region": "",
         "country": "GB",
+        "timezone": "Europe/London",
         "population": "5",
         "is_active": "on",
         **_names(*names),
@@ -47,6 +48,18 @@ def test_staff_can_add_a_place_with_other_names(admin_client):
     for text in ("otley", "Othelai"):
         match = places_resolve(text)
         assert match is not None and match.place_ids == {place.pk}
+
+
+@pytest.mark.parametrize("name", ["", "Europe/Otley", "europe/london"])
+def test_a_place_needs_a_time_zone_that_we_know(admin_client, name):
+    make_country("GB")
+
+    response = admin_client.post(
+        reverse("admin:places_place_add"), {**_place_data("Otley"), "timezone": name}
+    )
+
+    assert response.status_code == 200
+    assert not Place.objects.exists()
 
 
 def test_renaming_a_staff_place_moves_its_standard_name(admin_client):
@@ -83,12 +96,12 @@ def test_a_loaded_place_can_only_be_hidden_or_given_names(admin_client):
 
     response = admin_client.post(
         reverse("admin:places_place_change", args=[place.pk]),
-        {"name": "Changed", "is_active": "on", **_names("Loidis")},
+        {"name": "Changed", "timezone": "UTC", "is_active": "on", **_names("Loidis")},
     )
 
     assert response.status_code == 302
     place.refresh_from_db()
-    assert place.name == "Leeds"
+    assert (place.name, place.timezone) == ("Leeds", "Europe/London")
     assert places_resolve("Loidis") is not None
 
 

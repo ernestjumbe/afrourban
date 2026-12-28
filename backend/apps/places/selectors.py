@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from django.db.models import (
@@ -17,7 +19,8 @@ from django.db.models import (
 
 from rest_framework.exceptions import ValidationError
 
-from apps.places.models import Place, PlaceName
+from apps.places.geoapify import address_autocomplete
+from apps.places.models import Country, Place, PlaceName
 from apps.places.names import MAX_KEY_LENGTH, normalize_place_name
 
 # What people type to find things that happen online. Not a place in the list, so
@@ -25,6 +28,8 @@ from apps.places.names import MAX_KEY_LENGTH, normalize_place_name
 ONLINE = "online"
 MIN_SEARCH_LENGTH = 2
 SEARCH_LIMIT = 10
+NEAREST_TOWN_KM = 50
+EARTH_RADIUS_KM = 6371.0
 UNKNOWN_FILTER_PLACE_ERROR = "We do not know a place with this name."
 
 
@@ -178,3 +183,174 @@ def place_search(*, search: str, limit: int = SEARCH_LIMIT) -> QuerySet[Place]:
         .select_related("country")
         .order_by("match_rank", "-population", "name", "pk")[:limit]
     )
+
+
+def _distance_km(
+    *, latitude: float, longitude: float, place_latitude: float, place_longitude: float
+) -> float:
+    """Measure along the surface of the earth (haversine)."""
+
+    lat, place_lat = math.radians(latitude), math.radians(place_latitude)
+    half_lat = (place_lat - lat) / 2
+    half_lng = math.radians(place_longitude - longitude) / 2
+    share = (
+        math.sin(half_lat) ** 2
+        + math.cos(lat) * math.cos(place_lat) * math.sin(half_lng) ** 2
+    )
+    # Rounding can give a little more than 1 for the far side of the earth.
+    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(min(1.0, share)))
+
+
+def _closest(
+    places: Iterable[Place], *, latitude: float, longitude: float
+) -> tuple[Place, float] | None:
+    """Return the closest place that has coordinates, and how far it is."""
+
+    distances = [
+        (
+            place,
+            _distance_km(
+                latitude=latitude,
+                longitude=longitude,
+                place_latitude=float(place.latitude),
+                place_longitude=float(place.longitude),
+            ),
+        )
+        for place in places
+        if place.latitude is not None and place.longitude is not None
+    ]
+    # The larger town wins when two are equally far.
+    return min(
+        distances, key=lambda item: (item[1], -item[0].population), default=None
+    )
+
+
+def _near(*, latitude: float, longitude: float, max_km: float) -> Q:
+    """Build a box that holds everything within the distance, and a little more."""
+
+    margin = 0.001
+    reach = max_km / EARTH_RADIUS_KM
+    lat_reach = math.degrees(reach) + margin
+    south, north = latitude - lat_reach, latitude + lat_reach
+    box = Q(latitude__gte=max(south, -90.0), latitude__lte=min(north, 90.0))
+    if south <= -90 or north >= 90:
+        # The box holds a pole, where all longitudes meet.
+        return box
+
+    lng_reach = (
+        math.degrees(math.asin(math.sin(reach) / math.cos(math.radians(latitude))))
+        + margin
+    )
+    west, east = longitude - lng_reach, longitude + lng_reach
+    # Longitude 180 and -180 are the same line, so the box can continue on the other side.
+    if west < -180:
+        return box & (Q(longitude__gte=west + 360) | Q(longitude__lte=east))
+    if east > 180:
+        return box & (Q(longitude__gte=west) | Q(longitude__lte=east - 360))
+    return box & Q(longitude__gte=west, longitude__lte=east)
+
+
+def place_nearest(
+    *,
+    country_code: str,
+    latitude: float,
+    longitude: float,
+    max_km: float = NEAREST_TOWN_KM,
+) -> Place | None:
+    """Return the closest active town in the country, if one is near enough."""
+
+    places = Place.objects.select_related("country").filter(
+        _near(latitude=latitude, longitude=longitude, max_km=max_km),
+        country_id=country_code,
+        is_active=True,
+    )
+    closest = _closest(places, latitude=latitude, longitude=longitude)
+    if closest is None or closest[1] > max_km:
+        return None
+    return closest[0]
+
+
+def address_place_match(
+    *, country_code: str, city: str | None, latitude: float, longitude: float
+) -> tuple[Place | None, bool]:
+    """Find the town of an address, always inside its country.
+
+    Returns the town, and whether it is only the nearest one in the list. A town with
+    the name of the address is not, also when several have it and the closest counts.
+    """
+
+    named = places_named(city, country_codes={country_code}) if city else []
+    if len(named) == 1:
+        return named[0], False
+    closest = _closest(named, latitude=latitude, longitude=longitude)
+    if closest is not None:
+        return closest[0], False
+    nearest = place_nearest(
+        country_code=country_code, latitude=latitude, longitude=longitude
+    )
+    return nearest, nearest is not None
+
+
+@dataclass(frozen=True)
+class Address:
+    """An address that a form can offer."""
+
+    label: str
+    venue: str | None
+    street: str | None
+    postcode: str | None
+    state: str | None
+    place: Place | None
+    place_is_nearest: bool
+    latitude: float | None
+    longitude: float | None
+
+
+def address_label(
+    *, street: str | None, town: str | None, postcode: str | None, country: str | None
+) -> str:
+    """Write an address on one line, without the parts that are missing."""
+
+    return ", ".join(part for part in (street, town, postcode, country) if part)
+
+
+def address_search(*, text: str) -> list[Address]:
+    """Find addresses for what somebody typed, each with its town in our list.
+
+    Raises ``AddressSearchUnavailable`` when they cannot be searched now.
+    """
+
+    found = address_autocomplete(text=text)
+    countries = dict(
+        Country.objects.filter(
+            code__in={address.country_code for address in found}
+        ).values_list("code", "name")
+    )
+    results = []
+    for address in found:
+        place, is_nearest = address_place_match(
+            country_code=address.country_code,
+            city=address.city,
+            latitude=address.latitude,
+            longitude=address.longitude,
+        )
+        results.append(
+            Address(
+                label=address_label(
+                    street=address.street,
+                    # The real one, also when only a nearby town is in our list.
+                    town=address.city or (place.name if place else None),
+                    postcode=address.postcode,
+                    country=countries.get(address.country_code),
+                ),
+                venue=address.venue,
+                street=address.street,
+                postcode=address.postcode,
+                state=address.state,
+                place=place,
+                place_is_nearest=is_nearest,
+                latitude=address.latitude,
+                longitude=address.longitude,
+            )
+        )
+    return results

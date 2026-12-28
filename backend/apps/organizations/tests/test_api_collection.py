@@ -87,7 +87,7 @@ def test_create_organization_rejects_same_owner_duplicate_name():
     data = response.json()
     assert data["detail"] == "Validation failed"
     assert data["errors"] == {
-        "name": ["You already have an organization with this name."]
+        "name": ["You already have a business with this name."]
     }
 
 

@@ -23,10 +23,12 @@ const event = (id: number) => ({
     category: 'music',
     start_at: '2099-01-01T19:00:00Z',
     end_at: '2099-01-01T20:00:00Z',
+    timezone: 'Africa/Lagos',
     location: { type: 'physical', web_url: null, country: 'Ghana', state: null, city: 'Accra', postcode: '1', venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
     is_bookmarked: false,
+    is_mine: false,
 });
 const business = {
     id: 7,

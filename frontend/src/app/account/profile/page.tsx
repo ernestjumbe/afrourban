@@ -37,7 +37,7 @@ export default async function ProfilePage() {
                     description="We couldn't find a profile for your account. Profiles are created when you register; please contact support if this persists."
                 >
                     <p className="reading">
-                        Your account settings and organizations are still available from the menu above.
+                        Your account settings and businesses are still available from the menu above.
                     </p>
                 </AccountSection>
             );
@@ -76,6 +76,7 @@ export default async function ProfilePage() {
             <AccountSection title="Avatar" description="A square photo works best. It is shown in a circle.">
                 <ImageUploadField
                     label="Avatar"
+                    hidesLabel
                     name="avatar"
                     currentUrl={publicMediaUrl(profile.avatar)}
                     shape="circle"

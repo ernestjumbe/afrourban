@@ -31,11 +31,11 @@
 }
 
 /* Last in the form, below the button. Days only matter when a date is set. */
-.search-form__utc {
+.search-form__days {
     order: 1;
 }
 
-.search-form:has(select option[value='']:checked) .search-form__utc {
+.search-form:has(select option[value='']:checked) .search-form__days {
     display: none;
 }
 

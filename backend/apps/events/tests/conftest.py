@@ -11,5 +11,10 @@ def copenhagen(db) -> Place:
     """The town in the test payloads: an event's town must be in the standard list."""
 
     return make_place(
-        "Copenhagen", "DK", "København", "Kobenhavn", region="Capital Region"
+        "Copenhagen",
+        "DK",
+        "København",
+        "Kobenhavn",
+        region="Capital Region",
+        timezone="Europe/Copenhagen",
     )

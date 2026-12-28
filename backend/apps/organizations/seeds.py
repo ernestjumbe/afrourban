@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from apps.organizations.models import Organization, OrganizationType
+from apps.organizations.models import (
+    Organization,
+    OrganizationType,
+    build_physical_address,
+)
 from apps.organizations.services import organization_create
 from apps.places.services import place_for_event
 
@@ -17,8 +21,9 @@ class SeedOrganization:
     name: str
     description: str
     organization_type: str
-    physical_address: str | None
-    # A town in the United Kingdom, unless the organization is online only.
+    # An address in the United Kingdom. Without a street, it is online only.
+    street: str | None = None
+    postcode: str | None = None
     town: str | None = None
     # Reserved example domains and phone numbers, so nobody real is contacted.
     website_url: str | None = None
@@ -33,7 +38,8 @@ SEED_ORGANIZATIONS = [
         name="Afro Kitchen Collective",
         description="West African supper clubs and cooking classes in Hackney.",
         organization_type=str(OrganizationType.RESTAURANT),
-        physical_address="12 Mare Street, London E8 4RP, United Kingdom",
+        street="12 Mare Street",
+        postcode="E8 4RP",
         town="London",
         website_url="https://example.com/afro-kitchen",
         contact_email="afro-kitchen@example.com",
@@ -45,7 +51,6 @@ SEED_ORGANIZATIONS = [
         name="Diaspora Beats Online",
         description="An online community for Afrobeats and Amapiano listeners.",
         organization_type=str(OrganizationType.ONLINE_COMMUNITY),
-        physical_address=None,
         website_url="https://example.com/diaspora-beats",
     ),
     SeedOrganization(
@@ -54,7 +59,8 @@ SEED_ORGANIZATIONS = [
         name="Mensah Barber Studio",
         description="Fades, line-ups and hot towel shaves in the Northern Quarter.",
         organization_type=str(OrganizationType.BARBER),
-        physical_address="40 Oldham Street, Manchester M1 1JN, United Kingdom",
+        street="40 Oldham Street",
+        postcode="M1 1JN",
         town="Manchester",
         website_url="https://example.com/mensah-barber",
         contact_phone="0161 496 0140",
@@ -65,7 +71,8 @@ SEED_ORGANIZATIONS = [
         name="Crown & Coil Hair Studio",
         description="Braids, locs, silk presses and natural hair care, by appointment.",
         organization_type=str(OrganizationType.HAIR_SALON),
-        physical_address="18 Atlantic Road, London SW9 8HY, United Kingdom",
+        street="18 Atlantic Road",
+        postcode="SW9 8HY",
         town="London",
         website_url="https://example.com/crown-and-coil",
         contact_email="crown-and-coil@example.com",
@@ -77,7 +84,8 @@ SEED_ORGANIZATIONS = [
         name="Palmwine Social",
         description="A neighbourhood bar pouring palm wine, hibiscus cocktails and alcohol-free chapman.",
         organization_type=str(OrganizationType.BAR),
-        physical_address="7 Stokes Croft, Bristol BS1 3PL, United Kingdom",
+        street="7 Stokes Croft",
+        postcode="BS1 3PL",
         town="Bristol",
         website_url="https://example.com/palmwine-social",
         contact_email="palmwine-social@example.com",
@@ -89,7 +97,8 @@ SEED_ORGANIZATIONS = [
         name="Club Sankofa",
         description="Late-night Afrobeats, dancehall and Afro house across two rooms.",
         organization_type=str(OrganizationType.NIGHT_CLUB),
-        physical_address="22 Digbeth High Street, Birmingham B5 6DY, United Kingdom",
+        street="22 Digbeth High Street",
+        postcode="B5 6DY",
         town="Birmingham",
         website_url="https://example.com/club-sankofa",
         contact_email="club-sankofa@example.com",
@@ -100,7 +109,8 @@ SEED_ORGANIZATIONS = [
         name="Baobab Live",
         description="Independent promoter of concerts, comedy nights and day parties in the North.",
         organization_type=str(OrganizationType.EVENT_ORGANIZER),
-        physical_address="5 Call Lane, Leeds LS1 7BT, United Kingdom",
+        street="5 Call Lane",
+        postcode="LS1 7BT",
         town="Leeds",
         website_url="https://example.com/baobab-live",
         contact_email="baobab-live@example.com",
@@ -111,7 +121,8 @@ SEED_ORGANIZATIONS = [
         name="Ankara Steps Crew",
         description="A dance crew teaching Afro fusion and Azonto to beginners and performers.",
         organization_type=str(OrganizationType.DANCE_CREW),
-        physical_address="31 Rye Lane, London SE15 5EX, United Kingdom",
+        street="31 Rye Lane",
+        postcode="SE15 5EX",
         town="London",
         website_url="https://example.com/ankara-steps",
         contact_email="ankara-steps@example.com",
@@ -122,7 +133,8 @@ SEED_ORGANIZATIONS = [
         name="Kente & Co.",
         description="Wax prints, handwoven cloth and homeware from independent makers.",
         organization_type=str(OrganizationType.RETAIL_STORE),
-        physical_address="64 Tib Street, Manchester M4 1LG, United Kingdom",
+        street="64 Tib Street",
+        postcode="M4 1LG",
         town="Manchester",
         website_url="https://example.com/kente-and-co",
         contact_email="kente-and-co@example.com",
@@ -134,7 +146,6 @@ SEED_ORGANIZATIONS = [
         name="Griot Book Club",
         description="A monthly online book club for African and Caribbean writing.",
         organization_type=str(OrganizationType.ONLINE_COMMUNITY),
-        physical_address=None,
         website_url="https://example.com/griot-book-club",
         contact_email="griot-book-club@example.com",
     ),
@@ -144,7 +155,6 @@ SEED_ORGANIZATIONS = [
         name="Mama Efua's Pantry",
         description="An online grocer delivering plantain, spices and pantry staples across the UK.",
         organization_type=str(OrganizationType.RETAIL_STORE),
-        physical_address=None,
         website_url="https://example.com/mama-efua",
         contact_email="mama-efua@example.com",
         contact_phone="020 7946 0131",
@@ -155,7 +165,8 @@ SEED_ORGANIZATIONS = [
         name="Ubuntu Community Hub",
         description="Low-cost rooms, a youth club and advice sessions run by volunteers.",
         organization_type=str(OrganizationType.OTHER),
-        physical_address="9 Chapeltown Road, Leeds LS7 3DX, United Kingdom",
+        street="9 Chapeltown Road",
+        postcode="LS7 3DX",
         town="Leeds",
         contact_phone="0113 496 0109",
     ),
@@ -181,8 +192,9 @@ def seed_organizations(
                 name=spec.name,
                 description=spec.description,
                 organization_type=str(spec.organization_type),
-                is_online_only=spec.physical_address is None,
-                physical_address=spec.physical_address,
+                is_online_only=spec.street is None,
+                address_street=spec.street,
+                address_postcode=spec.postcode,
                 website_url=spec.website_url,
                 contact_email=spec.contact_email,
                 contact_phone=spec.contact_phone,
@@ -209,5 +221,20 @@ def seed_organizations(
                 place=None,
                 is_online_only=False,
             ).update(place=place)
+            # And for those from when an address was one text.
+            Organization.objects.filter(
+                pk=organization.pk,
+                owner=users[spec.owner],
+                physical_address=(
+                    f"{spec.street}, {spec.town} {spec.postcode}, United Kingdom"
+                ),
+                address_street=None,
+            ).update(
+                physical_address=build_physical_address(
+                    street=spec.street or "", postcode=spec.postcode
+                ),
+                address_street=spec.street,
+                address_postcode=spec.postcode,
+            )
         organizations[spec.key] = organization
     return organizations, created

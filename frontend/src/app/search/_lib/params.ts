@@ -92,11 +92,12 @@ function isoDay(time: number): string {
     return new Date(time).toISOString().slice(0, 10);
 }
 
-/** First and last day in UTC, both included. An empty string means no limit on that side. */
+/** First and last day where the event is, both included. An empty string means no limit on that side. */
 export type SearchDates = { from: string; to: string };
 
 /** The days of the search, null when no date is set, or an error when they are the wrong way round. */
 export function searchDates({ date, from, to }: SearchParams, now: Date): SearchDates | { error: string } | null {
+    // The server does not know the reader's time zone, so "today" is the day in UTC.
     const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const days = (start: number, end: number) => ({ from: isoDay(today + start * DAY_MS), to: isoDay(today + end * DAY_MS) });
 

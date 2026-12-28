@@ -1,12 +1,17 @@
 """Tests for building and loading the list of places."""
 
+import gzip
 import io
 import json
+from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from django.conf import settings
 from django.core.management import call_command
 
+from apps import places
+from apps.common.timezones import known_timezones
 from apps.places.management.commands.places_build_data import (
     build_records,
     write_records,
@@ -17,8 +22,9 @@ from apps.places.selectors import places_resolve
 pytestmark = pytest.mark.django_db
 
 UK = ["country", "GB", "GBR", "United Kingdom", ["GB", "UK"]]
-LEEDS = ["place", 1, "Leeds", "England", "GB", 500, ["Loidis"]]
-YORK = ["place", 2, "York", "England", "GB", 200, []]
+UK_SPOT = ["Europe/London", 53.79648, -1.54785]
+LEEDS = ["place", 1, "Leeds", "England", "GB", 500, *UK_SPOT, ["Loidis"]]
+YORK = ["place", 2, "York", "England", "GB", 200, *UK_SPOT, []]
 
 
 @pytest.fixture
@@ -53,8 +59,8 @@ def test_a_newer_version_updates_adds_and_hides(load):
     load("1", UK, LEEDS, YORK)
     ids = set(Place.objects.values_list("pk", flat=True))
 
-    leeds = ["place", 1, "Leeds", "Yorkshire", "GB", 501, ["Leodis"]]
-    hull = ["place", 3, "Hull", "England", "GB", 300, []]
+    leeds = ["place", 1, "Leeds", "Yorkshire", "GB", 501, *UK_SPOT, ["Leodis"]]
+    hull = ["place", 3, "Hull", "England", "GB", 300, *UK_SPOT, []]
     assert "1 are no longer" in load("2", UK, leeds, hull)
 
     place = Place.objects.get(geoname_id=1)
@@ -66,13 +72,43 @@ def test_a_newer_version_updates_adds_and_hides(load):
     assert places_resolve("York") is None
 
 
+def test_the_time_zone_and_coordinates_are_loaded_and_updated(load):
+    load("1", UK, LEEDS)
+    lagos = [*LEEDS[:6], "Africa/Lagos", 6.45407, 3.39467, []]
+
+    leeds = Place.objects.get()
+    assert (leeds.timezone, leeds.latitude, leeds.longitude) == (
+        "Europe/London",
+        Decimal("53.79648"),
+        Decimal("-1.54785"),
+    )
+
+    load("2", UK, lagos)
+
+    leeds.refresh_from_db()
+    assert (leeds.timezone, leeds.latitude) == ("Africa/Lagos", Decimal("6.45407"))
+
+
+def test_every_town_in_the_real_list_has_a_time_zone_that_we_know():
+    path = Path(places.__file__).parent / "data" / "places.jsonl.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as file:
+        next(file)
+        records = [json.loads(line) for line in file]
+
+    towns = [record for record in records if record[0] == "place"]
+    assert {town[6] for town in towns} <= known_timezones()
+    assert all(-90 <= town[7] <= 90 and -180 <= town[8] <= 180 for town in towns)
+
+
 def test_what_staff_did_is_kept(load):
     load("1", UK, LEEDS, YORK)
     Place.objects.filter(geoname_id=2).update(is_active=False)
     leeds = Place.objects.get(geoname_id=1)
     PlaceName.objects.create(place=leeds, name="Leodis")
     PlaceName.objects.create(country_id="GB", name="Blighty")
-    otley = Place.objects.create(name="Otley", country_id="GB")
+    otley = Place.objects.create(
+        name="Otley", country_id="GB", timezone="Europe/London"
+    )
     PlaceName.objects.create(place=otley, name="Otley", is_standard=True)
 
     # The newer list now has the name that staff added.
@@ -83,11 +119,13 @@ def test_what_staff_did_is_kept(load):
     assert leodis is not None and leodis.place_ids == {leeds.pk}
     assert places_resolve("Blighty") is not None
     assert places_resolve("Otley") is not None
+    otley.refresh_from_db()
+    assert otley.timezone == "Europe/London"
 
 
 def _city(geoname_id, name, code, country, first, second, names=""):
-    row = [str(geoname_id), name, name, names, "", "", "P", code, country, ""]
-    return "\t".join([*row, first, second, "", "", "1000", "", "", "", ""])
+    row = [str(geoname_id), name, name, names, "51.5", "-0.12574", "P", code, country, ""]
+    return "\t".join([*row, first, second, "", "", "1000", "", "", "Europe/London", ""])
 
 
 def test_building_drops_districts_old_countries_and_repeated_names():
@@ -117,8 +155,11 @@ def test_building_drops_districts_old_countries_and_repeated_names():
 
     assert records == [
         ["country", "GB", "GBR", "United Kingdom", ["GB", "GBR", "UK"]],
-        ["place", 12, "Leeds", "England", "GB", 1000, []],
-        ["place", 2643743, "London", "England", "GB", 1000, ["Londres"]],
+        ["place", 12, "Leeds", "England", "GB", 1000, "Europe/London", 51.5, -0.12574, []],
+        [
+            *["place", 2643743, "London", "England", "GB", 1000],
+            *["Europe/London", 51.5, -0.12574, ["Londres"]],
+        ],
     ]
 
 

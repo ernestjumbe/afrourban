@@ -16,12 +16,17 @@ export function eventSummaryPlace(event: EventSummary): string {
     return event.location_type === 'web' ? 'Online' : [event.city, event.country].filter(Boolean).join(', ');
 }
 
+/** When the event is, from what anyone may see of it. */
+export function eventSummaryHeadline({ start_at, end_at, timezone, location_type }: EventSummary): string {
+    return formatEventHeadline({ start_at, end_at, timezone, isOnline: location_type === 'web' });
+}
+
 export function eventShare(event: EventSummary): ShareItem {
     const ended = new Date(event.end_at) <= new Date() ? 'This event has ended' : '';
 
     return {
         title: event.title,
-        text: [formatEventHeadline(event.start_at, event.end_at), eventSummaryPlace(event), ended].filter(Boolean).join('. '),
+        text: [eventSummaryHeadline(event), eventSummaryPlace(event), ended].filter(Boolean).join('. '),
         action: 'See this event',
     };
 }

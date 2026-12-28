@@ -1,0 +1,243 @@
+{
+  "results": [
+    {
+      "country_code": "gb",
+      "housenumber": "10",
+      "street": "Downing Street",
+      "country": "United Kingdom",
+      "county": "London",
+      "datasource": {
+        "sourcename": "openstreetmap",
+        "attribution": "© OpenStreetMap contributors",
+        "license": "Open Database License",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      "postcode": "SW1A 2AA",
+      "state": "England",
+      "city": "London",
+      "district": "Westminster",
+      "suburb": "Whitehall",
+      "state_code": "ENG",
+      "iso3166_2": "GB-ENG",
+      "lon": -0.127603,
+      "lat": 51.50333,
+      "result_type": "building",
+      "formatted": "10 Downing Street, London, SW1A 2AA, United Kingdom",
+      "address_line1": "10 Downing Street",
+      "address_line2": "London, SW1A 2AA, United Kingdom",
+      "timezone": {
+        "name": "Europe/London",
+        "offset_STD": "+00:00",
+        "offset_DST": "+01:00",
+        "offset_STD_seconds": 0,
+        "offset_DST_seconds": 3600,
+        "abbreviation_STD": "GMT",
+        "abbreviation_DST": "BST"
+      },
+      "rank": {
+        "confidence": 1,
+        "confidence_city_level": 1,
+        "confidence_street_level": 1,
+        "confidence_building_level": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "housenumber": "1",
+      "name": "Freedom Park",
+      "street": "Hospital Road, Broad Street",
+      "district": "Obalende",
+      "city": "Lagos",
+      "county": "Lagos Island",
+      "state": "Lagos State",
+      "country": "Nigeria",
+      "datasource": {
+        "sourcename": "openstreetmap",
+        "attribution": "© OpenStreetMap contributors",
+        "license": "Open Database License",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      "country_code": "ng",
+      "lon": 3.3965307,
+      "lat": 6.4488192,
+      "state_code": "LA",
+      "iso3166_2": "NG-LA",
+      "result_type": "amenity",
+      "formatted": "Freedom Park, 1 Hospital Road, Broad Street, Lagos, LA, Nigeria",
+      "address_line1": "Freedom Park",
+      "address_line2": "1 Hospital Road, Broad Street, Lagos, LA, Nigeria",
+      "category": "leisure.park",
+      "timezone": {
+        "name": "Africa/Lagos",
+        "offset_STD": "+01:00",
+        "offset_DST": "+01:00",
+        "offset_STD_seconds": 3600,
+        "offset_DST_seconds": 3600,
+        "abbreviation_STD": "WAT",
+        "abbreviation_DST": "WAT"
+      },
+      "rank": {
+        "importance": 0.32547572759041243,
+        "confidence": 1,
+        "confidence_city_level": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "country": "Brazil",
+      "country_code": "br",
+      "region": "Southeast Region",
+      "state": "Rio de Janeiro",
+      "city": "Rio de Janeiro",
+      "postcode": "21610-210",
+      "suburb": "Marechal Hermes",
+      "street": "Marechal Hermes",
+      "datasource": {
+        "sourcename": "openstreetmap",
+        "attribution": "© OpenStreetMap contributors",
+        "license": "Open Database License",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      "state_code": "RJ",
+      "iso3166_2": "BR-RJ",
+      "lon": -43.3717597,
+      "lat": -22.8618436,
+      "housenumber": "12",
+      "result_type": "building",
+      "formatted": "Marechal Hermes 12, Marechal Hermes, Rio de Janeiro - RJ, 21610-210, Brazil",
+      "address_line1": "Marechal Hermes 12",
+      "address_line2": "Marechal Hermes, Rio de Janeiro - RJ, 21610-210, Brazil",
+      "timezone": {
+        "name": "America/Sao_Paulo",
+        "offset_STD": "-03:00",
+        "offset_DST": "-03:00",
+        "offset_STD_seconds": -10800,
+        "offset_DST_seconds": -10800
+      },
+      "rank": {
+        "confidence": 0.5,
+        "confidence_street_level": 1,
+        "confidence_building_level": 0,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "datasource": {
+        "sourcename": "openstreetmap",
+        "attribution": "© OpenStreetMap contributors",
+        "license": "Open Database License",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      "country": "France",
+      "country_code": "fr",
+      "region": "Metropolitan France",
+      "state": "Ile-de-France",
+      "city": "Paris",
+      "postcode": "75011",
+      "district": "Paris",
+      "suburb": "11th Arrondissement",
+      "city_block": "Quartier de la Folie-Méricourt",
+      "street": "Rue Oberkampf",
+      "housenumber": "109",
+      "iso3166_2": "FR-IDF",
+      "iso3166_2_sublevel": "FR-75C",
+      "lon": 2.3779133,
+      "lat": 48.8658464,
+      "state_code": "IDF",
+      "state_COG": "11",
+      "result_type": "building",
+      "formatted": "109 Rue Oberkampf, 75011 Paris, France",
+      "address_line1": "109 Rue Oberkampf",
+      "address_line2": "75011 Paris, France",
+      "timezone": {
+        "name": "Europe/Paris",
+        "offset_STD": "+01:00",
+        "offset_DST": "+02:00",
+        "offset_STD_seconds": 3600,
+        "offset_DST_seconds": 7200,
+        "abbreviation_STD": "CET",
+        "abbreviation_DST": "CEST"
+      },
+      "rank": {
+        "importance": 9.317235065227768e-05,
+        "confidence": 1,
+        "confidence_city_level": 1,
+        "confidence_street_level": 1,
+        "confidence_building_level": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "country_code": "hk",
+      "housenumber": "36",
+      "street": "Nathan Road",
+      "country": "Hong Kong S.A.R.",
+      "datasource": {
+        "sourcename": "openaddresses",
+        "attribution": "© OpenAddresses contributors",
+        "license": "BSD-3-Clause License"
+      },
+      "state": "Hong Kong Island",
+      "city": "Hong Kong",
+      "suburb": "Soho",
+      "county": "Central and Western",
+      "county_code": "CW",
+      "lon": 114.17268,
+      "lat": 22.29635,
+      "result_type": "building",
+      "formatted": "36 Nathan Road, Hong Kong Island",
+      "address_line1": "36 Nathan Road",
+      "address_line2": "Hong Kong Island",
+      "timezone": {
+        "name": "Asia/Hong_Kong",
+        "offset_STD": "+08:00",
+        "offset_DST": "+08:00",
+        "offset_STD_seconds": 28800,
+        "offset_DST_seconds": 28800,
+        "abbreviation_STD": "HKT",
+        "abbreviation_DST": "HKT"
+      },
+      "rank": {
+        "confidence": 0.6666666666666667,
+        "confidence_street_level": 0.6666666666666667,
+        "match_type": "inner_part"
+      }
+    },
+    {
+      "country_code": "dk",
+      "name": "Copenhagen",
+      "country": "Denmark",
+      "datasource": {
+        "sourcename": "whosonfirst",
+        "attribution": "Who's On First",
+        "license": "CC0",
+        "url": "https://www.whosonfirst.org/docs/licenses/"
+      },
+      "state": "Capital Region of Denmark",
+      "district": "Copenhagen",
+      "city": "Copenhagen",
+      "iso3166_2": "DK-84",
+      "lon": 12.502119,
+      "lat": 55.704438,
+      "result_type": "district",
+      "formatted": "Copenhagen, Denmark",
+      "address_line1": "Copenhagen",
+      "address_line2": "Denmark",
+      "timezone": {
+        "name": "Europe/Copenhagen",
+        "name_alt": "Europe/Berlin",
+        "offset_STD": "+01:00",
+        "offset_DST": "+02:00",
+        "offset_STD_seconds": 3600,
+        "offset_DST_seconds": 7200,
+        "abbreviation_STD": "CET",
+        "abbreviation_DST": "CEST"
+      },
+      "rank": {
+        "confidence": 0.5,
+        "confidence_city_level": 1,
+        "match_type": "match_by_city_or_disrict"
+      }
+    }
+  ]
+}

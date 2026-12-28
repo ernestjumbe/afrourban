@@ -37,11 +37,15 @@ A disabled button must have a reason the person can see.
 
 ## Messages
 
-`FormMessage` (`components/account/form-message.tsx`) after an action, `FieldError` under a field, `HomeNotice` after a redirect to the homepage. Say what happened and what to do next.
+`FormMessage` (`components/account/form-message.tsx`) after an action, `FieldError` under a field, `HomeNotice` after a redirect to the homepage. Say what happened and what to do next. In a form longer than a screen put `FormMessage` just above the button and use `useFormResult` (`components/account/use-form-result.ts`), which moves the focus to the first wrong field or back to the button.
 
 ## Fields
 
-Styled by the `registration-*` classes in `app/styles/forms.css`, which every form shares. Label above, help text below, error below that. The label stays visible while typing. Connect help and errors with `aria-describedby`. See `app/account/settings/_components/SettingsField.tsx`.
+Styled by the `registration-*` classes in `app/styles/forms.css`, which every form shares. Label above, help text below, error below that. The label stays visible while typing. Connect help and errors with `aria-describedby`. Use `FormField` (`components/account/form-field.tsx`) for new forms.
+
+For a day and time use a native `datetime-local` field, and say whose time it is under it: "The time at the venue." or "In London time."
+
+To choose between kinds of the same thing, such as at a place or online, use radio buttons and show only the fields that belong to the choice. Keep what was typed in the others.
 
 ## Topic cloth
 
@@ -49,7 +53,7 @@ Styled by the `registration-*` classes in `app/styles/forms.css`, which every fo
 
 ## Homepage events and band
 
-`HomeEvents` (`components/home-events.tsx`): the next few events as rows with topic colour, day, title and place. `HomeBand` (`components/home-band.tsx`): a full-width band in the opposite of the current theme, once, at the end of the homepage. A `btn` inside it takes the band's colours, so gold stays with the main button.
+`HomeEvents` (`components/home-events.tsx`): the next few events as rows with topic colour, day, title and place. `HomeBand` (`components/home-band.tsx`): a full-width band in the opposite of the current theme, once, at the end of the homepage. It has one or two links: a `btn`, and a `btn btn-line` for the second. Both take the band's colours, so gold stays with the main button.
 
 ## Section rows
 
@@ -73,7 +77,7 @@ Styled by the `registration-*` classes in `app/styles/forms.css`, which every fo
 
 ## Week loom
 
-`WeekLoom` (`app/events/_components/WeekLoom.tsx`): one week of events, a column a day. `weaveWeeks()` in `app/events/_lib/weeks.ts` sorts events into weeks and rows. Width is how many days an event runs, and bare threads are free days. Each block starts with its start time. Nothing is open at first: pressing an event opens its details below the week, and pressing it again closes them. Under 1200px the blocks stack in date order, name their day, and open their details right below themselves.
+`WeekLoom` (`app/events/_components/WeekLoom.tsx`): one week of events, a column a day. `weaveWeeks()` in `app/events/_lib/weeks.ts` sorts events into weeks and rows. Width is how many days an event runs, and bare threads are free days. Each block starts with its start time, and an online event says whose time it is: "20:00 New York time". Nothing is open at first: pressing an event opens its details below the week, and pressing it again closes them. Under 1200px the blocks stack in date order, name their day, and open their details right below themselves.
 
 ## Quiz blocks
 
@@ -97,7 +101,7 @@ When a second button would lose someone's work, use `<details className="start-a
 
 ## Event blocks and rows
 
-`EventBlocks` and `EventRows` (`app/events/_components/EventRows.tsx`): a host's upcoming events as full-width topic blocks, and past or bookmarked events as quiet `rows` with a topic mark, which is thread-coloured for an event without a topic. `renderAction` puts a button in each row, above the link that covers the row.
+`EventBlocks` and `EventRows` (`app/events/_components/EventRows.tsx`): a host's upcoming events as full-width topic blocks, and past or bookmarked events as quiet `rows` with a topic mark, which is thread-coloured for an event without a topic. `renderAction` puts a button in each row, above the link that covers the row. `detailLines` puts lines of your own below the title, with the button beside them at every width. Without it, the button stands below the text on a phone.
 
 ## Bookmark button
 
@@ -139,7 +143,7 @@ Hover styles of answers are inside `@media (hover: hover)`. On a touch screen th
 
 ## Image upload
 
-`ImageUploadField` (`components/account/image-upload-field.tsx`): choose, preview, then upload.
+`ImageUploadField` (`components/account/image-upload-field.tsx`): choose, preview, then upload. It says which files it takes, so do not repeat that above it. Use `hidesLabel` when the heading above has the same words.
 
 ## Search fields
 
@@ -157,7 +161,15 @@ Hover styles of answers are inside `@media (hover: hover)`. On a touch screen th
 
 ## Place picker
 
-`PlacePicker` (`app/account/organizations/_components/PlacePicker.tsx`): type a few letters, then choose a town from the standard list. Use it wherever a town is saved. Typing something else clears the choice. Nothing is marked by itself unless only one town matches. It says how many towns were found, and says so when there are none or the search failed.
+`PlacePicker` (`components/address/PlacePicker.tsx`): type a few letters, then choose a town from the standard list. Use it wherever a town is saved. Typing something else clears the choice. Nothing is marked by itself unless only one town matches. It says how many towns were found, and says so when there are none or the search failed.
+
+## Address fields
+
+`AddressFields` (`components/address/AddressFields.tsx`): "Find the address" above the venue, street, postcode and town. Use it wherever an address is saved. Choosing an address fills in the fields, and all of them stay visible and can be changed. When the town is only the nearest one in our list, it says so. `onTownChange` gets the name of the chosen town, which the event form uses to say whose clock the times go by.
+
+Put the parts of a long form in `form-group` blocks, each with an `h3` in `form-group__title`. `EventForm` is the example.
+
+`AddressPicker` (`components/address/AddressPicker.tsx`) is the search on its own. It lists "Used before", when it gets such addresses, and then "Suggestions" from 3 characters. Nothing is ever marked by itself. The credits to Geoapify and OpenStreetMap always show between the label and the field: they are required. There they never lie under the list, and Tab goes from the field straight to the fields it fills in. After half a second without an answer it says "Searching…", and after a choice that the address is filled in below. When search is not available it says to enter the address below.
 
 ## Still to come
 

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BusinessesPage from '@/app/businesses/page';
-import { formatEventHeadline, formatEventTime } from '@/app/events/_lib/format';
 import { weaveWeeks, type LoomWeek } from '@/app/events/_lib/weeks';
 import EventsPage from '@/app/events/page';
 import { weaveQuizzes } from '@/app/quizzes/_components/QuizBlocks';
@@ -48,10 +47,12 @@ const event = {
     category: 'arts_culture',
     start_at: '2027-01-01T19:00:00Z',
     end_at: '2027-01-01T20:00:00Z',
+    timezone: 'Europe/London',
     location: { type: 'web', web_url: 'https://example.com/live', country: null, state: null, city: null, postcode: null, venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
     is_bookmarked: false,
+    is_mine: false,
 };
 
 beforeEach(() => {
@@ -167,9 +168,11 @@ it('shows the details of the pressed event', async () => {
             organization_name: null,
             start_at: '2027-01-02T11:00:00Z',
             end_at: '2027-01-02T13:00:00Z',
+            timezone: 'Europe/Copenhagen',
             location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: null, venue: null, street: null },
             tickets_url: 'https://example.com/tickets',
             is_bookmarked: true,
+            is_mine: false,
         },
     ]);
 
@@ -178,7 +181,7 @@ it('shows the details of the pressed event', async () => {
     expect(screen.getByRole('heading', { level: 1, name: '2 things coming up' })).toBeInTheDocument();
     const week = within(screen.getByRole('region', { name: '28 December 2026 to 3 January 2027' }));
     expect(week.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
-    const bookNight = week.getByRole('button', { name: /Fri 1 Jan, 19:00\s*Book night/ });
+    const bookNight = week.getByRole('button', { name: /Fri 1 Jan, 19:00 London time\s*Book night/ });
     expect(bookNight).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(bookNight);
     expect(week.getByRole('heading', { level: 3, name: 'Book night' })).toBeInTheDocument();
@@ -249,6 +252,16 @@ describe('event filters', () => {
         expect(listPath()).toBe(path);
     });
 
+    it('offers to create an event, also when there are none', async () => {
+        for (const [results, params] of [[[event], {}], [[], {}], [[], { topic: 'music' }]] as const) {
+            events([...results]);
+            const { unmount } = render(await open(params));
+
+            expect(screen.getByRole('link', { name: 'Create event' })).toHaveAttribute('href', '/account/hosting/new');
+            unmount();
+        }
+    });
+
     it('says what had no events, also for a place that is no longer offered', async () => {
         events([]);
 
@@ -274,6 +287,24 @@ it('places events by day, and on another row when they share one', () => {
     expect(first?.rows).toBe(2);
     expect(second?.label).toBe('4 to 10 January 2027');
     expect(places(second)).toEqual([[3, 1, 1, 1], [4, 2, 1, 1]]);
+});
+
+it('places events by the day where they are', () => {
+    const at = (id: number, timezone: string, start_at: string, end_at: string) => ({ ...event, id, timezone, start_at, end_at, location: { ...event.location, type: 'physical' as const } });
+    // In the order in which they start, as Django sends them. In UTC the second one is on Monday 4 January.
+    const [first, second, ...rest] = weaveWeeks([
+        at(1, 'Pacific/Kiritimati', '2027-01-03T20:00:00Z', '2027-01-03T22:00:00Z'), // Monday 10:00
+        at(2, 'America/Los_Angeles', '2027-01-04T04:00:00Z', '2027-01-04T08:00:00Z'), // Sunday 20:00 to midnight
+    ]);
+
+    expect(rest).toEqual([]);
+    expect([first?.id, second?.id]).toEqual(['2026-12-28', '2027-01-04']);
+    expect(first?.events).toMatchObject([{ id: 2, time: '20:00', column: 7, span: 1 }]);
+    expect(first?.events[0]?.day).toMatch(/^Sun,? 3 Jan$/);
+    expect(second?.events).toMatchObject([{ id: 1, time: '10:00', column: 1, span: 1 }]);
+    // Nobody can see where an online event is, so its block says whose time it is.
+    const online = weaveWeeks([{ ...at(3, 'America/New_York', '2027-01-06T01:00:00Z', '2027-01-06T02:00:00Z'), location: event.location }]);
+    expect(online[0]?.events[0]).toMatchObject({ time: '20:00 New York time', column: 2 });
 });
 
 const business = { id: 1, name: 'Club Sankofa', description: 'Two rooms.', organization_type: 'night_club', is_online_only: false, physical_address: '22 High Street' };
@@ -322,20 +353,6 @@ it('ignores a kind that does not exist, and says when a kind is empty', async ()
     answer([]);
     render(await BusinessesPage({ searchParams: Promise.resolve({ kind: 'shops' }) }));
     expect(screen.getByText('There are no businesses in Shops yet.')).toBeInTheDocument();
-});
-
-it('formats event times in UTC, naming the end day only when it differs', () => {
-    expect(formatEventTime('2027-01-01T19:00:00Z', '2027-01-01T21:30:00Z')).toBe('Fri, 1 Jan 2027, 19:00 to 21:30 UTC');
-    expect(formatEventTime('2027-01-01T22:00:00Z', '2027-01-02T04:00:00Z')).toBe('Fri, 1 Jan 2027, 22:00 to Sat, 2 Jan 2027, 04:00 UTC');
-});
-
-it('gives the day in full once, unless an event runs for a day or more', () => {
-    const now = new Date('2026-12-25T12:00:00Z');
-
-    expect(formatEventHeadline('2026-12-26T22:00:00Z', '2026-12-27T04:00:00Z', now)).toBe('Saturday 26 December, 22:00 to 04:00 UTC');
-    expect(formatEventHeadline('2026-12-31T10:00:00Z', '2027-01-02T18:00:00Z', now)).toBe(
-        'Thursday 31 December, 10:00 to Saturday 2 January 2027, 18:00 UTC',
-    );
 });
 
 it('falls back to page 1 for a bad page number', () => {

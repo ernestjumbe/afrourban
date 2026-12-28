@@ -34,6 +34,7 @@ checkout, not a complete city-guide application.
 Browser -> Next.js pages and server actions -> Django API
                                              -> relational database
                                              -> media storage and email
+                                             -> Geoapify (address suggestions, optional)
 Django configuration -> Redis-compatible cache and Celery infrastructure
 ```
 
@@ -51,7 +52,7 @@ Browser ─HTTPS─► Cloudflare (DNS, TLS, Access) ─tunnel─► cloudflared
                                                                           │ live colour
                                     afrourban.co, www ──► frontend (Next.js) ─► backend (Django)
                                     admin.afrourban.co ─► backend /admin/ only
-backend, Celery ─► managed PostgreSQL 17 (VPC) · Valkey (in the swarm) · Spaces (media) · Resend
+backend, Celery ─► managed PostgreSQL 17 (VPC) · Valkey (in the swarm) · Spaces (media) · Resend · Geoapify
 ```
 
 - **The BFF boundary holds at the edge.** The public hostnames are routed only to the
@@ -85,6 +86,14 @@ Multiplayer quizzes use short polling, not WebSockets: each browser asks for the
 state every 1.5 to 2 seconds. Django stays a plain WSGI application, and both colours of a
 release can serve the same game. The server owns the clock, and players' own requests move
 the game forward. See the [multiplayer design](features/multiplayer-quiz/design.md).
+
+Events store exact moments and the time zone of the place. Django works out the local days when it saves an
+event, because SQLite and PostgreSQL cannot both do so in a query. Pages turn the moment back into local time.
+
+Address suggestions go from the browser to Next.js, to Django, to Geoapify. **The browser never contacts
+Geoapify**, and Geoapify gets only the typed text. Django caches the answers, limits the requests of each
+person and of everyone together, and matches each address to a town of its own list. Towns, time zones and
+the forms do not depend on Geoapify. See the [design](features/address-search/design.md).
 
 Members follow and block each other in `apps/members`. **One place decides who sees what:** its
 selectors. Other apps ask them and do not repeat the rules. `quizzes` may import `members` and

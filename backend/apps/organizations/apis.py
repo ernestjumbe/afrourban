@@ -195,6 +195,12 @@ class OrganizationCollectionApi(APIView):
                 physical_address=input_serializer.validated_data.get(
                     "physical_address"
                 ),
+                address_street=input_serializer.validated_data.get("address_street"),
+                address_postcode=input_serializer.validated_data.get(
+                    "address_postcode"
+                ),
+                latitude=input_serializer.validated_data.get("latitude"),
+                longitude=input_serializer.validated_data.get("longitude"),
                 website_url=input_serializer.validated_data.get("website_url"),
                 contact_email=input_serializer.validated_data.get("contact_email"),
                 contact_phone=input_serializer.validated_data.get("contact_phone"),

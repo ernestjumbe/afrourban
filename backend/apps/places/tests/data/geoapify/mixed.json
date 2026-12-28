@@ -1,0 +1,82 @@
+{
+  "results": [
+    {
+      "country": "United Kingdom",
+      "country_code": "gb",
+      "state": "England",
+      "city": "London",
+      "timezone": {
+        "name": "Europe/London"
+      },
+      "result_type": "amenity",
+      "name": "Hackney Empire",
+      "housenumber": "291",
+      "street": "Mare Street",
+      "postcode": "E8 1EJ",
+      "lat": 51.5450123456,
+      "lon": -0.0555,
+      "formatted": "Hackney Empire, 291 Mare Street, London, E8 1EJ, United Kingdom",
+      "address_line1": "Hackney Empire",
+      "address_line2": "291 Mare Street, London, E8 1EJ, United Kingdom",
+      "category": "entertainment.culture.theatre"
+    },
+    {
+      "country": "United Kingdom",
+      "country_code": "gb",
+      "state": "England",
+      "city": "London",
+      "timezone": {
+        "name": "Europe/London"
+      },
+      "result_type": "building",
+      "name": "12 Mare Street",
+      "housenumber": "12",
+      "street": "Mare Street",
+      "postcode": "E8 4RP",
+      "lat": 51.5361,
+      "lon": -0.0573,
+      "formatted": "12 Mare Street, London, E8 4RP, United Kingdom"
+    },
+    {
+      "country": "United Kingdom",
+      "country_code": "gb",
+      "state": "England",
+      "city": "London",
+      "timezone": {
+        "name": "Europe/London"
+      },
+      "result_type": "street",
+      "name": "Mare Street",
+      "street": "Mare Street",
+      "lat": 51.54,
+      "lon": -0.056,
+      "formatted": "Mare Street, London, United Kingdom"
+    },
+    {
+      "country": "United Kingdom",
+      "country_code": "gb",
+      "state": "England",
+      "city": "London",
+      "timezone": {
+        "name": "Europe/London"
+      },
+      "result_type": "city",
+      "name": "London",
+      "lat": 51.5,
+      "lon": -0.12,
+      "formatted": "London, United Kingdom"
+    },
+    {
+      "country": "United Kingdom",
+      "country_code": "gb",
+      "result_type": "country",
+      "name": "United Kingdom",
+      "lat": 54,
+      "lon": -2,
+      "formatted": "United Kingdom"
+    }
+  ],
+  "query": {
+    "text": "left out"
+  }
+}

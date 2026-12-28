@@ -9,11 +9,26 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.organizations.models import Organization, OrganizationKind, OrganizationType
 from apps.organizations.services import validate_organization_image
-from apps.places.serializers import PlaceSerializer
+from apps.places.serializers import CoordinatesInputSerializer, PlaceSerializer
 
 
-class OrganizationOptionalInputSerializer(serializers.Serializer):
-    """Optional town and contact details, shared by create and patch requests."""
+class OrganizationOptionalInputSerializer(CoordinatesInputSerializer):
+    """Optional address parts and contact details, for create and patch requests."""
+
+    address_street = serializers.CharField(
+        max_length=Organization.STREET_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Street and number. Send it in place of `physical_address`.",
+    )
+    address_postcode = serializers.CharField(
+        max_length=Organization.POSTCODE_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Postcode or zipcode, if the address has one. Goes with a street.",
+    )
 
     place_id = serializers.IntegerField(
         required=False,
@@ -72,7 +87,10 @@ class OrganizationCreateInputSerializer(OrganizationOptionalInputSerializer):
         allow_blank=True,
         allow_null=True,
         trim_whitespace=True,
-        help_text="Physical address when the organization is not online-only.",
+        help_text=(
+            "Whole address when the organization is not online-only. Send this or "
+            "`address_street`, not both."
+        ),
     )
 
 
@@ -176,6 +194,10 @@ class OrganizationSummarySerializer(serializers.Serializer):
 class OrganizationDetailSerializer(OrganizationSummarySerializer):
     """Output serializer for organization detail and mutation responses."""
 
+    address_street = serializers.CharField(read_only=True, allow_null=True)
+    address_postcode = serializers.CharField(read_only=True, allow_null=True)
+    latitude = serializers.FloatField(read_only=True, allow_null=True)
+    longitude = serializers.FloatField(read_only=True, allow_null=True)
     website_url = serializers.CharField(read_only=True, allow_null=True)
     contact_email = serializers.CharField(read_only=True, allow_null=True)
     contact_phone = serializers.CharField(read_only=True, allow_null=True)
@@ -240,7 +262,10 @@ class OrganizationUpdateInputSerializer(OrganizationOptionalInputSerializer):
         allow_blank=True,
         allow_null=True,
         trim_whitespace=True,
-        help_text="Updated physical address when the organization is not online-only.",
+        help_text=(
+            "Updated whole address. Removes the saved street, postcode and coordinates. "
+            "Send this or `address_street`, not both."
+        ),
     )
 
 

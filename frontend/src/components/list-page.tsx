@@ -103,6 +103,8 @@ type ListPageProps<T> = {
     filters?: Record<string, string>;
     result: ApiResult<{ count: number; next: string | null; previous: string | null; results: T[] }>;
     aside?: ReactNode;
+    /** Something to do besides reading the list, below the title. */
+    action?: ReactNode;
     /** Shown when nothing matches at all. */
     empty?: ReactNode;
     /** Draws the items. Only called when there are some. */
@@ -112,10 +114,12 @@ type ListPageProps<T> = {
 };
 
 /** A titled, paginated list: the woven items, or what went wrong. */
-export function ListPage<T>({ title, body, path, page, filters, result, aside, empty, renderItems, children }: ListPageProps<T>) {
+export function ListPage<T>({ title, body, path, page, filters, result, aside, action, empty, renderItems, children }: ListPageProps<T>) {
     return (
         <div className="list-page">
-            <ListIntro title={title} body={body} aside={aside} />
+            <ListIntro title={title} body={body} aside={aside}>
+                {action ? <div className="empty-page__actions">{action}</div> : null}
+            </ListIntro>
             {!result.ok ? (
                 <FormMessage status="error" message={result.message} />
             ) : result.data.count === 0 && empty ? (

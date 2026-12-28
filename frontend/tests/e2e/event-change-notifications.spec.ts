@@ -6,16 +6,17 @@ import { createTestUser, djangoManage, djangoShell, djangoSkipReason, newProject
 function createEvent(title: string): number {
     const output = djangoShell(`
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 from django.utils import timezone
 from apps.events.models import Event
 from apps.users.models import CustomUser
 
-start = (timezone.now() + timedelta(days=30)).replace(hour=18, minute=0, second=0, microsecond=0)
+start = (timezone.now() + timedelta(days=30)).replace(hour=18, minute=0, second=0, microsecond=0, tzinfo=ZoneInfo("Europe/London"))
 organizer = CustomUser.objects.create_user(email="${title}@example.test".replace(" ", "."), username="${title}".replace(" ", "_").lower()[:30])
 event = Event.objects.create(
     owner=organizer, title="${title}", description="Made by a browser test.", category="music",
     start_at=start, end_at=start + timedelta(hours=4), location_type="physical", location_city="Leeds",
-    location_state="England", location_country="United Kingdom", location_postcode="LS1 1AA",
+    location_state="England", location_country="United Kingdom", location_postcode="LS1 1AA", timezone="Europe/London",
 )
 print("event", event.pk)
 `);
@@ -76,7 +77,7 @@ test.describe('with Django', () => {
         await bell(page).click();
         await expect(rows(page)).toHaveCount(1);
         await expect(rows(page)).toContainText(`${title} has changed`);
-        await expect(rows(page)).toContainText(/New time: .*18:00 to 23:00 UTC.*Before: .*18:00 to 22:00 UTC/);
+        await expect(rows(page)).toContainText(/New time: .*18:00 to 23:00 local time.*Before: .*18:00 to 22:00 local time/);
         await expect(rows(page)).toContainText('New place: The Shrine, Leeds, United KingdomBefore: Leeds, United Kingdom');
         await expect(bell(page)).toHaveAccessibleName('Notifications');
 

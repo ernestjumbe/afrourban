@@ -99,6 +99,9 @@ def build_records(
                 region_names.get(f"{row[8]}.{row[10]}", ""),
                 row[8],
                 int(row[14] or 0),
+                row[17],
+                float(row[4]),
+                float(row[5]),
                 _other_names([row[2], *row[3].split(",")], standard=name),
             ]
         )

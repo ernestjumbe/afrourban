@@ -326,6 +326,11 @@
     font-size: 16px;
 }
 
+/* A line of its own, so that it never pushes one of the others down. */
+.site-footer__credit {
+    flex-basis: 100%;
+}
+
 .site-footer__credit a {
     display: inline-block;
     padding-block: 10px;

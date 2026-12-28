@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.pagination import PageQuerySerializer, page_payload
+from apps.common.timezones import DEFAULT_TIMEZONE
 from apps.members.serializers import member_summaries
 from apps.notifications.models import EVENT_KINDS, Notification
 from apps.notifications.selectors import (
@@ -71,6 +72,8 @@ def _event_facts(snapshot: dict[str, Any]) -> dict[str, Any]:
         "title": snapshot["title"],
         "start_at": datetime.fromisoformat(snapshot["start_at"]),
         "end_at": datetime.fromisoformat(snapshot["end_at"]),
+        # Snapshots from before events had a time zone were shown in UTC.
+        "timezone": snapshot.get("timezone", DEFAULT_TIMEZONE),
         "place": location
         and {key: location[key] for key in ("type", "venue", "city", "country")},
     }

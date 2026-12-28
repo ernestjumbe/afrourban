@@ -76,6 +76,14 @@ PRIVACY_SECTIONS = [
         "account emails such as verification and deletion notices.</p>",
     ),
     _section(
+        "address-search",
+        "Address search",
+        "<p>When you look up an address for an event or a business, we send the "
+        "text you typed to Geoapify, a company that finds addresses. We do not tell "
+        "them who you are. The address you save is stored with your event or "
+        "business and shown on its page.</p>",
+    ),
+    _section(
         "your-rights",
         "Your rights",
         "<p>You can update your profile details and delete your account from "

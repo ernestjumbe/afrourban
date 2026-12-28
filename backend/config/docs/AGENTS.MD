@@ -33,6 +33,9 @@ Celery. Domain apps live in [apps/](../../apps/), not here. Backend-wide docs ar
 - Celery uses `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` when set, otherwise
   `REDIS_URL`. Production puts the cache on Valkey database 0 and Celery on
   database 5. Connection URLs are never logged (they carry passwords).
+- `GEOAPIFY_API_KEY` and `GEOAPIFY_DAILY_LIMIT` (default 2800) are for address search in the
+  [places app](../../apps/places/docs/architecture.md). Both are optional. The `urllib3` logger
+  stays at INFO, because at DEBUG it writes the web address of each request.
 - `get_secret` strips surrounding whitespace from `/run/secrets/<NAME>` files.
 
 ## Production settings (`settings/production.py`)
@@ -52,7 +55,8 @@ key list is `infra/swarm/env/backend.keys` (design:
 | Media | DigitalOcean Spaces via django-storages: `media/` prefix, `public-read`, no signed URLs, no overwrite | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_CUSTOM_DOMAIN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
 | Email | Resend over SMTP (`smtp.resend.com:587`, TLS, user `resend`) | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
 | Admin access | `AdminAccessMiddleware` right after `AuthenticationMiddleware`; start-up fails if the hostname is set without team domain and audience | `ADMIN_HOSTNAME`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_ADMIN_AUD` |
-| Sentry | only when a DSN is set, through [sentry.py](../sentry.py): no user identity, request bodies, SQL values or row values in database errors, and no local variables from the events API or when people are told about an event they bookmarked. Other reports keep their variables, which can show a user's email address. Logged errors are not sent | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE` |
+| Address search | off without a key | `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT` |
+| Sentry | only when a DSN is set, through [sentry.py](../sentry.py): no user identity, request bodies, SQL values or row values in database errors, and no local variables from the events API, the places API or when people are told about an event they bookmarked. The text of an address search is cut from errors, breadcrumbs (`before_breadcrumb`) and traces (`before_send_span`; this SDK has no `before_send_transaction`). Outgoing requests get no trace headers. Other reports keep their variables, which can show a user's email address. Logged errors are not sent | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE` |
 
 `SILENCED_SYSTEM_CHECKS` hides three deliberate `check --deploy` warnings (W005,
 W008, W021); the comment above it says why.

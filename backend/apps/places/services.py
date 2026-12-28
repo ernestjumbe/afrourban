@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from rest_framework.exceptions import ValidationError
 
 from apps.places.models import Place
@@ -17,6 +19,29 @@ UNKNOWN_TOWN_ERROR = (
 AMBIGUOUS_TOWN_ERROR = (
     "Several towns in this country have this name. Send the place_id of the right one."
 )
+COORDINATES_PAIR_ERROR = "Send both the latitude and the longitude, or neither."
+COORDINATES_RANGE_ERROR = "This is not a place on earth."
+
+
+def coordinates_validate(
+    *, latitude: float | None, longitude: float | None
+) -> tuple[Decimal | None, Decimal | None]:
+    """Return the coordinates of an address as they are stored, or two empty ones."""
+
+    if latitude is None and longitude is None:
+        return None, None
+    if latitude is None or longitude is None:
+        missing = "latitude" if latitude is None else "longitude"
+        raise ValidationError({missing: [COORDINATES_PAIR_ERROR]})
+    for name, value, limit in (("latitude", latitude, 90), ("longitude", longitude, 180)):
+        # Also true for NaN, which a string in a request can become.
+        if not abs(value) <= limit:
+            raise ValidationError({name: [COORDINATES_RANGE_ERROR]})
+    exact = Decimal("0.000001")
+    return (
+        Decimal(str(latitude)).quantize(exact),
+        Decimal(str(longitude)).quantize(exact),
+    )
 
 
 def place_get_active(*, place_id: int, error_field: str = "place_id") -> Place:

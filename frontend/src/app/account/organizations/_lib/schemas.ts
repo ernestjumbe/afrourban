@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+import {
+    bothCoordinates,
+    LatitudeSchema,
+    LongitudeSchema,
+    PlaceSchema,
+    placeLabel,
+    POSTCODE_MAX_LENGTH,
+    STREET_MAX_LENGTH,
+} from '@/components/address/schemas';
+import { optionalText, optionalTextUpTo, optionalWebLink } from '@/lib/forms/fields';
 import { parseId } from '@/lib/parse-id';
 
 // Organization form + API response schemas (client + server safe).
@@ -50,7 +60,7 @@ export const NAME_MAX_LENGTH = 255;
 export const WEBSITE_MAX_LENGTH = 300;
 export const PHONE_MAX_LENGTH = 40;
 
-export const ADDRESS_REQUIRED_MESSAGE = 'Enter an address, or mark the organization as online only.';
+export const ADDRESS_REQUIRED_MESSAGE = 'Enter a street and number, or mark the business as online only.';
 export const PLACE_REQUIRED_MESSAGE = 'Choose your town or city from the list.';
 
 /** FormData keys submitted by `OrganizationForm`. */
@@ -61,7 +71,10 @@ export const ORGANIZATION_FORM_FIELDS = [
     'is_online_only',
     'place_id',
     'place_label',
-    'physical_address',
+    'address_street',
+    'address_postcode',
+    'latitude',
+    'longitude',
     'website_url',
     'contact_email',
     'contact_phone',
@@ -71,33 +84,6 @@ export type OrganizationFormField = (typeof ORGANIZATION_FORM_FIELDS)[number];
 
 /** A checkbox posts `'on'` when ticked and nothing when not. */
 const CheckboxSchema = z.preprocess((value) => value === true || value === 'on' || value === 'true', z.boolean());
-
-/** People type `example.com`, so add the `https://` for them. */
-function webAddress(value: string): string {
-    return /^[a-z]+:\/\//i.test(value) ? value : `https://${value}`;
-}
-
-function isWebAddress(value: string): boolean {
-    try {
-        const url = new URL(value);
-
-        return ['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.');
-    } catch {
-        return false;
-    }
-}
-
-/** Contact details are optional: a blank one is sent as `null`. */
-const optionalText = z
-    .string()
-    .trim()
-    .nullish()
-    .transform((value) => value || null);
-
-const WebsiteSchema = optionalText
-    .transform((value) => (value ? webAddress(value) : null))
-    .refine((value) => value === null || isWebAddress(value), 'Enter a web address, like example.com.')
-    .refine((value) => value === null || value.length <= WEBSITE_MAX_LENGTH, `Use ${WEBSITE_MAX_LENGTH} characters or fewer.`);
 
 const ContactEmailSchema = optionalText.refine(
     (value) => value === null || z.string().email().max(254).safeParse(value).success,
@@ -110,66 +96,59 @@ const ContactPhoneSchema = optionalText.refine(
     'Enter a phone number, like +44 20 7946 0000.',
 );
 
+const DetailsSchema = z.object({
+    name: z
+        .string({ required_error: 'Enter a name.' })
+        .trim()
+        .min(1, 'Enter a name.')
+        .max(NAME_MAX_LENGTH, `Use ${NAME_MAX_LENGTH} characters or fewer.`),
+    description: z.string({ required_error: 'Enter a description.' }).trim().min(1, 'Enter a description.'),
+    organization_type: z.enum(ORGANIZATION_TYPE_VALUES, {
+        errorMap: () => ({ message: 'Choose a type.' }),
+    }),
+    website_url: optionalWebLink(WEBSITE_MAX_LENGTH),
+    contact_email: ContactEmailSchema,
+    contact_phone: ContactPhoneSchema,
+});
+
 /**
- * Create/edit input. `place_id` and `physical_address` are required when the
- * organization is not online-only and forced to `null` when it is (FR-15,
- * mirroring `Organization.clean`). The API takes an organization without a
- * place; asking for it is a rule of this form.
+ * `place_id` and `address_street` are required when the organization is not
+ * online-only and forced to `null` when it is (FR-15, mirroring
+ * `Organization.clean`). The API takes an organization without a place; asking
+ * for it is a rule of this form.
  */
-export const OrganizationInputSchema = z
+const AddressSchema = z
     .object({
-        name: z
-            .string({ required_error: 'Enter a name.' })
-            .trim()
-            .min(1, 'Enter a name.')
-            .max(NAME_MAX_LENGTH, `Use ${NAME_MAX_LENGTH} characters or fewer.`),
-        description: z.string({ required_error: 'Enter a description.' }).trim().min(1, 'Enter a description.'),
-        organization_type: z.enum(ORGANIZATION_TYPE_VALUES, {
-            errorMap: () => ({ message: 'Choose an organization type.' }),
-        }),
         is_online_only: CheckboxSchema,
         place_id: z.union([z.string(), z.number()]).nullish().transform((value) => parseId(value ?? undefined)),
-        physical_address: z.string().trim().nullish(),
-        website_url: WebsiteSchema,
-        contact_email: ContactEmailSchema,
-        contact_phone: ContactPhoneSchema,
+        address_street: optionalTextUpTo(STREET_MAX_LENGTH),
+        address_postcode: optionalTextUpTo(POSTCODE_MAX_LENGTH),
+        latitude: LatitudeSchema,
+        longitude: LongitudeSchema,
     })
     .superRefine((data, ctx) => {
         if (!data.is_online_only && !data.place_id) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['place_id'], message: PLACE_REQUIRED_MESSAGE });
         }
 
-        if (!data.is_online_only && !data.physical_address) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['physical_address'], message: ADDRESS_REQUIRED_MESSAGE });
+        if (!data.is_online_only && !data.address_street) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['address_street'], message: ADDRESS_REQUIRED_MESSAGE });
         }
     })
-    .transform((data) => ({
-        ...data,
-        place_id: data.is_online_only ? null : data.place_id,
-        physical_address: data.is_online_only ? null : (data.physical_address ?? null),
-    }));
+    .transform((data) => {
+        if (data.is_online_only) {
+            return { ...data, place_id: null, address_street: null, address_postcode: null, latitude: null, longitude: null };
+        }
+
+        return { ...data, ...bothCoordinates(data) };
+    });
+
+/** Create/edit input. The two parts are checked apart, so that all errors show at once: Zod skips `superRefine` after an error in its own object. */
+export const OrganizationInputSchema = DetailsSchema.and(AddressSchema);
 
 export type OrganizationInput = z.output<typeof OrganizationInputSchema>;
 
-/** `PlaceSerializer`: a town or city from the standard list. */
-export const PlaceSchema = z.object({
-    id: z.number().int(),
-    name: z.string(),
-    /** Blank for places without one. */
-    region: z.string(),
-    country: z.string(),
-});
-
-export type Place = z.infer<typeof PlaceSchema>;
-
-export const PlaceListSchema = z.object({ results: z.array(PlaceSchema) });
-
-/** `Leeds, England, United Kingdom`. A city that is its own country is named once. */
-export function placeLabel({ name, region, country }: Place): string {
-    return [...new Set([name, region, country])].filter(Boolean).join(', ');
-}
-
-/** `OrganizationSummarySerializer` / `OrganizationDetailSerializer`. Lists leave out the contact details. */
+/** `OrganizationSummarySerializer` / `OrganizationDetailSerializer`. Lists leave out the contact details and the parts of the address. */
 export const OrganizationSchema = z.object({
     id: z.number().int(),
     owner_id: z.number().int(),
@@ -178,6 +157,11 @@ export const OrganizationSchema = z.object({
     organization_type: z.string(),
     is_online_only: z.boolean(),
     physical_address: z.string().nullable(),
+    address_street: z.string().nullish(),
+    address_postcode: z.string().nullish(),
+    /** Of the address that was chosen in the address search. */
+    latitude: z.number().nullish(),
+    longitude: z.number().nullish(),
     place: PlaceSchema.nullish(),
     website_url: z.string().nullish(),
     contact_email: z.string().nullish(),
@@ -226,16 +210,54 @@ export function needsTown(organization: Pick<Organization, 'owner_id' | 'is_onli
     return isOrganizationOwner(organization, userId) && !organization.is_online_only && organization.place === null;
 }
 
+/** A postcode or an abbreviation, such as `LS1 4AP` or `UK`: digits and capitals. */
+const POSTCODE_LIKE = /^[\p{Lu}\d\s-]*$/u;
+
+/**
+ * Whether the owner wrote the town in the address: "1 High Street, Leeds" or
+ * "LS1 4AP Leeds", but not "12 Leeds Road".
+ */
+function namesTown(lines: string[], town: string): boolean {
+    const name = town.toLowerCase();
+
+    return lines
+        .flatMap((line) => line.split(','))
+        .map((part) => part.trim())
+        .some((part) => {
+            const text = part.toLowerCase();
+
+            return (
+                (text.startsWith(name) && POSTCODE_LIKE.test(part.slice(name.length))) ||
+                (text.endsWith(name) && POSTCODE_LIKE.test(part.slice(0, -name.length)))
+            );
+        });
+}
+
 /** The address a line at a time, ending with the town when the owner did not write it in the address. */
-export function organizationAddress({ is_online_only, physical_address, place }: Organization): string[] {
+export function organizationAddress(organization: Organization): string[] {
+    const { is_online_only, physical_address, address_street, address_postcode, place } = organization;
+
     if (is_online_only) {
         return [];
     }
 
-    const lines = (physical_address ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-    const hasTown = !place || lines.join(' ').toLowerCase().includes(place.name.toLowerCase());
+    // Lists have only the whole address, and so do organizations from before the street was separate.
+    const lines = (address_street || physical_address || '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const code = (address_street && address_postcode) || '';
+    // The first part is the street, where a number that looks like the postcode is not one.
+    const hasCode = (address_street ?? '').split(',').slice(1).some((part) => part.toLowerCase().includes(code.toLowerCase()));
+    const postcode = hasCode ? '' : code;
+    const town = place && !namesTown(lines, place.name) ? place : null;
+    const last = [[town?.name, postcode].filter(Boolean).join(' '), town && town.country !== town.name ? town.country : ''];
 
-    return hasTown ? lines : [...lines, [place.name, place.country].join(', ')];
+    return [...lines, last.filter(Boolean).join(', ')].filter(Boolean);
+}
+
+/** FR-35: one line for the street field, also for an organization from before the street was separate. */
+function streetLine({ address_street, physical_address }: Organization): string {
+    const lines = (physical_address ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+
+    return address_street || lines.map((line) => line.replace(/,$/, '')).join(', ').slice(0, STREET_MAX_LENGTH).trim();
 }
 
 /** Values the form shows; strings (checkbox as `'on'`/`''`) so they round-trip through FormData. */
@@ -249,7 +271,10 @@ export function organizationFormValues(organization?: Organization): Organizatio
         is_online_only: organization?.is_online_only ? 'on' : '',
         place_id: organization?.place ? String(organization.place.id) : '',
         place_label: organization?.place ? placeLabel(organization.place) : '',
-        physical_address: organization?.physical_address ?? '',
+        address_street: organization ? streetLine(organization) : '',
+        address_postcode: organization?.address_postcode ?? '',
+        latitude: String(organization?.latitude ?? ''),
+        longitude: String(organization?.longitude ?? ''),
         website_url: organization?.website_url ?? '',
         contact_email: organization?.contact_email ?? '',
         contact_phone: organization?.contact_phone ?? '',

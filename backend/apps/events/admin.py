@@ -1,5 +1,6 @@
 """Admin registration for events models."""
 
+from datetime import datetime
 from typing import Any
 
 from django import forms
@@ -9,6 +10,7 @@ from django.http import HttpRequest
 from rest_framework.exceptions import ValidationError
 
 from apps.common.admin import HidePrivateRelationsMixin
+from apps.common.timezones import DEFAULT_TIMEZONE, timezone_choices
 from apps.events.announcements import event_change_announce, event_snapshot
 from apps.events.models import Event, EventAuditEntry, EventLocationType
 from apps.events.services import validate_event_location
@@ -33,23 +35,51 @@ class EventAdminForm(forms.ModelForm):
     class Meta:
         model = Event
         fields = "__all__"
+        labels = {"start_at": "Start (UTC)", "end_at": "End (UTC)"}
+
+    timezone = forms.ChoiceField(
+        required=False,
+        choices=[("", "---------"), *timezone_choices()],
+        help_text=(
+            "For an online event only; empty means UTC. An event at a place takes the "
+            "time zone of its town."
+        ),
+    )
 
     def clean(self) -> dict[str, Any]:
         """Use the chosen place, or the typed names when only those changed."""
 
         super().clean()
         data = self.cleaned_data
+        data["timezone"] = data.get("timezone") or DEFAULT_TIMEZONE
         if data.get("location_type") != EventLocationType.PHYSICAL or self.errors:
             return data
 
+        data = self._clean_place(data)
+        place = data.get("place")
+        if place is not None:
+            data["timezone"] = place.timezone or DEFAULT_TIMEZONE
+        if {"location_street", "location_postcode"} & set(self.changed_data) or (
+            place is None or place.pk != self.initial.get("place")
+        ):
+            # They are of the old address.
+            self.instance.latitude = self.instance.longitude = None
+        return data
+
+    def _clean_place(self, data: dict[str, Any]) -> dict[str, Any]:
         place = data.get("place")
         names_changed = self._NAME_FIELDS & set(self.changed_data)
-        if names_changed and "place" not in self.changed_data:
+        if names_changed == {"location_state"} and not data.get("location_state"):
+            # Only emptied, so the town stays and its region fills it in again.
+            pass
+        elif names_changed and "place" not in self.changed_data:
             place = None
         elif place is not None and "place" not in self.changed_data:
             return data
 
-        location = {field: data.get(field) for field in self._LOCATION_FIELDS}
+        location: dict[str, Any] = {
+            field: data.get(field) for field in self._LOCATION_FIELDS
+        }
         if place is not None and "location_state" not in self.changed_data:
             # The old state may belong to the old town.
             location["location_state"] = None
@@ -81,8 +111,8 @@ class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
         "owner",
         "organization",
         "category",
-        "start_at",
-        "end_at",
+        "start_utc",
+        "end_utc",
         "created_at",
         "updated_at",
     )
@@ -100,7 +130,14 @@ class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
     )
     ordering = ("-created_at", "title")
     raw_id_fields = ("owner", "organization")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = (
+        "starts_on",
+        "ends_on",
+        "latitude",
+        "longitude",
+        "created_at",
+        "updated_at",
+    )
 
     fieldsets = (
         (
@@ -121,6 +158,9 @@ class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
                 "fields": (
                     "start_at",
                     "end_at",
+                    "timezone",
+                    "starts_on",
+                    "ends_on",
                 )
             },
         ),
@@ -137,6 +177,8 @@ class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
                     "location_venue",
                     "location_street",
                     "place",
+                    "latitude",
+                    "longitude",
                 )
             },
         ),
@@ -151,6 +193,18 @@ class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
         ),
         ("Timestamps", {"fields": ("created_at", "updated_at")}),
     )
+
+    @admin.display(description="start (UTC)", ordering="start_at")
+    def start_utc(self, obj: Event) -> datetime:
+        """Say in which time zone the list shows the start."""
+
+        return obj.start_at
+
+    @admin.display(description="end (UTC)", ordering="end_at")
+    def end_utc(self, obj: Event) -> datetime:
+        """Say in which time zone the list shows the end."""
+
+        return obj.end_at
 
     @transaction.atomic
     def save_model(

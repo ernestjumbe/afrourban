@@ -19,12 +19,15 @@ const event = {
     title: 'Test supper',
     description: '',
     category: 'food_drink',
-    start_at: '2027-01-14T18:00:00Z',
-    end_at: '2027-01-14T21:00:00Z',
+    // Already the next day in Lagos.
+    start_at: '2027-01-13T23:30:00Z',
+    end_at: '2027-01-14T02:00:00Z',
+    timezone: 'Africa/Lagos',
     location: { type: 'physical', web_url: null, country: 'Denmark', state: null, city: 'Copenhagen', postcode: null, venue: null, street: null },
     cover_image_url: null,
     tickets_url: null,
     is_bookmarked: false,
+    is_mine: false,
 };
 
 const daily = {

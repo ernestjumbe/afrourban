@@ -6,6 +6,8 @@
 **Scope**: `backend/apps/notifications/`, `backend/apps/events/`, a small change to three Django admin
 pages, `frontend/src/app/notifications/`
 
+> **Changed on 2026-12-28:** notifications no longer show times in UTC. Each time is shown in the time zone the event had at that moment. News from before then still shows UTC. See [address search, event form and local times](../address-search/design.md).
+
 ## 1. Introduction / Overview
 
 **Context.** A signed-in user can bookmark an event, but is not told when it moves, changes place or

@@ -9,6 +9,7 @@ export const facts = (changes: Partial<Facts> = {}): Facts => ({
     title: 'Afrobeats Night',
     start_at: '2027-01-09T18:00:00Z',
     end_at: '2027-01-09T22:00:00Z',
+    timezone: 'Europe/London',
     place: { type: 'physical', venue: null, city: 'Leeds', country: 'United Kingdom' },
     ...changes,
 });
@@ -27,7 +28,8 @@ export function removedEvent(id: number, title = 'Jollof workshop'): EventRemove
             id: null,
             category: null,
             changed: [],
-            old: { title, start_at: '2027-01-17T12:00:00Z', end_at: '2027-01-17T15:00:00Z', place: null },
+            // Half past midnight on Sunday in Lagos.
+            old: { title, start_at: '2027-01-16T23:30:00Z', end_at: '2027-01-17T02:00:00Z', timezone: 'Africa/Lagos', place: null },
             new: null,
         },
     };

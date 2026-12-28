@@ -9,6 +9,7 @@ COUNTRIES = {
     "AO": "Angola",
     "CA": "Canada",
     "DK": "Denmark",
+    "FJ": "Fiji",
     "GB": "United Kingdom",
     "GH": "Ghana",
     "NG": "Nigeria",
@@ -39,6 +40,9 @@ def make_place(
     region: str = "",
     population: int = 100_000,
     is_active: bool = True,
+    timezone: str = "Europe/London",
+    latitude: float | None = None,
+    longitude: float | None = None,
 ) -> Place:
     """Create a place with its standard name and other names."""
 
@@ -48,6 +52,9 @@ def make_place(
         country=make_country(country),
         population=population,
         is_active=is_active,
+        timezone=timezone,
+        latitude=latitude,
+        longitude=longitude,
     )
     for other in (name, *names):
         PlaceName.objects.create(

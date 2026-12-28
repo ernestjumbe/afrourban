@@ -55,6 +55,9 @@ def test_authenticated_viewer_can_get_event_detail():
         "postcode": "2100",
         "venue": None,
         "street": None,
+        "place": None,
+        "latitude": None,
+        "longitude": None,
     }
     assert data["cover_image_url"] is None
     assert data["tickets_url"] == "https://example.com/tickets"
@@ -113,6 +116,9 @@ def test_owner_can_patch_event_metadata_and_create_audit_entries():
         "postcode": None,
         "venue": None,
         "street": None,
+        "place": None,
+        "latitude": None,
+        "longitude": None,
     }
     assert data["tickets_url"] is None
 
@@ -224,6 +230,7 @@ def test_anyone_can_read_the_summary_without_private_details():
         "category",
         "start_at",
         "end_at",
+        "timezone",
         "location_type",
         "country",
         "city",

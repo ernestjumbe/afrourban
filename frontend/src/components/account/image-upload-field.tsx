@@ -24,6 +24,8 @@ export type ImageUploadShape = 'circle' | 'square' | 'banner';
 
 export type ImageUploadFieldProps = {
     label: string;
+    /** Show the label to screen readers only, when the heading above says the same. */
+    hidesLabel?: boolean;
     /** FormData key the selected file is sent under. */
     name: string;
     currentUrl: string | null;
@@ -33,7 +35,6 @@ export type ImageUploadFieldProps = {
     removeAction?: () => Promise<ImageRemoveResult>;
     accept?: string;
     maxBytes?: number;
-    /** Client-side check; return an error message to block the upload. */
     /**
      * Client-side check run before uploading. Defaults to the shared JPEG/PNG/WebP, 5 MB rule.
      * Server Components cannot pass functions to this client component, so leave it unset there.
@@ -65,6 +66,7 @@ function formatBytes(bytes: number): string {
  */
 export function ImageUploadField({
     label,
+    hidesLabel = false,
     name,
     currentUrl,
     shape,
@@ -162,14 +164,14 @@ export function ImageUploadField({
     const describedBy = errorMessages.length > 0 ? `${hintId} ${errorId}` : hintId;
     const formats = accept
         .split(',')
-        .map((type) => type.trim().replace(/^image\//, '').replace(/^\./, '').toUpperCase())
+        .map((type) => type.trim().replace(/^image\//, '').replace(/^\./, '').toUpperCase().replace('WEBP', 'WebP'))
         .filter(Boolean)
         .join(', ');
     const hint = `${formats}${maxBytes !== undefined ? `, up to ${formatBytes(maxBytes)}` : ''}.`;
 
     return (
         <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" aria-busy={isPending}>
-            <legend className="registration-field__label mb-3 p-0">{label}</legend>
+            <legend className={hidesLabel ? 'sr-only' : 'registration-field__label mb-3 p-0'}>{label}</legend>
 
             <FormMessage status={result.status} message={result.message} />
 
