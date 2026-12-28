@@ -4,8 +4,12 @@ from typing import Any
 
 from django import forms
 from django.contrib import admin
+from django.db import transaction
+from django.http import HttpRequest
 from rest_framework.exceptions import ValidationError
 
+from apps.common.admin import HidePrivateRelationsMixin
+from apps.events.announcements import event_change_announce, event_snapshot
 from apps.events.models import Event, EventAuditEntry, EventLocationType
 from apps.events.services import validate_event_location
 from apps.places.models import Place
@@ -65,7 +69,7 @@ class EventAdminForm(forms.ModelForm):
 
 
 @admin.register(Event)
-class EventAdmin(admin.ModelAdmin):
+class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
     """Admin interface for event records."""
 
     form = EventAdminForm
@@ -147,6 +151,22 @@ class EventAdmin(admin.ModelAdmin):
         ),
         ("Timestamps", {"fields": ("created_at", "updated_at")}),
     )
+
+    @transaction.atomic
+    def save_model(
+        self, request: HttpRequest, obj: Event, form: Any, change: bool
+    ) -> None:
+        """Tell people who bookmarked the event what changed, as the API does.
+
+        Not a `post_save` signal: seeds and cover uploads would send it too.
+        """
+
+        if not change:
+            super().save_model(request, obj, form, change)
+            return
+        old = event_snapshot(event=Event.objects.select_for_update().get(pk=obj.pk))
+        super().save_model(request, obj, form, change)
+        event_change_announce(event_id=obj.pk, old=old, actor=request.user)
 
 
 @admin.register(EventAuditEntry)
