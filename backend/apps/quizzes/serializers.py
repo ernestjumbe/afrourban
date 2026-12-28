@@ -6,6 +6,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from apps.images.selectors import small_image_url
 from apps.quizzes.models import (
     AttemptStatus,
     Choice,
@@ -170,6 +171,7 @@ class AdminChoiceSerializer(serializers.Serializer):
     question_id = serializers.IntegerField(read_only=True)
     text = serializers.CharField(read_only=True, allow_null=True)
     image_url = serializers.SerializerMethodField()
+    image_small_url = serializers.SerializerMethodField()
     is_correct = serializers.BooleanField(read_only=True)
     position = serializers.IntegerField(read_only=True)
 
@@ -177,6 +179,11 @@ class AdminChoiceSerializer(serializers.Serializer):
         """Return the absolute image URL when the choice has an image."""
 
         return _build_media_url(self.context.get("request"), obj.image)
+
+    def get_image_small_url(self, obj: Choice) -> str | None:
+        """Return the small image, or null when there is none."""
+
+        return small_image_url(file=obj.image, request=self.context.get("request"))
 
 
 class AdminQuestionSerializer(serializers.Serializer):
@@ -289,16 +296,16 @@ class AdminQuestionUpdateInputSerializer(AdminQuestionCreateInputSerializer):
 
 
 class AdminChoiceCreateInputSerializer(serializers.Serializer):
-    """Input serializer for choice creation (JSON or multipart)."""
+    """Input serializer for choice creation."""
 
     text = serializers.CharField(
         max_length=Choice.TEXT_MAX_LENGTH,
         required=False,
-        help_text="Choice text. Send exactly one of text and image.",
+        help_text="Choice text. Send exactly one of text and image_upload_id.",
     )
-    image = serializers.FileField(
+    image_upload_id = serializers.UUIDField(
         required=False,
-        help_text="Choice image (JPEG, PNG or WebP, max 5MB). Send exactly one of text and image.",
+        help_text="A finished upload. Send exactly one of text and image_upload_id.",
     )
     is_correct = serializers.BooleanField(required=False, default=False)
     position = serializers.IntegerField(required=False, default=0, min_value=0)
@@ -307,7 +314,7 @@ class AdminChoiceCreateInputSerializer(serializers.Serializer):
         """Require exactly one of text and image."""
 
         has_text = "text" in attrs
-        has_image = "image" in attrs
+        has_image = "image_upload_id" in attrs
         if has_text and has_image:
             raise serializers.ValidationError("Send either text or image, not both.")
         if not has_text and not has_image:
@@ -316,16 +323,16 @@ class AdminChoiceCreateInputSerializer(serializers.Serializer):
 
 
 class AdminChoiceUpdateInputSerializer(serializers.Serializer):
-    """Input serializer for partial choice updates (JSON or multipart)."""
+    """Input serializer for partial choice updates."""
 
     text = serializers.CharField(
         max_length=Choice.TEXT_MAX_LENGTH,
         required=False,
-        help_text="New text. Removes the image. Never send together with image.",
+        help_text="New text. Removes the image. Never send together with image_upload_id.",
     )
-    image = serializers.FileField(
+    image_upload_id = serializers.UUIDField(
         required=False,
-        help_text="New image. Removes the text. Never send together with text.",
+        help_text="A finished upload for a new image. Removes the text. Never send together with text.",
     )
     is_correct = serializers.BooleanField(required=False)
     position = serializers.IntegerField(required=False, min_value=0)
@@ -337,7 +344,7 @@ class AdminChoiceUpdateInputSerializer(serializers.Serializer):
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """Reject a request that carries both text and image."""
 
-        if "text" in attrs and "image" in attrs:
+        if "text" in attrs and "image_upload_id" in attrs:
             raise serializers.ValidationError("Send either text or image, not both.")
         return attrs
 
@@ -470,11 +477,17 @@ class ChoiceOptionSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     text = serializers.CharField(read_only=True, allow_null=True)
     image_url = serializers.SerializerMethodField()
+    image_small_url = serializers.SerializerMethodField()
 
     def get_image_url(self, obj: Choice) -> str | None:
         """Return the absolute image URL when the choice has an image."""
 
         return _build_media_url(self.context.get("request"), obj.image)
+
+    def get_image_small_url(self, obj: Choice) -> str | None:
+        """Return the small image, or null when there is none."""
+
+        return small_image_url(file=obj.image, request=self.context.get("request"))
 
 
 class ServedQuestionSerializer(serializers.Serializer):

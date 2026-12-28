@@ -53,4 +53,10 @@ describe('IdentityHeader', () => {
         expect(container.querySelector('img[src="https://media.example.test/cover.jpg"]')).not.toBeNull();
         expect(screen.queryByTestId('identity-header-initials')).not.toBeInTheDocument();
     });
+
+    it('offers the small cover to small screens', () => {
+        const { container } = render(<IdentityHeader title="Kente Cuts" imageShape="square" coverUrl="/large.webp" coverSmallUrl="/small.webp" />);
+
+        expect(container.querySelector('img')).toHaveAttribute('srcset', '/small.webp 960w, /large.webp 1920w');
+    });
 });

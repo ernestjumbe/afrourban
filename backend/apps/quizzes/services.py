@@ -12,13 +12,14 @@ from typing import TYPE_CHECKING, Any, Sequence
 import structlog
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
+from apps.images.kinds import ImageKind
+from apps.images.services import image_upload_use
 from apps.quizzes.exceptions import Conflict
 from apps.quizzes.models import (
     AttemptQuestionOutcome,
@@ -42,13 +43,6 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _UNSET = object()
-
-ALLOWED_IMAGE_CONTENT_TYPES = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-}
-MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024
 
 MIN_CHOICES_FOR_ACTIVE_QUESTION = 2
 QUESTION_NOT_READY_ERROR = (
@@ -262,14 +256,6 @@ def _question_in_published_quiz(*, question: Question) -> bool:
     ).exists()
 
 
-def _delete_stored_files(*, files: Sequence[Any]) -> None:
-    """Delete stored image files, ignoring empty fields."""
-
-    for stored_file in files:
-        if stored_file:
-            stored_file.delete(save=False)
-
-
 def question_delete(*, question: Question) -> None:
     """Delete a question that is not used by a published quiz or an attempt."""
 
@@ -285,7 +271,6 @@ def question_delete(*, question: Question) -> None:
             code="question_in_published_quiz",
         )
 
-    image_files = [choice.image for choice in question.choices.all() if choice.image]
     try:
         with transaction.atomic():
             question.delete()
@@ -300,7 +285,6 @@ def question_delete(*, question: Question) -> None:
             code="in_use",
         ) from exc
 
-    _delete_stored_files(files=image_files)
     log_quiz_outcome(outcome="question_deleted", question_id=question_id)
 
 
@@ -360,29 +344,6 @@ def question_deactivate(*, question: Question) -> Question:
 # Choices
 
 
-def validate_choice_image(*, uploaded_file: UploadedFile) -> UploadedFile:
-    """Check the declared content type and size of a choice image."""
-
-    if uploaded_file.size is not None and uploaded_file.size > MAX_IMAGE_FILE_SIZE:
-        raise ValidationError({"image": ["File size exceeds 5MB limit."]})
-
-    content_type = getattr(uploaded_file, "content_type", None)
-    if content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
-        raise ValidationError(
-            {"image": ["Unsupported file format. Use JPEG, PNG, or WebP."]}
-        )
-
-    return uploaded_file
-
-
-def _store_choice_image(*, choice: Choice, uploaded_file: UploadedFile) -> None:
-    """Write an image to storage and point the choice at it (without saving)."""
-
-    extension = ALLOWED_IMAGE_CONTENT_TYPES[uploaded_file.content_type or ""]
-    generated_name = f"{choice.question_id}-{uuid.uuid4().hex}.{extension}"
-    choice.image.save(generated_name, uploaded_file, save=False)
-
-
 def _ensure_active_question_stays_ready(*, question_id: int) -> None:
     """Raise ``question_not_ready`` when an active question would be left invalid."""
 
@@ -406,21 +367,23 @@ def _clear_other_correct_choices(*, choice: Choice) -> None:
 
 def choice_create(
     *,
+    actor: CustomUser | None = None,
     question: Question,
     text: str | None = None,
-    image: UploadedFile | None = None,
+    image_upload_id: uuid.UUID | None = None,
     is_correct: bool = False,
     position: int = 0,
 ) -> Choice:
-    """Create a choice with exactly one of text and image."""
+    """Create a choice with exactly one of text and image.
+
+    An image needs the ``actor`` who uploaded it.
+    """
 
     normalized_text = (text or "").strip() or None
-    if (normalized_text is None) == (image is None):
+    if (normalized_text is None) == (image_upload_id is None):
         raise ValidationError(
             {"text": ["A choice must have either text or an image, not both."]}
         )
-    if image is not None:
-        validate_choice_image(uploaded_file=image)
 
     choice = Choice(
         question=question,
@@ -428,81 +391,66 @@ def choice_create(
         is_correct=is_correct,
         position=position,
     )
-    if image is not None:
-        _store_choice_image(choice=choice, uploaded_file=image)
-
-    try:
-        with transaction.atomic():
-            if is_correct:
-                _clear_other_correct_choices(choice=choice)
-            _full_clean(choice)
-            choice.save()
-    except Exception:
-        _delete_stored_files(files=[choice.image])
-        raise
+    with transaction.atomic():
+        if image_upload_id is not None:
+            if actor is None:
+                raise TypeError("An image needs the actor who uploaded it.")
+            choice.image = image_upload_use(  # type: ignore[assignment]
+                user=actor, upload_id=image_upload_id, kind=ImageKind.QUIZ_CHOICE
+            )
+        if is_correct:
+            _clear_other_correct_choices(choice=choice)
+        _full_clean(choice)
+        choice.save()
 
     log_quiz_outcome(
         outcome="choice_created",
         choice_id=choice.pk,
         question_id=question.pk,
-        has_image=image is not None,
+        has_image=image_upload_id is not None,
     )
     return choice
 
 
 def choice_update(
     *,
+    actor: CustomUser,
     choice: Choice,
     text: Any = _UNSET,
-    image: Any = _UNSET,
+    image_upload_id: Any = _UNSET,
     is_correct: Any = _UNSET,
     position: Any = _UNSET,
 ) -> Choice:
     """Update the supplied choice fields.
 
     A non-blank ``text`` replaces and clears the image, and a new image replaces
-    and clears the text. ``image=None`` removes the image and ``text=None`` (or
-    blank) removes the text, so a choice is never left with both or neither.
+    and clears the text. ``image_upload_id=None`` removes the image and ``text=None``
+    (or blank) removes the text, so a choice is never left with both or neither.
     """
-
-    old_image = choice.image if choice.image else None
-    old_image_name = old_image.name if old_image else None
-    new_image_stored = False
-
-    if image is not _UNSET and image is not None:
-        validate_choice_image(uploaded_file=image)
 
     if text is not _UNSET:
         choice.text = (text or "").strip() or None
-        if choice.text is not None and image is _UNSET:
+        if choice.text is not None and image_upload_id is _UNSET:
             choice.image = None  # type: ignore[assignment]
-    if image is not _UNSET:
-        if image is None:
-            choice.image = None  # type: ignore[assignment]
-        else:
-            _store_choice_image(choice=choice, uploaded_file=image)
-            new_image_stored = True
-            if text is _UNSET:
-                choice.text = None
     if position is not _UNSET:
         choice.position = position
     if is_correct is not _UNSET:
         choice.is_correct = is_correct
 
-    try:
-        with transaction.atomic():
-            if choice.is_correct:
-                _clear_other_correct_choices(choice=choice)
-            _full_clean(choice)
-            choice.save()
-            _ensure_active_question_stays_ready(question_id=choice.question_id)
-    except Exception:
-        if new_image_stored:
-            _delete_stored_files(files=[choice.image])
-        raise
-
-    if old_image_name and old_image_name != (choice.image.name or None):
-        choice.image.storage.delete(old_image_name)
+    with transaction.atomic():
+        if image_upload_id is None:
+            choice.image = None  # type: ignore[assignment]
+        elif image_upload_id is not _UNSET:
+            choice.image = image_upload_use(  # type: ignore[assignment]
+                user=actor, upload_id=image_upload_id, kind=ImageKind.QUIZ_CHOICE
+            )
+            if text is _UNSET:
+                choice.text = None
+        if choice.is_correct:
+            _clear_other_correct_choices(choice=choice)
+        _full_clean(choice)
+        choice.save()
+        _ensure_active_question_stays_ready(question_id=choice.question_id)
 
     log_quiz_outcome(
         outcome="choice_updated",
@@ -513,11 +461,10 @@ def choice_update(
 
 
 def choice_delete(*, choice: Choice) -> None:
-    """Delete a choice and its image file."""
+    """Delete a choice. Its image goes to the deletion list."""
 
     choice_id = choice.pk
     question_id = choice.question_id
-    image_file = choice.image if choice.image else None
 
     try:
         with transaction.atomic():
@@ -544,8 +491,6 @@ def choice_delete(*, choice: Choice) -> None:
         )
         raise
 
-    if image_file is not None:
-        image_file.delete(save=False)
     log_quiz_outcome(
         outcome="choice_deleted", choice_id=choice_id, question_id=question_id
     )

@@ -31,7 +31,7 @@ const load: LoadInTurn = (request) => {
 
     return request();
 };
-const invitee = (username: string, changes: Partial<Invitee> = {}): Invitee => ({ username, name: username, avatar: null, invite_state: 'can_invite', ...changes });
+const invitee = (username: string, changes: Partial<Invitee> = {}): Invitee => ({ username, name: username, avatar: null, avatar_small: null, invite_state: 'can_invite', ...changes });
 const found = (people: Invitee[], hasMore = false) => vi.mocked(loadInviteesAction).mockResolvedValueOnce({ ok: true, people, hasMore });
 
 beforeEach(() => {

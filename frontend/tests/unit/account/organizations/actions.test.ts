@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
+const mocks = vi.hoisted(() => ({ waitForImage: vi.fn(),
     auth: vi.fn(),
     djangoGet: vi.fn(),
     djangoSend: vi.fn(),
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/auth', () => ({ auth: mocks.auth }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: mocks.djangoGet, djangoSend: mocks.djangoSend }));
+vi.mock('@/lib/images/ready', async (original) => ({ ...(await original<object>()), waitForImage: mocks.waitForImage }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
@@ -20,10 +21,12 @@ import {
     createOrganization,
     removeCover,
     updateOrganization,
+    uploadCover,
     uploadLogo,
 } from '@/app/account/organizations/actions';
 import type { OrganizationFormState } from '@/app/account/organizations/_lib/types';
 
+const UPLOAD = '9aaa7b59-eb8f-47b5-a986-fd3a5fddee33';
 const idle: OrganizationFormState = { status: 'idle' };
 
 function organization(overrides: Record<string, unknown> = {}) {
@@ -68,6 +71,7 @@ describe('organization actions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.auth.mockResolvedValue({ user: { id: '7' } });
+        mocks.waitForImage.mockResolvedValue({ ok: true });
         mocks.djangoGet.mockResolvedValue({ ok: true, status: 200, data: organization() });
     });
 
@@ -173,28 +177,26 @@ describe('organization actions', () => {
         expect(mocks.djangoGet).not.toHaveBeenCalled();
     });
 
-    it('rejects an invalid logo file before calling Django', async () => {
-        const data = new FormData();
-        data.append('logo', new File(['gif'], 'logo.gif', { type: 'image/gif' }));
+    it('attaches an upload as the logo or the cover', async () => {
+        mocks.djangoSend.mockResolvedValue({ ok: true, status: 200, data: { asset_url: 'x', message: 'ok' } });
 
-        const state = await uploadLogo(12, data);
-
-        expect(state.status).toBe('error');
-        expect(state.fieldErrors?.logo).toEqual(['Use a JPEG, PNG or WebP image.']);
-        expect(mocks.djangoSend).not.toHaveBeenCalled();
+        expect(await uploadLogo(12, UPLOAD)).toEqual({ status: 'success', message: 'Logo updated.' });
+        expect(await uploadCover(12, UPLOAD)).toEqual({ status: 'success', message: 'Cover image updated.' });
+        expect(mocks.djangoSend.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+            ['POST', '/organizations/12/logo/', { upload_id: UPLOAD }],
+            ['POST', '/organizations/12/cover/', { upload_id: UPLOAD }],
+        ]);
     });
 
-    it('uploads a valid logo as multipart under the logo key', async () => {
-        mocks.djangoSend.mockResolvedValue({ ok: true, status: 200, data: { asset_url: 'x', message: 'ok' } });
-        const data = new FormData();
-        data.append('logo', new File(['png'], 'logo.png', { type: 'image/png' }));
+    it('attaches nothing before the image is ready, or for somebody else', async () => {
+        mocks.waitForImage.mockResolvedValue({ ok: false, pending: true, message: 'Still.' });
+        expect(await uploadLogo(12, UPLOAD)).toEqual({ status: 'error', pending: true, message: 'Still.' });
 
-        const state = await uploadLogo(12, data);
-
-        expect(state.status).toBe('success');
-        const [method, path, body] = mocks.djangoSend.mock.calls[0];
-        expect([method, path]).toEqual(['POST', '/organizations/12/logo/']);
-        expect((body as FormData).get('logo')).toBeInstanceOf(File);
+        mocks.waitForImage.mockClear();
+        mocks.auth.mockResolvedValue({ user: { id: '8' } });
+        expect((await uploadLogo(12, UPLOAD)).status).toBe('error');
+        expect(mocks.waitForImage).not.toHaveBeenCalled();
+        expect(mocks.djangoSend).not.toHaveBeenCalled();
     });
 
     it('removes the cover with DELETE', async () => {

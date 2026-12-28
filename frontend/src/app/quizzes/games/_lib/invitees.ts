@@ -12,6 +12,7 @@ const InviteeSchema = z.object({
     username: z.string(),
     name: z.string(),
     avatar: z.string().nullable().transform(publicMediaUrl),
+    avatar_small: z.string().nullable().transform(publicMediaUrl),
     invite_state: InviteStateSchema,
 });
 

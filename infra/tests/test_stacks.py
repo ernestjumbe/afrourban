@@ -82,7 +82,9 @@ def test_app_stack_shape():
     for name, service in services.items():
         assert "volumes" not in service, f"{name} mounts a volume (media lives in Spaces)"
         limit = service["deploy"]["resources"]["limits"]["memory"]
-        assert limit == ("256M" if name == "celery-beat" else "512M"), name
+        # The worker resizes images, which needs more memory than serving requests.
+        expected = {"celery-beat": "256M", "celery-worker": "1G"}.get(name, "512M")
+        assert limit == expected, name
     # Workers and beat start stopped; deploy.sh hands them over after the switch.
     assert services["celery-worker"]["deploy"]["replicas"] == "${WORKER_REPLICAS:-0}"
     assert services["celery-beat"]["deploy"]["replicas"] == "${BEAT_REPLICAS:-0}"

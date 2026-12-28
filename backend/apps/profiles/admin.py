@@ -7,6 +7,8 @@ from django import forms
 from django.contrib import admin
 from django.http import HttpRequest
 
+from apps.images.forms import ProcessedImagesMixin
+from apps.images.kinds import ImageKind
 from apps.profiles.age import MINIMUM_AGE, UNDER_MINIMUM_AGE_MESSAGE, is_under
 from apps.profiles.models import GroupPolicy, Policy, Profile
 from apps.profiles.services import date_of_birth_set
@@ -25,7 +27,7 @@ class ProfileAdminForm(forms.ModelForm):
 
 
 @admin.register(Profile)
-class ProfileAdmin(admin.ModelAdmin):
+class ProfileAdmin(ProcessedImagesMixin, admin.ModelAdmin):
     """Admin interface for Profile model.
 
     Staff correct a wrong date of birth here (FR-56). What a member shows on their
@@ -33,6 +35,7 @@ class ProfileAdmin(admin.ModelAdmin):
     """
 
     form = ProfileAdminForm
+    image_kinds = {"avatar": ImageKind.AVATAR}
     list_display = (
         "user",
         "display_name",

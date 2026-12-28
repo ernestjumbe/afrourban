@@ -68,6 +68,9 @@ Base settings share a Redis-compatible URL for cache, broker, and result backend
   `QuizAttempt` of a quiz holds `QuizAttemptQuestion` rows that snapshot order,
   timing, selected choice, and outcome. See the
   [quizzes architecture](../apps/quizzes/docs/architecture.md).
+- [ImageUpload, ImageDeletion](../apps/images/models.py) are an image on its way and an image
+  that nothing uses. The [images app](../apps/images/docs/architecture.md) stores and deletes the
+  files of every image field.
 - [Health](../apps/health/models.py) has no database-backed model.
 
 The `config` package itself defines no domain models. Follow each app's documentation for

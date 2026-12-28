@@ -14,7 +14,7 @@ managed services that a droplet rebuild never touches:
 | Data | Where | Survives a droplet rebuild? | Protection |
 | --- | --- | --- | --- |
 | Accounts, organizations, events, quizzes | Managed PostgreSQL 17 (`afrourban-production-postgres`) | Yes | DigitalOcean's daily backups (7 days, point-in-time restore); `prevent_destroy` in Terraform |
-| Uploaded media | Spaces bucket (`media/` prefix) | Yes | Versioning on; `prevent_destroy` in Terraform |
+| Uploaded media | Spaces bucket (`media/` prefix) | Yes | Versioning on (old versions are kept for 30 days); `prevent_destroy` in Terraform. Images removed by the daily cleanup are gone for good |
 | Settings and secrets | Terraform state (Spaces bucket `afrourban-terraform-state`) and the GitHub `production` environment | Yes | Versioned state bucket |
 | Release images | GHCR (`afrourban-backend`, `afrourban-frontend`) | Yes | Never rebuilt; `sha-<commit>` tags |
 | Celery queue and cache | Valkey, in the swarm on the droplet | **No** | None: queued tasks and cached values are lost |

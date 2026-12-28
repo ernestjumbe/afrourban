@@ -60,6 +60,29 @@ run "defaults" {
   }
 
   assert {
+    condition = alltrue([
+      for r in digitalocean_spaces_bucket.media.lifecycle_rule : length(r.expiration) == 0 if r.prefix != "tmp/"
+    ])
+    error_message = "Current files outside tmp/ must never expire: they are images in use."
+  }
+
+  assert {
+    condition = {
+      for r in digitalocean_spaces_bucket.media.lifecycle_rule :
+      r.prefix => one([for n in r.noncurrent_version_expiration : n.days]) if r.enabled
+    } == { "tmp/" = 1, "media/" = 30 }
+    error_message = "Old versions must go after 1 day under tmp/ and 30 days under media/."
+  }
+
+  assert {
+    condition = (
+      toset(one(digitalocean_spaces_bucket_cors_configuration.media.cors_rule).allowed_methods) == toset(["GET", "HEAD", "POST"]) &&
+      toset(one(digitalocean_spaces_bucket_cors_configuration.media.cors_rule).allowed_origins) == toset(["https://afrourban.co"])
+    )
+    error_message = "Only the site itself may upload to the bucket from a browser."
+  }
+
+  assert {
     condition     = length([for r in digitalocean_firewall.app.inbound_rule : r if contains(["80", "443"], r.port_range)]) == 0
     error_message = "The cloud firewall must not open 80/443 (traffic arrives through the tunnel)."
   }

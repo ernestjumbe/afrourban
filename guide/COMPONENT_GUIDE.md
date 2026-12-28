@@ -145,6 +145,10 @@ Hover styles of answers are inside `@media (hover: hover)`. On a touch screen th
 
 `ImageUploadField` (`components/account/image-upload-field.tsx`): choose, preview, then upload. It says which files it takes, so do not repeat that above it. Use `hidesLabel` when the heading above has the same words.
 
+While it works it says "Uploading…" with a gold bar, then "Preparing image…". Screen readers hear the words, not every percentage. After an error the file stays chosen, so that Upload can be pressed again. `kind` decides the stored sizes.
+
+Show covers and quiz pictures with `imageSources` (`lib/images/`), which lets the browser choose between the small and the large file. For portraits use the small address and fall back to the large one, because older images have no small file.
+
 ## Search fields
 
 `SearchFields` (`components/search-fields.tsx`): Words, "Town, city or country", When, and the from and to dates. Use it for every form that opens `/search`. Every field has a visible label. The dates show only for "Choose dates", as a pair.

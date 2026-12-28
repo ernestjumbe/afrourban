@@ -7,23 +7,21 @@ from drf_spectacular.utils import extend_schema
 from django.http import QueryDict
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.images.serializers import ImageUploadIdSerializer
 from apps.organizations.models import Organization
 from apps.organizations.serializers import (
     OrganizationBrandingOutputSerializer,
-    OrganizationCoverUploadSerializer,
     OrganizationCreateInputSerializer,
     OrganizationDeleteInputSerializer,
     OrganizationDeletionSummarySerializer,
     OrganizationDetailSerializer,
     OrganizationListQuerySerializer,
     OrganizationListResponseSerializer,
-    OrganizationLogoUploadSerializer,
     OrganizationPlaceListSerializer,
     OrganizationPublicSerializer,
     OrganizationSummarySerializer,
@@ -38,7 +36,7 @@ from apps.organizations.selectors import (
 )
 from apps.organizations.services import (
     organization_branding_delete,
-    organization_branding_upload,
+    organization_branding_set,
     organization_create,
     organization_delete,
     organization_update,
@@ -399,27 +397,26 @@ class OrganizationLogoApi(APIView):
     """Authenticated organization logo mutation view."""
 
     permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser]
-    serializer_class = OrganizationLogoUploadSerializer
+    serializer_class = ImageUploadIdSerializer
 
     @extend_schema(
-        request=OrganizationLogoUploadSerializer,
+        request=ImageUploadIdSerializer,
         responses={status.HTTP_200_OK: OrganizationBrandingOutputSerializer},
     )
     def post(self, request: Request, organization_id: int) -> Response:
-        """Upload or replace an organization logo."""
+        """Use a finished upload as the logo."""
 
-        input_serializer = OrganizationLogoUploadSerializer(data=request.data)
+        input_serializer = ImageUploadIdSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
 
         organization = get_organization_or_404(organization_id=organization_id)
 
         try:
-            asset_url = organization_branding_upload(
+            asset_url = organization_branding_set(
                 organization=organization,
                 actor=request.user,
                 asset_kind="logo",
-                uploaded_file=input_serializer.validated_data["logo"],
+                upload_id=input_serializer.validated_data["upload_id"],
             )
         except PermissionDenied:
             log_organization_branding_api_outcome(
@@ -488,27 +485,26 @@ class OrganizationCoverApi(APIView):
     """Authenticated organization cover-image mutation view."""
 
     permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser]
-    serializer_class = OrganizationCoverUploadSerializer
+    serializer_class = ImageUploadIdSerializer
 
     @extend_schema(
-        request=OrganizationCoverUploadSerializer,
+        request=ImageUploadIdSerializer,
         responses={status.HTTP_200_OK: OrganizationBrandingOutputSerializer},
     )
     def post(self, request: Request, organization_id: int) -> Response:
-        """Upload or replace an organization cover image."""
+        """Use a finished upload as the cover image."""
 
-        input_serializer = OrganizationCoverUploadSerializer(data=request.data)
+        input_serializer = ImageUploadIdSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
 
         organization = get_organization_or_404(organization_id=organization_id)
 
         try:
-            asset_url = organization_branding_upload(
+            asset_url = organization_branding_set(
                 organization=organization,
                 actor=request.user,
                 asset_kind="cover_image",
-                uploaded_file=input_serializer.validated_data["cover_image"],
+                upload_id=input_serializer.validated_data["upload_id"],
             )
         except PermissionDenied:
             log_organization_branding_api_outcome(

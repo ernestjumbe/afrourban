@@ -51,6 +51,8 @@ export const EventSchema = z.object({
         longitude: z.number().nullish(),
     }),
     cover_image_url: z.string().nullable(),
+    /** Null for an image from before images were resized. */
+    cover_image_small_url: z.string().nullish(),
     tickets_url: z.string().nullable(),
     /** Whether the person who asks has bookmarked it. */
     is_bookmarked: z.boolean(),

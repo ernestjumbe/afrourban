@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { displayFontClass } from '@/lib/display-font';
+import { imageSources } from '@/lib/images/sources';
 
 export type IdentityHeaderProps = {
     title: string;
@@ -9,6 +10,8 @@ export type IdentityHeaderProps = {
     /** Plain line under the title, e.g. `Organization, Nonprofit`. */
     caption?: string;
     coverUrl?: string | null;
+    /** The small file of the same cover, for small screens. */
+    coverSmallUrl?: string | null;
     imageUrl?: string | null;
     imageShape?: 'circle' | 'square';
     /** Placeholder text when there is no image; derived from `title` when omitted. */
@@ -31,7 +34,7 @@ export function deriveInitials(title: string): string {
  * action row. An organization without a cover has a band of bare threads. Media is served by
  * the Django host, so plain `<img>` is used instead of `next/image`.
  */
-export function IdentityHeader({ title, headingLevel: Heading = 'h2', caption, coverUrl, imageUrl, imageShape = 'circle', initials, children }: IdentityHeaderProps) {
+export function IdentityHeader({ title, headingLevel: Heading = 'h2', caption, coverUrl, coverSmallUrl, imageUrl, imageShape = 'circle', initials, children }: IdentityHeaderProps) {
     // Bare threads mean `nothing here yet`, and a person never gets a cover.
     const hasCover = imageShape === 'square';
     const fallbackInitials = initials?.trim() || deriveInitials(title);
@@ -40,7 +43,7 @@ export function IdentityHeader({ title, headingLevel: Heading = 'h2', caption, c
         <section>
             {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
-                <img src={coverUrl} alt="" className="block aspect-[16/5] min-h-[160px] w-full object-cover" />
+                <img {...imageSources('cover', coverUrl, coverSmallUrl, '(min-width: 960px) 960px, 100vw')} alt="" className="block aspect-[16/5] min-h-[160px] w-full object-cover" />
             ) : hasCover ? (
                 <div aria-hidden="true" data-testid="identity-header-cover-placeholder" className="threads h-24 w-full" />
             ) : null}

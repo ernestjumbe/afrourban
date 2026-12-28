@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
 
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from apps.images.selectors import small_image_url
 from apps.organizations.models import Organization, OrganizationKind, OrganizationType
-from apps.organizations.services import validate_organization_image
 from apps.places.serializers import CoordinatesInputSerializer, PlaceSerializer
 
 
@@ -176,7 +174,9 @@ class OrganizationSummarySerializer(serializers.Serializer):
     physical_address = serializers.CharField(read_only=True, allow_null=True)
     place = PlaceSerializer(read_only=True, allow_null=True)
     logo_url = serializers.SerializerMethodField()
+    logo_small_url = serializers.SerializerMethodField()
     cover_image_url = serializers.SerializerMethodField()
+    cover_image_small_url = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 
@@ -185,10 +185,22 @@ class OrganizationSummarySerializer(serializers.Serializer):
 
         return _build_media_url(self.context.get("request"), obj.logo)
 
+    def get_logo_small_url(self, obj: Organization) -> str | None:
+        """Return the small logo, or null when there is none."""
+
+        return small_image_url(file=obj.logo, request=self.context.get("request"))
+
     def get_cover_image_url(self, obj: Organization) -> str | None:
         """Return the absolute cover-image URL when available."""
 
         return _build_media_url(self.context.get("request"), obj.cover_image)
+
+    def get_cover_image_small_url(self, obj: Organization) -> str | None:
+        """Return the small cover image, or null when there is none."""
+
+        return small_image_url(
+            file=obj.cover_image, request=self.context.get("request")
+        )
 
 
 class OrganizationDetailSerializer(OrganizationSummarySerializer):
@@ -269,34 +281,6 @@ class OrganizationUpdateInputSerializer(OrganizationOptionalInputSerializer):
     )
 
 
-class OrganizationLogoUploadSerializer(serializers.Serializer):
-    """Input serializer for logo uploads."""
-
-    logo = serializers.FileField(
-        required=True,
-        help_text="Organization logo (JPEG, PNG, or WebP, max 5MB).",
-    )
-
-    def validate_logo(self, value: Any) -> Any:
-        """Validate logo uploads against shared image rules."""
-
-        return _validate_branding_image(value)
-
-
-class OrganizationCoverUploadSerializer(serializers.Serializer):
-    """Input serializer for cover-image uploads."""
-
-    cover_image = serializers.FileField(
-        required=True,
-        help_text="Organization cover image (JPEG, PNG, or WebP, max 5MB).",
-    )
-
-    def validate_cover_image(self, value: Any) -> Any:
-        """Validate cover-image uploads against shared image rules."""
-
-        return _validate_branding_image(value)
-
-
 class OrganizationBrandingOutputSerializer(serializers.Serializer):
     """Output serializer for branding upload responses."""
 
@@ -314,24 +298,6 @@ def _build_media_url(request, file_field) -> str | None:
         return file_field.url
 
     return request.build_absolute_uri(file_field.url)
-
-
-def _validate_branding_image(value: Any) -> Any:
-    """Normalize service-level image errors to serializer field errors."""
-
-    try:
-        return validate_organization_image(uploaded_file=value)
-    except DRFValidationError as exc:
-        detail = exc.detail
-        if isinstance(detail, dict) and "file" in detail:
-            messages = detail["file"]
-            if isinstance(messages, list):
-                raise serializers.ValidationError(
-                    [str(message) for message in messages]
-                ) from exc
-            raise serializers.ValidationError([str(messages)]) from exc
-
-        raise serializers.ValidationError([str(detail)]) from exc
 
 
 class OrganizationDeleteInputSerializer(serializers.Serializer):

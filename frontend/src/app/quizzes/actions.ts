@@ -3,10 +3,10 @@
 import { redirect } from 'next/navigation';
 
 import { djangoPublicPost, djangoSend, type ApiFailure } from '@/lib/api/django-client';
-import { publicMediaUrl } from '@/lib/api/media';
 import { formError, type FormState } from '@/lib/forms/form-state';
 import { parseId } from '@/lib/parse-id';
 
+import { toPublicChoice } from './_lib/public-choice';
 import { AnswerResultSchema, AttemptSchema, DailyResultSchema, ServedQuestionSchema, type Choice } from './_lib/schemas';
 
 /**
@@ -75,7 +75,7 @@ export async function nextQuestionAction(attemptId: number): Promise<PlayStep> {
         kind: 'question',
         id: question.id,
         text: question.text,
-        choices: question.choices.map((choice) => ({ ...choice, image_url: publicMediaUrl(choice.image_url) })),
+        choices: question.choices.map(toPublicChoice),
         position: position ?? 1,
         total,
         secondsLeft,

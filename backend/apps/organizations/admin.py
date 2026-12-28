@@ -6,6 +6,8 @@ from django import forms
 from django.contrib import admin
 
 from apps.common.admin import HidePrivateRelationsMixin
+from apps.images.forms import ProcessedImagesMixin
+from apps.images.kinds import ImageKind
 from apps.organizations.models import Organization, build_physical_address
 from apps.organizations.services import ONE_ADDRESS_ERROR, STREET_REQUIRED_ERROR
 
@@ -56,10 +58,14 @@ class OrganizationAdminForm(forms.ModelForm):
 
 
 @admin.register(Organization)
-class OrganizationAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
+class OrganizationAdmin(ProcessedImagesMixin, HidePrivateRelationsMixin, admin.ModelAdmin):
     """Admin interface for organization records."""
 
     form = OrganizationAdminForm
+    image_kinds = {
+        "logo": ImageKind.ORGANIZATION_LOGO,
+        "cover_image": ImageKind.ORGANIZATION_COVER,
+    }
     list_display = (
         "name",
         "owner",

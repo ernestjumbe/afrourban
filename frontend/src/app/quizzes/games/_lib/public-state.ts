@@ -1,4 +1,4 @@
-import { publicMediaUrl } from '@/lib/api/media';
+import { toPublicChoice } from '../../_lib/public-choice';
 
 import type { GameState } from './schemas';
 
@@ -8,7 +8,7 @@ export function toPublicState(state: GameState): GameState {
         return state;
     }
 
-    const choices = state.question.choices.map((choice) => ({ ...choice, image_url: publicMediaUrl(choice.image_url) }));
+    const choices = state.question.choices.map(toPublicChoice);
 
     return { ...state, question: { ...state.question, choices } };
 }

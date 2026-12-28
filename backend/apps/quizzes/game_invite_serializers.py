@@ -27,6 +27,7 @@ class InviteeSerializer(serializers.Serializer):
     username = serializers.CharField(read_only=True)
     name = serializers.CharField(read_only=True)
     avatar = serializers.CharField(read_only=True, allow_null=True)
+    avatar_small = serializers.CharField(read_only=True, allow_null=True)
     invite_state = serializers.ChoiceField(choices=INVITE_STATES, read_only=True)
 
 

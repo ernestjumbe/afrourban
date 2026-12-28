@@ -26,7 +26,11 @@ Celery. Domain apps live in [apps/](../../apps/), not here. Backend-wide docs ar
 - `CELERY_BEAT_SCHEDULE` in `base.py` holds periodic tasks. Its first entry,
   `users-purge-due-account-deletions`, runs `users.purge_due_account_deletions`
   daily at 03:00 UTC. `USERS_ACCOUNT_DELETION_GRACE_DAYS` (default 30) sets the
-  account deletion grace period.
+  account deletion grace period. `images.cleanup` runs daily at 04:00 UTC.
+- `STORAGES["incoming_images"]` holds originals that wait for resizing: private `tmp/uploads/` in
+  the bucket, `backend/incoming/` locally. `IMAGE_UPLOAD_DIRECT` says whether browsers send files
+  straight to the bucket (production) or through Django. See the
+  [images app](../../apps/images/docs/architecture.md).
 - `api_schema.py` classifies `/api/v1/auth/` paths as authenticated unless they
   are listed in `_AUTH_PUBLIC_ENDPOINT_PREFIXES` (for example the account
   deletion cancel link).
@@ -52,7 +56,7 @@ key list is `infra/swarm/env/backend.keys` (design:
 | Database | PostgreSQL, `sslmode=require`, `connect_timeout` (default 5), `CONN_MAX_AGE=60`, health checks | `SQL_HOST`, `SQL_PORT`, `SQL_DATABASE`, `SQL_USER`, `SQL_PASSWORD`, `SQL_CONNECT_TIMEOUT` |
 | Cache and Celery | 2 s Valkey socket timeouts | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` |
 | Static | WhiteNoise right after `SecurityMiddleware`; `STATIC_ROOT=backend/staticfiles` (`BASE_DIR` here is the `secrets` one, `backend/`, because `secrets` is star-imported after `base`) | none |
-| Media | DigitalOcean Spaces via django-storages: `media/` prefix, `public-read`, no signed URLs, no overwrite | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_CUSTOM_DOMAIN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| Media | DigitalOcean Spaces via django-storages: `media/` prefix, `public-read`, no signed URLs, no overwrite. Originals: `tmp/uploads/`, private, signed forms | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_CUSTOM_DOMAIN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
 | Email | Resend over SMTP (`smtp.resend.com:587`, TLS, user `resend`) | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
 | Admin access | `AdminAccessMiddleware` right after `AuthenticationMiddleware`; start-up fails if the hostname is set without team domain and audience | `ADMIN_HOSTNAME`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_ADMIN_AUD` |
 | Address search | off without a key | `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT` |
@@ -81,6 +85,9 @@ when `ADMIN_HOSTNAME` is set (it is empty in local and test settings):
 
 Production sets `WAGTAILADMIN_BASE_URL` to `https://<ADMIN_HOSTNAME>`, so links in
 Wagtail's notification emails point at the protected host.
+
+`WAGTAILIMAGES_MAX_UPLOAD_SIZE`, `_MAX_IMAGE_PIXELS` and `_EXTENSIONS` give CMS images the limits of all
+other images.
 
 `WAGTAILADMIN_NOTIFICATION_USE_HTML` and `WAGTAILADMIN_USER_PASSWORD_RESET_FORM` give staff
 emails an HTML version. `apps.emails` is listed above the Wagtail apps so that its

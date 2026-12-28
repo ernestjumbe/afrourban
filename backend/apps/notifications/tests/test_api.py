@@ -99,6 +99,7 @@ def test_the_list_names_the_actor_and_holds_no_ids_of_people() -> None:
             "username": "kwame",
             "name": "Kwame",
             "avatar": None,
+            "avatar_small": None,
             "is_private": False,
             "follow_state": "none",
         },

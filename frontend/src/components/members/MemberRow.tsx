@@ -7,7 +7,7 @@ import { memberPath } from '@/lib/members/paths';
 import type { MemberSummary } from '@/lib/members/schemas';
 
 type MemberRowProps = {
-    member: Pick<MemberSummary, 'username' | 'name' | 'avatar'>;
+    member: Pick<MemberSummary, 'username' | 'name' | 'avatar' | 'avatar_small'>;
     /** False where a tap on the name must not leave the page, as in a game. */
     hasLink?: boolean;
     /** What can be done about this person. */
@@ -20,7 +20,7 @@ export function MemberPicture({ member }: Pick<MemberRowProps, 'member'>) {
         <span aria-hidden="true" className="portrait portrait--circle member-row__picture">
             {member.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
-                <img src={member.avatar} alt="" />
+                <img src={member.avatar_small ?? member.avatar} alt="" />
             ) : (
                 deriveInitials(member.name)
             )}

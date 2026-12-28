@@ -11,12 +11,13 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.events.models import Event, EventAuditEntry
 from apps.events.tests.factories import EventFactory, OrganizationEventFactory
+from apps.images.models import ImageDeletion
+from apps.images.tests.factories import stored_image
 from apps.organizations.models import Organization
 from apps.organizations.selectors import organization_deletion_summary
 from apps.organizations.services import organization_delete
 from apps.organizations.tests.factories import (
     OrganizationFactory,
-    organization_uploaded_image,
 )
 from apps.users.tests.factories import StaffUserFactory, UserFactory
 
@@ -105,48 +106,23 @@ def test_case_and_surrounding_whitespace_are_ignored():
     assert not Organization.objects.filter(pk=organization.pk).exists()
 
 
-def test_media_files_are_deleted_after_commit(
-    settings, tmp_path, django_capture_on_commit_callbacks
-):
-    settings.MEDIA_ROOT = tmp_path
+def test_images_of_the_business_and_its_events_are_listed(image_folders):
     owner = UserFactory()
+    names = [stored_image(kind="organization_logo") for _ in range(3)]
     organization = OrganizationFactory(
-        owner=owner,
-        name="Files Org",
-        logo=organization_uploaded_image(name="logo.png"),
-        cover_image=organization_uploaded_image(name="cover.png"),
+        owner=owner, name="Files Org", logo=names[0], cover_image=names[1]
     )
-    event = OrganizationEventFactory(
-        organization=organization,
-        cover_image=organization_uploaded_image(name="event.png"),
-    )
-    paths = [organization.logo.name, organization.cover_image.name, event.cover_image.name]
-    assert all(default_storage.exists(path) for path in paths)
+    OrganizationEventFactory(organization=organization, cover_image=names[2])
 
-    with django_capture_on_commit_callbacks(execute=True) as callbacks:
-        organization_delete(
-            organization=organization, actor=owner, confirm_name="Files Org"
-        )
-
-    assert len(callbacks) == 1
-    assert not any(default_storage.exists(path) for path in paths)
-
-
-def test_files_are_kept_when_transaction_does_not_commit(settings, tmp_path):
-    settings.MEDIA_ROOT = tmp_path
-    organization = OrganizationFactory(
-        name="Rollback Org", logo=organization_uploaded_image(name="logo.png")
-    )
-    logo_path = organization.logo.name
-
-    # The test transaction never commits, so on_commit callbacks never run.
     organization_delete(
-        organization=organization,
-        actor=organization.owner,
-        confirm_name="Rollback Org",
+        organization=organization, actor=owner, confirm_name="Files Org"
     )
 
-    assert default_storage.exists(logo_path)
+    rows = ImageDeletion.objects.all()
+    assert {row.file_name for row in rows} == set(names)
+    assert {row.reason for row in rows} == {"owner_deleted"}
+    assert all(row.delete_after > timezone.now() for row in rows)
+    assert all(default_storage.exists(name) for name in names)
 
 
 def test_deletion_summary_counts_all_and_upcoming_events():

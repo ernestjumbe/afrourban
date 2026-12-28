@@ -14,6 +14,8 @@ from apps.common.timezones import DEFAULT_TIMEZONE, timezone_choices
 from apps.events.announcements import event_change_announce, event_snapshot
 from apps.events.models import Event, EventAuditEntry, EventLocationType
 from apps.events.services import validate_event_location
+from apps.images.forms import ProcessedImagesMixin
+from apps.images.kinds import ImageKind
 from apps.places.models import Place
 
 
@@ -99,10 +101,11 @@ class EventAdminForm(forms.ModelForm):
 
 
 @admin.register(Event)
-class EventAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
+class EventAdmin(ProcessedImagesMixin, HidePrivateRelationsMixin, admin.ModelAdmin):
     """Admin interface for event records."""
 
     form = EventAdminForm
+    image_kinds = {"cover_image": ImageKind.EVENT_COVER}
     autocomplete_fields = ("place",)
 
     list_display = (

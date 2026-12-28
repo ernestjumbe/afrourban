@@ -140,7 +140,24 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
+    # Images as people sent them: private, and gone once they are resized. Browsers post
+    # to the bucket's own hostname, which the signature needs (`virtual`).
+    "incoming_images": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": get_secret("MEDIA_S3_BUCKET"),
+            "region_name": get_secret("MEDIA_S3_REGION"),
+            "endpoint_url": get_secret("MEDIA_S3_ENDPOINT_URL") or None,
+            "location": "tmp/uploads",
+            "default_acl": "private",
+            "querystring_auth": True,
+            "file_overwrite": True,
+            "signature_version": "s3v4",
+            "addressing_style": "virtual",
+        },
+    },
 }
+IMAGE_UPLOAD_DIRECT = True
 
 # ------------------------------------------------------------------ email (Resend over SMTP)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

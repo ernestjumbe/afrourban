@@ -138,7 +138,7 @@ describe('/account/hosting/[eventId]/edit', () => {
         expect(screen.getByRole('link', { name: 'See the event page' })).toHaveAttribute('href', '/events/12');
         expect(screen.getByRole('region', { name: 'Cover image' })).toBeInTheDocument();
         // The rules for the file stand once, and the label only repeats the heading.
-        expect(screen.getAllByText(/WebP/i).map((rules) => rules.textContent)).toEqual(['JPEG, PNG, WebP, up to 5 MB.']);
+        expect(screen.getAllByText(/WebP/i).map((rules) => rules.textContent)).toEqual(['JPEG, PNG or WebP, up to 10 MB.']);
         expect(screen.getByRole('group', { name: 'Cover image' }).querySelector('legend')).toHaveClass('sr-only');
         expect(screen.getByLabelText('Starts')).toHaveValue('2027-01-10T18:00');
         expect(screen.getByText('Mama Put')).toBeInTheDocument();

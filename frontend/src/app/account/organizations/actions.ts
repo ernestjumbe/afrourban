@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { djangoGet, djangoSend, type ApiFailure } from '@/lib/api/django-client';
 import { formDataToStrings, formError, formSuccess, zodFieldErrors, type FormState } from '@/lib/forms/form-state';
-import { ImageFileSchema, IMAGE_REQUIRED_MESSAGE } from '@/lib/forms/image-file';
+import { notReadyState, uploadRefusal, waitForImage, type ImageActionState } from '@/lib/images/ready';
 
 import {
     isOrganizationOwner,
@@ -33,10 +33,10 @@ const VALIDATION_MESSAGE = 'Please check the highlighted fields.';
 const NOT_FOUND_MESSAGE = 'This business could not be found.';
 const NOT_OWNER_MESSAGE = 'Only the owner can change this business.';
 
-type Asset = { field: 'logo' | 'cover_image'; path: 'logo' | 'cover'; label: string };
+type Asset = { path: 'logo' | 'cover'; label: string };
 
-const LOGO: Asset = { field: 'logo', path: 'logo', label: 'Logo' };
-const COVER: Asset = { field: 'cover_image', path: 'cover', label: 'Cover image' };
+const LOGO: Asset = { path: 'logo', label: 'Logo' };
+const COVER: Asset = { path: 'cover', label: 'Cover image' };
 
 function editPath(id: number): string {
     return `${LIST_PATH}/${id}/edit`;
@@ -159,19 +159,11 @@ export async function updateOrganization(
     return { ...formSuccess('Business saved.'), values };
 }
 
-async function uploadAsset(asset: Asset, id: number, formData: FormData): Promise<FormState> {
+async function uploadAsset(asset: Asset, id: number, uploadId: string): Promise<ImageActionState> {
     const organizationId = parseOrganizationId(id);
 
     if (organizationId === null) {
         return formError(NOT_FOUND_MESSAGE);
-    }
-
-    const file = ImageFileSchema.safeParse(formData.get(asset.field));
-
-    if (!file.success) {
-        const message = file.error.issues[0]?.message ?? IMAGE_REQUIRED_MESSAGE;
-
-        return formError(message, { [asset.field]: [message] });
     }
 
     const denied = await ownershipError(organizationId);
@@ -180,18 +172,21 @@ async function uploadAsset(asset: Asset, id: number, formData: FormData): Promis
         return denied;
     }
 
-    const body = new FormData();
-    body.append(asset.field, file.data);
+    const ready = await waitForImage(uploadId);
+
+    if (!ready.ok) {
+        return notReadyState(ready);
+    }
 
     const result = await djangoSend(
         'POST',
         `/organizations/${organizationId}/${asset.path}/`,
-        body,
+        { upload_id: uploadId },
         OrganizationBrandingSchema,
     );
 
     if (!result.ok) {
-        return apiError(result);
+        return uploadRefusal(result) ?? apiError(result);
     }
 
     revalidateOrganization(organizationId);
@@ -223,9 +218,9 @@ async function removeAsset(asset: Asset, id: number): Promise<FormState> {
     return formSuccess(`${asset.label} removed.`);
 }
 
-/** Upload or replace the logo (FormData key `logo`). Bind `id` first. */
-export async function uploadLogo(id: number, formData: FormData): Promise<FormState> {
-    return uploadAsset(LOGO, id, formData);
+/** Attach an uploaded image as the logo. Bind `id` first. */
+export async function uploadLogo(id: number, uploadId: string): Promise<ImageActionState> {
+    return uploadAsset(LOGO, id, uploadId);
 }
 
 /** Remove the logo. Bind `id` first. */
@@ -233,9 +228,9 @@ export async function removeLogo(id: number): Promise<FormState> {
     return removeAsset(LOGO, id);
 }
 
-/** Upload or replace the cover image (FormData key `cover_image`). Bind `id` first. */
-export async function uploadCover(id: number, formData: FormData): Promise<FormState> {
-    return uploadAsset(COVER, id, formData);
+/** Attach an uploaded image as the cover image. Bind `id` first. */
+export async function uploadCover(id: number, uploadId: string): Promise<ImageActionState> {
+    return uploadAsset(COVER, id, uploadId);
 }
 
 /** Remove the cover image. Bind `id` first. */

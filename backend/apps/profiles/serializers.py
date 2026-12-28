@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from rest_framework import serializers
 
+from apps.images.selectors import small_image_url
 from apps.profiles.models import Profile
 from apps.users.serializers import redact_user_email_in_payload
 
@@ -109,6 +110,7 @@ class ProfileOutputSerializer(ProfileEmailVisibilityMixin, serializers.Serialize
     display_name = serializers.CharField(allow_blank=True, read_only=True)
     bio = serializers.CharField(allow_blank=True, read_only=True)
     avatar = serializers.SerializerMethodField()
+    avatar_small = serializers.SerializerMethodField()
     phone_number = serializers.CharField(allow_blank=True, read_only=True)
     date_of_birth = serializers.DateField(allow_null=True, read_only=True)
     age = serializers.IntegerField(read_only=True, allow_null=True)
@@ -134,6 +136,10 @@ class ProfileOutputSerializer(ProfileEmailVisibilityMixin, serializers.Serialize
             return obj.avatar.url
         return None
 
+    def get_avatar_small(self, obj: Profile) -> str | None:
+        """Return the small picture, or None when there is none."""
+        return small_image_url(file=obj.avatar, request=self.context.get("request"))
+
     def to_representation(self, instance: Profile) -> dict[str, Any]:
         payload = super().to_representation(instance)
         return self._apply_email_visibility(obj=instance, payload=payload)
@@ -157,6 +163,7 @@ class ProfilePublicOutputSerializer(
     display_name = serializers.CharField(allow_blank=True, read_only=True)
     bio = serializers.CharField(allow_blank=True, read_only=True)
     avatar = serializers.SerializerMethodField()
+    avatar_small = serializers.SerializerMethodField()
     age = serializers.IntegerField(read_only=True, allow_null=True)
     age_verified = serializers.BooleanField(read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
@@ -177,6 +184,10 @@ class ProfilePublicOutputSerializer(
             return obj.avatar.url
         return None
 
+    def get_avatar_small(self, obj: Profile) -> str | None:
+        """Return the small picture, or None when there is none."""
+        return small_image_url(file=obj.avatar, request=self.context.get("request"))
+
     def to_representation(self, instance: Profile) -> dict[str, Any]:
         payload = super().to_representation(instance)
         viewer = getattr(self.context.get("request"), "user", None)
@@ -186,50 +197,6 @@ class ProfilePublicOutputSerializer(
                 payload["bio"] = ""
         return self._apply_email_visibility(obj=instance, payload=payload)
 
-
-class AvatarUploadSerializer(serializers.Serializer):
-    """Input serializer for avatar upload.
-
-    Validates file type (JPEG, PNG, WebP) and size (max 5MB).
-    """
-
-    ALLOWED_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"]
-    MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
-
-    avatar = serializers.ImageField(
-        required=True,
-        help_text="Profile picture (JPEG, PNG, or WebP, max 5MB)",
-    )
-
-    def validate_avatar(self, value: Any) -> Any:
-        """Validate avatar file type and size.
-
-        Args:
-            value: Uploaded file.
-
-        Returns:
-            Validated file.
-
-        Raises:
-            ValidationError: If file type or size is invalid.
-        """
-        # Check file size
-        if value.size > self.MAX_FILE_SIZE:
-            raise serializers.ValidationError("File size exceeds 5MB limit.")
-
-        # Check content type
-        content_type = value.content_type
-        if content_type not in self.ALLOWED_CONTENT_TYPES:
-            raise serializers.ValidationError(
-                "Unsupported file format. Use JPEG, PNG, or WebP."
-            )
-
-        return value
-
-
-# =============================================================================
-# Policy Serializers (Phase 7: User Story 5)
-# =============================================================================
 
 
 class PolicyOutputSerializer(serializers.Serializer):

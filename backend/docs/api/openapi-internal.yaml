@@ -577,8 +577,8 @@ paths:
   /api/v1/admin/quizzes/questions/{question_id}/choices/:
     post:
       operationId: admin_quizzes_questions_choices_create
-      description: Send JSON for a text choice or multipart form data for an image
-        choice.
+      description: Send `text`, or `image_upload_id` of a finished upload of kind
+        `quiz_choice`.
       summary: Add a choice to a question
       parameters:
       - in: path
@@ -591,6 +591,9 @@ paths:
       requestBody:
         content:
           application/json:
+            schema:
+              $ref: '#/components/schemas/AdminChoiceCreateInput'
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/AdminChoiceCreateInput'
           multipart/form-data:
@@ -620,7 +623,7 @@ paths:
     patch:
       operationId: admin_quizzes_questions_choices_partial_update
       description: Only supplied fields change. Sending `text` removes the image and
-        sending `image` removes the text.
+        sending `image_upload_id` removes the text.
       summary: Update a choice
       parameters:
       - in: path
@@ -638,6 +641,9 @@ paths:
       requestBody:
         content:
           application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminChoiceUpdateInput'
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PatchedAdminChoiceUpdateInput'
           multipart/form-data:
@@ -663,7 +669,7 @@ paths:
       x-access-scope: staff
     delete:
       operationId: admin_quizzes_questions_choices_destroy
-      description: Delete a choice and its image file.
+      description: Delete a choice.
       summary: Delete a choice
       parameters:
       - in: path
@@ -2244,7 +2250,7 @@ paths:
   /api/v1/events/{event_id}/cover/:
     post:
       operationId: events_cover_create
-      description: Upload or replace an event cover image.
+      description: Use a finished upload as the cover image.
       parameters:
       - in: path
         name: event_id
@@ -2255,9 +2261,15 @@ paths:
       - events
       requestBody:
         content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/EventCoverUpload'
+              $ref: '#/components/schemas/ImageUploadId'
         required: true
       security:
       - jwtAuth: []
@@ -2483,6 +2495,135 @@ paths:
                 $ref: '#/components/schemas/HealthReady'
           description: ''
       x-access-scope: public
+  /api/v1/images/uploads/:
+    post:
+      operationId: images_uploads_start
+      description: Returns an address and form fields for one file. Send them as a
+        multipart POST with the fields first and `file` last, without credentials,
+        within 10 minutes. Then call `finish/`. At most 30 an hour.
+      summary: Start an image upload
+      tags:
+      - Images
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageUploadStart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImageUploadStart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageUploadStart'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadTarget'
+          description: ''
+        '400':
+          description: Wrong type, size or kind.
+        '403':
+          description: This kind is for staff.
+        '429':
+          description: Too many uploads.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+  /api/v1/images/uploads/{upload_id}/:
+    get:
+      operationId: images_uploads_retrieve
+      description: Return the state.
+      summary: Read how far an upload has come
+      parameters:
+      - in: path
+        name: upload_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Images
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadState'
+          description: ''
+        '404':
+          description: No such upload of the caller.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+  /api/v1/images/uploads/{upload_id}/file/:
+    post:
+      operationId: images_uploads_file
+      description: Answers 404 in production, where files go straight to storage.
+      summary: Send the file (local development only)
+      parameters:
+      - in: path
+        name: upload_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Images
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageUploadFile'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Empty or too large.
+        '404':
+          description: No such upload of the caller.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+  /api/v1/images/uploads/{upload_id}/finish/:
+    post:
+      operationId: images_uploads_finish
+      description: Checks the file and queues the resizing. Calling it again is harmless.
+      summary: Say that the file was sent
+      parameters:
+      - in: path
+        name: upload_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Images
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadState'
+          description: ''
+        '409':
+          description: '`upload_missing`: no file arrived.'
+        '404':
+          description: No such upload of the caller.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
   /api/v1/legal/pages/{document_type}/:
     get:
       operationId: legal_pages_retrieve
@@ -3456,7 +3597,7 @@ paths:
   /api/v1/organizations/{organization_id}/cover/:
     post:
       operationId: organizations_cover_create
-      description: Upload or replace an organization cover image.
+      description: Use a finished upload as the cover image.
       parameters:
       - in: path
         name: organization_id
@@ -3467,9 +3608,15 @@ paths:
       - organizations
       requestBody:
         content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/OrganizationCoverUpload'
+              $ref: '#/components/schemas/ImageUploadId'
         required: true
       security:
       - jwtAuth: []
@@ -3523,7 +3670,7 @@ paths:
   /api/v1/organizations/{organization_id}/logo/:
     post:
       operationId: organizations_logo_create
-      description: Upload or replace an organization logo.
+      description: Use a finished upload as the logo.
       parameters:
       - in: path
         name: organization_id
@@ -3534,9 +3681,15 @@ paths:
       - organizations
       requestBody:
         content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/OrganizationLogoUpload'
+              $ref: '#/components/schemas/ImageUploadId'
         required: true
       security:
       - jwtAuth: []
@@ -3748,10 +3901,10 @@ paths:
     post:
       operationId: profiles_me_avatar_create
       description: |-
-        Upload a new avatar image.
+        Use a finished upload as the avatar.
 
         Args:
-            request: HTTP request with avatar file.
+            request: HTTP request with the ID of the upload.
 
         Returns:
             Avatar URL and success message.
@@ -3759,9 +3912,15 @@ paths:
       - profiles
       requestBody:
         content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImageUploadId'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AvatarUpload'
+              $ref: '#/components/schemas/ImageUploadId'
         required: true
       security:
       - jwtAuth: []
@@ -3770,7 +3929,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvatarUpload'
+                $ref: '#/components/schemas/AvatarOutput'
           description: ''
       x-access-scope: authenticated
     delete:
@@ -4853,6 +5012,11 @@ components:
           nullable: true
           description: Return the absolute image URL when the choice has an image.
           readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
         is_correct:
           type: boolean
           readOnly: true
@@ -4861,6 +5025,7 @@ components:
           readOnly: true
       required:
       - id
+      - image_small_url
       - image_url
       - is_correct
       - position
@@ -4868,17 +5033,16 @@ components:
       - text
     AdminChoiceCreateInput:
       type: object
-      description: Input serializer for choice creation (JSON or multipart).
+      description: Input serializer for choice creation.
       properties:
         text:
           type: string
-          description: Choice text. Send exactly one of text and image.
+          description: Choice text. Send exactly one of text and image_upload_id.
           maxLength: 255
-        image:
+        image_upload_id:
           type: string
-          format: uri
-          description: Choice image (JPEG, PNG or WebP, max 5MB). Send exactly one
-            of text and image.
+          format: uuid
+          description: A finished upload. Send exactly one of text and image_upload_id.
         is_correct:
           type: boolean
           default: false
@@ -4901,6 +5065,11 @@ components:
           nullable: true
           description: Get avatar URL.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         phone_number:
           type: string
           readOnly: true
@@ -4916,6 +5085,7 @@ components:
       - age_verification_status
       - age_verified_at
       - avatar
+      - avatar_small
       - bio
       - display_name
       - phone_number
@@ -5630,19 +5800,23 @@ components:
       - started_at
       - status
       - total_questions
-    AvatarUpload:
+    AvatarOutput:
       type: object
-      description: |-
-        Input serializer for avatar upload.
-
-        Validates file type (JPEG, PNG, WebP) and size (max 5MB).
+      description: Output serializer for avatar upload response.
       properties:
         avatar:
           type: string
           format: uri
-          description: Profile picture (JPEG, PNG, or WebP, max 5MB)
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
       required:
       - avatar
+      - message
+    BlankEnum:
+      enum:
+      - ''
     CategoryEnum:
       enum:
       - music
@@ -5689,8 +5863,14 @@ components:
           nullable: true
           description: Return the absolute image URL when the choice has an image.
           readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
       required:
       - id
+      - image_small_url
       - image_url
       - text
     CodeEnum:
@@ -5835,16 +6015,6 @@ components:
       required:
       - asset_url
       - message
-    EventCoverUpload:
-      type: object
-      description: Input serializer for event cover-image uploads.
-      properties:
-        cover_image:
-          type: string
-          format: uri
-          description: Event cover image (JPEG, PNG, or WebP, max 5MB).
-      required:
-      - cover_image
     EventCreateInput:
       type: object
       description: Input serializer for personal and organization-owned event creates.
@@ -5964,6 +6134,11 @@ components:
           nullable: true
           description: Return the absolute cover-image URL when available.
           readOnly: true
+        cover_image_small_url:
+          type: string
+          nullable: true
+          description: Return the small cover image, or null when there is none.
+          readOnly: true
         tickets_url:
           type: string
           format: uri
@@ -5989,6 +6164,7 @@ components:
           readOnly: true
       required:
       - category
+      - cover_image_small_url
       - cover_image_url
       - created_at
       - description
@@ -6359,6 +6535,18 @@ components:
       - start_at
       - timezone
       - title
+    FailureCodeEnum:
+      enum:
+      - too_large
+      - wrong_type
+      - too_many_pixels
+      - unreadable
+      type: string
+      description: |-
+        * `too_large` - Images must be 10 MB or smaller.
+        * `wrong_type` - Use a JPEG, PNG or WebP image.
+        * `too_many_pixels` - This image has too many pixels. Use a smaller version.
+        * `unreadable` - We could not read this image. Try another one.
     FollowState:
       type: object
       description: The caller's follow state after the change.
@@ -6731,6 +6919,113 @@ components:
       description: |-
         * `healthy` - healthy
         * `unhealthy` - unhealthy
+    ImageUploadFile:
+      type: object
+      description: The file itself. Local development only.
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
+    ImageUploadId:
+      type: object
+      description: The body of every endpoint that attaches an image.
+      properties:
+        upload_id:
+          type: string
+          format: uuid
+          description: An upload that is `ready`.
+      required:
+      - upload_id
+    ImageUploadStart:
+      type: object
+      description: What the browser knows about the file it wants to send.
+      properties:
+        kind:
+          $ref: '#/components/schemas/ImageUploadStartKindEnum'
+        content_type:
+          type: string
+          description: '`image/jpeg`, `image/png` or `image/webp`.'
+          maxLength: 100
+        size:
+          type: integer
+          description: Bytes, at most 10485760.
+      required:
+      - content_type
+      - kind
+      - size
+    ImageUploadStartKindEnum:
+      enum:
+      - avatar
+      - organization_logo
+      - organization_cover
+      - event_cover
+      - quiz_choice
+      type: string
+      description: |-
+        * `avatar` - Profile picture
+        * `organization_logo` - Business logo
+        * `organization_cover` - Business cover
+        * `event_cover` - Event cover
+        * `quiz_choice` - Quiz picture
+    ImageUploadState:
+      type: object
+      description: How far an upload has come.
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ImageUploadStateStatusEnum'
+        failure_code:
+          oneOf:
+          - $ref: '#/components/schemas/FailureCodeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - failure_code
+      - id
+      - status
+    ImageUploadStateStatusEnum:
+      enum:
+      - pending
+      - processing
+      - ready
+      - failed
+      - used
+      type: string
+      description: |-
+        * `pending` - Waiting for the file
+        * `processing` - Being prepared
+        * `ready` - Ready to use
+        * `failed` - Refused
+        * `used` - Used
+    ImageUploadTarget:
+      type: object
+      description: Where to send the file.
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: Address for a multipart POST.
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: Form fields to send before `file`.
+        expires_at:
+          type: string
+          format: date-time
+        max_bytes:
+          type: integer
+      required:
+      - expires_at
+      - fields
+      - id
+      - max_bytes
+      - url
     InviteInput:
       type: object
       description: Who to invite.
@@ -6774,12 +7069,17 @@ components:
           type: string
           readOnly: true
           nullable: true
+        avatar_small:
+          type: string
+          readOnly: true
+          nullable: true
         invite_state:
           allOf:
           - $ref: '#/components/schemas/InviteState205Enum'
           readOnly: true
       required:
       - avatar
+      - avatar_small
       - invite_state
       - name
       - username
@@ -6808,22 +7108,6 @@ components:
       - next
       - previous
       - results
-    KindEnum:
-      enum:
-      - quiz_invite
-      - follow_request
-      - request_accepted
-      - new_follower
-      - event_changed
-      - event_removed
-      type: string
-      description: |-
-        * `quiz_invite` - Quiz invite
-        * `follow_request` - Follow request
-        * `request_accepted` - Request accepted
-        * `new_follower` - New follower
-        * `event_changed` - Event changed
-        * `event_removed` - Event removed
     LegalBlock:
       type: object
       description: Schema-only description of one body block.
@@ -6928,6 +7212,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        avatar_small:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Null when there is only one size.
         is_private:
           type: boolean
           readOnly: true
@@ -6977,6 +7266,7 @@ components:
           description: Only on the caller's own profile.
       required:
       - avatar
+      - avatar_small
       - bio
       - follow_state
       - followers
@@ -7001,6 +7291,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        avatar_small:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Null when there is only one size.
         is_private:
           type: boolean
           readOnly: true
@@ -7020,6 +7315,7 @@ components:
           - $ref: '#/components/schemas/NullEnum'
       required:
       - avatar
+      - avatar_small
       - follow_state
       - is_private
       - name
@@ -7036,7 +7332,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/NotificationKindEnum'
           readOnly: true
         created_at:
           type: string
@@ -7090,6 +7386,22 @@ components:
         * `open` - open
         * `started` - started
         * `over` - over
+    NotificationKindEnum:
+      enum:
+      - quiz_invite
+      - follow_request
+      - request_accepted
+      - new_follower
+      - event_changed
+      - event_removed
+      type: string
+      description: |-
+        * `quiz_invite` - Quiz invite
+        * `follow_request` - Follow request
+        * `request_accepted` - Request accepted
+        * `new_follower` - New follower
+        * `event_changed` - Event changed
+        * `event_removed` - Event removed
     NotificationList:
       type: object
       description: One page of notifications.
@@ -7132,16 +7444,6 @@ components:
       required:
       - asset_url
       - message
-    OrganizationCoverUpload:
-      type: object
-      description: Input serializer for cover-image uploads.
-      properties:
-        cover_image:
-          type: string
-          format: uri
-          description: Organization cover image (JPEG, PNG, or WebP, max 5MB).
-      required:
-      - cover_image
     OrganizationCreateInput:
       type: object
       description: Input serializer for organization create requests.
@@ -7279,10 +7581,20 @@ components:
           nullable: true
           description: Return the absolute logo URL when available.
           readOnly: true
+        logo_small_url:
+          type: string
+          nullable: true
+          description: Return the small logo, or null when there is none.
+          readOnly: true
         cover_image_url:
           type: string
           nullable: true
           description: Return the absolute cover-image URL when available.
+          readOnly: true
+        cover_image_small_url:
+          type: string
+          nullable: true
+          description: Return the small cover image, or null when there is none.
           readOnly: true
         created_at:
           type: string
@@ -7327,12 +7639,14 @@ components:
       - address_street
       - contact_email
       - contact_phone
+      - cover_image_small_url
       - cover_image_url
       - created_at
       - description
       - id
       - is_online_only
       - latitude
+      - logo_small_url
       - logo_url
       - longitude
       - name
@@ -7367,16 +7681,6 @@ components:
       - next
       - previous
       - results
-    OrganizationLogoUpload:
-      type: object
-      description: Input serializer for logo uploads.
-      properties:
-        logo:
-          type: string
-          format: uri
-          description: Organization logo (JPEG, PNG, or WebP, max 5MB).
-      required:
-      - logo
     OrganizationPlace:
       type: object
       description: A town with at least one organization.
@@ -7459,10 +7763,20 @@ components:
           nullable: true
           description: Return the absolute logo URL when available.
           readOnly: true
+        logo_small_url:
+          type: string
+          nullable: true
+          description: Return the small logo, or null when there is none.
+          readOnly: true
         cover_image_url:
           type: string
           nullable: true
           description: Return the absolute cover-image URL when available.
+          readOnly: true
+        cover_image_small_url:
+          type: string
+          nullable: true
+          description: Return the small cover image, or null when there is none.
           readOnly: true
         created_at:
           type: string
@@ -7473,11 +7787,13 @@ components:
           format: date-time
           readOnly: true
       required:
+      - cover_image_small_url
       - cover_image_url
       - created_at
       - description
       - id
       - is_online_only
+      - logo_small_url
       - logo_url
       - name
       - organization_type
@@ -7678,16 +7994,17 @@ components:
       - email
     PatchedAdminChoiceUpdateInput:
       type: object
-      description: Input serializer for partial choice updates (JSON or multipart).
+      description: Input serializer for partial choice updates.
       properties:
         text:
           type: string
-          description: New text. Removes the image. Never send together with image.
+          description: New text. Removes the image. Never send together with image_upload_id.
           maxLength: 255
-        image:
+        image_upload_id:
           type: string
-          format: uri
-          description: New image. Removes the text. Never send together with text.
+          format: uuid
+          description: A finished upload for a new image. Removes the text. Never
+            send together with text.
         is_correct:
           type: boolean
         position:
@@ -8005,6 +8322,11 @@ components:
             Returns:
                 Absolute URL to avatar or None if no avatar.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         phone_number:
           type: string
           readOnly: true
@@ -8284,6 +8606,11 @@ components:
             Returns:
                 Absolute URL to avatar or None if no avatar.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         phone_number:
           type: string
           readOnly: true
@@ -8319,6 +8646,7 @@ components:
       - age_verification_status
       - age_verified_at
       - avatar
+      - avatar_small
       - bio
       - created_at
       - date_of_birth
@@ -8365,6 +8693,11 @@ components:
             Returns:
                 Absolute URL to avatar or None if no avatar.
           readOnly: true
+        avatar_small:
+          type: string
+          nullable: true
+          description: Return the small picture, or None when there is none.
+          readOnly: true
         age:
           type: integer
           readOnly: true
@@ -8380,6 +8713,7 @@ components:
       - age
       - age_verified
       - avatar
+      - avatar_small
       - bio
       - created_at
       - display_name

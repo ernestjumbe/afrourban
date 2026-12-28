@@ -6,15 +6,14 @@ from datetime import datetime
 from typing import Any
 
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.common.pagination import PageQuerySerializer, PageSerializer
 from apps.events.models import Event, EventCategory, EventLocationType
 from apps.events.permissions import is_event_owner
 from apps.events.services import (
     ORGANIZER_CONTEXT_IMMUTABLE_ERROR,
-    validate_event_cover_image,
 )
+from apps.images.selectors import small_image_url
 from apps.places.serializers import CoordinatesInputSerializer, PlaceSerializer
 
 
@@ -291,6 +290,7 @@ class EventDetailSerializer(serializers.Serializer):
     )
     location = EventLocationSerializer(source="*", read_only=True)
     cover_image_url = serializers.SerializerMethodField()
+    cover_image_small_url = serializers.SerializerMethodField()
     tickets_url = serializers.URLField(read_only=True, allow_null=True)
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
@@ -313,6 +313,13 @@ class EventDetailSerializer(serializers.Serializer):
         """Return the absolute cover-image URL when available."""
 
         return _build_media_url(self.context.get("request"), obj.cover_image)
+
+    def get_cover_image_small_url(self, obj: Event) -> str | None:
+        """Return the small cover image, or null when there is none."""
+
+        return small_image_url(
+            file=obj.cover_image, request=self.context.get("request")
+        )
 
     def get_is_mine(self, obj: Event) -> bool:
         """Tell the caller whether they own the event. Needs the request."""
@@ -488,20 +495,6 @@ class EventBookmarkSerializer(serializers.Serializer):
     is_bookmarked = serializers.BooleanField(read_only=True)
 
 
-class EventCoverUploadSerializer(serializers.Serializer):
-    """Input serializer for event cover-image uploads."""
-
-    cover_image = serializers.FileField(
-        required=True,
-        help_text="Event cover image (JPEG, PNG, or WebP, max 5MB).",
-    )
-
-    def validate_cover_image(self, value: Any) -> Any:
-        """Validate cover-image uploads against the shared image rules."""
-
-        return _validate_cover_image(value)
-
-
 class EventCoverOutputSerializer(serializers.Serializer):
     """Output serializer for successful event cover mutations."""
 
@@ -519,21 +512,3 @@ def _build_media_url(request, file_field) -> str | None:
         return file_field.url
 
     return request.build_absolute_uri(file_field.url)
-
-
-def _validate_cover_image(value: Any) -> Any:
-    """Normalize service-level image errors to serializer field errors."""
-
-    try:
-        return validate_event_cover_image(uploaded_file=value)
-    except DRFValidationError as exc:
-        detail = exc.detail
-        if isinstance(detail, dict) and "file" in detail:
-            messages = detail["file"]
-            if isinstance(messages, list):
-                raise serializers.ValidationError(
-                    [str(message) for message in messages]
-                ) from exc
-            raise serializers.ValidationError([str(messages)]) from exc
-
-        raise serializers.ValidationError([str(detail)]) from exc

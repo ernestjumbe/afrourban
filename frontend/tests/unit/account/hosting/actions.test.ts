@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
+const mocks = vi.hoisted(() => ({ waitForImage: vi.fn(),
     djangoGet: vi.fn(),
     djangoSend: vi.fn(),
     revalidatePath: vi.fn(),
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: mocks.djangoGet, djangoSend: mocks.djangoSend }));
+vi.mock('@/lib/images/ready', async (original) => ({ ...(await original<object>()), waitForImage: mocks.waitForImage }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
@@ -32,17 +33,13 @@ function form(fields: Partial<EventFormValues>): FormData {
 }
 
 const sentBody = () => mocks.djangoSend.mock.calls[0]![2];
-const image = () => {
-    const data = new FormData();
-    data.append('cover_image', new File(['x'], 'cover.png', { type: 'image/png' }));
-
-    return data;
-};
+const UPLOAD = '9aaa7b59-eb8f-47b5-a986-fd3a5fddee33';
 
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.djangoGet.mockResolvedValue(ok(event));
     mocks.djangoSend.mockResolvedValue(ok(event));
+    mocks.waitForImage.mockResolvedValue({ ok: true });
 });
 
 describe('createEvent', () => {
@@ -155,7 +152,7 @@ describe('updateEvent', () => {
 describe('an event of somebody else', () => {
     it.each([
         ['updateEvent', () => updateEvent(12, idle, form(values()))],
-        ['uploadCover', () => uploadCover(12, image())],
+        ['uploadCover', () => uploadCover(12, UPLOAD)],
         ['removeCover', () => removeCover(12)],
     ])('is never changed by %s, also not by staff', async (_name, action) => {
         mocks.djangoGet.mockResolvedValue(ok({ ...event, is_mine: false }));
@@ -170,19 +167,19 @@ describe('an event of somebody else', () => {
 
 describe('cover image', () => {
     it('uploads and removes it', async () => {
-        expect(await uploadCover(12, image())).toEqual({ status: 'success', message: 'Cover image updated.' });
+        expect(await uploadCover(12, UPLOAD)).toEqual({ status: 'success', message: 'Cover image updated.' });
         expect(mocks.djangoSend.mock.calls[0]!.slice(0, 2)).toEqual(['POST', '/events/12/cover/']);
+        expect(sentBody()).toEqual({ upload_id: UPLOAD });
 
         expect(await removeCover(12)).toEqual({ status: 'success', message: 'Cover image removed.' });
         expect(mocks.djangoSend.mock.calls[1]!.slice(0, 2)).toEqual(['DELETE', '/events/12/cover/']);
         expect(mocks.revalidatePath).toHaveBeenCalledWith('/events/12');
     });
 
-    it('refuses a file that is not an image', async () => {
-        const data = new FormData();
-        data.append('cover_image', new File(['x'], 'a.txt', { type: 'text/plain' }));
+    it('attaches nothing while the image is still being prepared', async () => {
+        mocks.waitForImage.mockResolvedValue({ ok: false, pending: true, message: 'Still.' });
 
-        expect((await uploadCover(12, data)).status).toBe('error');
-        expect(mocks.djangoGet).not.toHaveBeenCalled();
+        expect(await uploadCover(12, UPLOAD)).toEqual({ status: 'error', pending: true, message: 'Still.' });
+        expect(mocks.djangoSend).not.toHaveBeenCalled();
     });
 });

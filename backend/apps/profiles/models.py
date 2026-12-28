@@ -66,7 +66,7 @@ class Profile(models.Model):
         user: Link to the authentication entity.
         display_name: Public display name.
         bio: Short biography/description.
-        avatar: Profile picture (JPEG/PNG/WebP, max 5MB).
+        avatar: Profile picture, stored in two sizes by the images app.
         phone_number: Contact number.
         date_of_birth: Birth date for age verification.
         age_verification_status: Current verification state.
@@ -100,7 +100,6 @@ class Profile(models.Model):
         upload_to="avatars/",
         blank=True,
         null=True,
-        help_text="Profile picture (JPEG/PNG/WebP, max 5MB)",
     )
     phone_number = models.CharField(
         max_length=20,

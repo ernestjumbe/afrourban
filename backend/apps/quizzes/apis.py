@@ -10,7 +10,6 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -501,17 +500,15 @@ class AdminChoiceCollectionApi(StaffModelPermissionMixin, APIView):
     """POST /api/v1/admin/quizzes/questions/{question_id}/choices/"""
 
     permission_classes = STAFF_PERMISSION_CLASSES
-    parser_classes = [JSONParser, MultiPartParser]
     required_permissions = {"POST": "quizzes.add_choice"}
     serializer_class = AdminChoiceSerializer
 
     @extend_schema(
         summary="Add a choice to a question",
-        description="Send JSON for a text choice or multipart form data for an image choice.",
-        request={
-            "application/json": AdminChoiceCreateInputSerializer,
-            "multipart/form-data": AdminChoiceCreateInputSerializer,
-        },
+        description=(
+            "Send `text`, or `image_upload_id` of a finished upload of kind `quiz_choice`."
+        ),
+        request=AdminChoiceCreateInputSerializer,
         responses=_responses(
             {status.HTTP_201_CREATED: AdminChoiceSerializer},
             BAD_REQUEST,
@@ -528,9 +525,10 @@ class AdminChoiceCollectionApi(StaffModelPermissionMixin, APIView):
         input_serializer.is_valid(raise_exception=True)
         data = input_serializer.validated_data
         choice = choice_create(
+            actor=request.user,
             question=question,
             text=data.get("text"),
-            image=data.get("image"),
+            image_upload_id=data.get("image_upload_id"),
             is_correct=data["is_correct"],
             position=data["position"],
         )
@@ -549,7 +547,6 @@ class AdminChoiceDetailApi(StaffModelPermissionMixin, APIView):
     """
 
     permission_classes = STAFF_PERMISSION_CLASSES
-    parser_classes = [JSONParser, MultiPartParser]
     required_permissions = {
         "PATCH": "quizzes.change_choice",
         "DELETE": "quizzes.delete_choice",
@@ -560,12 +557,9 @@ class AdminChoiceDetailApi(StaffModelPermissionMixin, APIView):
         summary="Update a choice",
         description=(
             "Only supplied fields change. Sending `text` removes the image and "
-            "sending `image` removes the text."
+            "sending `image_upload_id` removes the text."
         ),
-        request={
-            "application/json": AdminChoiceUpdateInputSerializer,
-            "multipart/form-data": AdminChoiceUpdateInputSerializer,
-        },
+        request=AdminChoiceUpdateInputSerializer,
         responses=_responses(
             {status.HTTP_200_OK: AdminChoiceSerializer}, BAD_REQUEST, NOT_FOUND
         ),
@@ -577,7 +571,9 @@ class AdminChoiceDetailApi(StaffModelPermissionMixin, APIView):
         choice = _get_choice_or_404(question_id=question_id, choice_id=choice_id)
         input_serializer = AdminChoiceUpdateInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        choice_update(choice=choice, **input_serializer.validated_data)
+        choice_update(
+            actor=request.user, choice=choice, **input_serializer.validated_data
+        )
         choice = _get_choice_or_404(question_id=question_id, choice_id=choice_id)
         return Response(
             AdminChoiceSerializer(choice, context={"request": request}).data,
@@ -592,7 +588,7 @@ class AdminChoiceDetailApi(StaffModelPermissionMixin, APIView):
         tags=CHOICES_TAG,
     )
     def delete(self, request: Request, question_id: int, choice_id: int) -> Response:
-        """Delete a choice and its image file."""
+        """Delete a choice."""
 
         choice = _get_choice_or_404(question_id=question_id, choice_id=choice_id)
         choice_delete(choice=choice)

@@ -1,7 +1,7 @@
 import type { MemberProfile, MemberSummary, Privacy, QuizRow } from '@/lib/members/schemas';
 
 export function member(changes: Partial<MemberSummary> = {}): MemberSummary {
-    return { username: 'amara', name: 'Amara Okafor', avatar: null, is_private: false, follow_state: 'none', ...changes };
+    return { username: 'amara', name: 'Amara Okafor', avatar: null, avatar_small: null, is_private: false, follow_state: 'none', ...changes };
 }
 
 export function quizRow(changes: Partial<QuizRow> = {}): QuizRow {

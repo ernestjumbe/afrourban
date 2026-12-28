@@ -75,6 +75,7 @@ def test_a_stranger_sees_a_private_profile_without_details() -> None:
         "username": "amara",
         "name": "Amara Okafor",
         "avatar": None,
+        "avatar_small": None,
         "is_private": True,
         "follow_state": "none",
         "bio": None,

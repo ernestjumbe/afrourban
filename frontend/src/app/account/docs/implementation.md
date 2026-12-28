@@ -5,16 +5,16 @@
 | Route | Reads | Writes (server actions) |
 |---|---|---|
 | `/account` | — | redirects to `/account/profile` |
-| `/account/profile` | `GET /profiles/me/` | `updateProfile` → `PATCH /profiles/me/`; `uploadAvatar` / `removeAvatar` → `POST` / `DELETE /profiles/me/avatar/` |
+| `/account/profile` | `GET /profiles/me/` | `updateProfile` → `PATCH /profiles/me/`; `uploadAvatar` / `removeAvatar` → `POST` (`{upload_id}`) / `DELETE /profiles/me/avatar/` |
 | `/account/followers` | `GET /members/me/privacy/`, `/members/me/requests/`, and the member's own `followers/` and `following/` | the shared [member actions](../../members/actions.ts) |
 | `/account/privacy` | `GET /members/me/privacy/`, `/members/me/blocked/` | `updatePrivacy` → `PATCH /members/me/privacy/`; unblock |
 | `/account/events` | `GET /events/bookmarks/?when=upcoming&page=N` and `?when=past&page=N` | the [bookmark actions](../../events/actions.ts): `bookmarkAction` / `removeBookmarkAction` → `POST` / `DELETE /events/{id}/bookmark/` |
 | `/account/hosting` | `GET /events/mine/?when=upcoming&page=N` and `?when=past&page=N` | — |
 | `/account/hosting/new` | `GET /events/addresses/`, `GET /organizations/?owner_scope=mine` (every page), and the two searches as the host types | `createEvent` → `POST /events/`, then redirect to the edit page with `?created=1` |
-| `/account/hosting/[eventId]/edit` | `GET /events/{id}/`, `GET /events/addresses/` | `updateEvent` → `PATCH /events/{id}/`; `uploadCover` / `removeCover` → `/events/{id}/cover/` (field `cover_image`) |
+| `/account/hosting/[eventId]/edit` | `GET /events/{id}/`, `GET /events/addresses/` | `updateEvent` → `PATCH /events/{id}/`; `uploadCover` / `removeCover` → `/events/{id}/cover/` (`{upload_id}`) |
 | `/account/organizations` | `GET /organizations/?owner_scope=mine&page=N` | — |
 | `/account/organizations/new` | `GET /places/?search=` and `POST /places/addresses/` as the owner types | `createOrganization` → `POST /organizations/`, then redirect to the edit page with `?created=1` |
-| `/account/organizations/[id]/edit` | `GET /organizations/{id}/`, `GET /places/?search=`, `POST /places/addresses/` | `updateOrganization` → `PATCH`; `uploadLogo` / `removeLogo` → `/logo/` (field `logo`); `uploadCover` / `removeCover` → `/cover/` (field `cover_image`) |
+| `/account/organizations/[id]/edit` | `GET /organizations/{id}/`, `GET /places/?search=`, `POST /places/addresses/` | `updateOrganization` → `PATCH`; `uploadLogo` / `removeLogo` → `/logo/` (`{upload_id}`); `uploadCover` / `removeCover` → `/cover/` (`{upload_id}`) |
 | `/account/settings` | session username | `changeUsername` → `PATCH /auth/username/`; `changePassword` → `POST /auth/password/change/` |
 
 Paths are relative to `API_URL`, which ends in `/api/v1`.
@@ -43,7 +43,13 @@ Paths are relative to `API_URL`, which ends in `/api/v1`.
 - **Address and town:** `organizationAddress` shows town and postcode once: "1 High Street, Leeds" names the town, "12 Leeds Road" does not. Lists only get `physical_address`, so there the postcode has its own line. `mapUrl` uses the coordinates when there are any, and the address otherwise.
 - **Form values after errors:** React 19 resets forms after an action, so organization and username actions echo submitted values (`values`) and the profile form uses controlled inputs. Password fields always clear and passwords never appear in returned state.
 - **Username cooldown:** Django's `cooldown_active` message is rewritten with a readable UTC date and shown on the `username` field.
-- **Images:** `ImageUploadField` validates JPEG/PNG/WebP up to 5 MB in the browser by default (Server Components cannot pass a `validate` function, so leave it unset there); actions validate again with `ImageFileSchema` before calling Django. Plain `<img>` is used for Django media.
+- **Images:** the file never passes through a server action. `ImageUploadField` checks type and size (JPEG, PNG or WebP, up to 10 MB), then:
+  1. `startImageUpload` asks Django for an upload ID and a signed address.
+  2. `sendImage` sends the file from the browser to that address and reports progress.
+  3. `uploadAvatar`, `uploadLogo` or `uploadCover` gets only the upload ID. `waitForImage` waits up to 20 seconds for the resized files, and then the action attaches the upload.
+- **Slow images:** when the 20 seconds run out, the action answers `pending: true`. The field keeps the ID, and pressing Upload checks again without sending the file again. After any other failure the ID is forgotten but the file stays chosen.
+- **Progress:** one `role="status"` line that is always in the page. The percentage is `aria-hidden`, or a screen reader would read out every step.
+- **Small images:** the list of businesses shows `logo_small_url`, and the header of a business offers both covers with `srcSet`. The small address is `null` for an image from before resizing; then the large one is used.
 - **Media URLs:** Django builds absolute media URLs from the server-to-server request host (in Docker, `http://backend:8000/media/…`). Pages pass every avatar, logo and cover URL through `publicMediaUrl` (`src/lib/api/media.ts`), which turns Django-hosted media into `/media/…`, served by the proxy route `src/app/media/[...path]/route.ts`. Other origins are left unchanged.
 - **Select after errors:** React applies a `<select>`'s `defaultValue` only on mount, so the selects of the organization and event forms are keyed by a submission counter and remount after each action. Use `defaultValue` there: with `value` the reset shows the first choice.
 - **Username after a change:** the render that follows `changeUsername` still reads the old session cookie, so `UsernameForm` shows the username returned by the action until the next request.

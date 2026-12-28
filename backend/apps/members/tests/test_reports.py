@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client
@@ -9,6 +11,8 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.images.storage import image_delete
+from apps.images.tests.factories import stored_image
 from apps.members.models import ProfileReport
 from apps.members.report_services import profile_report_create
 from apps.members.tests.factories import (
@@ -126,3 +130,27 @@ def test_staff_see_open_reports_first_and_can_only_handle_them(
 def test_follows_and_blocks_are_not_in_the_admin(model: str) -> None:
     with pytest.raises(NoReverseMatch):
         reverse(f"admin:members_{model}_changelist")
+
+
+def test_staff_see_the_reported_picture_after_it_was_replaced(
+    staff_client: Client, image_folders: Path
+) -> None:
+    name = stored_image(kind="avatar")
+    member = MemberFactory.create(profile__avatar=name)
+    profile_report_create(
+        user=MemberFactory.create(), username=member.username, reason="picture"
+    )
+    member.profile.avatar = None
+    member.profile.save()
+    report = ProfileReport.objects.get()
+    change = f"{LIST_URL}{report.pk}/change/"
+
+    assert f'src="/media/{name}"' in staff_client.get(change).content.decode()
+
+    image_delete(name=name)
+    page = staff_client.get(change).content.decode()
+    assert "The picture is no longer stored." in page
+
+    ProfileReport.objects.update(reported_avatar="")
+    page = staff_client.get(change).content.decode()
+    assert "no longer stored" not in page and "<img" not in page

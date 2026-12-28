@@ -11,7 +11,7 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 ## Structure
 
 - [models.py](../models.py): `Tag`, `Question`, `Choice`, `Quiz`, `QuizQuestion`, `QuizAttempt`, `QuizAttemptQuestion` and their choice enums.
-- [services.py](../services.py): tag, question, choice and quiz writes, image validation, outcome logging, and the attempt services (`attempt_start`, `attempt_serve_next_question`, `attempt_answer`, `attempt_abandon`).
+- [services.py](../services.py): tag, question, choice and quiz writes, outcome logging, and the attempt services (`attempt_start`, `attempt_serve_next_question`, `attempt_answer`, `attempt_abandon`).
 - [selectors.py](../selectors.py): filtered, prefetched reads for tags, questions, quizzes and attempts.
 - [serializers.py](../serializers.py), [apis.py](../apis.py), [urls.py](../urls.py): the staff API (`Admin*Api` views, `Admin*` serializers) and the user API (`Quiz*Api` and `Attempt*Api` views).
 - Multiplayer games:

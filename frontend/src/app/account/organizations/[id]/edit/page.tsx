@@ -74,6 +74,7 @@ export default async function EditOrganizationPage({ params, searchParams }: Edi
                 title={organization.name}
                 caption={organizationTypeLabel(organization.organization_type)}
                 coverUrl={publicMediaUrl(organization.cover_image_url)}
+                coverSmallUrl={publicMediaUrl(organization.cover_image_small_url)}
                 imageUrl={publicMediaUrl(organization.logo_url)}
                 imageShape="square"
             />

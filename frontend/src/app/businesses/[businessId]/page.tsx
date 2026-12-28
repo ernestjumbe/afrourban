@@ -12,6 +12,7 @@ import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import { publicMediaUrl } from '@/lib/api/media';
+import { imageSources } from '@/lib/images/sources';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
 import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
@@ -46,6 +47,7 @@ function phoneLink(phone: string): string {
 type BusinessHeaderProps = {
     business: { name: string; description: string; organization_type: string };
     coverUrl?: string | null;
+    coverSmallUrl?: string | null;
     logoUrl?: string | null;
     /** The main button, and any beside it. */
     children?: ReactNode;
@@ -54,7 +56,7 @@ type BusinessHeaderProps = {
 };
 
 /** The business's cover or pattern, picture, name and description. */
-function BusinessHeader({ business, coverUrl, logoUrl, children, note }: BusinessHeaderProps) {
+function BusinessHeader({ business, coverUrl, coverSmallUrl, logoUrl, children, note }: BusinessHeaderProps) {
     const kind = businessKind(business.organization_type);
 
     return (
@@ -64,7 +66,7 @@ function BusinessHeader({ business, coverUrl, logoUrl, children, note }: Busines
             </Link>
             {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- media is served by the external Django host
-                <img src={coverUrl} alt="" className="detail__cover bleed" />
+                <img {...imageSources('cover', coverUrl, coverSmallUrl, '(min-width: 1440px) 1440px, 100vw')} alt="" className="detail__cover bleed" />
             ) : (
                 <div aria-hidden="true" className={`detail__band bleed ${kind.topic} ${kind.pattern}`} />
             )}
@@ -165,6 +167,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ busin
             <BusinessHeader
                 business={business}
                 coverUrl={publicMediaUrl(business.cover_image_url)}
+                coverSmallUrl={publicMediaUrl(business.cover_image_small_url)}
                 logoUrl={publicMediaUrl(business.logo_url)}
                 note={needsTown(business, session?.user?.id) ? <TownPrompt organization={business} /> : null}
             >

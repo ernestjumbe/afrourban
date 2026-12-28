@@ -73,6 +73,8 @@ export const ChoiceSchema = z.object({
     id: z.number().int(),
     text: z.string().nullable(),
     image_url: z.string().nullable(),
+    /** Null for an image from before images were resized. */
+    image_small_url: z.string().nullish(),
 });
 
 export type Choice = z.infer<typeof ChoiceSchema>;

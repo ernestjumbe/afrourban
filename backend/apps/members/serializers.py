@@ -12,6 +12,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 
 from apps.common.pagination import PageQuerySerializer, PageSerializer
+from apps.images.selectors import small_image_url
 from apps.members.models import ProfileReport, ReportReason
 from apps.members.selectors import SEARCH_WORD_MIN_LENGTH, follow_states
 from apps.profiles.names import member_name
@@ -55,6 +56,9 @@ class MemberSummarySerializer(serializers.Serializer):
     username = serializers.CharField(read_only=True)
     name = serializers.CharField(read_only=True)
     avatar = serializers.CharField(read_only=True, allow_null=True)
+    avatar_small = serializers.CharField(
+        read_only=True, allow_null=True, help_text="Null when there is only one size."
+    )
     is_private = serializers.BooleanField(
         read_only=True, help_text="The privacy in force. Following then needs approval."
     )
@@ -168,6 +172,7 @@ def member_identity(member: CustomUser, *, request: Request) -> dict[str, Any]:
         "username": member.username,
         "name": member_name(member) or member.username,
         "avatar": request.build_absolute_uri(avatar.url) if avatar else None,
+        "avatar_small": small_image_url(file=avatar, request=request),
     }
 
 

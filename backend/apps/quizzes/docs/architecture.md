@@ -61,7 +61,7 @@ Browse responses never contain question or choice data. The quiz list adds the c
 
 - **Start.** [attempt_start](../services.py) re-reads the quiz and raises `409 quiz_unavailable` if it is unpublished or its active pool is not larger than `question_count` (a quiz that is not published at all is a `404` in the view). It abandons any in-progress attempt, reports it as `abandoned_attempt_id`, then creates the new attempt and its question rows in one transaction. The partial unique constraint is the backstop for concurrent starts; the service retries once on `IntegrityError`.
 - **Selection and order.** Questions are drawn at random from the active pool. After an abandoned attempt the same set is reused in a different order (a repeated order is rotated by one position, so the order always differs). After a completed attempt a fresh random set is drawn.
-- **Serve.** [attempt_serve_next_question](../services.py) serves the first unresolved question and sets `served_at` and `deadline_at` from the question's time limit. Repeating the call returns the same question without moving the deadline. Choices are returned as `id`, `text`, `image_url`, never `is_correct`.
+- **Serve.** [attempt_serve_next_question](../services.py) serves the first unresolved question and sets `served_at` and `deadline_at` from the question's time limit. Repeating the call returns the same question without moving the deadline. Choices are returned as `id`, `text`, `image_url`, `image_small_url`, never `is_correct`.
 - **Answer.** [attempt_answer](../services.py) checks, in order: attempt in progress (`attempt_not_in_progress`), a question was served (`no_question_served`), the answer is for the served question (`not_current_question`), then that the choice belongs to it (`400`). The timing decision follows.
 - **Timing.** The server enforces the limit. `QUIZZES_ANSWER_GRACE_SECONDS` allows for network delay: an answer up to `deadline_at + grace` is `recorded`. Later answers are `timed_out`, with no selected choice, and count as not correct. A missed deadline never abandons the attempt; the next question is served. A served question past the deadline plus grace is resolved as timed out when the next one is requested.
 - **Completion.** Resolving the last question (by answer or timeout) sets the attempt to `completed`. Further calls on a finished attempt are `409 attempt_not_in_progress`.
@@ -95,7 +95,7 @@ Design and reasons: [multiplayer design](../../../../docs/features/multiplayer-q
 
 ## Image lifecycle
 
-[validate_choice_image](../services.py) checks the declared content type (JPEG, PNG or WebP) and a 5 MiB limit, not the decoded content. Files are stored as `quizzes/choices/<question_id>-<uuid4 hex>.<ext>`. The old file is deleted only after the database change succeeds, a newly stored file is removed if validation fails, and deleting a choice removes its file. Storage operations are not database-transactional. URLs are built with `request.build_absolute_uri`.
+Staff send `image_upload_id` of a finished upload with the kind `quiz_choice`. [choice_create and choice_update](../services.py) use it in the transaction that saves the choice, so it stays usable when saving fails. The [images app](../../images/docs/architecture.md) resizes, stores and deletes the files. A replaced image, or that of a deleted choice, goes to its deletion list. URLs are built with `request.build_absolute_uri`.
 
 ## Django admin
 
@@ -122,6 +122,6 @@ The models also repeat the simple rules in `clean()` (trimming, blank checks, ra
 
 - Enums are `TextChoices`: `QuizDifficulty`, `AttemptStatus` and `AttemptQuestionOutcome`.
 - Partial unique and check constraints work on SQLite (dev and test) and PostgreSQL (production). No PostgreSQL-only fields are used.
-- Test factories in [factories.py](../tests/factories.py) include `make_ready_question`, `make_published_quiz` and `choice_uploaded_image`. [Model tests](../tests/test_models.py) cover each database constraint and each `clean()` rule.
+- Test factories in [factories.py](../tests/factories.py) include `make_ready_question`, `make_published_quiz` and `make_image_choice`. [Model tests](../tests/test_models.py) cover each database constraint and each `clean()` rule.
 - Authoring tests: [services](../tests/test_services_authoring.py), [selectors](../tests/test_selectors_authoring.py), [admin site](../tests/test_admin_site.py), and the staff API in `test_api_admin_tags.py`, `test_api_admin_questions.py`, `test_api_admin_quizzes.py` and `test_api_admin_permissions.py` (all 23 operations against each access case).
 - Quiz-taking tests: `test_question_selection.py`, `test_services_attempts.py`, `test_selectors_attempts.py`, and the user API in `test_api_browse.py`, `test_api_attempt_flow.py` and `test_api_attempt_rules.py`. Time is simulated by moving `deadline_at` into the past, never by sleeping.

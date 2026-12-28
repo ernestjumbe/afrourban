@@ -168,6 +168,9 @@ export const OrganizationSchema = z.object({
     contact_phone: z.string().nullish(),
     logo_url: z.string().nullable(),
     cover_image_url: z.string().nullable(),
+    /** Null for an image from before images were resized. */
+    logo_small_url: z.string().nullish(),
+    cover_image_small_url: z.string().nullish(),
     created_at: z.string(),
     updated_at: z.string(),
 });

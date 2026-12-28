@@ -4,14 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
     djangoSend: vi.fn(),
     revalidatePath: vi.fn(),
+    waitForImage: vi.fn(),
 }));
 
 vi.mock('@/lib/api/django-client', () => ({ djangoSend: mocks.djangoSend, djangoGet: vi.fn() }));
+vi.mock('@/lib/images/ready', async (original) => ({ ...(await original<object>()), waitForImage: mocks.waitForImage }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 
 import { removeAvatar, updateProfile, uploadAvatar } from '@/app/account/profile/actions';
 import { initialFormState } from '@/lib/forms/form-state';
-import { IMAGE_TYPE_MESSAGE } from '@/lib/forms/image-file';
+
+const UPLOAD = '9aaa7b59-eb8f-47b5-a986-fd3a5fddee33';
 
 function profileForm(overrides: Record<string, string> = {}) {
     const formData = new FormData();
@@ -91,55 +94,33 @@ describe('updateProfile', () => {
 });
 
 describe('uploadAvatar', () => {
-    it('rejects an invalid file without calling the API', async () => {
-        const formData = new FormData();
-        formData.set('avatar', new File(['gif'], 'a.gif', { type: 'image/gif' }));
+    beforeEach(() => mocks.waitForImage.mockReset().mockResolvedValue({ ok: true }));
 
-        const state = await uploadAvatar(formData);
+    it('attaches the upload when it is ready', async () => {
+        mocks.djangoSend.mockResolvedValue({ ok: true, status: 200, data: { avatar: 'https://cdn/a.webp', avatar_small: 'https://cdn/s.webp' } });
 
-        expect(mocks.djangoSend).not.toHaveBeenCalled();
-        expect(state.status).toBe('error');
-        expect(state.fieldErrors?.avatar).toEqual([IMAGE_TYPE_MESSAGE]);
-    });
-
-    it('rejects a missing file', async () => {
-        const state = await uploadAvatar(new FormData());
-
-        expect(mocks.djangoSend).not.toHaveBeenCalled();
-        expect(state.fieldErrors?.avatar).toHaveLength(1);
-    });
-
-    it('POSTs the image as multipart FormData under "avatar"', async () => {
-        mocks.djangoSend.mockResolvedValue({ ok: true, status: 200, data: { avatar: 'https://cdn/a.png' } });
-        const file = new File(['png'], 'a.png', { type: 'image/png' });
-        const formData = new FormData();
-        formData.set('avatar', file);
-
-        const state = await uploadAvatar(formData);
-
-        const [method, path, body] = mocks.djangoSend.mock.calls[0];
-        expect(method).toBe('POST');
-        expect(path).toBe('/profiles/me/avatar/');
-        expect(body).toBeInstanceOf(FormData);
-        expect((body as FormData).get('avatar')).toBeInstanceOf(File);
-        expect(((body as FormData).get('avatar') as File).name).toBe('a.png');
+        expect(await uploadAvatar(UPLOAD)).toEqual({ status: 'success', message: 'Avatar updated.' });
+        expect(mocks.waitForImage).toHaveBeenCalledWith(UPLOAD);
+        expect(mocks.djangoSend).toHaveBeenCalledExactlyOnceWith('POST', '/profiles/me/avatar/', { upload_id: UPLOAD }, expect.anything());
         expect(mocks.revalidatePath).toHaveBeenCalledWith('/account/profile');
-        expect(state.status).toBe('success');
     });
 
-    it('surfaces Django avatar errors', async () => {
-        mocks.djangoSend.mockResolvedValue({
-            ok: false,
-            status: 400,
-            message: 'Please check the highlighted fields.',
-            fieldErrors: { avatar: ['File size exceeds 5MB limit.'] },
-        });
-        const formData = new FormData();
-        formData.set('avatar', new File(['png'], 'a.png', { type: 'image/png' }));
+    it.each([
+        [{ ok: false, pending: true, message: 'Still.' }, { status: 'error', pending: true, message: 'Still.' }],
+        [{ ok: false, pending: false, message: 'Bad.' }, { status: 'error', message: 'Bad.' }],
+    ])('attaches nothing before the image is ready', async (ready, state) => {
+        mocks.waitForImage.mockResolvedValue(ready);
 
-        const state = await uploadAvatar(formData);
+        expect(await uploadAvatar(UPLOAD)).toEqual(state);
+        expect(mocks.djangoSend).not.toHaveBeenCalled();
+    });
 
-        expect(state.fieldErrors).toEqual({ avatar: ['File size exceeds 5MB limit.'] });
+    it('says what Django refuses', async () => {
+        mocks.djangoSend.mockResolvedValueOnce({ ok: false, status: 409, code: 'upload_not_ready', message: 'x', fieldErrors: {} });
+        expect(await uploadAvatar(UPLOAD)).toMatchObject({ status: 'error', pending: true });
+
+        mocks.djangoSend.mockResolvedValueOnce({ ok: false, status: 503, message: 'Unavailable.', fieldErrors: {} });
+        expect(await uploadAvatar(UPLOAD)).toEqual({ status: 'error', message: 'Unavailable.' });
         expect(mocks.revalidatePath).not.toHaveBeenCalled();
     });
 });

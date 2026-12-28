@@ -47,6 +47,7 @@ def test_others_never_see_the_age_and_a_bio_only_when_they_may() -> None:
             "display_name",
             "bio",
             "avatar",
+            "avatar_small",
             "age",
             "age_verified",
             "created_at",

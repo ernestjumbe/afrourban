@@ -64,7 +64,7 @@ export const questionState: GameState = {
         time_limit_seconds: 20,
         choices: [
             { id: 510, text: 'Prince Nico Mbarga', image_url: null },
-            { id: 511, text: null, image_url: '/media/e.t.png' },
+            { id: 511, text: null, image_url: '/media/e.t.png', image_small_url: '/media/e.t-small.png' },
         ],
     },
 };

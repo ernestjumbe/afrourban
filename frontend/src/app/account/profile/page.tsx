@@ -2,7 +2,6 @@ import Link from 'next/link';
 
 import { AccountSection, FormMessage, IdentityHeader, ImageUploadField } from '@/components/account';
 import { djangoGet } from '@/lib/api/django-client';
-import { IMAGE_ACCEPT, MAX_IMAGE_BYTES } from '@/lib/forms/image-file';
 
 import { removeAvatar, uploadAvatar } from './actions';
 import { ProfileForm } from './_components/ProfileForm';
@@ -77,11 +76,9 @@ export default async function ProfilePage() {
                 <ImageUploadField
                     label="Avatar"
                     hidesLabel
-                    name="avatar"
+                    kind="avatar"
                     currentUrl={publicMediaUrl(profile.avatar)}
                     shape="circle"
-                    accept={IMAGE_ACCEPT}
-                    maxBytes={MAX_IMAGE_BYTES}
                     uploadAction={uploadAvatar}
                     removeAction={removeAvatar}
                 />

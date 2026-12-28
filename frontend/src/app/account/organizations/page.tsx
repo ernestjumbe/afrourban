@@ -32,7 +32,7 @@ function pageHref(page: number): string {
 
 function OrganizationRow({ organization, askForTown }: { organization: Organization; askForTown: boolean }) {
     const location = organization.is_online_only ? 'Online only' : organizationAddress(organization).join(', ');
-    const logoUrl = publicMediaUrl(organization.logo_url);
+    const logoUrl = publicMediaUrl(organization.logo_small_url ?? organization.logo_url);
 
     return (
         <li className="flex flex-col gap-5 bg-surface p-5 sm:flex-row sm:items-center">

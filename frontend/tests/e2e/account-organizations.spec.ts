@@ -55,10 +55,19 @@ test.describe('account organizations', () => {
         await logo.getByRole('button', { name: 'Upload' }).click();
         await expect(logo.getByText('Logo updated.')).toBeVisible();
 
+        const cover = page.locator('fieldset', { hasText: 'Cover image' });
+
+        await cover.locator('input[type="file"]').setInputFiles(tinyPng);
+        await cover.getByRole('button', { name: 'Upload' }).click();
+        await expect(cover.getByText('Cover image updated.')).toBeVisible();
+        page.once('dialog', (dialog) => dialog.accept());
+        await cover.getByRole('button', { name: 'Remove' }).click();
+        await expect(cover.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+
         await page.reload();
         const logoImage = page.locator('main img[src^="/media/"]').first();
         await expect(logoImage).toBeVisible();
-        expect(await logoImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+        expect(await logoImage.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(0);
 
         const otherContext = await newProjectContext(browser);
         const otherPage = await otherContext.newPage();

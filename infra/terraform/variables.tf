@@ -102,7 +102,7 @@ variable "spaces_bucket_name" {
 
 variable "spaces_cors_origins" {
   type        = list(string)
-  description = "Browser origins allowed to GET media with CORS (fonts, fetch). Null: the canonical site URL."
+  description = "Browser origins that may read media with CORS and upload images to the bucket. Null: the canonical site URL."
   default     = null
 }
 

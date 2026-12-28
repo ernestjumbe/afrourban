@@ -104,7 +104,9 @@ services:
         delay: 5s
       resources:
         limits:
-          memory: 512M
+          # Resizing one large image can take about 500 MB. The worker resizes one at a
+          # time (apps/images), whatever its number of processes.
+          memory: 1G
       labels:
         co.afrourban.color: ${COLOR}
         co.afrourban.role: worker
