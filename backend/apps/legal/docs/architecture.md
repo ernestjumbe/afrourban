@@ -11,6 +11,10 @@ Wagtail is used **headless**: staff edit legal pages in the Wagtail admin (`/cms
   - A drf-spectacular preprocessing hook (`config.api_schema.exclude_non_api_endpoints`) keeps Wagtail's internal `/cms/api/` views out of the API schema.
 - **Public address.** Wagtail has no site for these pages, so `LegalPage.get_full_url` returns `<public site>/legal/<document_type>`. The "page approved" email links to it. Staff emails are described in [emails](../../emails/docs/architecture.md).
 - **Wagtail 7, not 8.** Wagtail 8 requires Django ≥ 5.2, and the project pins Django 5.1.2. `pyproject.toml` pins `wagtail = "^7.0"`.
+- **CMS search index.** `wagtail.search` must stay in `INSTALLED_APPS`: Wagtail updates its index whenever an image, document or page is saved, and saving an image in `/cms/images/` crashes without it.
+  - Do not add `modelsearch` as well. `wagtail.search` is a version of it, and Wagtail refuses to run with both.
+  - The index is in the project's own database, which is Wagtail's default, so `WAGTAILSEARCH_BACKENDS` is not set.
+  - Content that was last saved while the app was missing is not in the index. After the first release with the app, run `python manage.py update_index` once to add it.
 - **One page per document type.** `LegalPage.clean()` rejects a second page with the same `document_type`. `LegalIndexPage.max_count = 1`, and `LegalPage` may only live under it.
 - **Version labels are editor-controlled.** The label is free text (e.g. `2026-12-01` or `1.2`).
   - Publishing a `terms` page with a label that has not been recorded creates a `TermsVersion` (signal → `terms_version_create_from_page`).

@@ -27,7 +27,7 @@ Legal pages (Terms of Service, Privacy Policy, Cookie Policy) edited in a Wagtai
 - [migrations](../migrations/):
   - `0001_initial.py`
   - `0002_legal_editors_group.py`: the group with Wagtail admin access
-- [tests](../tests/): page factories, plus model, signal, service/selector, API and bootstrap tests.
+- [tests](../tests/): page factories, plus model, signal, service/selector, API, bootstrap and CMS (page forms and images) tests.
 
 ## Documentation
 
