@@ -31,7 +31,7 @@
 
 ## Known limits
 
-- **Error reports can contain user IDs.** If telling people fails in production, Sentry gets the local variables of the code, and with them the list of IDs. Sentry is optional, and only people with access to it could see this. Turning off `include_local_variables` would prevent it, and make all other errors harder to find. This is for the product owner to decide.
+- **Error reports no longer contain the user IDs.** Fixed after the feature was merged, at the product owner's request: `backend/config/sentry.py`. A removal that fails to tell people is only in the server's log. Sentry does not get logged errors.
 - An editor who also bookmarked the event loses unread news about an earlier change by somebody else when they edit it. They have just seen the event.
 - With the debug toolbar of the local settings, saving an event with 1,000 bookmarks in the admin fails, because the toolbar cannot format so long a query. Production does not have the toolbar.
 

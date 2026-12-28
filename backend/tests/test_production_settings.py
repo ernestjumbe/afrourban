@@ -16,6 +16,8 @@ import pytest
 import sentry_sdk
 from django.core.exceptions import ImproperlyConfigured
 
+from config.sentry import scrub_event
+
 MODULE = "config.settings.production"
 # production does `from .base import *` and `from .secrets import *`; both read the
 # environment at import time, so they are re-imported too and restored afterwards.
@@ -181,3 +183,21 @@ def test_other_settings_modules_still_import(
                 sys.modules.pop(module_name, None)
             else:
                 sys.modules[module_name] = original
+
+
+def test_sentry_starts_with_the_filter_when_there_is_a_dsn(
+    production_env: None, monkeypatch: pytest.MonkeyPatch
+):
+    started: list[dict[str, object]] = []
+    monkeypatch.setattr(sentry_sdk, "init", lambda **options: started.append(options))
+    monkeypatch.setenv("SENTRY_DSN", "https://key@sentry.example.test/1")
+    originals = {module: sys.modules.get(module) for module in FRESH}
+    try:
+        _import_fresh(MODULE)
+    finally:
+        for module, original in originals.items():
+            sys.modules.pop(module, None)
+            if original is not None:
+                sys.modules[module] = original
+
+    assert [options["before_send"] for options in started] == [scrub_event]
