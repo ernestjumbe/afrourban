@@ -187,6 +187,7 @@ class Question(models.Model):
     """Reusable multiple-choice question that can belong to many quizzes."""
 
     TEXT_MAX_LENGTH = 1000
+    REVIEW_NOTES_MAX_LENGTH = 4000
     MIN_TIME_LIMIT_SECONDS = 5
     MAX_TIME_LIMIT_SECONDS = 3600
 
@@ -200,6 +201,24 @@ class Question(models.Model):
     is_active = models.BooleanField(
         default=False,
         help_text="Only active questions can be drawn into a quiz attempt.",
+    )
+    # Both stay nullable: during a blue/green release the previous version still
+    # inserts questions without these columns.
+    difficulty = models.CharField(
+        max_length=16,
+        choices=QuizDifficulty.choices,
+        blank=True,
+        null=True,
+        help_text="Difficulty level of this question. Empty means not classified.",
+    )
+    review_notes = models.TextField(
+        max_length=REVIEW_NOTES_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text=(
+            "Staff only: sources, explanation and warnings. Never shown to users, "
+            "because it can give away the answer."
+        ),
     )
     tags = models.ManyToManyField(
         Tag,
@@ -243,6 +262,8 @@ class Question(models.Model):
         super().clean()
 
         self.text = (self.text or "").strip()
+        self.difficulty = _normalize_optional_text(self.difficulty)
+        self.review_notes = _normalize_optional_text(self.review_notes)
 
         errors: dict[str, list[str]] = {}
         if not self.text:

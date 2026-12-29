@@ -114,10 +114,12 @@ def question_list(
     tag_slugs: Sequence[str] | None = None,
     is_active: bool | None = None,
     quiz_id: int | None = None,
+    difficulty: str | None = None,
     search: str | None = None,
 ) -> QuerySet[Question]:
     """Return questions that have all of the given tags and match the filters.
 
+    Filtering by ``difficulty`` leaves out questions that are not classified.
     Results prefetch ``tags``, ``choices`` and ``quiz_questions`` (for
     ``quiz_ids``).
     """
@@ -129,6 +131,9 @@ def question_list(
 
     if quiz_id is not None:
         queryset = queryset.filter(quiz_questions__quiz_id=quiz_id)
+
+    if difficulty:
+        queryset = queryset.filter(difficulty=difficulty)
 
     queryset = _filter_by_all_tags(queryset, tag_slugs)
 

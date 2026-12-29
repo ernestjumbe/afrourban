@@ -505,6 +505,10 @@ their documentation visibility.
 - Staff set `kind`, `colour` and `position` on a tag, and `country_codes` and
   `region_codes` on a quiz. The default topic cannot be deleted or change its kind:
   `409` `default_topic`.
+- Staff question requests and responses carry optional `difficulty` (`easy`,
+  `intermediate`, `difficult` or `null`) and `review_notes` (staff only, up to 4000
+  characters, or `null`). `GET /api/v1/admin/quizzes/questions/` filters by
+  `difficulty`. User routes never return `review_notes`.
 - Coded errors return a top-level `code` in the Problem Details body. Authoring
   codes: `400` `question_not_ready` and `quiz_pool_too_small`; `409`
   `quiz_structure_frozen`, `question_in_published_quiz` and `in_use`. Attempt `409`

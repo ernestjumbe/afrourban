@@ -119,6 +119,29 @@ class TestQuestionList:
         assert selectors.question_list(tag_slugs=[]).count() == 1
         assert selectors.question_list(tag_slugs=None).count() == 1
 
+    def test_filters_by_difficulty_and_excludes_unclassified(self) -> None:
+        easy = QuestionFactory(difficulty=QuizDifficulty.EASY)
+        hard = QuestionFactory(difficulty=QuizDifficulty.DIFFICULT)
+        unclassified = QuestionFactory(difficulty=None)
+
+        assert list(selectors.question_list(difficulty="easy")) == [easy]
+        assert set(selectors.question_list()) == {easy, hard, unclassified}
+
+    def test_difficulty_combines_with_tags(self) -> None:
+        history = TagFactory(slug="history")
+        africa = TagFactory(slug="africa")
+        target = QuestionFactory(difficulty=QuizDifficulty.DIFFICULT)
+        target.tags.set([history, africa])
+        QuestionFactory(difficulty=QuizDifficulty.EASY).tags.set([history, africa])
+        QuestionFactory(difficulty=None).tags.set([history, africa])
+        QuestionFactory(difficulty=QuizDifficulty.DIFFICULT).tags.set([history])
+
+        result = selectors.question_list(
+            tag_slugs=["history", "africa"], difficulty="difficult"
+        )
+
+        assert list(result) == [target]
+
     def test_filters_combine(self) -> None:
         tag = TagFactory(slug="history")
         quiz = QuizFactory()

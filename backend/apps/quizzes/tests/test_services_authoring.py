@@ -247,6 +247,119 @@ def test_question_update_leaves_tags_when_not_supplied_and_rejects_bad_values():
     assert list(question.tags.all()) == [tag]
 
 
+def test_question_create_defaults_difficulty_and_review_notes_to_none():
+    question = question_create(
+        actor=StaffUserFactory(), text="Why?", time_limit_seconds=30
+    )
+
+    question.refresh_from_db()
+    assert question.difficulty is None
+    assert question.review_notes is None
+
+
+def test_question_create_sets_difficulty_and_trimmed_review_notes():
+    question = question_create(
+        actor=StaffUserFactory(),
+        text="Why?",
+        time_limit_seconds=30,
+        difficulty="difficult",
+        review_notes="  Source: archive.  ",
+    )
+
+    question.refresh_from_db()
+    assert question.difficulty == "difficult"
+    assert question.review_notes == "Source: archive."
+
+
+def test_question_create_turns_blank_difficulty_and_review_notes_into_none():
+    question = question_create(
+        actor=StaffUserFactory(),
+        text="Why?",
+        time_limit_seconds=30,
+        difficulty="",
+        review_notes="   ",
+    )
+
+    question.refresh_from_db()
+    assert question.difficulty is None
+    assert question.review_notes is None
+
+
+def test_question_update_changes_keeps_and_clears_difficulty_and_review_notes():
+    question = QuestionFactory(difficulty="easy", review_notes="Old note")
+
+    question_update(question=question, text="New?")
+    question.refresh_from_db()
+    assert question.difficulty == "easy"
+    assert question.review_notes == "Old note"
+
+    question_update(
+        question=question, difficulty="intermediate", review_notes="New note"
+    )
+    question.refresh_from_db()
+    assert question.difficulty == "intermediate"
+    assert question.review_notes == "New note"
+
+    question_update(question=question, difficulty=None)
+    question.refresh_from_db()
+    assert question.difficulty is None
+    assert question.review_notes == "New note"
+
+    question_update(question=question, review_notes=None)
+    question.refresh_from_db()
+    assert question.review_notes is None
+
+
+def test_question_update_turns_blank_review_notes_into_none():
+    question = QuestionFactory(review_notes="Old note")
+
+    question_update(question=question, review_notes="  ")
+
+    question.refresh_from_db()
+    assert question.review_notes is None
+
+
+def test_question_difficulty_rejects_unknown_level():
+    with pytest.raises(ValidationError) as create_exc:
+        question_create(
+            actor=StaffUserFactory(),
+            text="Why?",
+            time_limit_seconds=30,
+            difficulty="impossible",
+        )
+    assert set(create_exc.value.detail) == {"difficulty"}
+    assert not Question.objects.exists()
+
+    question = QuestionFactory(difficulty="easy")
+    with pytest.raises(ValidationError) as update_exc:
+        question_update(question=question, difficulty="impossible")
+    assert set(update_exc.value.detail) == {"difficulty"}
+    question.refresh_from_db()
+    assert question.difficulty == "easy"
+
+
+def test_question_review_notes_are_limited_to_4000_characters():
+    actor = StaffUserFactory()
+    question = question_create(
+        actor=actor, text="Why?", time_limit_seconds=30, review_notes="x" * 4000
+    )
+    question.refresh_from_db()
+    assert question.review_notes == "x" * 4000
+
+    with pytest.raises(ValidationError) as create_exc:
+        question_create(
+            actor=actor, text="Why?", time_limit_seconds=30, review_notes="x" * 4001
+        )
+    assert set(create_exc.value.detail) == {"review_notes"}
+    assert Question.objects.count() == 1
+
+    with pytest.raises(ValidationError) as update_exc:
+        question_update(question=question, review_notes="y" * 4001)
+    assert set(update_exc.value.detail) == {"review_notes"}
+    question.refresh_from_db()
+    assert question.review_notes == "x" * 4000
+
+
 # FR-5 / FR-6: choices and images
 
 
