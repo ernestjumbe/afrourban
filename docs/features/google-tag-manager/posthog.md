@@ -8,6 +8,7 @@ It is not in the site's code: [posthog-tag.html](posthog-tag.html) is a tag in G
 
 - It sends a visit for every page, also when Next.js changes the page without loading it again, and how far down and how long someone read. Campaign names in an address (`utm_source` and so on) are kept.
 - Nobody gets a profile and nothing ties a visit to an account. PostHog keeps a random number in the browser (`localStorage`, a key starting with `ph_`) to see that someone came back. It sets no cookies.
+- PostHog keeps visits for one year on the free plan. The legal texts promise this: see the [launch guide](launch.md#how-long-each-service-keeps-data) before you change plan.
 - Before a visit leaves the browser, the tag takes out usernames, game codes, numbers of quiz attempts, email addresses, page titles, and everything after `?` or `#` in an address. Search words are never sent.
 - **Clicks, replays, heatmaps, surveys and feature flags are off.** Members can be 13 years old; clicks hold the text that was clicked, and a replay records what people do. The tag never asks PostHog for settings, so a switch in PostHog cannot turn them on. Errors go to [Sentry](sentry.md).
 - PostHog sees the IP address of every request, and works out a rough place from it: country, region, city, postcode and coordinates, which can be many kilometres off. It stores that place with the visit. Step 2 below stops it from storing the address itself.

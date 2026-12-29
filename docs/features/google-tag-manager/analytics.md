@@ -10,6 +10,7 @@ It is not in the site's code: [analytics-tag.html](analytics-tag.html) is a tag 
 - Before a visit leaves the browser, the tag takes out usernames, game codes, numbers of quiz attempts, email addresses, and everything else after `?` or `#`. The page title becomes the cleaned path, because titles hold names of members.
 - Google Signals and ad personalisation are off, whatever the visitor chose for marketing. Ads need their own tags.
 - Analytics sets two cookies, `_ga` and `_ga_7DSB0CJF80`, for up to two years.
+- Google keeps details of visits for 2 months, and what belongs to a cookie number for 14 months after the last visit. The legal texts promise this: see the [launch guide](launch.md#how-long-each-service-keeps-data) before you change it.
 
 ## Do not use Tag Manager's own "Google tag"
 
