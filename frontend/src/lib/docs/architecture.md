@@ -26,7 +26,7 @@
 
 ## Data model
 
-The session carries `termsNeedsAcceptance`, copied from Django's `terms_needs_acceptance` access-token claim on login and refresh. `updateSession({ termsNeedsAcceptance: false })` clears it after a successful acceptance.
+`session.user.isAdult` comes from the `age_verification` claim, which Django also recomputes on refresh. It is false without a date of birth. The session carries `termsNeedsAcceptance`, copied from Django's `terms_needs_acceptance` access-token claim on login and refresh. `updateSession({ termsNeedsAcceptance: false })` clears it after a successful acceptance.
 
 Runtime configuration consists of validated mode, port, site URL, optional API URL/auth secret, and host-trust flag. Site types describe navigation links and CSS theme classes, not backend entities. See [setup](../../../docs/setup.md) for variable rules instead of copying deployment settings here.
 

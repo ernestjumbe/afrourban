@@ -306,13 +306,23 @@
     font-size: 17px;
 }
 
-.site-footer__links a {
+.site-footer__links a,
+.site-footer__links button {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
 }
 
-.site-footer__links a:hover {
+.site-footer__links button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.site-footer__links a:hover,
+.site-footer__links button:hover {
     color: var(--link);
 }
 

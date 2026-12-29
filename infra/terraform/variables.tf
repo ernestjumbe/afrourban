@@ -308,6 +308,17 @@ variable "app_settings" {
   default     = {}
 }
 
+variable "gtm_container_id" {
+  type        = string
+  description = "Google Tag Manager container in AfroUrban's own Tag Manager account. Empty: the site loads no tags. Used when the frontend image is built, so a change needs a new release."
+  default     = ""
+
+  validation {
+    condition     = var.gtm_container_id == "" || can(regex("^GTM-[A-Z0-9]+$", var.gtm_container_id))
+    error_message = "gtm_container_id must look like GTM-XXXXXXX."
+  }
+}
+
 variable "deploy_settings" {
   type = object({
     backend_replicas  = optional(number, 2)

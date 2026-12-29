@@ -3,7 +3,8 @@ import type { Instrumentation } from 'next';
 /*
  * Optional Sentry for the Next.js server. Nothing loads unless SENTRY_FRONTEND_DSN
  * is set. Server-side only: there is deliberately no NEXT_PUBLIC_* DSN, so the
- * browser bundle never contains Sentry or the DSN.
+ * browser bundle never contains Sentry or the DSN. Browser errors go to another project,
+ * through Google Tag Manager (docs/features/google-tag-manager/sentry.md).
  */
 
 function sentryDsn(): string | undefined {
@@ -29,8 +30,15 @@ export async function register(): Promise<void> {
         release: process.env.RELEASE_ID || undefined,
         tracesSampleRate: 0,
         // No user identity, no cookies (the Auth.js session cookie holds the
-        // encrypted tokens) and no request bodies (they carry passwords).
-        dataCollection: { userInfo: false, cookies: false, httpBodies: [] },
+        // encrypted tokens), no request bodies (they carry passwords), no query strings
+        // (searches and one-time tokens) and no headers that repeat them, such as Referer.
+        dataCollection: {
+            userInfo: false,
+            cookies: false,
+            httpBodies: [],
+            urlQueryParams: false,
+            httpHeaders: { allow: ['user-agent'] },
+        },
     });
 }
 

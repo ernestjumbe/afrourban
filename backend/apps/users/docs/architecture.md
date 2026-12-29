@@ -16,7 +16,7 @@ The users app owns authentication identity and account lifecycle. [Routes](../ur
   - [claims.py](../claims.py) embeds identity flags (including `username`), nested `policies` with roles, permission codenames, and active policy names, plus `terms_needs_acceptance`.
   - DOB-derived age metadata is optional; raw DOB is excluded.
   - Verification uses SimpleJWT views. [Base settings](../../../config/settings/base.py) enable refresh rotation and blacklisting.
-  - Refresh uses `CustomTokenRefreshSerializer`, which recomputes **only** `terms_needs_acceptance` so a user who just accepted the Terms is unblocked. Every other claim, including `username`, keeps its issue-time value until the next login. The frontend keeps its own session copy of the username current after a change.
+  - Refresh uses `CustomTokenRefreshSerializer`, which recomputes **only** two claims: `terms_needs_acceptance`, so a user who just accepted the Terms is unblocked, and `age_verification`, because the frontend keeps marketing cookies off for members under 18. Every other claim, including `username`, keeps its issue-time value until the next login. The frontend keeps its own session copy of the username current after a change.
 - **Registration records Terms acceptance.**
   - Once a Terms of Service version is published, `RegisterInputSerializer` requires `accept_terms` and the current `terms_version`. A stale version gives 409 `terms_version_outdated`.
   - `user_create` records a `TermsAcceptance` (source `registration`, with IP and user agent) in the same transaction.

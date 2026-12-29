@@ -1,12 +1,16 @@
-"""The terms_needs_acceptance JWT claim on login and refresh."""
+"""The terms_needs_acceptance and age JWT claims on login and refresh."""
+
+from datetime import date
 
 import pytest
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.legal.selectors import terms_version_current
 from apps.legal.services import terms_accept
 from apps.legal.tests.factories import make_legal_page, publish_new_version
+from apps.profiles.age import latest_birth_date
+from apps.profiles.models import Profile
 from apps.users.tests.factories import UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -82,3 +86,27 @@ def test_refresh_recomputes_claim_after_accepting(user):
     # The rotated refresh token carries the new value too.
     if "refresh" in refreshed:
         assert _claim(_refresh(refreshed["refresh"])["access"]) is False
+
+
+def test_refresh_recomputes_age(user):
+    """The frontend keeps marketing cookies off for everyone who is not 18."""
+    today = date.today()
+    profile = Profile.objects.create(
+        user=user, date_of_birth=latest_birth_date(30, today)
+    )
+    tokens = _login(user)
+    assert AccessToken(tokens["access"])["age_verification"]["age"] == 30
+
+    # Staff correct the date of birth, then remove it.
+    profile.date_of_birth = latest_birth_date(16, today)
+    profile.save()
+    tokens = _refresh(tokens["refresh"])
+    assert AccessToken(tokens["access"])["age_verification"]["age"] == 16
+
+    profile.date_of_birth = None
+    profile.save()
+    tokens = _refresh(tokens["refresh"])
+    assert "age_verification" not in AccessToken(tokens["access"])
+
+    # The rotated refresh token carries the new value too.
+    assert "age_verification" not in RefreshToken(tokens["refresh"])

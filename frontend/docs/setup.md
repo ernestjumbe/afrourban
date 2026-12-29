@@ -32,8 +32,9 @@ Open the configured site URL. Next.js does not automatically use `FRONTEND_PORT`
 | `AUTH_SECRET` | Encrypts the Auth.js session cookie. Required for login; without it public pages still work and login reports a configuration error. Generate one with `openssl rand -base64 33`. |
 | `AUTH_TRUST_HOST` | Read by Auth.js; set to `true` when running a production build behind a proxy or in a container. Default false. |
 | `RELEASE_ID` | Optional. The deployed image tag (`sha-<commit>`), shown in the footer and sent to Sentry. Defaults to `dev`. |
-| `SENTRY_FRONTEND_DSN` | Optional. Turns on server-side Sentry ([instrumentation.ts](../src/instrumentation.ts)); unset means Sentry never loads. There is no browser DSN. |
+| `SENTRY_FRONTEND_DSN` | Optional. Turns on server-side Sentry ([instrumentation.ts](../src/instrumentation.ts)); unset means Sentry never loads. The browser's errors go through Tag Manager ([Sentry](../../docs/features/google-tag-manager/sentry.md)). |
 | `NEXT_PUBLIC_EVENTS_AND_BRAND_SPACES_ENABLED` | Optional, read at build time by [features.ts](../src/lib/features.ts), not `env.ts`. `true` opens events and Brand Spaces; set the backend's switch too. |
+| `NEXT_PUBLIC_GTM_ID` | Optional, read at build time by [tag-manager.ts](../src/lib/tag-manager.ts), not `env.ts`. AfroUrban's Google Tag Manager container; empty means no tags and no cookie banner, a wrong format fails the build. See [Tag Manager](../../docs/features/google-tag-manager/launch.md). |
 | `SENTRY_ENVIRONMENT` | Optional Sentry environment name; defaults to `production`. |
 
 Production reads these from the stack: the full list, with required keys marked, is `infra/swarm/env/frontend.keys` (infrastructure Phase 6). The stack itself sets `NODE_ENV`, `API_URL`, `FRONTEND_PORT=3000` and `RELEASE_ID`.

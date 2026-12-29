@@ -48,7 +48,13 @@ describe('instrumentation', () => {
                 dsn: 'https://public@example.ingest.sentry.io/1',
                 environment: 'production',
                 release: 'sha-abc123',
-                dataCollection: { userInfo: false, cookies: false, httpBodies: [] },
+                dataCollection: {
+                    userInfo: false,
+                    cookies: false,
+                    httpBodies: [],
+                    urlQueryParams: false,
+                    httpHeaders: { allow: ['user-agent'] },
+                },
             }),
         );
     });

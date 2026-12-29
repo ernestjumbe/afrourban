@@ -985,15 +985,23 @@ class PasskeyCredentialListOutputSerializer(serializers.Serializer):
 
 
 class CustomTokenRefreshSerializer(TokenRefreshSerializer):
-    """Token refresh that recomputes ``terms_needs_acceptance``.
+    """Token refresh that recomputes ``terms_needs_acceptance`` and ``age_verification``.
 
     SimpleJWT copies claims from the refresh token into the new access token,
     so without this a user who just accepted the Terms would keep a stale
-    ``terms_needs_acceptance: true`` until their next full login.
+    ``terms_needs_acceptance: true`` until their next full login. The age would
+    stay the one at login too, also after a birthday or a corrected date of birth.
     """
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         from apps.users.claims import get_terms_needs_acceptance
+
+        def update(token: AccessToken | RefreshToken) -> None:
+            token["terms_needs_acceptance"] = needs_acceptance
+            if age_verification is not None:
+                token["age_verification"] = age_verification
+            else:
+                token.payload.pop("age_verification", None)
 
         data = super().validate(attrs)
         access = AccessToken(cast(Any, data["access"]))
@@ -1002,11 +1010,12 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
             return data
 
         needs_acceptance = get_terms_needs_acceptance(user)
-        access["terms_needs_acceptance"] = needs_acceptance
+        age_verification = get_age_verification(user)
+        update(access)
         data["access"] = str(access)
         if "refresh" in data:
             refresh = RefreshToken(cast(Any, data["refresh"]))
-            refresh["terms_needs_acceptance"] = needs_acceptance
+            update(refresh)
             data["refresh"] = str(refresh)
         return data
 # =============================================================================

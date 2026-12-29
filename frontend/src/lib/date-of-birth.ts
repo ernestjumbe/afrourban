@@ -5,6 +5,7 @@ import { z } from 'zod';
 // Client + server safe. Django checks everything again.
 
 export const MINIMUM_AGE = 13;
+export const ADULT_AGE = 18;
 
 /** Backend rule: `date.today() - timedelta(days=120 * 365)`. */
 const MAX_AGE_DAYS = 120 * 365;

@@ -24,7 +24,7 @@ Do not use these for decoration. A block that is green because green looked good
 | `frontend/src/app/styles/fonts.css` | Self-hosted font files |
 | `frontend/src/app/styles/base.css` | Page defaults, focus outline, reduced motion |
 | `frontend/src/app/styles/components.css` | Headings, buttons, panels, messages, topics, threads |
-| `shell.css`, `home.css`, `list.css`, `detail.css`, `forms.css`, `account.css`, `legal.css` | Styles for those parts |
+| `shell.css`, `home.css`, `list.css`, `detail.css`, `forms.css`, `account.css`, `legal.css`, `consent.css` | Styles for those parts |
 
 The token names also work as Tailwind classes: `bg-surface`, `text-ink-muted`, `border-line`, `font-text`. Never write a hex colour in a component.
 

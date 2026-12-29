@@ -175,6 +175,38 @@ run "sentry_dsn_written_when_set" {
   }
 }
 
+run "tag_manager_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(github_actions_variable.gtm_container_id) == 0
+    error_message = "Without a container ID the image must be built without Tag Manager."
+  }
+}
+
+run "tag_manager_id_reaches_the_image_build" {
+  command = plan
+
+  variables {
+    gtm_container_id = "GTM-TEST123"
+  }
+
+  assert {
+    condition     = one(github_actions_variable.gtm_container_id).variable_name == "NEXT_PUBLIC_GTM_ID" && one(github_actions_variable.gtm_container_id).value == "GTM-TEST123"
+    error_message = "cd.yml reads the container ID from the NEXT_PUBLIC_GTM_ID repository variable."
+  }
+}
+
+run "rejects_other_google_ids" {
+  command = plan
+
+  variables {
+    gtm_container_id = "G-ABC123"
+  }
+
+  expect_failures = [var.gtm_container_id]
+}
+
 run "rejects_other_environments" {
   command = plan
 

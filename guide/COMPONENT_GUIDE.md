@@ -175,6 +175,12 @@ Put the parts of a long form in `form-group` blocks, each with an `h3` in `form-
 
 `AddressPicker` (`components/address/AddressPicker.tsx`) is the search on its own. It lists "Used before", when it gets such addresses, and then "Suggestions" from 3 characters. Nothing is ever marked by itself. The credits to Geoapify and OpenStreetMap always show between the label and the field: they are required. There they never lie under the list, and Tab goes from the field straight to the fields it fills in. After half a second without an answer it says "Searching…", and after a choice that the address is filled in below. When search is not available it says to enter the address below.
 
+## Cookie banner
+
+`TagManager` (`components/tag-manager.tsx`, styles in `consent.css`): a flat bar along the bottom until the visitor chooses. "Accept all" and "Reject all" are both line buttons of the same size, because neither is the main thing to do on the page and one must not be easier than the other. Gold is only for "Save settings".
+
+The settings fill the screen, like search. For members under 18 there is no marketing switch, and a sentence says why. A switch is square and says "On" or "Off". They open again with "Cookie settings" in the footer, so nothing floats over the page. The banner does not move, take the focus or dim the page.
+
 ## Still to come
 
 Story blocks are designed but not built. Add them with the page that first needs them.

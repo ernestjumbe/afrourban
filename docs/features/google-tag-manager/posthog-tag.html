@@ -1,0 +1,113 @@
+<script>
+/*
+ * AfroUrban: which pages people visit, for PostHog.
+ * Paste this whole file into a Custom HTML tag in Google Tag Manager. See posthog.md.
+ * Change it here first: tests in frontend/tests/unit/lib/posthog-tag.test.ts check this file.
+ * Plain old JavaScript, and never two opening curly brackets in a row: Tag Manager reads those as a variable.
+ */
+(function () {
+  // From AfroUrban's own PostHog project (EU). Public by nature: every browser that sends a visit has to know it.
+  var TOKEN = 'phc_qTswE9cjFAcV8C2chiqWGe5bXvyLXDkvjyWvwKWXSU5x';
+  // Pinned, so that PostHog cannot change what runs here. A new version needs its own checksum.
+  var VERSION = '1.467.14';
+  var INTEGRITY = 'sha384-IwUgro8dFR+SyqtoOMmRvfrVDCtbfFWuw3N2jdQcsAKknRMqo85SV5OPe3ARVyKD';
+
+  /** Whether someone switched analytics off: just now, or in another tab. The cookie banner keeps the choice under this name. */
+  function isRefused() {
+    try {
+      return window.localStorage.getItem('stcm.consent.analytics') === 'false';
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /** Take out what says who someone is or what they looked for: usernames, game codes, attempts, searches, tokens, email addresses. */
+  function cleanText(text) {
+    // An address on its own ends at the first ? or #. Inside a sentence it also ends at a space, quote or bracket.
+    return (/^(https?:\/)?\/\S*$/.test(text) ? text.replace(/[?#].*$/, '') : text)
+      .replace(/((?:https?:\/)?\/[^\s'"<>()?#]*)[?#][^\s'"<>()]*/g, '$1')
+      .replace(/\/members\/[^\s'"<>()\/?#:]+/g, '/members/[username]')
+      .replace(/\/quizzes\/games\/[^\s'"<>()\/?#:]+/g, '/quizzes/games/[code]')
+      .replace(/\/quizzes\/attempts\/[^\s'"<>()\/?#:]+/g, '/quizzes/attempts/[attemptId]')
+      .replace(/\/account\/(hosting|brand-spaces)\/[^\s'"<>()\/?#:]+\/edit/g, '/account/$1/[id]/edit')
+      .replace(/[^\s@'"<>()\/:]+@[^\s@'"<>()\/:]+\.[a-z]{2,}/gi, '[email]');
+  }
+
+  function clean(value) {
+    if (typeof value === 'string') {
+      return cleanText(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map(clean);
+    }
+    if (value && Object.prototype.toString.call(value) === '[object Object]') {
+      var copy = {};
+      Object.keys(value).forEach(function (key) {
+        copy[key] = clean(value[key]);
+      });
+      return copy;
+    }
+    return value;
+  }
+
+  function beforeSend(event) {
+    // Leaving a page sends something too, also when the page loads again because of a refusal.
+    if (!event || isRefused()) {
+      return null;
+    }
+    // We keep no profiles of people.
+    delete event.$set;
+    delete event.$set_once;
+    event.properties = clean(event.properties);
+    // Page titles hold names of members, and this is what someone typed into a search engine.
+    delete event.properties.title;
+    delete event.properties.ph_keyword;
+    event.properties.environment = /(^|\.)afrourban\.co$/.test(window.location.hostname) ? 'production' : 'development';
+    return event;
+  }
+
+  function start() {
+    window.posthog.init(TOKEN, {
+      api_host: 'https://eu.i.posthog.com',
+      ui_host: 'https://eu.posthog.com',
+      defaults: '2026-08-29',
+      // Visits, also when Next.js changes the page without loading it again, and how long they last.
+      capture_pageview: 'history_change',
+      capture_pageleave: true,
+      // Nobody gets a profile, and nothing ties a visit to an account.
+      person_profiles: 'never',
+      // A random number for this browser, and no cookies.
+      persistence: 'localStorage',
+      // Hides the click numbers of ad services.
+      mask_personal_data_properties: true,
+      before_send: beforeSend,
+      // Clicks hold the text that was clicked, such as names and answers. A replay records everything. Sentry has the errors.
+      autocapture: false,
+      rageclick: false,
+      capture_dead_clicks: false,
+      capture_heatmaps: false,
+      capture_exceptions: false,
+      capture_performance: false,
+      disable_session_recording: true,
+      disable_surveys: true,
+      disable_product_tours: true,
+      disable_conversations: true,
+      // So that a switch in PostHog cannot turn any of this on.
+      advanced_disable_flags: true,
+      disable_external_dependency_loading: true
+    });
+  }
+
+  if (!/^phc_\w+$/.test(TOKEN)) {
+    return;
+  }
+
+  var script = document.createElement('script');
+
+  script.src = 'https://eu-assets.i.posthog.com/static/' + VERSION + '/array.js';
+  script.integrity = INTEGRITY;
+  script.crossOrigin = 'anonymous';
+  script.onload = start;
+  document.head.appendChild(script);
+})();
+</script>
