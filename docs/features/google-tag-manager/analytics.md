@@ -23,13 +23,13 @@ So the tag uses Google's own switch to stop a property (`ga-disable-G-7DSB0CJF80
 
 ## Turn it on
 
-Steps 1 to 4 were done on 29 December 2026. The tag is in the Default Workspace and is not published.
+Steps 1 to 5 were done on 29 December 2026. The tag is in the Default Workspace and is not published.
 
 1. **Done.** Tag Manager, container `GTM-KC7L74CC`: Tags, New, **Custom HTML**. Paste the whole file. Leave "Support document.write" off.
 2. **Done.** Advanced settings, Consent settings: "Require additional consent for tag to fire", `analytics_storage`.
 3. **Done.** Trigger: **All Pages**, once per page. Name it "Google Analytics". Tag Manager warns about gtag commands in custom HTML. That is fine here: the tag does not use Tag Manager's data layer.
 4. **Done.** Try it in Preview with `https://localhost:3443`. A `page_view` should appear in Analytics under Admin, DebugView. Preview only connects if analytics was already accepted in that browser: accept it in the banner, and then start Preview again. Do not start on `/login` while logged in, because it redirects.
-5. Analytics, Admin, Data filters: set "Internal Traffic" to active. Visits from any address other than `afrourban.co` are marked as internal, and are then left out.
+5. **Done.** Analytics, Admin, Data filters: "Internal Traffic" is active. The tag marks visits from any address other than `afrourban.co` and its subdomains as internal, and Analytics throws them away for good. To test the tag on your computer again, set the filter to "Testing" first and back to "Active" afterwards.
 6. Publish the [cookie text](launch.md#cookie-policy-text-to-publish) and the [Privacy Policy text](../quizzes-only-launch/launch.md#privacy-policy), and then the container.
 
 To stop it, pause the tag and publish.
