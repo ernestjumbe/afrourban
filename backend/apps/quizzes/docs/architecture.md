@@ -18,7 +18,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 - **One in-progress attempt.** A partial unique constraint on (`user`, `quiz`) where `status = in_progress` guarantees it.
 - **History is protected.** `QuizAttempt.quiz`, `QuizAttemptQuestion.question` and `QuizAttemptQuestion.selected_choice` use `PROTECT`, so quizzes, questions and choices that appear in attempts cannot be deleted. Deleting a user cascades to their attempts.
 - **Bookmarks are private.** [QuizBookmark](../models.py) links one user to one quiz. It goes with either of them and never stops a quiz from being deleted. It is not in the admin, its text names nobody, and the admin's delete pages leave it out ([HidePrivateRelationsMixin](../../common/admin.py)). See [Bookmarks](#bookmarks).
-- **Fail-closed staff permissions.** [StaffModelPermissionMixin](../permissions.py) maps HTTP methods to Django model permissions. `HasPermission` allows a request when the required permission is falsy, so an unmapped method returns the sentinel `quizzes.__unmapped__`, which no user holds.
+- **Fail-closed staff permissions.** [StaffModelPermissionMixin](../../users/permissions.py), shared with the users app, maps HTTP methods to Django model permissions. `HasPermission` allows a request when the required permission is falsy, so an unmapped method returns the sentinel `users.__unmapped__`, which no user holds.
 
 ## Authoring rules
 
@@ -47,7 +47,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 - **Routes.** [urls.py](../urls.py) mounts 14 route paths under `/api/v1/admin/quizzes/`: `tags/`, `questions/` (with `activate/`, `deactivate/` and `choices/`), and the quiz routes (`publish/`, `unpublish/`, `questions/` to attach and detach). `tags/` and `questions/` are matched before `<int:quiz_id>/`.
 - **Views.** One `Admin*Api` class per route group in [apis.py](../apis.py). Each lists a `required_permissions` entry for every method it implements, for example `POST` to `quizzes.add_quiz`. Attach, detach, publish and unpublish need `change_quiz`; activate and deactivate need `change_question`; choice routes use the choice model permissions.
 - **Access.** The scope is staff: `is_staff` plus the Django model permission, or a superuser. A non-staff user who holds the permission is still denied. `HasPermission` decides with `user.has_perm()`; the JWT carries no permissions.
-- **Fail closed.** [StaffModelPermissionMixin](../permissions.py) returns `quizzes.__unmapped__` for an unmapped method so `HasPermission` never allows it.
+- **Fail closed.** [StaffModelPermissionMixin](../permissions.py) returns `users.__unmapped__` for an unmapped method so `HasPermission` never allows it.
 - **Lists.** Every list returns `count`, `next`, `previous`, `results`, with `page` (default 1) and `page_size` (default 20, capped at 100). The `tags` filter means "has all of these tags". The tag list has a `kind` filter.
 - **Places.** Quizzes accept `country_codes` and `region_codes`. An unknown code is a `400` on that field. Leaving a field out of a `PATCH` changes nothing, and an empty list clears it. An empty `PATCH` on a tag changes nothing either.
 - **Errors.** Coded errors appear as a top-level `code` in the Problem Details body. Detach of a question that is not attached is a `404`.

@@ -19,7 +19,11 @@ from rest_framework_simplejwt.views import (
 )
 
 from apps.legal.utils import get_client_ip, get_user_agent
-from apps.users.permissions import IsStaffUser, IsSuperUser
+from apps.users.permissions import (
+    STAFF_PERMISSION_CLASSES,
+    IsSuperUser,
+    StaffModelPermissionMixin,
+)
 from apps.users.selectors import (
     account_deletion_blockers,
     account_deletion_request_get_pending,
@@ -79,6 +83,7 @@ from apps.users.services import (
     role_delete,
     role_update,
     user_activate,
+    user_change_check,
     username_change,
     user_create,
     user_deactivate,
@@ -332,14 +337,15 @@ class LogoutApi(APIView):
 # =============================================================================
 
 
-class AdminUserListApi(APIView):
+class AdminUserListApi(StaffModelPermissionMixin, APIView):
     """Admin view for listing users.
 
     GET /api/v1/admin/users/
     List all users with pagination, filtering, and search.
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {"GET": "users.view_customuser"}
     serializer_class = AdminUserListSerializer
 
     def get(self, request: Request) -> Response:
@@ -410,14 +416,18 @@ class AdminUserListApi(APIView):
         )
 
 
-class AdminUserDetailApi(APIView):
+class AdminUserDetailApi(StaffModelPermissionMixin, APIView):
     """Admin view for user detail and updates.
 
     GET /api/v1/admin/users/{user_id}/
     PATCH /api/v1/admin/users/{user_id}/
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {
+        "GET": "users.view_customuser",
+        "PATCH": "users.change_customuser",
+    }
     serializer_class = AdminUserDetailSerializer
 
     def get(self, request: Request, user_id: int) -> Response:
@@ -458,6 +468,7 @@ class AdminUserDetailApi(APIView):
 
         data = input_serializer.validated_data
         updated_user = user_update(
+            actor=request.user,
             user=user,
             is_staff=data.get("is_staff"),
             group_ids=data.get("roles"),
@@ -471,13 +482,14 @@ class AdminUserDetailApi(APIView):
         return Response(output_serializer.data, status=status.HTTP_200_OK)
 
 
-class AdminUserActivateApi(APIView):
+class AdminUserActivateApi(StaffModelPermissionMixin, APIView):
     """Admin view for activating user accounts.
 
     POST /api/v1/admin/users/{user_id}/activate/
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {"POST": "users.change_customuser"}
     serializer_class = UserActivationOutputSerializer
 
     def post(self, request: Request, user_id: int) -> Response:
@@ -495,6 +507,7 @@ class AdminUserActivateApi(APIView):
         except User.DoesNotExist:
             raise NotFound("User not found.")
 
+        user_change_check(actor=request.user, user=user)
         activated_user = user_activate(user=user)
         serializer = UserActivationOutputSerializer(
             {
@@ -508,13 +521,14 @@ class AdminUserActivateApi(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class AdminUserDeactivateApi(APIView):
+class AdminUserDeactivateApi(StaffModelPermissionMixin, APIView):
     """Admin view for deactivating user accounts.
 
     POST /api/v1/admin/users/{user_id}/deactivate/
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {"POST": "users.change_customuser"}
     serializer_class = UserActivationOutputSerializer
 
     def post(self, request: Request, user_id: int) -> Response:
@@ -536,6 +550,7 @@ class AdminUserDeactivateApi(APIView):
         if user.pk == request.user.pk:
             raise ValidationError({"detail": "You cannot deactivate your own account."})
 
+        user_change_check(actor=request.user, user=user)
         deactivated_user = user_deactivate(user=user)
         serializer = UserActivationOutputSerializer(
             {
@@ -549,14 +564,18 @@ class AdminUserDeactivateApi(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class AdminUserPermissionsApi(APIView):
+class AdminUserPermissionsApi(StaffModelPermissionMixin, APIView):
     """Admin view for managing user permissions.
 
     GET /api/v1/admin/users/{user_id}/permissions/
     PUT /api/v1/admin/users/{user_id}/permissions/
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {
+        "GET": "users.view_customuser",
+        "PUT": "users.change_customuser",
+    }
     serializer_class = PermissionsOutputSerializer
 
     def get(self, request: Request, user_id: int) -> Response:
@@ -597,6 +616,7 @@ class AdminUserPermissionsApi(APIView):
         input_serializer.is_valid(raise_exception=True)
 
         permissions = user_permissions_set(
+            actor=request.user,
             user=user,
             permission_ids=input_serializer.validated_data["permission_ids"],
         )
@@ -617,14 +637,18 @@ class AdminUserPermissionsApi(APIView):
 # =============================================================================
 
 
-class AdminRoleListApi(APIView):
+class AdminRoleListApi(StaffModelPermissionMixin, APIView):
     """Admin view for listing and creating roles.
 
     GET /api/v1/admin/users/roles/
     POST /api/v1/admin/users/roles/
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {
+        "GET": "auth.view_group",
+        "POST": "auth.add_group",
+    }
     serializer_class = RoleListSerializer
 
     def get(self, request: Request) -> Response:
@@ -650,6 +674,7 @@ class AdminRoleListApi(APIView):
         input_serializer.is_valid(raise_exception=True)
 
         role = role_create(
+            actor=request.user,
             name=input_serializer.validated_data["name"],
             permission_ids=input_serializer.validated_data.get("permission_ids"),
         )
@@ -667,7 +692,7 @@ class AdminRoleListApi(APIView):
         return Response(output_data, status=status.HTTP_201_CREATED)
 
 
-class AdminRoleDetailApi(APIView):
+class AdminRoleDetailApi(StaffModelPermissionMixin, APIView):
     """Admin view for role detail, update, and deletion.
 
     GET /api/v1/admin/users/roles/{role_id}/
@@ -675,7 +700,12 @@ class AdminRoleDetailApi(APIView):
     DELETE /api/v1/admin/users/roles/{role_id}/
     """
 
-    permission_classes = [IsStaffUser]
+    permission_classes = STAFF_PERMISSION_CLASSES
+    required_permissions = {
+        "GET": "auth.view_group",
+        "PATCH": "auth.change_group",
+        "DELETE": "auth.delete_group",
+    }
     serializer_class = RoleDetailSerializer
 
     def get(self, request: Request, role_id: int) -> Response:
@@ -726,6 +756,7 @@ class AdminRoleDetailApi(APIView):
                 raise ValidationError({"name": "A role with this name already exists."})
 
         updated_role = role_update(
+            actor=request.user,
             role=role,
             name=data.get("name"),
             permission_ids=data.get("permission_ids"),

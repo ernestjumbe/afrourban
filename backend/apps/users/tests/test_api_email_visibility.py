@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
 from apps.profiles.tests.factories import ProfileFactory
@@ -49,6 +50,9 @@ def test_admin_user_detail_keeps_email_visible_for_staff():
     """Authorized staff operations should retain non-owned email visibility."""
 
     staff_user = StaffUserFactory()
+    staff_user.user_permissions.add(
+        Permission.objects.get(codename="view_customuser")
+    )
     subject = UserFactory(email="managed-user@example.com")
     ProfileFactory(user=staff_user)
     ProfileFactory(user=subject)

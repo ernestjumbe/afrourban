@@ -81,20 +81,20 @@ their documentation visibility.
 | GET | `/api/v1/notifications/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/notifications/unread-count/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/notifications/read/` | authenticated | authenticated user | no | yes |
-| GET | `/api/v1/admin/users/` | staff | staff user | no | yes |
-| GET | `/api/v1/admin/users/{user_id}/` | staff | staff user | no | yes |
-| PATCH | `/api/v1/admin/users/{user_id}/` | staff | staff user | no | yes |
-| POST | `/api/v1/admin/users/{user_id}/activate/` | staff | staff user | no | yes |
-| POST | `/api/v1/admin/users/{user_id}/deactivate/` | staff | staff user | no | yes |
+| GET | `/api/v1/admin/users/` | staff | staff user + `users.view_customuser` | no | yes |
+| GET | `/api/v1/admin/users/{user_id}/` | staff | staff user + `users.view_customuser` | no | yes |
+| PATCH | `/api/v1/admin/users/{user_id}/` | staff | staff user + `users.change_customuser` | no | yes |
+| POST | `/api/v1/admin/users/{user_id}/activate/` | staff | staff user + `users.change_customuser` | no | yes |
+| POST | `/api/v1/admin/users/{user_id}/deactivate/` | staff | staff user + `users.change_customuser` | no | yes |
 | POST | `/api/v1/admin/users/{user_id}/deletion/` | staff | superuser | no | yes |
 | DELETE | `/api/v1/admin/users/{user_id}/deletion/` | staff | superuser | no | yes |
-| GET | `/api/v1/admin/users/{user_id}/permissions/` | staff | staff user | no | yes |
-| PUT | `/api/v1/admin/users/{user_id}/permissions/` | staff | staff user | no | yes |
-| GET | `/api/v1/admin/users/roles/` | staff | staff user | no | yes |
-| POST | `/api/v1/admin/users/roles/` | staff | staff user | no | yes |
-| GET | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
-| PATCH | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
-| DELETE | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
+| GET | `/api/v1/admin/users/{user_id}/permissions/` | staff | staff user + `users.view_customuser` | no | yes |
+| PUT | `/api/v1/admin/users/{user_id}/permissions/` | staff | staff user + `users.change_customuser` | no | yes |
+| GET | `/api/v1/admin/users/roles/` | staff | staff user + `auth.view_group` | no | yes |
+| POST | `/api/v1/admin/users/roles/` | staff | staff user + `auth.add_group` | no | yes |
+| GET | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user + `auth.view_group` | no | yes |
+| PATCH | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user + `auth.change_group` | no | yes |
+| DELETE | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user + `auth.delete_group` | no | yes |
 | GET | `/api/v1/quizzes/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/filters/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/tags/` | authenticated | authenticated user | no | yes |
@@ -194,6 +194,23 @@ their documentation visibility.
   only `detail`, whether or not the account exists. The link is sent by email.
 - `POST /api/v1/auth/password/reset/confirm/` takes `{"token", "password",
   "password_confirm"}`. A bad, used or expired link returns `400` with a `token` error.
+
+## Staff User and Role Notes
+
+- Every method under `/api/v1/admin/users/` except `deletion/` needs staff status and
+  the Django model permission in the table. Without either, the answer is `403`.
+  Superusers hold every permission.
+- Staff who are not superusers can hand out only what they hold. Each refusal is a
+  `403` that changes nothing, with one of these codes:
+  - `permission_not_held`: `PUT …/permissions/`, `POST …/roles/` or
+    `PATCH …/roles/{role_id}/` would add a permission that the caller does not hold,
+    directly or through a role.
+  - `role_not_held`: `PATCH …/{user_id}/` would add a role that the caller does not
+    have. Holding the same permissions is not enough, because a role also carries policies.
+  - `superuser_protected`: `PATCH`, `activate/`, `deactivate/` or `PUT …/permissions/`
+    on a superuser.
+- The same rules apply to the caller's own account. Permissions and roles that are
+  already there may be sent again or left out, whoever holds them.
 
 ## Account Deletion Notes
 

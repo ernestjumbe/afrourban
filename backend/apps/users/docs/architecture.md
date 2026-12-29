@@ -22,7 +22,8 @@ The users app owns authentication identity and account lifecycle. [Routes](../ur
   - Once a Terms of Service version is published, `RegisterInputSerializer` requires `accept_terms` and the current `terms_version`. A stale version gives 409 `terms_version_outdated`.
   - `user_create` records a `TermsAcceptance` (source `registration`, with IP and user agent) in the same transaction.
   - See [legal architecture](../../legal/docs/architecture.md).
-- **Administration uses staff status.** [Admin views](../apis.py) use `IsStaffUser`, not a superuser-only permission. They manage staff status, groups, direct permissions, activation, and roles. Self-deactivation is rejected; deleting an assigned role requires `force=true`. These controls are not a general policy engine.
+- **Administration needs staff status and a model permission.** [Admin views](../apis.py) use `STAFF_PERMISSION_CLASSES` and `StaffModelPermissionMixin` from [permissions.py](../permissions.py), which the quizzes app shares. Each method names its permission: `users.view_customuser` or `users.change_customuser` for accounts, and the `auth.*_group` permissions for roles. A method without one is refused. Account deletion stays with superusers. Self-deactivation is rejected; deleting an assigned role requires `force=true`. These controls are not a general policy engine.
+- **Nobody hands out more than they hold.** [Services](../services.py) that change permissions or roles take an `actor`. An actor who is not a superuser can add only permissions they hold and roles they have, to themselves or to anyone, and `user_change_check` refuses any change to a superuser. Activation and deactivation call that check in the view, because the account deletion services use the same functions without an actor. These rules cover the API only: the Django admin uses Django's own rules, where anyone with `users.change_customuser` can set every field of an account.
 
 ## Component relationships
 
