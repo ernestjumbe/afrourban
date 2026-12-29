@@ -12,6 +12,7 @@ export const accountSections: readonly AccountSectionLink[] = [
     { label: 'Profile', href: '/account/profile' },
     { label: 'Followers', href: '/account/followers', isForMembers: true },
     { label: 'Privacy', href: '/account/privacy', isForMembers: true },
+    { label: 'Saved quizzes', href: '/account/quizzes' },
     ...(EVENTS_AND_BRAND_SPACES_ENABLED
         ? [
               { label: 'Saved events', href: '/account/events' },

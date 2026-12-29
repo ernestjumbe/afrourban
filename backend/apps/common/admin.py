@@ -9,16 +9,20 @@ from django.contrib import admin
 from django.utils.text import capfirst
 
 # By label, because this app must not import the domain apps.
-PRIVATE_MODELS = ("events.EventBookmark", "notifications.Notification")
+PRIVATE_MODELS = (
+    "events.EventBookmark",
+    "notifications.Notification",
+    "quizzes.QuizBookmark",
+)
 
 
 class HidePrivateRelationsMixin(admin.ModelAdmin):
     """Keep bookmarks and notifications off the delete pages.
 
     Django lists and counts every row that goes with an object, also of models that are
-    not in the admin. Staff would see how many people bookmarked an event. Neither model
-    can be among the protected rows or the missing permissions: both only cascade, and
-    neither is registered in the admin.
+    not in the admin. Staff would see how many people bookmarked an event or a quiz. None
+    of these models can be among the protected rows or the missing permissions: they only
+    cascade, and are not registered in the admin.
     """
 
     def get_deleted_objects(

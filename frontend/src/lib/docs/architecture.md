@@ -22,6 +22,7 @@
 - [auth/django.ts](../auth/django.ts) `acceptTerms()` posts a Terms acceptance and returns a `DjangoApiResult`. A stale version is `rejected` with status 409 and code `TERMS_VERSION_OUTDATED`.
 - `legalNavigation` in [site-config.ts](../site-config.ts) feeds the footer legal links.
 - [topics.ts](../topics.ts) decides every topic colour. `quizTopic()` takes a quiz's tags and uses the colour that staff gave its first topic. The list of tag names in it is only for a backend one release behind: remove it one release after the tag kinds are live. [quiz-tag.ts](../quiz-tag.ts) is the schema of such a tag.
+- [bookmarks.ts](../bookmarks.ts) has what Django answers about a bookmark and what a bookmark action tells its button, for events and quizzes.
 - [display-font.ts](../display-font.ts) `displayFontClass()` sets a heading in the text font when it has letters the headline font lacks.
 - The proxy reads reserved prefixes and sets `x-afrourban-pathname` and `x-afrourban-search` (the query string), overwriting anything the browser sent. For `/account`, `/notifications`, `/saved`, or `/settings` (and their sub-paths), it sets `x-afrourban-auth-mode: reserved` on the forwarded request and, when there is no session, redirects to `/login?callbackUrl=<path>`.
 

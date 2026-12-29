@@ -1,4 +1,5 @@
-"""Error reports do not say who bookmarked an event, or which address somebody looks for.
+"""Error reports do not say who bookmarked an event or a quiz, or which address somebody
+looks for.
 
 Reports are made by the real SDK and caught just before they would be sent.
 """
@@ -29,6 +30,9 @@ from apps.events.services import event_update
 from apps.events.tests.factories import EventBookmarkFactory, EventFactory
 from apps.notifications.models import Notification
 from apps.places import geoapify
+from apps.quizzes.models import Quiz, QuizBookmark
+from apps.quizzes.tests.factories import QuizBookmarkFactory
+from apps.users.models import CustomUser
 from apps.users.tests.factories import UserFactory
 from config.sentry import sentry_init
 
@@ -100,6 +104,27 @@ def _frames(report: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _fail(method: str, url: str, *, caller: CustomUser, table: str) -> None:
+    """Send a request whose queries on this table fail."""
+
+    def refuse(execute: Any, sql: str, params: Any, *args: Any) -> Any:
+        if f'"{table}"' in sql:
+            raise IntegrityError("refused")
+        return execute(sql, params, *args)
+
+    client = APIClient(raise_request_exception=False)
+    client.force_authenticate(caller)
+    with connection.execute_wrapper(refuse):
+        assert client.generic(method.upper(), url).status_code == 500
+
+
+def _assert_names_nobody(reports: Reports, caller: CustomUser) -> None:
+    [report] = reports
+    text = json.dumps(report)
+    assert str(HOLDER_ID) not in text
+    assert caller.email not in text
+
+
 @pytest.mark.django_db
 def test_a_failed_change_names_nobody(reports: Reports, event: Event) -> None:
     with connection.execute_wrapper(_refuse_notifications):
@@ -148,23 +173,35 @@ def test_a_failed_removal_names_nobody(
 def test_a_failed_events_request_does_not_name_the_caller(
     reports: Reports, event: Event, method: str, path: str, table: str
 ) -> None:
-    def refuse(execute: Any, sql: str, params: Any, *args: Any) -> Any:
-        if table in sql:
-            raise IntegrityError("refused")
-        return execute(sql, params, *args)
-
     holder = event.bookmarks.get().user
-    client = APIClient(raise_request_exception=False)
-    client.force_authenticate(holder)
     url = "/api/v1/events/" + path.format(event_id=event.pk)
-    with connection.execute_wrapper(refuse):
-        response = client.generic(method.upper(), url)
 
-    assert response.status_code == 500
-    [report] = reports
-    text = json.dumps(report)
-    assert str(HOLDER_ID) not in text
-    assert holder.email not in text
+    _fail(method, url, caller=holder, table=table)
+
+    _assert_names_nobody(reports, holder)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("method", "path", "table"),
+    [
+        ("get", "bookmarks/", QuizBookmark._meta.db_table),
+        ("get", "{quiz_id}/bookmark/", QuizBookmark._meta.db_table),
+        ("post", "{quiz_id}/bookmark/", QuizBookmark._meta.db_table),
+        ("delete", "{quiz_id}/bookmark/", QuizBookmark._meta.db_table),
+        # Before the bookmark service runs.
+        ("post", "{quiz_id}/bookmark/", Quiz._meta.db_table),
+    ],
+)
+def test_a_failed_quiz_bookmark_request_does_not_name_the_caller(
+    reports: Reports, method: str, path: str, table: str
+) -> None:
+    bookmark = QuizBookmarkFactory.create(user=UserFactory.create(pk=HOLDER_ID))
+    url = "/api/v1/quizzes/" + path.format(quiz_id=bookmark.quiz_id)
+
+    _fail(method, url, caller=bookmark.user, table=table)
+
+    _assert_names_nobody(reports, bookmark.user)
 
 
 @pytest.mark.django_db

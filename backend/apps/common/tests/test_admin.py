@@ -1,4 +1,5 @@
-"""The admin's delete pages say nothing about bookmarks (event change FR-26)."""
+"""The admin's delete pages say nothing about bookmarks (event change FR-26,
+quiz bookmarks FR-24)."""
 
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ from apps.events.tests.factories import (
 )
 from apps.notifications.models import Notification, NotificationKind
 from apps.organizations.models import Organization
+from apps.quizzes.models import Quiz, QuizBookmark
+from apps.quizzes.tests.factories import QuizBookmarkFactory
 from apps.users.models import CustomUser
 
 pytestmark = pytest.mark.django_db
@@ -51,6 +54,16 @@ def user() -> CustomUser:
         recipient=event.owner, kind=NotificationKind.EVENT_CHANGED, event=other
     )
     return event.owner
+
+
+@pytest.fixture
+def quiz() -> Quiz:
+    return QuizBookmarkFactory.create(quiz__title="Highlife legends").quiz
+
+
+@pytest.fixture
+def player() -> CustomUser:
+    return QuizBookmarkFactory.create(user__email="player@example.com").user
 
 
 def _page(client: Client, target: Any, *, selected: bool) -> str:
@@ -87,6 +100,35 @@ def test_delete_pages_list_events_but_nothing_private(
     assert "bookmark" not in page.lower()
     assert "notification" not in page.lower()
     assert "<ul></ul>" not in re.sub(r"\s", "", page)
+
+
+@pytest.mark.parametrize("selected", [False, True])
+@pytest.mark.parametrize(
+    ("target", "title"),
+    [("quiz", "Highlife legends"), ("player", "player@example.com")],
+)
+def test_delete_pages_do_not_mention_quiz_bookmarks(
+    request: pytest.FixtureRequest,
+    admin_client: Client,
+    target: str,
+    title: str,
+    selected: bool,
+) -> None:
+    page = _page(admin_client, request.getfixturevalue(target), selected=selected)
+
+    assert title in page
+    assert "bookmark" not in page.lower()
+
+
+def test_deleting_a_quiz_still_deletes_its_bookmarks(
+    admin_client: Client, quiz: Quiz
+) -> None:
+    url = reverse("admin:quizzes_quiz_delete", args=[quiz.pk])
+
+    assert admin_client.post(url, {"post": "yes"}).status_code == 302
+
+    assert not Quiz.objects.exists()
+    assert not QuizBookmark.objects.exists()
 
 
 def test_deleting_still_deletes_the_private_rows(

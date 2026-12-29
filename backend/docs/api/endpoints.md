@@ -101,6 +101,10 @@ their documentation visibility.
 | GET | `/api/v1/quizzes/question-of-the-day/` | public | none | yes | yes |
 | POST | `/api/v1/quizzes/question-of-the-day/answers/` | public | none | yes | yes |
 | GET | `/api/v1/quizzes/{quiz_id}/` | public | none | yes | yes |
+| GET | `/api/v1/quizzes/bookmarks/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/{quiz_id}/bookmark/` | authenticated | authenticated user | no | yes |
+| POST | `/api/v1/quizzes/{quiz_id}/bookmark/` | authenticated | authenticated user | no | yes |
+| DELETE | `/api/v1/quizzes/{quiz_id}/bookmark/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/quizzes/{quiz_id}/attempts/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/attempts/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/attempts/{attempt_id}/` | authenticated | authenticated user | no | yes |
@@ -490,6 +494,12 @@ their documentation visibility.
   `not_played` and `search`. Unknown tags and places find nothing.
 - `GET /api/v1/quizzes/filters/` lists what published quizzes have: `topics`, `periods`,
   `tags`, `regions` (with `parent`) and `countries` (with `region`).
+- `GET /api/v1/quizzes/bookmarks/` lists the caller's own bookmarked quizzes, newest
+  bookmark first, in the same form as `GET /api/v1/quizzes/`. It has `page` and
+  `page_size` only, and leaves out unpublished quizzes.
+- `GET`, `POST` and `DELETE` on `/api/v1/quizzes/{quiz_id}/bookmark/` return
+  `{"is_bookmarked": true}` or `false`. Only `POST` gives a `404`, for an unknown or
+  unpublished quiz. No other answer says anything about bookmarks.
 - A tag has a `kind` (`topic`, `period`, `other`) and a `colour`, which is empty unless
   it is a topic with one. `position` orders the periods. A quiz has `countries` and `regions` with `code` and `name`.
 - Staff set `kind`, `colour` and `position` on a tag, and `country_codes` and

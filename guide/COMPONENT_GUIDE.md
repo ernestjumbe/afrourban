@@ -103,9 +103,13 @@ When a second button would lose someone's work, use `<details className="start-a
 
 `EventBlocks` and `EventRows` (`app/events/_components/EventRows.tsx`): a host's upcoming events as full-width topic blocks, and past or bookmarked events as quiet `rows` with a topic mark, which is thread-coloured for an event without a topic. `renderAction` puts a button in each row, above the link that covers the row. `detailLines` puts lines of your own below the title, with the button beside them at every width. Without it, the button stands below the text on a phone.
 
+## Saved quiz rows
+
+`SavedQuizRows` (`app/quizzes/_components/SavedQuizRows.tsx`): the viewer's own bookmarked quizzes as quiet `rows` with a topic mark. The note has the facts and then how they did: "Music quiz, Ghana, easy, 5 questions. Your best: 3 of 5". `renderAction` puts a button in each row, as in `EventRows`.
+
 ## Bookmark button
 
-`BookmarkButton` (`app/events/_components/BookmarkButton.tsx`): "Bookmark" and "Bookmarked", with a bookmark icon that is an outline and then filled in. It is a line button, and `btn btn-on-topic-line` on a topic block. It asks no question, because a second press undoes it. It keeps the focus, tells screen readers what happened, and says when it failed. Its hidden label has the event's title. `refreshes` loads the page again, so that coming back shows the right state. Leave it off in a list of bookmarks, or the row goes away before a wrong press can be undone. In such a list `inList` makes it "Remove", and then "Undo" with "Removed" beside it. Put it last among buttons: its width changes, and its error takes the line below. Show it only to signed-in visitors.
+`BookmarkButton` for events (`app/events/_components/BookmarkButton.tsx`) and `QuizBookmarkButton` for quizzes (`app/quizzes/_components/QuizBookmarkButton.tsx`). Both are `BookmarkToggle` (`components/bookmark-button.tsx`), so change how it works only there: "Bookmark" and "Bookmarked", with a bookmark icon that is an outline and then filled in. It is a line button, and `btn btn-on-topic-line` on a topic block. It asks no question, because a second press undoes it. It keeps the focus, tells screen readers what happened, and says when it failed. Its hidden label has the title of the event or quiz. `refreshes` loads the page again, so that coming back shows the right state. Leave it off in a list of bookmarks, or the row goes away before a wrong press can be undone. In such a list `inList` makes it "Remove", and then "Undo" with "Removed" beside it. Put it last among buttons: its width changes, and its error takes the line below. Show it only to signed-in visitors.
 
 ## Facts
 

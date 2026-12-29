@@ -9,7 +9,7 @@ import { answerQuestionAction, nextQuestionAction, type PlayStep } from '@/app/q
 const refresh = vi.fn();
 const router = { refresh };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
-vi.mock('@/app/quizzes/actions', () => ({ answerQuestionAction: vi.fn(), nextQuestionAction: vi.fn(), startQuizAction: vi.fn() }));
+vi.mock('@/app/quizzes/actions', () => ({ answerQuestionAction: vi.fn(), nextQuestionAction: vi.fn(), startQuizAction: vi.fn(), bookmarkQuizAction: vi.fn(), removeQuizBookmarkAction: vi.fn() }));
 
 const question = (id: number, position: number): PlayStep => ({
     kind: 'question',

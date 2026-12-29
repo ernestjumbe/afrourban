@@ -27,6 +27,7 @@ from apps.quizzes.models import (
     Quiz,
     QuizAttempt,
     QuizAttemptQuestion,
+    QuizBookmark,
     QuizLength,
     Tag,
     TagKind,
@@ -256,6 +257,32 @@ def quizzes_not_played(*, queryset: QuerySet[Quiz], user: Any) -> QuerySet[Quiz]
         user=user, quiz=OuterRef("pk"), status=AttemptStatus.COMPLETED
     )
     return queryset.filter(~Exists(finished))
+
+
+def quiz_is_bookmarked(*, user: Any, quiz_id: int) -> bool:
+    """Whether the user has bookmarked the quiz. ``False`` for an unknown quiz."""
+
+    # Asking for the quiz by its key also copes with a number too large to store.
+    return QuizBookmark.objects.filter(
+        user=user, quiz__in=Quiz.objects.filter(pk=quiz_id)
+    ).exists()
+
+
+def bookmarked_quiz_list(*, user: Any) -> QuerySet[Quiz]:
+    """Return the published quizzes the user has bookmarked, newest bookmark first.
+
+    Loaded as in ``quiz_list``. An unpublished quiz is left out, but its bookmark
+    stays, so it returns when the quiz is published again.
+    """
+
+    # A subquery, because a join would change ``active_question_count``.
+    bookmark = QuizBookmark.objects.filter(user=user, quiz=OuterRef("pk"))
+    return (
+        quiz_list(published_only=True)
+        .annotate(bookmarked_at=Subquery(bookmark.values("created_at")[:1]))
+        .filter(bookmarked_at__isnull=False)
+        .order_by("-bookmarked_at", "-pk")
+    )
 
 
 def quiz_filter_options() -> dict[str, list[Any]]:

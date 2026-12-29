@@ -50,7 +50,7 @@ vi.mock('@/app/quizzes/games/actions', () => ({
     startGameAction: vi.fn(),
 }));
 vi.mock('@/app/members/actions', () => ({ followAction: vi.fn(), unfollowAction: vi.fn() }));
-vi.mock('@/app/quizzes/actions', () => ({ startQuizAction: vi.fn(), nextQuestionAction: vi.fn(), answerQuestionAction: vi.fn() }));
+vi.mock('@/app/quizzes/actions', () => ({ startQuizAction: vi.fn(), nextQuestionAction: vi.fn(), answerQuestionAction: vi.fn(), bookmarkQuizAction: vi.fn(), removeQuizBookmarkAction: vi.fn() }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet: vi.fn(), djangoSend: vi.fn() }));
 vi.mock('@/lib/api/access-token', () => ({ readAccessToken: vi.fn() }));
 

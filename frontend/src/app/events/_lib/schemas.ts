@@ -112,9 +112,6 @@ export const EventListSchema = z.object({
     results: z.array(EventSchema),
 });
 
-/** `EventBookmarkSerializer`: what Django answers to a bookmark that was added or removed. */
-export const BookmarkResultSchema = z.object({ is_bookmarked: z.boolean() });
-
 /** `EventPlaceListSerializer`. */
 export const EventPlaceListSchema = z.object({
     results: z.array(z.object({ country: z.string(), city: z.string() })),

@@ -8,6 +8,7 @@ import FollowingPage from '@/app/members/[username]/following/page';
 import MemberPage from '@/app/members/[username]/page';
 import QuizzesPage from '@/app/members/[username]/quizzes/page';
 import type { EventItem } from '@/app/events/_lib/schemas';
+import type { Quiz } from '@/app/quizzes/_lib/schemas';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 import type { MemberProfile } from '@/lib/members/schemas';
@@ -126,7 +127,7 @@ describe('a profile', () => {
         expect(screen.getByRole('link', { name: 'Edit profile' })).toHaveAttribute('href', '/account/profile');
         expect(screen.getByRole('link', { name: 'Choose what people see' })).toHaveAttribute('href', '/account/privacy');
         expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
-        expect(screen.getAllByText('Only you see this.')).toHaveLength(4);
+        expect(screen.getAllByText('Only you see this.')).toHaveLength(5);
         expect(within(screen.getByRole('region', { name: 'Quizzes played alone' })).getByText('No quizzes yet.')).toBeInTheDocument();
         expect(screen.queryByText(/^More/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Nobody else sees/)).not.toBeInTheDocument();
@@ -206,7 +207,7 @@ describe('bookmarked events on a profile', () => {
         expect(section().getByRole('link', { name: 'See all 7 in Saved events, Coming up' })).toHaveAttribute('href', '/account/events#upcoming');
         expect(section().getAllByRole('link', { name: /^See all/ })).toHaveLength(1);
         expect(section().queryByRole('button')).not.toBeInTheDocument();
-        expect(screen.getAllByRole('region')[0]).toHaveAccessibleName('Saved events');
+        expect(screen.getAllByRole('region')[1]).toHaveAccessibleName('Saved events');
     });
 
     it('leave out a list with no events', async () => {
@@ -243,6 +244,61 @@ describe('bookmarked events on a profile', () => {
 
         expect(vi.mocked(djangoGet).mock.calls.map(([path]) => path)).toEqual(['/members/amara/']);
         expect(screen.queryByText(/bookmark/i)).not.toBeInTheDocument();
+    });
+});
+
+describe('saved quizzes on a profile', () => {
+    const SAVED = '/quizzes/bookmarks/?page_size=5';
+    const quiz = (id: number, title: string, changes: Partial<Quiz> = {}): Quiz => ({
+        id,
+        title,
+        difficulty: 'easy',
+        question_count: 5,
+        tags: [{ id: 2, name: 'Music', kind: 'topic', colour: 'music' }],
+        ...changes,
+    });
+    const played = quiz(1, 'Rivers of Africa', { best_correct_count: 3, best_total_questions: 5 });
+    const section = () => within(screen.getByRole('region', { name: 'Saved quizzes' }));
+    const NONE = /You have no saved quizzes yet/;
+
+    it('are on the page of the viewer, before the saved events', async () => {
+        await open({ follow_state: 'self', solo_quizzes: nobody }, { [SAVED]: ok(listOf([played, quiz(2, 'Capitals')], 12)) });
+
+        expect(section().getByText('Only you see this.')).toBeInTheDocument();
+        expect(section().getByRole('link', { name: 'Rivers of Africa' })).toHaveAttribute('href', '/quizzes/1');
+        expect(section().getByText('Music quiz, easy, 5 questions. Your best: 3 of 5')).toBeInTheDocument();
+        expect(section().getByText('Music quiz, easy, 5 questions')).toBeInTheDocument();
+        expect(section().getByRole('link', { name: 'See all 12 in Saved quizzes' })).toHaveAttribute('href', '/account/quizzes');
+        expect(section().queryByRole('button')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')).slice(0, 2)).toEqual(['Saved quizzes', 'Saved events']);
+    });
+
+    it('have no link to more when all of them are here', async () => {
+        await open({ follow_state: 'self' }, { [SAVED]: ok(listOf([played])) });
+
+        expect(section().queryByRole('link', { name: /^See all/ })).not.toBeInTheDocument();
+    });
+
+    it('say so when there are none', async () => {
+        await open({ follow_state: 'self' });
+
+        expect(section().getByText(NONE)).toBeInTheDocument();
+        expect(section().getByRole('link', { name: 'Find a quiz' })).toHaveAttribute('href', '/quizzes');
+    });
+
+    it('show what went wrong, and leave the rest of the page alone', async () => {
+        await open({ follow_state: 'self', solo_quizzes: solo }, { [SAVED]: failed(503, undefined, 'The service is unavailable.') });
+
+        expect(section().getByRole('alert')).toHaveTextContent('The service is unavailable.');
+        expect(section().queryByText(NONE)).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Highlife legends' })).toBeInTheDocument();
+    });
+
+    it.each(['none', 'following', 'requested', null] as const)('are not even asked for on another page (%s)', async (follow_state) => {
+        await open({ follow_state }, { [SAVED]: ok(listOf([played])) });
+
+        expect(vi.mocked(djangoGet).mock.calls.map(([path]) => path)).toEqual(['/members/amara/']);
+        expect(screen.queryByText(/saved/i)).not.toBeInTheDocument();
     });
 });
 

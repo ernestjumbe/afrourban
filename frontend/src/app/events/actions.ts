@@ -1,17 +1,16 @@
 'use server';
 
 import { djangoSend } from '@/lib/api/django-client';
+import { BookmarkResultSchema, type BookmarkActionResult as Result } from '@/lib/bookmarks';
 import { parseId } from '@/lib/parse-id';
-
-import { BookmarkResultSchema } from './_lib/schemas';
 
 /*
  * Bookmarks of the signed-in user. Neither action revalidates a page: on
  * `/account/events` that would take a removed event away at once, and a wrong
- * press could not be undone. `BookmarkButton` refreshes the pages that need it.
+ * press could not be undone. `BookmarkToggle` refreshes the pages that need it.
  */
 
-export type BookmarkActionResult = { ok: true; isBookmarked: boolean } | { ok: false; message: string };
+export type BookmarkActionResult = Result;
 
 const GONE = 'This event is not here any more.';
 

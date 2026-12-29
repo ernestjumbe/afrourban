@@ -1,7 +1,8 @@
 """Sentry, without the users whom an error is about.
 
-Bookmarks are private: nobody may learn who bookmarked an event, not from an error
-report either (docs/features/event-change-notifications/design.md, FR-23).
+Bookmarks are private: nobody may learn who bookmarked an event or a quiz, not from an
+error report either (docs/features/event-change-notifications/design.md, FR-23, and
+docs/features/quiz-bookmarks/design.md, FR-25).
 
 So are the addresses that people look for (docs/features/address-search/design.md, FR-41).
 """
@@ -13,9 +14,9 @@ from typing import Any
 
 import sentry_sdk
 
-# While one of these is on the stack, the variables hold who bookmarked an event, or an
-# address that somebody looks for. All of the events API is here, because its answers
-# say what the caller bookmarked.
+# While one of these is on the stack, the variables hold who bookmarked an event or a
+# quiz, or an address that somebody looks for. All of the events API is here, because its
+# answers say what the caller bookmarked. The quiz API is not: only its bookmark views do.
 _PRIVATE_MODULES = frozenset(
     {
         "apps.events.announcements",
@@ -23,6 +24,8 @@ _PRIVATE_MODULES = frozenset(
         "apps.events.bookmark_services",
         "apps.places.apis",
         "apps.places.geoapify",
+        "apps.quizzes.bookmark_apis",
+        "apps.quizzes.bookmark_services",
     }
 )
 

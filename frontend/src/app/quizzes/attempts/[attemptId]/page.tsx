@@ -6,6 +6,7 @@ import { FormMessage } from '@/components/account/form-message';
 import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
+import { BookmarkResultSchema } from '@/lib/bookmarks';
 import { parseId } from '@/lib/parse-id';
 import { pageMetadata } from '@/lib/share/metadata';
 import { quizTopic } from '@/lib/topics';
@@ -60,9 +61,12 @@ export default async function AttemptPage({ params }: { params: Promise<{ attemp
     const details = await djangoGet(`/quizzes/${quiz.id}/`, QuizSchema);
     const topic = quizTopic(details.ok ? details.data.tags : []);
 
-    return status === 'completed' ? (
-        <QuizResult attempt={attempt.data} topic={topic} />
-    ) : (
-        <QuizPlayer attemptId={attemptId} quizId={quiz.id} title={quiz.title} total={total} topic={topic} />
-    );
+    if (status !== 'completed') {
+        return <QuizPlayer attemptId={attemptId} quizId={quiz.id} title={quiz.title} total={total} topic={topic} />;
+    }
+
+    // An unpublished quiz cannot be bookmarked.
+    const bookmark = details.ok ? await djangoGet(`/quizzes/${quiz.id}/bookmark/`, BookmarkResultSchema) : null;
+
+    return <QuizResult attempt={attempt.data} topic={topic} isBookmarked={bookmark?.ok ? bookmark.data.is_bookmarked : null} />;
 }

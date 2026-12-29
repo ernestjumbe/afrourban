@@ -17,6 +17,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 - **Attempts are snapshots.** [QuizAttempt](../models.py) copies `total_questions` at start. [QuizAttemptQuestion](../models.py) stores the order (`position`), the time limit copied when served, `served_at`, `deadline_at`, the selected choice and the outcome. Editing a question later does not change a running timer.
 - **One in-progress attempt.** A partial unique constraint on (`user`, `quiz`) where `status = in_progress` guarantees it.
 - **History is protected.** `QuizAttempt.quiz`, `QuizAttemptQuestion.question` and `QuizAttemptQuestion.selected_choice` use `PROTECT`, so quizzes, questions and choices that appear in attempts cannot be deleted. Deleting a user cascades to their attempts.
+- **Bookmarks are private.** [QuizBookmark](../models.py) links one user to one quiz. It goes with either of them and never stops a quiz from being deleted. It is not in the admin, its text names nobody, and the admin's delete pages leave it out ([HidePrivateRelationsMixin](../../common/admin.py)). See [Bookmarks](#bookmarks).
 - **Fail-closed staff permissions.** [StaffModelPermissionMixin](../permissions.py) maps HTTP methods to Django model permissions. `HasPermission` allows a request when the required permission is falsy, so an unmapped method returns the sentinel `quizzes.__unmapped__`, which no user holds.
 
 ## Authoring rules
@@ -64,6 +65,8 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 | GET | `question-of-the-day/` | Public: today's question, without its answer (`404` if there is none) |
 | POST | `question-of-the-day/answers/` | Public: whether a choice is right, and which one is. Saves nothing |
 | GET | `<quiz_id>/` | Public: one published quiz's title, difficulty, number of questions, tags and places (`404` if unpublished) |
+| GET | `bookmarks/` | The caller's bookmarked quizzes, newest bookmark first |
+| GET, POST, DELETE | `<quiz_id>/bookmark/` | Whether the caller bookmarked the quiz, add the bookmark, remove it |
 | POST | `<quiz_id>/attempts/` | Start an attempt (`201`) |
 | GET | `attempts/` | The caller's attempts (`quiz_id`, `status` filters), newest first |
 | GET | `attempts/<id>/` | Attempt detail |
@@ -92,6 +95,15 @@ An unknown country, region or tag finds nothing; an unknown `length` or `difficu
 Every filter on another table is an `Exists` subquery. A join would repeat quizzes and change `active_question_count`.
 
 `quiz_filter_options` looks at published quizzes only. Its regions include those of the countries and every larger region around them.
+
+### Bookmarks
+
+- **The state has its own endpoint.** `GET <quiz_id>/` is public and does not read the login, so a field there would always say `false`. It also keeps private data out of a public answer.
+- **`GET` and `DELETE` never answer `404`.** An unknown quiz is simply not bookmarked. `POST` gives the same `404` for an unknown and an unpublished quiz.
+- **Unpublished quizzes** are not in the list or its count. The bookmark is kept, so the quiz returns when it is published again, and it can be removed meanwhile.
+- **The list** is `quiz_list` with a subquery for the time of the bookmark ([bookmarked_quiz_list](../selectors.py)), and then `quiz_list_with_progress`. Its items are the same as in the list of all quizzes.
+- **The views have their own file**, [bookmark_apis.py](../bookmark_apis.py), because [config/sentry.py](../../../config/sentry.py) removes the variables from every error report that passes through it. Doing that for all of `apis.py` would take useful details out of every quiz error.
+- They work whether events and Brand Spaces are switched on or off.
 
 ## Attempt lifecycle
 
@@ -135,7 +147,7 @@ Staff send `image_upload_id` of a finished upload with the kind `quiz_choice`. [
 
 ## Django admin
 
-[admin.py](../admin.py) registers every model. Tag slugs are read-only and generated on save. The default topic has a read-only kind and cannot be deleted; deleting several tags at once leaves it out with a warning. Quizzes have list filters for a topic, "General only", "No topic" and whether they have a place. `is_active` and `is_published` are read-only and change only through the actions `activate_questions`, `deactivate_questions`, `publish_quizzes` and `unpublish_quizzes`, which call the services and report each failure as an error message. The choice inline enforces the one-correct-choice rule, and for active questions at least two choices. The quiz-question inline cannot be added to, changed or deleted while the quiz is published, and `question_count` is read-only then. `created_by` is set when an object is created. Attempts and games are read-only. Name reports list open ones first by filter, and change only through "Mark as handled"; staff correct a name on the player's profile.
+[admin.py](../admin.py) registers every model but `QuizBookmark`. Tag slugs are read-only and generated on save. The default topic has a read-only kind and cannot be deleted; deleting several tags at once leaves it out with a warning. Quizzes have list filters for a topic, "General only", "No topic" and whether they have a place. `is_active` and `is_published` are read-only and change only through the actions `activate_questions`, `deactivate_questions`, `publish_quizzes` and `unpublish_quizzes`, which call the services and report each failure as an error message. The choice inline enforces the one-correct-choice rule, and for active questions at least two choices. The quiz-question inline cannot be added to, changed or deleted while the quiz is published, and `question_count` is read-only then. `created_by` is set when an object is created. Attempts and games are read-only. Name reports list open ones first by filter, and change only through "Mark as handled"; staff correct a name on the player's profile.
 
 ## Data model
 
@@ -147,6 +159,7 @@ Staff send `image_upload_id` of a finished upload with the kind `quiz_choice`. [
 | `Quiz` | Title, difficulty, question count, published flag, tags, countries, regions | `quizzes_quiz_question_count_min` |
 | `QuizQuestion` | Quiz and question link | `quizzes_quizquestion_unique` |
 | `QuizAttempt` | One run of a quiz by a user | `quizzes_attempt_one_solo_in_progress` (games excluded), one for each user and game |
+| `QuizBookmark` | A quiz one user saved | `quizzes_bookmark_unique` |
 | `QuizGame` | A multiplayer game of a quiz | unique `code`, one lobby for each host |
 | `QuizGamePlayer` | A player in a game, with seat, status and result | one row for each user and game, unique seat, seat 1 to 6 |
 | `QuizNameReport` | A name the host reported | one for each player |
@@ -162,3 +175,4 @@ The models also repeat the simple rules in `clean()` (trimming, blank checks, ra
 - Test factories in [factories.py](../tests/factories.py) include `TopicFactory`, `PeriodFactory`, `make_ready_question`, `make_published_quiz` and `make_image_choice`. [Model tests](../tests/test_models.py) cover each database constraint and each `clean()` rule.
 - Authoring tests: [services](../tests/test_services_authoring.py), [selectors](../tests/test_selectors_authoring.py), [filters](../tests/test_selectors_filters.py), [admin site](../tests/test_admin_site.py), and the staff API in `test_api_admin_tags.py`, `test_api_admin_questions.py`, `test_api_admin_quizzes.py` and `test_api_admin_permissions.py` (all 23 operations against each access case).
 - Quiz-taking tests: `test_question_selection.py`, `test_services_attempts.py`, `test_selectors_attempts.py`, and the user API in `test_api_browse.py`, `test_api_filters.py`, `test_api_attempt_flow.py` and `test_api_attempt_rules.py`. Time is simulated by moving `deadline_at` into the past, never by sleeping.
+- Bookmark tests: `test_bookmark_models.py`, `test_bookmark_services.py`, `test_bookmark_selectors.py` and `test_api_bookmarks.py`; the admin's delete pages in [apps/common](../../common/tests/test_admin.py), and error reports in [test_sentry.py](../../../tests/test_sentry.py).

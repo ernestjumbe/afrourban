@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from apps.places.models import Country, Region
-from apps.quizzes.models import Quiz, QuizDifficulty, Tag
+from apps.quizzes.bookmark_services import quiz_bookmark_add
+from apps.quizzes.models import Quiz, QuizBookmark, QuizDifficulty, Tag
 from apps.quizzes.services import (
     choice_create,
     question_activate,
@@ -22,6 +23,8 @@ from apps.quizzes.services import (
 )
 
 TIME_LIMIT_SECONDS = 20
+
+AMARAS_BOOKMARKS = ("African Music Legends", "Empires and Independence")
 
 
 @dataclass(frozen=True)
@@ -426,4 +429,24 @@ def seed_quizzes(*, author: Any) -> list[str]:
         quiz_questions_attach(quiz=quiz, question_ids=question_ids)
         quiz_publish(quiz=Quiz.objects.get(pk=quiz.pk))
         created.append(spec.title)
+    return created
+
+
+def seed_quiz_bookmarks(*, users: dict[str, Any]) -> list[str]:
+    """Bookmark two quizzes for Amara.
+
+    Does nothing once she has any bookmark, so changes made by hand stay.
+    """
+    amara = users["amara"]
+    if QuizBookmark.objects.filter(user=amara).exists():
+        return []
+
+    created: list[str] = []
+    for title in AMARAS_BOOKMARKS:
+        quiz = (
+            Quiz.objects.filter(title=title, is_published=True).order_by("pk").first()
+        )
+        if quiz is not None:
+            quiz_bookmark_add(user=amara, quiz=quiz)
+            created.append(title)
     return created

@@ -189,6 +189,14 @@ export const SHARE_PAGES = {
         headline: 'Your privacy',
         action: 'Choose what people see',
     },
+    // Says nothing about a person or their quizzes.
+    'account-quizzes': {
+        title: 'Saved quizzes',
+        description: 'AfroUrban keeps your list, so that you can find every quiz again.',
+        path: '/account/quizzes',
+        headline: 'Found a quiz you like? Bookmark it.',
+        action: 'Open saved quizzes',
+    },
     // Says nothing about a person or their events.
     'account-events': {
         title: 'Saved events',

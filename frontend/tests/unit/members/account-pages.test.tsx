@@ -158,6 +158,7 @@ it('tells staff that they have no profile, and leaves the pages out of their men
     expect(screen.getAllByText(/Staff accounts have no profile page/)).toHaveLength(2);
     expect(within(screen.getByRole('navigation')).getAllByRole('link').map((link) => link.textContent)).toEqual([
         'Profile',
+        'Saved quizzes',
         'Saved events',
         'Hosting',
         'Your Brand Spaces',

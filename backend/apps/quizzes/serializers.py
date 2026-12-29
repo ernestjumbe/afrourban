@@ -6,6 +6,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from apps.common.pagination import PageSerializer
 from apps.images.selectors import small_image_url
 from apps.quizzes.models import (
     AttemptStatus,
@@ -612,6 +613,18 @@ class QuizWithProgressSerializer(QuizListItemSerializer):
     best_correct_count = serializers.IntegerField(read_only=True, allow_null=True)
     best_total_questions = serializers.IntegerField(read_only=True, allow_null=True)
     has_attempt_in_progress = serializers.BooleanField(read_only=True)
+
+
+class QuizBookmarkListSerializer(PageSerializer):
+    """One page of the caller's bookmarked quizzes."""
+
+    results = QuizWithProgressSerializer(many=True, read_only=True)
+
+
+class QuizBookmarkSerializer(serializers.Serializer):
+    """Whether the caller has bookmarked the quiz now."""
+
+    is_bookmarked = serializers.BooleanField(read_only=True)
 
 
 class QuizSummarySerializer(serializers.Serializer):

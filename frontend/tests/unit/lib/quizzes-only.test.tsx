@@ -10,7 +10,7 @@ const { auth, djangoGet, readAccessToken } = vi.hoisted(() => ({ auth: vi.fn(), 
 vi.mock('@/auth', () => ({ auth, isAuthConfigured: () => true }));
 vi.mock('@/lib/api/access-token', () => ({ readAccessToken }));
 vi.mock('@/lib/api/django-client', () => ({ djangoGet, djangoPublicGet: vi.fn(async () => ({ ok: false, status: 404 })) }));
-vi.mock('@/app/quizzes/actions', () => ({ checkDailyAnswerAction: vi.fn() }));
+vi.mock('@/app/quizzes/actions', () => ({ checkDailyAnswerAction: vi.fn(), bookmarkQuizAction: vi.fn(), removeQuizBookmarkAction: vi.fn() }));
 vi.mock('@/app/members/actions', () => ({ followAction: vi.fn(), unfollowAction: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/form', () => ({ default: (props: React.FormHTMLAttributes<HTMLFormElement>) => <form {...props} /> }));
@@ -75,7 +75,7 @@ describe('texts and links', () => {
         const { accountSections } = await import('@/app/account/_lib/sections');
 
         expect(getVisibleNavigationItems().map(({ label }) => label)).toEqual(['Quizzes']);
-        expect(accountSections.map(({ label }) => label)).toEqual(['Profile', 'Followers', 'Privacy', 'Settings']);
+        expect(accountSections.map(({ label }) => label)).toEqual(['Profile', 'Followers', 'Privacy', 'Saved quizzes', 'Settings']);
         expect(siteShell.description).not.toMatch(CLOSED);
     });
 
@@ -103,6 +103,24 @@ describe('texts and links', () => {
             expectNothingClosed(page);
             cleanup();
         }
+    });
+
+    it('keeps saved quizzes, on one\'s own profile and in the account', async () => {
+        const { profile } = await import('../members/fixtures');
+        const { default: MemberPage } = await import('@/app/members/[username]/page');
+        const { default: AccountQuizzesPage } = await import('@/app/account/quizzes/page');
+        const { isSharePageKey } = await import('@/lib/share/pages');
+        djangoGet.mockImplementation(async (path: string) =>
+            path.startsWith('/members/') ? { ok: true, status: 200, data: profile({ follow_state: 'self' }) } : emptyList,
+        );
+
+        expectNothingClosed(await MemberPage({ params: Promise.resolve({ username: 'amara' }) }));
+        expect(screen.getByRole('region', { name: 'Saved quizzes' })).toBeInTheDocument();
+        expect(djangoGet.mock.calls.map(([path]) => path)).toEqual(['/members/amara/', '/quizzes/bookmarks/?page_size=5']);
+        cleanup();
+
+        expectNothingClosed(await AccountQuizzesPage({ searchParams: Promise.resolve({}) }));
+        expect(isSharePageKey('account-quizzes')).toBe(true);
     });
 
     it('has no share image or text about them', async () => {

@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 
 import { djangoPublicPost, djangoSend, type ApiFailure } from '@/lib/api/django-client';
+import { BookmarkResultSchema, type BookmarkActionResult } from '@/lib/bookmarks';
 import { formError, type FormState } from '@/lib/forms/form-state';
 import { parseId } from '@/lib/parse-id';
 
@@ -140,4 +141,34 @@ export async function checkDailyAnswerAction(questionId: number, choiceId: numbe
     }
 
     return { ok: true, isCorrect: result.data.is_correct, correctChoiceId: result.data.correct_choice_id };
+}
+
+const GONE = 'This quiz is not here any more.';
+
+/*
+ * Bookmarks of the signed-in user. Neither action revalidates a page: on
+ * `/account/quizzes` that would take a removed quiz away at once, and a wrong
+ * press could not be undone. `BookmarkToggle` refreshes the pages that need it.
+ */
+async function changeBookmark(method: 'POST' | 'DELETE', quizId: number): Promise<BookmarkActionResult> {
+    // Server actions can be called with anything.
+    const id = parseId(quizId);
+
+    if (!id) {
+        return { ok: false, message: GONE };
+    }
+
+    const result = await djangoSend(method, `/quizzes/${id}/bookmark/`, null, BookmarkResultSchema);
+
+    return result.ok
+        ? { ok: true, isBookmarked: result.data.is_bookmarked }
+        : { ok: false, message: result.status === 404 ? GONE : result.message };
+}
+
+export async function bookmarkQuizAction(quizId: number): Promise<BookmarkActionResult> {
+    return changeBookmark('POST', quizId);
+}
+
+export async function removeQuizBookmarkAction(quizId: number): Promise<BookmarkActionResult> {
+    return changeBookmark('DELETE', quizId);
 }

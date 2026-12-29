@@ -18,6 +18,7 @@ import { BookmarkedEvents } from './_components/BookmarkedEvents';
 import { ProfileHeader } from './_components/ProfileHeader';
 import { ProfileSignIn } from './_components/ProfileSignIn';
 import { QuizRows } from './_components/QuizRows';
+import { SavedQuizzes } from './_components/SavedQuizzes';
 
 // The tags name nobody: a shared link must not say who has an account.
 export const metadata = pageMetadata('member', { robots: { index: false } });
@@ -148,7 +149,10 @@ export default async function MemberPage({ params }: { params: Promise<{ usernam
     const member = result.data;
     const isSelf = member.follow_state === 'self';
     // Nothing is even asked for on someone else's page.
-    const bookmarkedEvents = isSelf && EVENTS_AND_BRAND_SPACES_ENABLED ? await BookmarkedEvents() : null;
+    const [savedQuizzes, bookmarkedEvents] = await Promise.all([
+        isSelf ? SavedQuizzes() : null,
+        isSelf && EVENTS_AND_BRAND_SPACES_ENABLED ? BookmarkedEvents() : null,
+    ]);
     const showsNothing = member.settings !== null && !Object.values(member.settings).some(Boolean);
     const seesNothing = !member.solo_quizzes && !member.group_quizzes && !member.following && !member.followers;
     const caption = [member.name === member.username ? '' : member.username, member.is_private ? 'Private profile' : ''].filter(Boolean).join(', ');
@@ -169,6 +173,7 @@ export default async function MemberPage({ params }: { params: Promise<{ usernam
                 <ProfileHeader member={member} caption={caption} />
             )}
             {member.bio ? <p className="reading profile-page__bio">{member.bio}</p> : null}
+            {savedQuizzes}
             {bookmarkedEvents}
             {showsNothing ? (
                 <p className="reading">

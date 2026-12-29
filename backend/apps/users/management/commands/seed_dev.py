@@ -14,7 +14,7 @@ from apps.events.seeds import seed_event_bookmarks, seed_events
 from apps.legal.seeds import seed_legal_pages
 from apps.members.seeds import seed_members
 from apps.organizations.seeds import seed_organizations
-from apps.quizzes.seeds import seed_quizzes
+from apps.quizzes.seeds import seed_quiz_bookmarks, seed_quizzes
 from apps.users.seeds import SEED_USERS, seed_users
 
 
@@ -58,6 +58,7 @@ class Command(BaseCommand):
             # Events seeded before towns had standard names get theirs now.
             call_command("places_link", stdout=self.stdout)
             created_quizzes = seed_quizzes(author=users["admin"])
+            created_quiz_bookmarks = seed_quiz_bookmarks(users=users)
 
         self._report("Legal pages published", legal.published)
         self._report("Accounts created", created_users)
@@ -66,6 +67,7 @@ class Command(BaseCommand):
         self._report("Events created", created_events)
         self._report("Events bookmarked for Amara", created_bookmarks)
         self._report("Quizzes published", created_quizzes)
+        self._report("Quizzes bookmarked for Amara", created_quiz_bookmarks)
 
         self.stdout.write("")
         self.stdout.write("Seed accounts (email-verified):")
