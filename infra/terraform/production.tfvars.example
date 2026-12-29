@@ -65,6 +65,10 @@ deploy_settings = {
   standby           = "running"
 }
 
+# Google Tag Manager container in AfroUrban's own account (docs/features/google-tag-manager).
+# Public, not a secret. Publish the legal texts before you turn it on.
+# gtm_container_id = "GTM-KC7L74CC"
+
 # Non-secret overrides of the defaults in github.tf.
 app_settings = {
   # GUNICORN_WORKERS          = "3"

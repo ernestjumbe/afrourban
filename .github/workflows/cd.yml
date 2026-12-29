@@ -140,9 +140,45 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
 
+      # Before the image is pushed, because a pushed image is never built again. The push below
+      # reuses this build. Sentry matches maps to code by the IDs that Next.js puts in both.
+      - name: Take the source maps out of the frontend build
+        if: steps.exists.outputs.frontend != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          target: sourcemaps
+          platforms: linux/amd64
+          outputs: type=local,dest=${{ runner.temp }}/sourcemaps
+          build-args: |
+            RELEASE_ID=${{ needs.plan.outputs.release_id }}
+            NEXT_PUBLIC_GTM_ID=${{ vars.NEXT_PUBLIC_GTM_ID }}
+          cache-from: type=gha,scope=frontend
+
+      # A problem at Sentry must not stop a release: errors are then only harder to read.
+      # --no-rewrite: the image is built already, so the uploaded code has to stay the same.
+      - name: Upload the source maps to Sentry
+        if: steps.exists.outputs.frontend != 'true'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          MAPS: ${{ runner.temp }}/sourcemaps
+        run: |
+          if [[ -z "$SENTRY_AUTH_TOKEN" ]]; then
+            echo "::notice::No SENTRY_AUTH_TOKEN secret: Sentry will show minified frontend code for this release"
+            exit 0
+          fi
+          # Both are tried, also when the first one fails.
+          failed=0
+          npx --yes sentry@4.9.0 sourcemap upload afrourban/afrourban-browser "$MAPS/browser" --no-rewrite --wait=120 || failed=1
+          npx --yes sentry@4.9.0 sourcemap upload afrourban/afrourban-frontend "$MAPS/server" --no-rewrite --wait=120 || failed=1
+          exit "$failed"
+
       # RELEASE_ID is baked into the prerendered pages. A later tag on the same commit
       # reuses this image, so those pages keep showing the first tag; server-rendered
-      # pages show the deployed tag (app.stack.yml sets RELEASE_ID).
+      # pages show the deployed tag (app.stack.yml sets RELEASE_ID). NEXT_PUBLIC_GTM_ID is baked
+      # in too: a repository variable from Terraform, so a new value needs a new commit.
       - name: Build and push frontend
         if: steps.exists.outputs.frontend != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -154,6 +190,7 @@ jobs:
           tags: ${{ needs.plan.outputs.frontend_image }}
           build-args: |
             RELEASE_ID=${{ needs.plan.outputs.release_id }}
+            NEXT_PUBLIC_GTM_ID=${{ vars.NEXT_PUBLIC_GTM_ID }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

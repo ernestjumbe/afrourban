@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { ADULT_AGE } from '@/lib/date-of-birth';
 import { getReservedServerConfig } from '@/lib/env';
 
 /**
@@ -21,6 +22,8 @@ export type DjangoTokens = {
     isStaff: boolean;
     /** True when the user must accept a newer Terms of Service version. */
     termsNeedsAcceptance: boolean;
+    /** False for members under 18, and for those without a date of birth. */
+    isAdult: boolean;
 };
 
 export type DjangoAuthFailureCode =
@@ -58,6 +61,8 @@ const accessClaimsSchema = z.object({
     username: z.string().optional().default(''),
     is_staff: z.boolean().optional().default(false),
     terms_needs_acceptance: z.boolean().optional().default(false),
+    // Missing without a date of birth. Something unexpected here must not stop a login.
+    age_verification: z.object({ age: z.number() }).optional().catch(undefined),
 });
 
 const passkeyOptionsSchema = z.object({
@@ -113,6 +118,7 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
         username: claims.username,
         isStaff: claims.is_staff,
         termsNeedsAcceptance: claims.terms_needs_acceptance,
+        isAdult: (claims.age_verification?.age ?? 0) >= ADULT_AGE,
     };
 }
 

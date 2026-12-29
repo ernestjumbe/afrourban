@@ -40,7 +40,11 @@ probes never run Auth.js.
 
 [instrumentation.ts](../src/instrumentation.ts) starts Sentry on the Node.js server
 only when `SENTRY_FRONTEND_DSN` is set, with no user identity, cookies or request
-bodies. There is no browser Sentry. The root layout passes `RELEASE_ID` to the
+bodies. The site's code has no browser Sentry: a
+[tag in Google Tag Manager](../../docs/features/google-tag-manager/sentry.md) loads it after
+consent and reads the release from `data-release` on `<html>`. Visits go to
+[Google Analytics](../../docs/features/google-tag-manager/analytics.md) and
+[PostHog](../../docs/features/google-tag-manager/posthog.md) from tags in the same way. The root layout passes `RELEASE_ID` to the
 footer (`Release sha-…`), so the running version is visible on every page.
 
 ## Patterns in use

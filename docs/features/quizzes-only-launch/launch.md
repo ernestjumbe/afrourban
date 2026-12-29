@@ -95,9 +95,27 @@ Fill in what only you know before publishing: who runs AfroUrban, a contact addr
 >
 > We send emails about your account, such as to confirm your address, reset your password or cancel a deletion.
 >
+> **Visits, errors and approximate location**
+>
+> Nothing in your browser is sent to Google, PostHog or Sentry until you accept it in the cookie banner. You can change your choice at any time with "Cookie settings" at the bottom of any page.
+>
+> *Google.* If you accept analytics cookies, we use Google Tag Manager and Google Analytics to see how people use AfroUrban. Google receives the kind of pages you visit, how long you stay, the site you came from, and details about your device. We take out usernames, game codes and the words you searched for first. Google works out roughly where you are from your IP address, and it sets cookies that last up to two years. If you accept marketing cookies, Google also uses what you do here to measure our ads and choose ads for you. If you are logged in and under 18, marketing is always off. Google may handle this information outside the EU, also in the United States.
+>
+> *PostHog.* If you accept analytics cookies, we also use PostHog to see how people use AfroUrban. It receives the kind of pages you visit, how long you stay, the site you came from, and details about your device and browser. It also works out roughly where you are from your IP address: your country, region, town and postcode, and coordinates that can be many kilometres off. PostHog keeps that place with the visit, but not the IP address itself.
+>
+> PostHog does not learn who you are on AfroUrban. It gets no names, usernames or search words. It keeps a random number in your browser to recognise it on your next visit. The information is stored in the EU.
+>
+> *Sentry.* We use Sentry to find and fix errors. If you accept analytics cookies and something goes wrong in your browser, Sentry receives the error, the kind of page, and details about your browser. It sees your IP address when it receives the report, but does not keep the address or where you are. We take out usernames, game codes and email addresses first. When something goes wrong on our servers, we send Sentry a report whatever you chose, because we need it to keep the site working. We leave out passwords and who was logged in, but a report can still hold some information about what you were doing. The information is stored in the EU.
+>
 > **When you delete your account**
 >
 > We remove your account 30 days after you ask, and until then you can change your mind. Your profile, quiz history, follows, blocks, invites and notifications are deleted with it, and your pictures within about a day. In games you played with others, your place in the ranking stays, without your name. A report you made about someone else is kept without your name.
+
+"Visits, errors and approximate location" describes [Google Tag Manager](../google-tag-manager/launch.md), [Google Analytics](../google-tag-manager/analytics.md), [PostHog](../google-tag-manager/posthog.md) and [Sentry](../google-tag-manager/sentry.md). It must be published before the container is:
+
+- If you publish this page while Tag Manager is still off, keep only the part about errors on our servers, and only if the server's Sentry is on.
+- Name only the tools you use. The text expects Google Analytics and Google's ads; add any other ad service.
+- It says that Google gets no usernames or search words. That is true for our Analytics tag. Before you add an ad tag, check what it sends, and change the text if needed.
 
 The profile, following, reporting and picture texts come from the [member profiles](../../tasks/TASK-6.0-MEMBER-PROFILES-CLOSEOUT-COMPLETION-SUMMARY.md) and [image uploads](../image-uploads/launch.md) drafts, without events and Brand Spaces.
 

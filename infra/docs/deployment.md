@@ -322,7 +322,7 @@ Create these in the dashboards:
 | Cloudflare API token | AfroUrban's Cloudflare account → My Profile → API Tokens → Custom token | Account: Cloudflare Tunnel Edit; Access: Apps and Policies Edit; Access: Service Tokens Edit; Access: Organizations, Identity Providers, and Groups Read. Zone `afrourban.co` only: DNS Edit, Zone Settings Edit. |
 | Cloudflare Zero Trust | Zero Trust dashboard | Pick the team domain (`<team>.cloudflareaccess.com`). Settings → Authentication: add **One-time PIN**, then note its ID. Note the account ID too. |
 | Resend | AfroUrban's Resend account | Add the domain `mail.afrourban.co` in region `eu-west-1`, and copy the DKIM `p=` value. Create a **Sending access** API key restricted to that domain. |
-| Sentry (optional) | AfroUrban's Sentry org | Create the projects `afrourban-backend` and `afrourban-frontend`, and copy both DSNs. |
+| Sentry (optional) | AfroUrban's Sentry org | The projects exist. Copy the DSNs of `afrourban-backend` and `afrourban-frontend` ([Sentry](../../docs/features/google-tag-manager/sentry.md)). For readable frontend code lines, also add the repository secret `SENTRY_AUTH_TOKEN` in GitHub ([steps](../../docs/features/google-tag-manager/sentry.md#readable-code-lines)). |
 | Admin SSH key | your machine | `ssh-keygen -t ed25519 -f ~/.ssh/afrourban_admin -C afrourban-admin` (skip it if the key exists) |
 
 Store each token in the macOS keychain. The `-w` flag at the end makes `security`

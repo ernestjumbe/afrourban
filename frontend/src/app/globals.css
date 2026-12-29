@@ -16,3 +16,4 @@
 @import './styles/account.css' layer(components);
 @import './styles/members.css' layer(components);
 @import './styles/legal.css' layer(components);
+@import './styles/consent.css' layer(components);

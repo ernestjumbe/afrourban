@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- google-tag-manager: Added an optional Google Tag Manager container (`NEXT_PUBLIC_GTM_ID` at the frontend build, Terraform `gtm_container_id`), off when empty, and with it a cookie banner (Silktide Consent Manager, copied into `frontend/src/vendor/silktide/`) and "Cookie settings" in the footer. Tags for Google Analytics, PostHog and Sentry live in `docs/features/google-tag-manager/`, and CD uploads the frontend's source maps to Sentry (repository secret `SENTRY_AUTH_TOKEN`)
 - quizzes-only-launch: Switched off events and Brand Spaces for the launch with one switch per side (`EVENTS_AND_BRAND_SPACES_ENABLED` in Django, `NEXT_PUBLIC_EVENTS_AND_BRAND_SPACES_ENABLED` at the frontend build, both off by default): their pages and API routes answer 404, no menu, search or text names them, and the sample legal pages cover quizzes only (version 1.1)
 - brand-space-rename: Renamed the feature people knew as "business" and "organization" to "Brand Space" in every text, share image, message and the Django admin, and moved its pages to `/brand-spaces`, `/account/brand-spaces`, `/og/brand-spaces/*.png` and `/search?type=brand-spaces` (no redirects); the code, API and database keep "organization"
 - image-uploads: Added `apps/images` (`/api/v1/images/uploads/`, signed browser uploads straight to Spaces up to 10 MB, two WebP sizes made in the worker, a deletion list with a daily cleanup at 04:00 UTC, `images_resize_existing`, `IMAGE_UPLOAD_DIRECT`), `upload_id` instead of files in the avatar, logo, cover and quiz choice APIs, small image addresses in every answer, and an upload field with progress
@@ -149,6 +150,11 @@ Python 3.13: Follow standard conventions
 - **Only quizzes are open.** Events and Brand Spaces are built but switched off ([what that means and how to open them](docs/features/quizzes-only-launch/launch.md)).
   What this file says about them is true with the switch on. A new page, link or text about them must check
   `EVENTS_AND_BRAND_SPACES_ENABLED` (`frontend/src/lib/features.ts`, `backend/config/settings/base.py`). Tests run with it on.
+- Google Tag Manager uses AfroUrban's own container and loads only after the visitor accepts analytics or marketing in the cookie banner
+  ([how, and launch steps](docs/features/google-tag-manager/launch.md)). Tags send page addresses to Google, so it never loads after arriving with
+  a `token` in the address. Members under 18 or without a date of birth never get marketing (`session.user.isAdult`), and no age goes to the browser
+  or to a tag. Browser errors reach Sentry through a tag in that container, never through site code
+  ([Sentry](docs/features/google-tag-manager/sentry.md)), and visits reach Google Analytics and PostHog the same way ([Analytics](docs/features/google-tag-manager/analytics.md), never with Tag Manager's own "Google tag"; [PostHog](docs/features/google-tag-manager/posthog.md)); a new address that holds something private must be cleaned in all three tags: `sentry-tag.html`, `posthog-tag.html` and `analytics-tag.html`. Never tie a visit to an account. Call any new one-time secret in an address `token` too. Never edit `frontend/src/vendor/`.
 - People see "Brand Space", always with both capitals. Code and the API say "organization", and older frontend code also says
   "business". Never change the case of the name in code. Addresses say `brand-spaces`.
 - Django apps live in `backend/apps/<domain>/` (`AppConfig.name = "apps.<domain>"`,

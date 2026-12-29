@@ -82,8 +82,22 @@ describe('django auth client', () => {
                 username: 'kwame',
                 isStaff: true,
                 termsNeedsAcceptance: false,
+                isAdult: false,
             },
         });
+    });
+
+    it.each([
+        ['18', { age: 18, status: 'self_declared' }, true],
+        ['17', { age: 17, status: 'self_declared' }, false],
+        ['no date of birth', undefined, false],
+        ['an unexpected claim', { age: 'old' }, false],
+    ])('says whether the member is an adult: %s', async (_who, age_verification, isAdult) => {
+        const token = makeJwt({ exp: 2_000_000_000, user_id: 42, email: 'kwame@example.com', age_verification });
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ access: token, refresh: 'refresh-1' }));
+
+        expect(await loginWithPassword('kwame@example.com', 'secret-pass')).toMatchObject({ ok: true, data: { isAdult } });
     });
 
     it.each([

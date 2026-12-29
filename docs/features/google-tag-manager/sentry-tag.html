@@ -1,0 +1,105 @@
+<script>
+/*
+ * AfroUrban: errors in the browser, for Sentry (project afrourban-browser).
+ * Paste this whole file into a Custom HTML tag in Google Tag Manager. See sentry.md.
+ * Change it here first: tests in frontend/tests/unit/lib/sentry-tag.test.ts check this file.
+ * Plain old JavaScript, and never two opening curly brackets in a row: Tag Manager reads those as a variable.
+ */
+(function () {
+  // Pinned, so that Sentry cannot change what runs here. A new version needs its own checksum.
+  var VERSION = '11.29.0';
+  var INTEGRITY = 'sha384-frLXAvCvwNIL0frtKTpL0aS6sK+t3J613xMrP+e7Az1+QpnjZBuwHwxYmB+lIpfu';
+  // Public by nature: every browser that sends an error has to know it.
+  var DSN = 'https://bbb362633d07840fd03896628aca87ca@o4512684189876224.ingest.de.sentry.io/4512684258623568';
+
+  /** Whether someone switched analytics off: just now, or in another tab. The cookie banner keeps the choice under this name. */
+  function isRefused() {
+    try {
+      return window.localStorage.getItem('stcm.consent.analytics') === 'false';
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /** Take out what says who someone is or what they looked for: usernames, game codes, attempts, searches, tokens, email addresses. */
+  function cleanText(text) {
+    // An address on its own ends at the first ? or #. Inside a sentence it also ends at a space, quote or bracket.
+    return (/^(https?:\/)?\/\S*$/.test(text) ? text.replace(/[?#].*$/, '') : text)
+      .replace(/((?:https?:\/)?\/[^\s'"<>()?#]*)[?#][^\s'"<>()]*/g, '$1')
+      .replace(/\/members\/[^\s'"<>()\/?#:]+/g, '/members/[username]')
+      .replace(/\/quizzes\/games\/[^\s'"<>()\/?#:]+/g, '/quizzes/games/[code]')
+      .replace(/\/quizzes\/attempts\/[^\s'"<>()\/?#:]+/g, '/quizzes/attempts/[attemptId]')
+      .replace(/\/account\/(hosting|brand-spaces)\/[^\s'"<>()\/?#:]+\/edit/g, '/account/$1/[id]/edit')
+      .replace(/[^\s@'"<>()\/:]+@[^\s@'"<>()\/:]+\.[a-z]{2,}/gi, '[email]');
+  }
+
+  function clean(value) {
+    if (typeof value === 'string') {
+      return cleanText(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map(clean);
+    }
+    if (value && Object.prototype.toString.call(value) === '[object Object]') {
+      var copy = {};
+      Object.keys(value).forEach(function (key) {
+        copy[key] = clean(value[key]);
+      });
+      return copy;
+    }
+    return value;
+  }
+
+  function beforeSend(event) {
+    if (isRefused()) {
+      return null;
+    }
+    delete event.user;
+    if (event.request && event.request.headers) {
+      delete event.request.headers.Referer;
+    }
+    ['request', 'breadcrumbs', 'exception', 'message', 'logentry', 'transaction', 'extra', 'contexts', 'tags'].forEach(function (part) {
+      if (event[part]) {
+        event[part] = clean(event[part]);
+      }
+    });
+    return event;
+  }
+
+  function start() {
+    var Sentry = window.Sentry;
+
+    // Next.js lists the IDs of its source maps as _debugIds, but this bundle only knows Sentry's own name.
+    // Both names must be the same object: files that load later add their ID to it.
+    window._debugIds = window._debugIds || {};
+    window._sentryDebugIds = window._debugIds;
+
+    Sentry.init({
+      dsn: DSN,
+      environment: /(^|\.)afrourban\.co$/.test(window.location.hostname) ? 'production' : 'development',
+      // The same release as the server's reports.
+      release: document.documentElement.getAttribute('data-release') || undefined,
+      dataCollection: { userInfo: false, cookies: false, httpBodies: [] },
+      // Only our own code: no browser extensions and no other tags.
+      allowUrls: [window.location.origin],
+      // No visit counts, and no clicks or console messages, which can hold names. No tracing and no replay: this bundle has neither.
+      integrations: function (defaults) {
+        return defaults
+          .filter(function (integration) {
+            return ['BrowserSession', 'Breadcrumbs', 'Console'].indexOf(integration.name) === -1;
+          })
+          .concat(Sentry.breadcrumbsIntegration({ dom: false }));
+      },
+      beforeSend: beforeSend
+    });
+  }
+
+  var script = document.createElement('script');
+
+  script.src = 'https://browser.sentry-cdn.com/' + VERSION + '/bundle.min.js';
+  script.integrity = INTEGRITY;
+  script.crossOrigin = 'anonymous';
+  script.onload = start;
+  document.head.appendChild(script);
+})();
+</script>

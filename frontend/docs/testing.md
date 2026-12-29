@@ -42,6 +42,7 @@ npm run test:watch
 - Account deletion unit tests: [actions, schemas and error mapping](../tests/unit/settings/account-deletion.test.ts), [form behavior](../tests/unit/settings/delete-forms.test.tsx), and [the Django client calls](../tests/unit/lib/auth/account-deletion-client.test.ts).
 - [Share preview tests](../tests/unit/share/share.test.ts): every page has share tags and a call to action, the images are drawn, and their colours match the tokens.
 - Infrastructure unit tests: [liveness](../tests/unit/api/live-route.test.ts) and [readiness](../tests/unit/api/health-route.test.ts) routes (mocked `fetch`, Node environment), [optional Sentry](../tests/unit/instrumentation.test.ts), production port rules in [env tests](../tests/unit/lib/env.test.ts), and the footer release ID in the [shell test](../tests/unit/components/page-shell.test.tsx).
+- Tag Manager tags, which live in `docs/` and not in the site's code: [Google Analytics](../tests/unit/lib/analytics-tag.test.ts), [Sentry](../tests/unit/lib/sentry-tag.test.ts) and [PostHog](../tests/unit/lib/posthog-tag.test.ts).
 
 - Account specs (`account-*.spec.ts`) and the [search spec](../tests/e2e/search.spec.ts) sign in against a real Django backend. They skip unless `E2E_DJANGO_MANAGE` is set to a command prefix that runs the backend's `manage.py`; each test creates fresh verified users with the DEBUG-only `create_test_user` command. Example with the managed dev server talking to a local backend on port 8010:
 

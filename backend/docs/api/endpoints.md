@@ -509,5 +509,5 @@ their documentation visibility.
   required: `accept_terms` must be `true` and `terms_version` must equal the
   current version, or the response is `409` with `code: terms_version_outdated`.
 - Access tokens from `/auth/token/` and `/auth/token/refresh/` carry
-  `terms_needs_acceptance`; refresh recomputes it.
+  `terms_needs_acceptance`; refresh recomputes it, and `age_verification`.
 - Contracts: [legal architecture](../../apps/legal/docs/architecture.md).

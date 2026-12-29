@@ -1,0 +1,369 @@
+/*
+ * Cookie banner and settings. The markup and class names are Silktide's
+ * (src/vendor/silktide); its own stylesheet is not used.
+ */
+#stcm-wrapper {
+    position: relative;
+    z-index: 80;
+}
+
+/* Replaced by "Cookie settings" in the footer and by the credit in the settings. */
+#stcm-icon,
+#stcm-banner .stcm-logo {
+    display: none !important;
+}
+
+/* A flat bar along the bottom, in line with the page. */
+#stcm-banner {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    max-height: 100dvh;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 40px;
+    overflow-y: auto;
+    padding-block: 20px;
+    padding-inline: max(40px, calc((100% - var(--page-width)) / 2 + 40px));
+    border-top: 1px solid var(--line-strong);
+    background: var(--surface);
+}
+
+/* Room to scroll the end of the page and a focused field out from under the bar. */
+html:has(#stcm-banner) {
+    scroll-padding-bottom: 140px;
+}
+
+body:has(#stcm-banner) {
+    padding-bottom: 120px;
+}
+
+#stcm-wrapper p {
+    max-width: 38em;
+    margin: 0;
+    color: var(--ink-muted);
+    font-family: var(--font-text);
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+#stcm-wrapper a {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+#stcm-wrapper a:hover {
+    text-decoration-thickness: 2px;
+}
+
+#stcm-banner p a {
+    white-space: nowrap;
+}
+
+#stcm-banner .stcm-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Like .btn-line. Accept and reject look the same: neither is the main thing to do on the page. */
+#stcm-wrapper .stcm-button {
+    min-height: 52px;
+    padding: 8px 26px;
+    border: 2px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.1;
+    cursor: pointer;
+}
+
+#stcm-wrapper .stcm-button:hover {
+    border-color: var(--ink);
+}
+
+/* In the settings, saving is the main thing to do. Like .btn. */
+#stcm-wrapper .stcm-modal-save {
+    border-color: var(--action);
+    background: var(--action);
+    color: var(--on-action);
+}
+
+#stcm-wrapper .stcm-modal-save:hover {
+    border-color: var(--action-hover);
+    background: var(--action-hover);
+}
+
+#stcm-banner .stcm-preferences-button {
+    min-height: 52px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+#stcm-banner .stcm-preferences-button:hover {
+    color: var(--link);
+}
+
+/* The settings fill the screen, like search. The script switches it to flex. */
+#stcm-modal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-block: 20px 40px;
+    padding-inline: max(40px, calc((100% - 720px) / 2));
+    outline: 0;
+    background: var(--ground);
+    color: var(--ink);
+}
+
+/* The script fixes the body in place while they are open, which would lose the reader's place. */
+body[style*='position: fixed'] {
+    position: static !important;
+}
+
+#stcm-modal header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-block: 6vh 12px;
+}
+
+#stcm-modal h1 {
+    margin: 0;
+    font-size: clamp(32px, 4vw, 46px);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+}
+
+#stcm-modal .stcm-modal-close {
+    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    /* The cross, not its empty edge, lines up with the panels. */
+    margin-right: -14px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+#stcm-modal .stcm-modal-close:hover {
+    color: var(--link);
+}
+
+#stcm-modal .stcm-modal-close svg {
+    fill: currentColor;
+}
+
+#stcm-modal section {
+    display: grid;
+    gap: var(--gap-weave);
+    margin-top: 32px;
+}
+
+#stcm-modal fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 24px;
+    border: 0;
+    background: var(--surface);
+}
+
+/* Floated, so that it lies inside the panel and not on its edge. */
+#stcm-modal legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+#stcm-modal .stcm-consent-row {
+    display: flex;
+    clear: both;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+/* A square switch. "On" and "Off" are written out, so colour is never the only sign. */
+#stcm-modal .stcm-toggle {
+    position: relative;
+    flex-shrink: 0;
+    width: 92px;
+    height: 44px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 44px;
+    cursor: pointer;
+}
+
+#stcm-modal .stcm-toggle input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+#stcm-modal .stcm-toggle-track,
+#stcm-modal .stcm-toggle-thumb {
+    position: absolute;
+    border: 2px solid var(--line-strong);
+}
+
+#stcm-modal .stcm-toggle-track {
+    inset: 0;
+}
+
+#stcm-modal .stcm-toggle-thumb {
+    top: 8px;
+    left: 8px;
+    width: 28px;
+    height: 28px;
+    background: var(--line-strong);
+}
+
+#stcm-modal .stcm-toggle-off {
+    position: absolute;
+    right: 12px;
+}
+
+#stcm-modal .stcm-toggle-on {
+    position: absolute;
+    left: 14px;
+    visibility: hidden;
+    color: var(--ground);
+}
+
+#stcm-modal input:checked ~ .stcm-toggle-track {
+    border-color: var(--ink);
+    background: var(--ink);
+}
+
+#stcm-modal input:checked ~ .stcm-toggle-thumb {
+    left: 56px;
+    border-color: var(--ground);
+    background: var(--ground);
+}
+
+#stcm-modal input:checked ~ .stcm-toggle-off {
+    visibility: hidden;
+}
+
+#stcm-modal input:checked ~ .stcm-toggle-on {
+    visibility: visible;
+}
+
+#stcm-modal .stcm-toggle:has(:focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+
+/* Always on: only the word, because there is nothing to switch. */
+#stcm-modal .stcm-toggle:has(:disabled) {
+    width: 40px;
+    cursor: default;
+}
+
+#stcm-modal input:disabled ~ .stcm-toggle-track,
+#stcm-modal input:disabled ~ .stcm-toggle-thumb {
+    display: none;
+}
+
+#stcm-modal input:disabled ~ .stcm-toggle-on {
+    right: 0;
+    left: auto;
+    color: var(--ink-muted);
+}
+
+#stcm-modal footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 32px;
+}
+
+#stcm-modal .stcm-credit-link {
+    margin-left: auto;
+    padding-block: 10px;
+    font-size: 16px;
+    line-height: 24px;
+}
+
+@media (max-width: 1099px) {
+    #stcm-banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    html:has(#stcm-banner) {
+        scroll-padding-bottom: 220px;
+    }
+
+    body:has(#stcm-banner) {
+        padding-bottom: 200px;
+    }
+}
+
+@media (max-width: 899px) {
+    #stcm-banner,
+    #stcm-modal {
+        padding-inline: 20px;
+    }
+}
+
+@media (max-width: 599px) {
+    #stcm-banner {
+        align-items: stretch;
+        padding-block: 16px 8px;
+    }
+
+    #stcm-banner .stcm-actions {
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+
+    #stcm-banner .stcm-button {
+        flex: 1;
+    }
+
+    #stcm-banner .stcm-actions-row {
+        flex-basis: 100%;
+        text-align: center;
+    }
+
+    #stcm-modal footer .stcm-button {
+        flex: 1 1 100%;
+    }
+
+    #stcm-modal .stcm-credit-link {
+        margin-left: 0;
+    }
+
+    html:has(#stcm-banner) {
+        scroll-padding-bottom: 270px;
+    }
+
+    body:has(#stcm-banner) {
+        padding-bottom: 250px;
+    }
+}

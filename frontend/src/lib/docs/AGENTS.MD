@@ -13,6 +13,7 @@ Shared configuration and logging live here. The adjacent Next.js proxy is docume
 - `env.ts`: validation, cached access, reserved server settings, and test reset.
 - `logging.ts`: JSON runtime-load and validation-failure events.
 - `site-config.ts`: shell defaults, tagline, navigation, and reserved prefixes.
+- `tag-manager.ts`: Google Tag Manager container ID, refused consent and the token check. `cookie-consent.ts`: texts and settings of the cookie banner. Both started by `components/tag-manager.tsx` ([launch steps](../../../../docs/features/google-tag-manager/launch.md)).
 - `date-of-birth.ts`: date of birth rules shared by registration and the profile form, mirroring `backend/apps/profiles/age.py`.
 - `members/`: the answers of the members API (server only; clients import types) and `memberPath()` for links to a member.
 - `auth/django.ts`: server-only Django token, passkey, refresh, and logout calls, plus the account deletion, cancel and organization delete calls (`DjangoApiResult`).

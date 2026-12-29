@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { SessionProvider } from 'next-auth/react';
 
 import { PageShell } from '@/components/page-shell';
+import { TagManager } from '@/components/tag-manager';
 import { getRuntimeConfig } from '@/lib/env';
 import { pageMetadata } from '@/lib/share/metadata';
 import { sharePage } from '@/lib/share/pages';
@@ -35,13 +36,15 @@ export default function RootLayout({ children }: RootLayoutProps) {
 
     return (
         // The head script may change data-theme before React starts, hence suppressHydrationWarning.
-        <html lang="en" data-theme={DEFAULT_THEME} suppressHydrationWarning>
+        // Error reports from the browser read data-release (docs/features/google-tag-manager/sentry-tag.html).
+        <html lang="en" data-theme={DEFAULT_THEME} data-release={releaseId} suppressHydrationWarning>
             <head>
                 <script dangerouslySetInnerHTML={{ __html: themeScript }} />
             </head>
             <body>
                 <SessionProvider>
                     <PageShell releaseId={releaseId}>{children}</PageShell>
+                    <TagManager />
                 </SessionProvider>
             </body>
         </html>

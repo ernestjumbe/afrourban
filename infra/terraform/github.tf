@@ -59,6 +59,16 @@ resource "github_actions_variable" "production_enabled" {
   value         = "true"
 }
 
+# Next.js needs the container ID when cd.yml builds the image. That job is outside the
+# production environment, so this is a repository variable. It is public, not a secret.
+resource "github_actions_variable" "gtm_container_id" {
+  count = var.gtm_container_id == "" ? 0 : 1
+
+  repository    = var.github_repository
+  variable_name = "NEXT_PUBLIC_GTM_ID"
+  value         = var.gtm_container_id
+}
+
 locals {
   # Valkey on the colour's overlay network (plain TCP: it never leaves the droplet).
   # Database 0 is the cache, database 5 is Celery.

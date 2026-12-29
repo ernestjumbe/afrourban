@@ -4,6 +4,7 @@
 #
 #   dev   - local development (Compose local override): `next dev` on a bind mount
 #   prod  - production (Swarm): the Next.js standalone server, non-root
+#   sourcemaps - only files, for the release workflow to upload to Sentry; never deployed
 #
 # docker build --target prod --build-arg RELEASE_ID=sha-<commit> -t afrourban-frontend:local frontend
 # Design: docs/features/infrastructure/design.md (FR-4, FR-5).
@@ -32,13 +33,27 @@ FROM deps AS build
 # first hostname in Terraform (infra/terraform/variables.tf).
 ARG RELEASE_ID=dev
 ARG SITE_URL=https://afrourban.co
+# AfroUrban's Google Tag Manager container; empty builds a site without it.
+ARG NEXT_PUBLIC_GTM_ID=
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     RELEASE_ID=${RELEASE_ID} \
     FRONTEND_PORT=3000 \
-    SITE_URL=${SITE_URL}
+    SITE_URL=${SITE_URL} \
+    NEXT_PUBLIC_GTM_ID=${NEXT_PUBLIC_GTM_ID}
 COPY . .
 RUN npx next build
+
+# ------------------------------------------------------------------ sourcemaps
+# The built code with its source maps. The browser and the server have their own Sentry project.
+FROM scratch AS sourcemaps
+COPY --from=build /app/.next/static /browser
+COPY --from=build /app/.next/server /server
+
+# ------------------------------------------------------------------ public-files
+# What browsers can download, without the source maps: they hold our source code.
+FROM build AS public-files
+RUN find .next/static -name '*.map' -delete
 
 # ------------------------------------------------------------------ prod
 FROM ${NODE_IMAGE} AS prod
@@ -52,7 +67,7 @@ ENV NODE_ENV=production \
     RELEASE_ID=${RELEASE_ID}
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./
-COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=public-files --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000

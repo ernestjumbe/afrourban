@@ -45,10 +45,10 @@ function toUser(result: DjangoAuthResult<DjangoTokens>): User {
         throw new DjangoSignInError(result.code);
     }
 
-    const { userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance } =
+    const { userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance, isAdult } =
         result.data;
 
-    return { id: userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance };
+    return { id: userId, email, username, isStaff, accessToken, refreshToken, accessTokenExpires, termsNeedsAcceptance, isAdult };
 }
 
 export function isAuthConfigured(): boolean {
@@ -99,6 +99,7 @@ async function withFreshDjangoTokens(token: JWT): Promise<JWT | null> {
         refreshToken: refreshed.tokens.refreshToken,
         accessTokenExpires: refreshed.tokens.accessTokenExpires,
         termsNeedsAcceptance: refreshed.tokens.termsNeedsAcceptance,
+        isAdult: refreshed.tokens.isAdult,
     };
 }
 
@@ -166,6 +167,7 @@ const nextAuth = NextAuth({
                     refreshToken: user.refreshToken,
                     accessTokenExpires: user.accessTokenExpires,
                     termsNeedsAcceptance: user.termsNeedsAcceptance ?? false,
+                    isAdult: user.isAdult ?? false,
                 };
             }
 
@@ -188,6 +190,8 @@ const nextAuth = NextAuth({
             session.user.email = token.email ?? '';
             session.user.username = token.username ?? '';
             session.user.isStaff = token.isStaff ?? false;
+            // Only yes or no: the age itself stays on the server.
+            session.user.isAdult = token.isAdult ?? false;
             session.termsNeedsAcceptance = token.termsNeedsAcceptance ?? false;
 
             return session;

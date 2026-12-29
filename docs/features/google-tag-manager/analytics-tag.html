@@ -1,0 +1,170 @@
+<script>
+/*
+ * AfroUrban: which pages people visit, for Google Analytics.
+ * Paste this whole file into a Custom HTML tag in Google Tag Manager. See analytics.md.
+ * Change it here first: tests in frontend/tests/unit/lib/analytics-tag.test.ts check this file.
+ * Plain old JavaScript, and never two opening curly brackets in a row: Tag Manager reads those as a variable.
+ */
+(function () {
+  // AfroUrban's own Google Analytics property. Public by nature.
+  var MEASUREMENT_ID = 'G-7DSB0CJF80';
+  var IS_PRODUCTION = /(^|\.)afrourban\.co$/.test(window.location.hostname);
+
+  /** Whether someone switched analytics off: just now, or in another tab. The cookie banner keeps the choice under this name. */
+  function isRefused() {
+    try {
+      return window.localStorage.getItem('stcm.consent.analytics') === 'false';
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /** Take out what says who someone is or what they looked for: usernames, game codes, attempts, searches, tokens, email addresses. */
+  function cleanText(text) {
+    // An address on its own ends at the first ? or #. Inside a sentence it also ends at a space, quote or bracket.
+    return (/^(https?:\/)?\/\S*$/.test(text) ? text.replace(/[?#].*$/, '') : text)
+      .replace(/((?:https?:\/)?\/[^\s'"<>()?#]*)[?#][^\s'"<>()]*/g, '$1')
+      .replace(/\/members\/[^\s'"<>()\/?#:]+/g, '/members/[username]')
+      .replace(/\/quizzes\/games\/[^\s'"<>()\/?#:]+/g, '/quizzes/games/[code]')
+      .replace(/\/quizzes\/attempts\/[^\s'"<>()\/?#:]+/g, '/quizzes/attempts/[attemptId]')
+      .replace(/\/account\/(hosting|brand-spaces)\/[^\s'"<>()\/?#:]+\/edit/g, '/account/$1/[id]/edit')
+      .replace(/[^\s@'"<>()\/:]+@[^\s@'"<>()\/:]+\.[a-z]{2,}/gi, '[email]');
+  }
+
+  /** The names of campaigns, which Analytics reads from the address. */
+  function campaign(search) {
+    var kept = [];
+
+    search.replace(/^\?/, '').split('&').forEach(function (part) {
+      var match = /^(utm_(?:source|medium|campaign|content|term|id))=(.+)$/.exec(part);
+
+      if (match) {
+        try {
+          kept.push(match[1] + '=' + encodeURIComponent(cleanText(decodeURIComponent(match[2].replace(/\+/g, ' ')))));
+        } catch (error) {
+          // Not a valid address: leave it out.
+        }
+      }
+    });
+
+    return kept.length ? '?' + kept.join('&') : '';
+  }
+
+  // Google's own switch to stop a property on a page. Google's script starts by itself with the real address and
+  // title, and follows the settings in Analytics. So it stays off, except while this tag sends something.
+  var STOPPED = 'ga-disable-' + MEASUREMENT_ID;
+  var path = window.location.pathname;
+  var address = window.location.origin + cleanText(path);
+  var landing = address + campaign(window.location.search);
+  var isReady = false;
+
+  // Its own list of commands: Tag Manager acts on what is in its own list, and would start Analytics too.
+  window.analyticsLayer = [];
+
+  function gtag() {
+    window.analyticsLayer.push(arguments);
+  }
+
+  function sendVisit(location, referrer) {
+    var visit = { send_to: MEASUREMENT_ID };
+
+    if (!IS_PRODUCTION) {
+      // Shows it in DebugView. Any value turns that on, also false.
+      visit.debug_mode = true;
+    }
+
+    // Also for the time spent on this page, which Analytics sends later.
+    gtag('set', {
+      page_location: location,
+      page_referrer: referrer,
+      // Titles hold names of members.
+      page_title: cleanText(path)
+    });
+    window[STOPPED] = false;
+    gtag('event', 'page_view', visit);
+    window[STOPPED] = true;
+  }
+
+  function onNavigate() {
+    if (!isReady || isRefused() || window.location.pathname === path) {
+      return;
+    }
+
+    var previous = address;
+
+    path = window.location.pathname;
+    address = window.location.origin + cleanText(path);
+    sendVisit(address, previous);
+  }
+
+  /** Next.js changes the page without loading it again. */
+  function watch(name) {
+    var original = window.history[name];
+
+    window.history[name] = function () {
+      var result = original.apply(this, arguments);
+
+      onNavigate();
+
+      return result;
+    };
+  }
+
+  /** Let Analytics send how long someone was here, when they leave or switch to another tab. */
+  function onLeave(event) {
+    if (isReady && !isRefused() && (document.visibilityState === 'hidden' || event.type === 'pagehide')) {
+      window[STOPPED] = false;
+      setTimeout(function () {
+        window[STOPPED] = true;
+      }, 0);
+    }
+  }
+
+  function start() {
+    if (isRefused()) {
+      return;
+    }
+
+    var settings = {
+      // No ads: members can be 13 years old.
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false
+    };
+
+    if (!IS_PRODUCTION) {
+      // Analytics can leave these visits out.
+      settings.traffic_type = 'internal';
+    }
+
+    gtag('set', settings);
+    sendVisit(landing, cleanText(document.referrer));
+    isReady = true;
+    // Someone may have moved on while the script loaded.
+    onNavigate();
+  }
+
+  window[STOPPED] = true;
+  gtag('js', new Date());
+  gtag('config', MEASUREMENT_ID);
+  // Never sent, but Google calls back when it is done with its own start. A visit before that would be stopped too.
+  gtag('event', 'ready', {
+    send_to: MEASUREMENT_ID,
+    event_callback: function () {
+      setTimeout(start, 0);
+    }
+  });
+
+  watch('pushState');
+  watch('replaceState');
+  window.addEventListener('popstate', onNavigate);
+  // Before Google's script adds its own, so that ours comes first.
+  document.addEventListener('visibilitychange', onLeave, true);
+  window.addEventListener('pagehide', onLeave, true);
+
+  var script = document.createElement('script');
+
+  script.async = true;
+  script.src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID + '&l=analyticsLayer';
+  document.head.appendChild(script);
+})();
+</script>

@@ -7,8 +7,10 @@ import { signOut, useSession } from 'next-auth/react';
 import { Logo } from '@/components/logo';
 import { SiteNavigation } from '@/components/site-navigation';
 import { useTheme } from '@/components/use-theme';
+import { openCookieSettings } from '@/lib/cookie-consent';
 import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { getVisibleNavigationItems, legalNavigation, siteShell, type SiteNavigationItem } from '@/lib/site-config';
+import { GTM_ID } from '@/lib/tag-manager';
 
 type PageShellProps = {
     children: ReactNode;
@@ -47,6 +49,14 @@ function SiteFooter({ wordmark, items, releaseId }: { wordmark: string; items: S
                                     <Link href={link.href}>{link.label}</Link>
                                 </li>
                             ))}
+                            {/* Without Tag Manager there is nothing to choose, and no banner. */}
+                            {GTM_ID ? (
+                                <li>
+                                    <button type="button" onClick={openCookieSettings}>
+                                        Cookie settings
+                                    </button>
+                                </li>
+                            ) : null}
                         </ul>
                     </nav>
                     <span>&copy; {new Date().getFullYear()} AfroUrban</span>

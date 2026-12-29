@@ -140,6 +140,24 @@ describe('session reads', () => {
         expect(await response.json()).toMatchObject({ user: { username: 'kwame' }, termsNeedsAcceptance: true });
     });
 
+    it('tells the browser only whether the member is an adult, and follows Django on a refresh', async () => {
+        const old = await send('/api/auth/session', await sessionCookie());
+
+        // A session from before the flag: not known, so no.
+        expect((await old.json()).user.isAdult).toBe(false);
+
+        for (const [age, isAdult] of [[18, true], [17, false]] as const) {
+            resetRefreshCacheForTests();
+            fetchMock.mockResolvedValueOnce(refreshedTokens({ age_verification: { age } }));
+
+            const response = await send('/api/auth/session', await sessionCookie({ isAdult: !isAdult, accessTokenExpires: Date.now() }));
+            const body = await response.json();
+
+            expect(body.user.isAdult).toBe(isAdult);
+            expect(JSON.stringify(body)).not.toMatch(/"age/);
+        }
+    });
+
     it.each(READS)('%s writes the session when the Django tokens were refreshed', async (path) => {
         fetchMock.mockResolvedValueOnce(refreshedTokens());
 
