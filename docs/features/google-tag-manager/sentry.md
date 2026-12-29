@@ -26,13 +26,13 @@ The server parts:
 1. Put `SENTRY_DSN` and `SENTRY_FRONTEND_DSN` in `infra/terraform/production.secrets.tfvars` (Sentry: project settings, Client Keys) and apply. `SENTRY_ENVIRONMENT` and the release are set already. Tracing is off unless `SENTRY_TRACES_SAMPLE_RATE` is set.
 2. Deploy.
 
-The browser part, once the [container](launch.md) works. Steps 1 to 3 were done on 29 December 2026. The tag is in the Default Workspace and is not published.
+The browser part, once the [container](launch.md) works. Steps 1 to 3 and 5 were done on 29 December 2026. The tag is in the Default Workspace and is not published.
 
 1. **Done.** Tag Manager: Tags, New, **Custom HTML**. Paste all of [sentry-tag.html](sentry-tag.html). Leave "Support document.write" off.
 2. **Done.** Advanced settings, Consent settings: "Require additional consent for tag to fire", `analytics_storage`.
 3. **Done.** Trigger: **All Pages**. Name it "Sentry" and try it in Preview.
 4. Publish "Visits, errors and approximate location" from the [Privacy Policy text](../quizzes-only-launch/launch.md#privacy-policy) in the CMS, publish the cookie text in [launch.md](launch.md), and then publish the container.
-5. In Sentry, limit Allowed Domains of `afrourban-browser` to `afrourban.co`.
+5. **Done.** In Sentry, Allowed Domains of `afrourban-browser` is `afrourban.co`, so errors from your own computer are refused. Sentry still answers 200 for a refused error. To test the tag locally, add `localhost` for a while. A change can take a few minutes to work everywhere. If the site gets another address, add it here too, or its errors are lost.
 
 To stop it, pause the tag and publish.
 
