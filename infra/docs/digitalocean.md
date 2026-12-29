@@ -173,8 +173,9 @@ public IP for `trusted_ssh_cidrs`, and the emails for `admin_access_emails` and
 
 ### Adopt the DNS records that already exist
 
-`afrourban.co` already has records (mail on the apex and the Resend records). Terraform
-must adopt them, not create duplicates:
+`afrourban.co` already has a verification TXT and a DMARC record. Terraform must adopt
+them, not create duplicates. On 2026-12-29 public DNS showed no Resend records, and no MX
+or SPF record on the apex. List what is there now:
 
 ```bash
 export AFROURBAN_CLOUDFLARE_API_TOKEN="$TF_VAR_cloudflare_api_token"
@@ -185,9 +186,12 @@ The script prints every record as a `dns_records` entry with its `id`.
 
 - Copy the apex records you want Terraform to own (MX, SPF, DMARC, verification TXT)
   into `dns_records`.
-- Put the IDs of the three Resend records (`resend._domainkey.mail`, TXT and MX on
-  `send.mail`) into `email_dns_record_ids` as `resend_dkim`, `resend_spf`, `resend_mx`.
-- If `afrourban.co`, `www` or `admin` already have A or CNAME records, delete them in
+- Leave `email_dns_record_ids` empty, so Terraform creates the three Resend records
+  (`resend._domainkey.mail`, CNAMEs on `send.mail` and `rsend.mail`); then verify the domain in
+  Resend. Compare them with the domain's page in Resend first: it can list other targets
+  (`send_target` and `rsend_target`). Only if the script lists the records, put their IDs
+  there as `resend_dkim`, `resend_send` and `resend_rsend`.
+- If `afrourban.co`, `www` or `admin` already have A, AAAA or CNAME records, delete them in
   the dashboard first: Terraform creates the tunnel CNAMEs for those names.
 
 ### Plan and apply
