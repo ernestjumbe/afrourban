@@ -37,6 +37,7 @@ poetry run pytest \
 - [Password reset](../tests/test_password_reset.py): identical responses, the emailed link, the one-minute limit, queue and send failures, inactive accounts, revoked refresh tokens, and logs without tokens or addresses. Test settings run Celery tasks at once, with no broker.
 - [Age at registration](../tests/test_registration_age.py): password and passkey accounts, under 13 without saving or logging, and privacy under 18.
 - [Real usernames](../tests/test_real_usernames.py): manager, database rule, superuser command and admin forms.
+- [Token claims](../tests/test_token_claims.py): the username claim, tokens under 1,000 characters for a superuser and for staff with every direct or group permission, and tokens from an older release that still work and lose their permission list on refresh.
 - [Username changes](../tests/test_username_change.py): first change, active and expired cooldowns, configured cooldown length, invalid inputs, duplicate rejection, and unchanged state on rejected changes.
 - [User privacy](../tests/test_api_email_visibility.py) and [profile privacy](../../profiles/tests/test_api_email_visibility.py): owner email visibility, non-owned email omission, and staff access through admin detail.
 - Account deletion:

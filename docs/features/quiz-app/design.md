@@ -693,7 +693,8 @@ comparison in the call.
   under `policies.permissions`. That lookup never matches, so the decision falls
   through to `user.has_perm(...)`, which reads the database. This is the behavior
   we want, because removing a permission takes effect at once. Do not change
-  `HasPermission` in this feature.
+  `HasPermission` in this feature. (Since 2026-12-29 tokens carry no permissions
+  and `HasPermission` calls only `user.has_perm(...)`.)
 - Superusers pass `has_perm` for every permission.
 - In the Django admin site, the attached-questions inline is governed by the
   `QuizQuestion` model permissions, so an admin role needs those as well.

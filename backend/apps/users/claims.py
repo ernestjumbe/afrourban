@@ -1,8 +1,10 @@
 """JWT claims builder for embedding user policies in tokens.
 
 This module provides functions to build custom claims that are
-embedded in JWT tokens, including user roles, permissions, policies,
-and age verification data.
+embedded in JWT tokens, including user roles, policies, and age
+verification data. Permissions stay out of the tokens: the frontend keeps
+both tokens in a cookie, and a superuser's list alone passes the size limit
+for request headers.
 """
 
 from __future__ import annotations
@@ -41,36 +43,19 @@ def get_age_verification(user: "CustomUser") -> dict[str, Any] | None:
     }
 
 
-def get_user_policies(user: "CustomUser") -> dict[str, Any]:
-    """Get user's roles, permissions, and policies for JWT claims.
-
-    Retrieves the user's group memberships (roles), their
-    associated permissions, and active policies to embed in the JWT token.
+def get_policy_claims(user: "CustomUser") -> dict[str, Any]:
+    """Get user's roles and active policies for JWT claims.
 
     Args:
         user: The CustomUser instance.
 
     Returns:
-        Dictionary containing roles, permissions, and active_policies lists.
+        Dictionary containing roles and active_policies lists.
     """
     from apps.profiles.models import GroupPolicy
 
     # Get role names from user's groups
     roles = list(user.groups.values_list("name", flat=True))
-
-    # Get all permissions: direct + from groups
-    if user.is_superuser:
-        # Superusers have all permissions
-        permissions = list(Permission.objects.values_list("codename", flat=True))
-    else:
-        # Get permissions from groups and direct assignments
-        group_permissions = Permission.objects.filter(group__user=user).values_list(
-            "codename", flat=True
-        )
-
-        direct_permissions = user.user_permissions.values_list("codename", flat=True)
-
-        permissions = list(set(group_permissions) | set(direct_permissions))
 
     # Get active policies from user's groups
     group_ids = user.groups.values_list("id", flat=True)
@@ -85,9 +70,36 @@ def get_user_policies(user: "CustomUser") -> dict[str, Any]:
 
     return {
         "roles": roles,
-        "permissions": permissions,
         "active_policies": active_policies,
     }
+
+
+def get_user_policies(user: "CustomUser") -> dict[str, Any]:
+    """Get user's roles, permissions, and policies for the login response.
+
+    Never put this in a token: the permission list can be several kilobytes.
+
+    Args:
+        user: The CustomUser instance.
+
+    Returns:
+        Dictionary containing roles, permissions, and active_policies lists.
+    """
+    # Get all permissions: direct + from groups
+    if user.is_superuser:
+        # Superusers have all permissions
+        permissions = list(Permission.objects.values_list("codename", flat=True))
+    else:
+        # Get permissions from groups and direct assignments
+        group_permissions = Permission.objects.filter(group__user=user).values_list(
+            "codename", flat=True
+        )
+
+        direct_permissions = user.user_permissions.values_list("codename", flat=True)
+
+        permissions = list(set(group_permissions) | set(direct_permissions))
+
+    return {**get_policy_claims(user), "permissions": permissions}
 
 
 def get_terms_needs_acceptance(user: "CustomUser") -> bool:
@@ -109,7 +121,7 @@ def build_token_claims(user: "CustomUser") -> dict[str, Any]:
     Returns:
         Dictionary of claims to embed in the token.
     """
-    policies = get_user_policies(user)
+    policies = get_policy_claims(user)
     age_verification = get_age_verification(user)
 
     claims = {
