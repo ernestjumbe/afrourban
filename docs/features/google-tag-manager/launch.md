@@ -42,15 +42,15 @@ To turn it off, empty the setting, apply, and release a new commit. To stop tags
 
 ## Cookie Policy text to publish
 
-A draft without a legal review. Name the tools you really use, and how long their cookies last.
+A draft without a legal review. Name the tools you really use, and how long their cookies last. The times come from the settings in [How long each service keeps data](#how-long-each-service-keeps-data).
 
 > **Essential**
 >
-> We use an encrypted cookie to keep you logged in. In your browser we also remember your light or dark theme and your cookie choice. The site does not work without the login cookie, so you cannot switch these off.
+> We use an encrypted cookie to keep you logged in. In your browser we also remember your light or dark theme and your cookie choice. The login cookie lasts until 24 hours after you last used the site. Your theme and your choice stay until you delete them. The site does not work without the login cookie, so you cannot switch these off.
 >
 > **Analytics**
 >
-> If you accept, we use Google Tag Manager and Google Analytics to see how people use AfroUrban. Google then receives the kind of pages you visit, how long you stay, the site you came from and details about your device. It works out roughly where you are from your IP address, and sets cookies that last up to two years. We use PostHog for the same purpose. It receives the kind of pages you visit, how long you stay, and details about your device and the site you came from. It also works out roughly where you are, such as your country, town and postcode, and keeps that with the visit, but not the IP address itself. It sets no cookies, but keeps a random number in your browser to recognise it on your next visit. PostHog does not learn who you are on AfroUrban. We also use Sentry to find errors on the site. When something goes wrong, Sentry receives the error, the kind of page and details about your browser. It does not keep your IP address or where you are, and sets no cookies.
+> If you accept, we use Google Tag Manager and Google Analytics to see how people use AfroUrban. Google then receives the kind of pages you visit, how long you stay, the site you came from and details about your device. It works out roughly where you are from your IP address, and sets cookies that last up to two years. Google deletes the details of a visit after about 2 months, and what belongs to the number in your cookie about 14 months after your last visit. Totals, such as the number of visits in a month, are kept longer. We use PostHog for the same purpose. It receives the kind of pages you visit, how long you stay, and details about your device and the site you came from. It also works out roughly where you are, such as your country, town and postcode, and keeps that with the visit, but not the IP address itself. It sets no cookies, but keeps a random number in your browser to recognise it on your next visit, until you delete it. PostHog keeps the details of a visit for one year, and deletes them some time after that. It does not learn who you are on AfroUrban. We also use Sentry to find errors on the site. When something goes wrong, Sentry receives the error, the kind of page and details about your browser. It does not keep your IP address or where you are, sets no cookies, and deletes the report after 90 days at most.
 >
 > **Marketing**
 >
@@ -61,3 +61,20 @@ A draft without a legal review. Name the tools you really use, and how long thei
 > **Changing your mind**
 >
 > Choose "Cookie settings" at the bottom of any page. What is already in your browser stays there until it expires or you delete it, but we no longer use it.
+
+## How long each service keeps data
+
+Checked on 29 December 2026. The cookie text and the [Privacy Policy text](../quizzes-only-launch/launch.md#privacy-policy) promise these times. **Before you change a setting or a plan, change both texts.**
+
+| Service | How long | Where it comes from |
+| --- | --- | --- |
+| Google Analytics, details of visits | 2 months | Admin, Data retention, "Event data" |
+| Google Analytics, what belongs to a cookie number | 14 months after the last visit | The same page, "User data", with "Reset on new user activity" on |
+| Google Analytics, totals in standard reports | No end date | [Google](https://support.google.com/analytics/answer/7667196?hl=en): the setting does not cover them |
+| PostHog | 1 year | The free plan. A paid plan starts at [2 years](https://posthog.com/blog/events-data-retention-update) |
+| Sentry, browser and servers | 90 days during the trial, 30 days on the free Developer plan | [The plan](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/). The trial ends on 12 January 2027. Reports keep the time they arrived with |
+
+- Google deletes once a month, so data can stay a few weeks longer. PostHog deletes in batches and names no date.
+- For less data about one browser, set "User data" to 2 months as well, and change the 14 months in both texts.
+- The texts say "90 days at most" for Sentry. That stays true on the free, Team and Business plans.
+- Ad services are not in this table. Add each one, with its times, before its tag is published.
