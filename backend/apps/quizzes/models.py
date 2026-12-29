@@ -16,6 +16,31 @@ class QuizDifficulty(models.TextChoices):
     DIFFICULT = "difficult", "Difficult"
 
 
+class QuizLength(models.TextChoices):
+    """How long one round is. `quiz_list` holds the limits."""
+
+    SHORT = "short", "Short"
+    MEDIUM = "medium", "Medium"
+    LONG = "long", "Long"
+
+
+class TagKind(models.TextChoices):
+    """What a tag says about a quiz."""
+
+    TOPIC = "topic", "Topic"
+    PERIOD = "period", "Time period"
+    OTHER = "other", "Other"
+
+
+class TopicColour(models.TextChoices):
+    """The four topic colours of the site."""
+
+    MUSIC = "music", "Music"
+    FOOD = "food", "Food"
+    STYLE = "style", "Art and style"
+    HISTORY = "history", "History and community"
+
+
 class AttemptStatus(models.TextChoices):
     """Lifecycle states of a quiz attempt."""
 
@@ -84,6 +109,34 @@ class Tag(models.Model):
         unique=True,
         help_text="Unique URL-safe identifier generated from the name.",
     )
+    # These columns have a database default too: the previous release adds tags
+    # without them.
+    kind = models.CharField(
+        max_length=16,
+        choices=TagKind.choices,
+        default=TagKind.OTHER,
+        db_default=TagKind.OTHER,
+        help_text="Members can filter quizzes by topic and by time period.",
+    )
+    colour = models.CharField(
+        max_length=16,
+        choices=TopicColour.choices,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Colour of the quizzes on the site. Only for topics; may be empty.",
+    )
+    position = models.PositiveSmallIntegerField(
+        default=0,
+        db_default=0,
+        help_text="Order of the time periods, from the earliest. Lower comes first.",
+    )
+    is_default = models.BooleanField(
+        default=False,
+        db_default=False,
+        editable=False,
+        help_text="The topic of published quizzes that have no other topic.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -91,6 +144,21 @@ class Tag(models.Model):
         verbose_name = "tag"
         verbose_name_plural = "tags"
         ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=models.Q(is_default=True),
+                name="quizzes_tag_one_default",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_default=False) | models.Q(kind="topic"),
+                name="quizzes_tag_default_is_topic",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(colour="") | models.Q(kind="topic"),
+                name="quizzes_tag_colour_only_for_topics",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return the tag name."""
@@ -98,13 +166,21 @@ class Tag(models.Model):
         return self.name
 
     def clean(self) -> None:
-        """Trim the tag name and reject blank values."""
+        """Trim the name, and allow a colour and the default only for topics."""
 
         super().clean()
 
+        errors: dict[str, list[str]] = {}
         self.name = (self.name or "").strip()
         if not self.name:
-            raise ValidationError({"name": ["Tag name is required."]})
+            errors["name"] = ["Tag name is required."]
+        if self.kind != TagKind.TOPIC:
+            if self.colour:
+                errors["colour"] = ["Only a topic can have a colour."]
+            if self.is_default:
+                errors["kind"] = ["The default topic has to stay a topic."]
+        if errors:
+            raise ValidationError(errors)
 
 
 class Question(models.Model):
@@ -295,6 +371,18 @@ class Quiz(models.Model):
         related_name="quizzes",
         blank=True,
         help_text="Tags applied to this quiz.",
+    )
+    countries = models.ManyToManyField(
+        "places.Country",
+        related_name="quizzes",
+        blank=True,
+        help_text="Countries this quiz is about.",
+    )
+    regions = models.ManyToManyField(
+        "places.Region",
+        related_name="quizzes",
+        blank=True,
+        help_text="Regions this quiz is about as a whole.",
     )
     questions = models.ManyToManyField(
         Question,

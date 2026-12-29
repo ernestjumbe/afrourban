@@ -115,6 +115,13 @@ describe('the Google Analytics tag for Google Tag Manager', () => {
         ]);
     });
 
+    it('sends the quizzes page without its filters', () => {
+        window.history.replaceState({}, '', '/quizzes?q=secret&topic=music&page=2');
+        start();
+
+        expect(visits).toEqual([expect.objectContaining({ page_location: `${window.location.origin}/quizzes`, page_title: '/quizzes' })]);
+    });
+
     it('sends a visit when Next.js changes the page, without usernames and game codes', () => {
         start();
         window.history.pushState({}, '', '/members/ama/followers?tab=games');

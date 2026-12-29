@@ -384,6 +384,11 @@
     gap: 24px;
 }
 
+/* It can name what someone typed. */
+.empty-page__intro .reading {
+    overflow-wrap: anywhere;
+}
+
 .empty-page__threads {
     height: 196px;
 }

@@ -45,7 +45,7 @@ export default async function GamePage({ params }: { params: Promise<{ code: str
     const { phase, me, quiz } = game.data;
     const review =
         phase === 'finished' && me.attempt_id ? (
-            <GameReview attemptId={me.attempt_id} topic={quizTopic(quiz.tags.map((tag) => tag.name))} />
+            <GameReview attemptId={me.attempt_id} topic={quizTopic(quiz.tags)} />
         ) : null;
 
     return <GameRoom key={code} initial={toPublicState(game.data)} review={review} />;

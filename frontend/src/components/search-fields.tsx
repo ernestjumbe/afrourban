@@ -23,7 +23,7 @@ export function SearchFields({ values, placeErrorId, datesErrorId, placeListId }
         <>
             {/* The keys reset the fields when the search in the address changes. */}
             <label>
-                <span>Words</span>
+                <span>Search for</span>
                 <input key={q} name="q" type="search" defaultValue={q} maxLength={WORDS_MAX_LENGTH} placeholder={EVENTS_AND_BRAND_SPACES_ENABLED ? 'Jollof, barber, history' : 'Jollof, highlife, history'} />
             </label>
             {EVENTS_AND_BRAND_SPACES_ENABLED ? (

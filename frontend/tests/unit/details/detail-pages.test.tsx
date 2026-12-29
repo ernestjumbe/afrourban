@@ -124,6 +124,54 @@ describe('quiz', () => {
         expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/registration');
     });
 
+    const tagged = {
+        ...quiz,
+        tags: [
+            { id: 1, name: '1500 to 1800', slug: '1500-to-1800', kind: 'period', colour: '', position: 20 },
+            { id: 4, name: 'Before 1500', slug: 'before-1500', kind: 'period', colour: '', position: 10 },
+            { id: 2, name: 'Football', slug: 'football', kind: 'other', colour: '' },
+            { id: 3, name: 'Music', slug: 'music', kind: 'topic', colour: 'music' },
+        ],
+        countries: [{ code: 'GH', name: 'Ghana' }],
+        regions: [{ code: 'caribbean', name: 'Caribbean' }],
+    };
+    const links = () =>
+        within(screen.getByRole('navigation', { name: 'More like this' }))
+            .getAllByRole('link')
+            .map((link) => [link.textContent, link.getAttribute('href')]);
+
+    it.each(['signed in', 'signed out'])('links to quizzes about the same things: %s', async (visitor) => {
+        if (visitor === 'signed out') {
+            vi.mocked(readAccessToken).mockResolvedValue(null);
+            vi.mocked(djangoPublicGet).mockResolvedValue({ ok: true, status: 200, data: tagged });
+        } else {
+            api({ '/quizzes/1/': tagged, [started]: list([]), [completed]: list([]) });
+        }
+
+        render(await QuizPage({ params: Promise.resolve({ quizId: '1' }) }));
+
+        expect(links()).toEqual([
+            ['Music', '/quizzes?topic=music'],
+            ['Ghana', '/quizzes?place=GH'],
+            ['Caribbean', '/quizzes?place=caribbean'],
+            ['Before 1500', '/quizzes?period=before-1500'],
+            ['1500 to 1800', '/quizzes?period=1500-to-1800'],
+            ['Football', '/quizzes?tag=football'],
+        ]);
+    });
+
+    it('links to General, and shows no links from an older backend', async () => {
+        const general = { ...quiz, tags: [{ id: 1, name: 'General', slug: 'general', kind: 'topic', colour: '' }], countries: [], regions: [] };
+        api({ '/quizzes/1/': general, [started]: list([]), [completed]: list([]) });
+        const { unmount } = render(await QuizPage({ params: Promise.resolve({ quizId: '1' }) }));
+        expect(links()).toEqual([['General', '/quizzes?topic=general']]);
+        unmount();
+
+        api({ '/quizzes/1/': quiz, [started]: list([]), [completed]: list([]) });
+        render(await QuizPage({ params: Promise.resolve({ quizId: '1' }) }));
+        expect(screen.queryByRole('navigation', { name: 'More like this' })).not.toBeInTheDocument();
+    });
+
     it('is not found for signed-out visitors when there is no such quiz', async () => {
         vi.mocked(readAccessToken).mockResolvedValue(null);
         vi.mocked(djangoPublicGet).mockResolvedValue({ ok: false, status: 404, fieldErrors: {}, message: 'Not found.' });

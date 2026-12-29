@@ -5,11 +5,12 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 ## Quick reference
 
 - Stack: Django ORM, DRF, Django file storage, drf-spectacular, and structlog.
-- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse published quizzes and tags, start, resume, answer and abandon attempts, review results). Both are authenticated, except the question of the day (`question-of-the-day/`) and a published quiz's details (`<quiz_id>/`), which are public; the frontend plays quizzes in [`/quizzes`](../../../../frontend/src/app/docs/AGENTS.MD).
+- Entrypoints: [routes](../urls.py) mount the staff authoring API at `/api/v1/admin/quizzes/` (14 route paths, 23 operations) and the user API at `/api/v1/quizzes/` (browse and filter published quizzes, start, resume, answer and abandon attempts, review results). Both are authenticated, except the question of the day (`question-of-the-day/`) and a published quiz's details (`<quiz_id>/`), which are public; the frontend plays quizzes in [`/quizzes`](../../../../frontend/src/app/docs/AGENTS.MD).
 - Patterns: HackSoft layout (`apis.py`, `services.py`, `selectors.py`, `serializers.py`) as in the [events app](../../events/docs/AGENTS.MD).
 
 ## Structure
 
+- [seeds.py](../seeds.py): the quizzes of `seed_dev`, tagged for every filter.
 - [models.py](../models.py): `Tag`, `Question`, `Choice`, `Quiz`, `QuizQuestion`, `QuizAttempt`, `QuizAttemptQuestion` and their choice enums.
 - [services.py](../services.py): tag, question, choice and quiz writes, outcome logging, and the attempt services (`attempt_start`, `attempt_serve_next_question`, `attempt_answer`, `attempt_abandon`).
 - [selectors.py](../selectors.py): filtered, prefetched reads for tags, questions, quizzes and attempts.
@@ -24,16 +25,20 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - [admin.py](../admin.py): Django admin site for every model.
 - [exceptions.py](../exceptions.py): `Conflict`, the `409` API exception.
 - [permissions.py](../permissions.py): `StaffModelPermissionMixin` and `STAFF_PERMISSION_CLASSES`.
-- [migrations](../migrations/): `0001_initial.py`, `0002_multiplayer_games.py`, `0003_quiz_game_invites.py`.
+- [migrations](../migrations/): `0004` adds tag kinds, countries and regions; `0005` turns existing tags into topics and creates "General" and the periods.
 - [tests](../tests/): factories, model, permission-helper, service, selector, admin-site, question-selection, attempt service and selector, staff API, and user API (browse, attempt flow, attempt rules) tests.
 
 ## Documentation
 
-- [Architecture](architecture.md): data model, authoring rules, permissions, Django admin behavior, and the attempt lifecycle, selection, timing and result visibility, and multiplayer games.
+- [Architecture](architecture.md): data model, authoring rules, topics and filters, permissions, Django admin behavior, and the attempt lifecycle, selection, timing and result visibility, and multiplayer games.
 
 ## Key concepts
 
 - A question belongs to a shared bank and can be attached to many quizzes.
+- A tag is a topic, a time period or something else (`kind`). Countries and regions are not tags: they come from the [places app](../../places/docs/AGENTS.MD).
+- Every published quiz has a topic. `quizzes_ensure_topic` gives "General" when there is no other: call it after every change that can take a topic away. The Django admin saves without the services, so it calls the same function.
+- Filters use subqueries, never joins. "Not played yet" is about the caller only and is never logged.
+- Staff who tag quizzes read [how to tag a quiz](../../../../docs/features/quiz-filters/tagging.md).
 - A choice is text or an image, never both and never neither.
 - A question has at most one correct choice. It starts inactive and can only be activated with at least two choices and exactly one correct.
 - A quiz presents `question_count` questions drawn at random from its larger pool. Publishing needs more active questions than `question_count`.

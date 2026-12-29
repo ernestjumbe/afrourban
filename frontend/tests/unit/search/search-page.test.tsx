@@ -126,7 +126,7 @@ describe('/search', () => {
         expect(screen.getByRole('link', { name: 'See all 12 events' })).toHaveAttribute('href', '/search?q=music&type=events');
         expect(screen.getAllByRole('link', { name: /^See all/ })).toHaveLength(1);
         expect(screen.getByText('Retail Store, Accra, Ghana')).toBeInTheDocument();
-        expect(screen.getByRole('searchbox', { name: 'Words' })).toHaveValue('music');
+        expect(screen.getByRole('searchbox', { name: 'Search for' })).toHaveValue('music');
     });
 
     it('lists one type in full and only counts the others', async () => {
@@ -187,7 +187,7 @@ describe('/search', () => {
         await open({ place: 'Accra', type: 'quizzes' });
 
         expect(requests()).toEqual(['/events/?place=Accra&page=1&page_size=4', '/organizations/?ordering=name&place=Accra&page=1&page_size=4']);
-        expect(screen.getByText('Quizzes and people have no place, so they are not shown.')).toBeInTheDocument();
+        expect(screen.getByText('Place search covers events and Brand Spaces only.')).toBeInTheDocument();
         expect(within(typeFilter()!).queryByRole('link', { name: /Quizzes/ })).toBeNull();
         expect(within(typeFilter()!).getByRole('link', { name: /All/ })).toHaveAttribute('aria-current', 'page');
     });
@@ -272,12 +272,12 @@ describe('/search', () => {
     it('has one button for the form above results, which starts on the words and closes for a new search', async () => {
         api({ events: { results: [event(1)] } });
         const { container, rerender } = await open({ q: 'music' });
-        const isOpen = () => container.querySelector('.search-collapse')!.getAttribute('data-open');
+        const isOpen = () => container.querySelector('.form-collapse')!.getAttribute('data-open');
 
         expect(isOpen()).toBe('false');
         await userEvent.click(screen.getByRole('button', { name: 'Change search' }));
         expect(isOpen()).toBe('true');
-        expect(screen.getByRole('searchbox', { name: 'Words' })).toHaveFocus();
+        expect(screen.getByRole('searchbox', { name: 'Search for' })).toHaveFocus();
 
         rerender(await SearchPage({ searchParams: Promise.resolve({ q: 'dance' }) }));
         expect(isOpen()).toBe('false');

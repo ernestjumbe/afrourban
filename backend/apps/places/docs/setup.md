@@ -29,6 +29,10 @@ To treat the districts of another city as part of that city, add it to `CITY_DIS
 
 If you rebuild twice on one day, databases that loaded the first file skip the second, because the version is the same. Run this first in those databases: `PlaceDataset.objects.all().delete()`.
 
+## Change a region
+
+Edit [regions.json](../data/regions.json) and commit it. A larger region stands before the regions inside it, and each country is listed once. Every run of `places_load` applies the file, also when the places are up to date. Do not change a `code` that quizzes or shared links use: that adds a new region and leaves the old one without countries.
+
 ## Turn on address search
 
 Without a key, `POST /api/v1/places/addresses/` answers `available: false`, and everything else works.

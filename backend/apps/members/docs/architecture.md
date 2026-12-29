@@ -34,6 +34,8 @@ members/apis -> quizzes/profile_selectors (quizzes on a profile)
 quizzes, notifications, profiles -> members/selectors
 ```
 
+The tags of a quiz on a profile have `id`, `name`, `kind` and `colour`. The site takes the colour of the row from them.
+
 ## Limits
 
 `member_search` 60 a minute, `member_follow` 60 an hour, `profile_report` 10 an hour, for each user.

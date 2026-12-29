@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { QuizTagSchema } from '@/lib/quiz-tag';
+
 const DIFFICULTY_LABELS: Record<string, string> = {
     easy: 'Easy',
     intermediate: 'Intermediate',
@@ -10,13 +12,18 @@ export function difficultyLabel(value: string): string {
     return DIFFICULTY_LABELS[value] ?? value;
 }
 
+const PlaceSchema = z.object({ code: z.string(), name: z.string() });
+
 /** `QuizListItemSerializer` in `backend/apps/quizzes/serializers.py`. */
 export const QuizSchema = z.object({
     id: z.number().int(),
     title: z.string(),
     difficulty: z.string(),
     question_count: z.number().int(),
-    tags: z.array(z.object({ id: z.number().int(), name: z.string() })),
+    tags: z.array(QuizTagSchema),
+    // An older backend does not send the places.
+    countries: z.array(PlaceSchema).optional(),
+    regions: z.array(PlaceSchema).optional(),
     // The player's own progress. Only the quiz list has it.
     best_correct_count: z.number().int().nullish(),
     best_total_questions: z.number().int().nullish(),
@@ -32,12 +39,49 @@ export const QuizListSchema = z.object({
     results: z.array(QuizSchema),
 });
 
-/** One line about a quiz, such as `Music quiz, easy, 5 questions`. */
-export function quizFacts(quiz: Quiz): string {
-    const kind = quiz.tags.length > 0 ? `${quiz.tags.map((tag) => tag.name).join(', ')} quiz` : 'Quiz';
+/** `QuizFilterOptionsSerializer`: only what at least one published quiz has. */
+export const QuizFilterOptionsSchema = z.object({
+    topics: z.array(z.object({ name: z.string(), slug: z.string(), colour: z.string() })),
+    periods: z.array(z.object({ name: z.string(), slug: z.string() })),
+    tags: z.array(z.object({ name: z.string(), slug: z.string() })),
+    /** With the larger regions of every region here. */
+    regions: z.array(z.object({ code: z.string(), name: z.string(), parent: z.string().nullable() })),
+    countries: z.array(z.object({ code: z.string(), name: z.string(), region: z.string().nullable() })),
+});
+
+export type QuizFilterOptions = z.infer<typeof QuizFilterOptionsSchema>;
+
+/** Countries first, then regions. */
+export function quizPlaces({ countries = [], regions = [] }: Quiz): { code: string; name: string }[] {
+    return [...countries, ...regions];
+}
+
+const PLACES_NAMED = 2;
+
+/** Every place when there are few. Otherwise how many, with the one that was asked for: `Ghana and 3 more places`. */
+function placesInWords(quiz: Quiz, chosen: string[]): string[] {
+    const places = quizPlaces(quiz);
+
+    if (places.length <= PLACES_NAMED) {
+        return places.map(({ name }) => name);
+    }
+
+    const match = places.find(({ code }) => chosen.includes(code));
+
+    return [match ? `${match.name} and ${places.length - 1} more places` : `${places.length} places`];
+}
+
+/**
+ * One line about a quiz, such as `Music quiz, Ghana, easy, 5 questions`.
+ * `chosenPlaces` are the codes that the list is narrowed to.
+ */
+export function quizFacts(quiz: Quiz, chosenPlaces: string[] = []): string {
+    // Without kinds, from an older backend, every tag is named.
+    const topics = quiz.tags.filter((tag) => !tag.kind || tag.kind === 'topic').map((tag) => tag.name);
+    const kind = topics.length > 0 ? `${topics.join(', ')} quiz` : 'Quiz';
     const questions = `${quiz.question_count} ${quiz.question_count === 1 ? 'question' : 'questions'}`;
 
-    return `${kind}, ${difficultyLabel(quiz.difficulty).toLowerCase()}, ${questions}`;
+    return [kind, ...placesInWords(quiz, chosenPlaces), difficultyLabel(quiz.difficulty).toLowerCase(), questions].join(', ');
 }
 
 /** How the player has done on a quiz, such as `Your best: 3 of 4`, or null when they have not played it. */

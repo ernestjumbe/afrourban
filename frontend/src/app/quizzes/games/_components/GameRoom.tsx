@@ -33,7 +33,7 @@ export function GameRoom({ initial, review }: GameRoomProps) {
     const { state, endsAt, isReconnecting, run, load } = useGameSync(initial);
     const [startedFinished] = useState(initial.phase === 'finished');
     const hasRefreshed = useRef(false);
-    const topic = quizTopic(state.quiz.tags.map((tag) => tag.name));
+    const topic = quizTopic(state.quiz.tags);
     const needsReview = state.phase === 'finished' && !review;
 
     // Right answers come from the server, and only after the end.

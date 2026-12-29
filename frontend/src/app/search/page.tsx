@@ -5,13 +5,13 @@ import { KindRows } from '@/app/brand-spaces/_components/KindRows';
 import { WeekLoom } from '@/app/events/_components/WeekLoom';
 import { weaveWeeks } from '@/app/events/_lib/weeks';
 import { QuizBlocks } from '@/app/quizzes/_components/QuizBlocks';
+import { CollapsibleForm } from '@/components/collapsible-form';
 import { ListIntro, ListPage, ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
 import { pageMetadata } from '@/lib/share/metadata';
 import { sharePage } from '@/lib/share/pages';
 
-import { CollapsibleSearch } from './_components/CollapsibleSearch';
 import { PeopleRows } from './_components/PeopleRows';
 import { ResultSections } from './_components/ResultSections';
 import { SearchForm } from './_components/SearchForm';
@@ -156,7 +156,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const body = [isEmpty ? nothingFound(params, hasResults ? current : null) : '', note].filter(Boolean).join(' ');
     const aside = (
         <>
-            {isEmpty ? form : <CollapsibleSearch search={searchHref(params)}>{form}</CollapsibleSearch>}
+            {isEmpty ? form : <CollapsibleForm search={searchHref(params)} label="Change search">{form}</CollapsibleForm>}
             {hasResults && types.length > 1 ? <TypeFilter params={params} counts={counts} current={current} /> : null}
         </>
     );

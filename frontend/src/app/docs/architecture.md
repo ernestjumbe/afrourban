@@ -32,3 +32,25 @@
 - No category index pages exist in the current route tree; links to them are future-facing UI. Handlers under `/api` are Auth.js, the health probes, the [bell's count](../notifications/docs/implementation.md) and [`/api/uploads/images/[id]`](../api/uploads/images/[id]/route.ts). That last one stands in for the storage in local development, skips the proxy, checks the session itself, and answers 404 in production.
 - [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login`, `/password-reset/confirm` and `/legal/accept` are the only dynamic pages; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).
 - [Password reset](../password-reset/docs/implementation.md) requests an emailed link and sets a new password. Both pages are public.
+
+## Quiz filters
+
+`/quizzes?q=&topic=&place=&difficulty=&length=&period=&new=&tag=&page=`
+
+| Value | Meaning |
+|---|---|
+| `q` | Words, up to 100 characters. Found in titles, tags, countries and regions |
+| `topic`, `period`, `tag` | Slug of a tag of that kind. Only links set `tag` |
+| `place` | A country as two capitals (`GH`), or the code of a region (`west-africa`) |
+| `difficulty` | `easy`, `intermediate` or `difficult` |
+| `length` | `short`, `medium` or `long` |
+| `new` | `1` for quizzes that the member has not played yet |
+
+- [filters.ts](../quizzes/_lib/filters.ts) reads the address, asks Django, builds the links and names the filters. A value with the wrong form counts as not set. Build every link to filtered quizzes with `quizFiltersHref()`.
+- The choices come from `GET /quizzes/filters/`, which only names what published quizzes have. When that fails, topic, place and period are left out of the form, but what was chosen goes along in hidden fields.
+- A chosen value that Django no longer offers stays in its field, such as "Kenya (no quizzes now)".
+- With filters set, the line below the title names them (`filtersLabel`). Visitors who are not signed in read it too, with names made from the address, because only members can load the choices.
+- A quiz about more than two places names one inside the chosen place (`placesWithin`).
+- [QuizFilterForm](../quizzes/_components/QuizFilterForm.tsx) is a GET form, so it works without JavaScript. On a phone it is one button above results: "Filter quizzes", or "Change filters" when some are set.
+- [QuizTagLinks](../quizzes/_components/QuizTagLinks.tsx) is "More like this" on a quiz page: one link for each topic, place, period and other tag, for everyone.
+- Every field that came with the filters is optional in the schemas, because Django and Next.js are not always released at the same second.

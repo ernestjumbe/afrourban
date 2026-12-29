@@ -151,9 +151,22 @@ Show covers and quiz pictures with `imageSources` (`lib/images/`), which lets th
 
 ## Search fields
 
-`SearchFields` (`components/search-fields.tsx`): Words, "Town, city or country", When, and the from and to dates. Use it for every form that opens `/search`. Every field has a visible label. The dates show only for "Choose dates", as a pair.
+`SearchFields` (`components/search-fields.tsx`): "Search for", "Town, city or country", When, and the from and to dates. Use it for every form that opens `/search`. Every field has a visible label. The dates show only for "Choose dates", as a pair.
 
-`CollapsibleSearch` (`app/search/_components/CollapsibleSearch.tsx`): wraps the form when there are results. On a phone it is one "Change search" button until it is pressed.
+`CollapsibleForm` (`components/collapsible-form.tsx`): wraps a search or filter form when there are results. On a phone it is one button until it is pressed, such as "Change search", "Filter quizzes" or "Change filters". Give it the search in the address, so that a new one closes it. Its form needs the words in a field named `q`, which takes the focus. Without JavaScript the form always shows.
+
+## Filter form
+
+A `next/form` with `list-filters`, as in `EventFilterForm` and `QuizFilterForm`. Every field has a visible label, and the choice is kept in the address. The button is a line button that says what it shows ("Show quizzes"), and "Clear filters" is a text link that only shows when something is set.
+
+- **Fields that few people need** go in a `details` with `list-filters__more` and the words "More filters". It is open when one of them is set. Closed, it shares a row with the button. Its fields are sent when it is closed too.
+- **A checkbox** is a `label` with `choice-line` in the row of fields. The whole line can be pressed. `choice-line` draws every checkbox square.
+- **A choice that is not offered any more** stays selected as "Kenya (no quizzes now)", so that people see why nothing is found.
+- **A tag that a link set** shows above the button as "Tagged: Football" with a "Remove" link.
+
+## Tag links
+
+`QuizTagLinks` (`app/quizzes/_components/QuizTagLinks.tsx`): "More like this" on a quiz page, one square link (`tag-links`) for each topic, place, period and other tag, with a line for each kind. Links, not buttons, because each one opens a filtered list.
 
 ## Type filter
 

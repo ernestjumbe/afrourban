@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from rest_framework.test import APIClient
 
+from apps.places.tests.factories import make_country, make_region
 from apps.quizzes.models import Quiz, QuizQuestion
 from apps.quizzes.tests.factories import (
     QuestionFactory,
@@ -14,6 +15,7 @@ from apps.quizzes.tests.factories import (
     QuizFactory,
     QuizQuestionFactory,
     TagFactory,
+    TopicFactory,
     make_ready_question,
 )
 from apps.users.tests.factories import StaffUserFactory
@@ -29,6 +31,8 @@ QUIZ_KEYS = {
     "question_count",
     "is_published",
     "tags",
+    "countries",
+    "regions",
     "question_ids",
     "active_question_count",
     "created_at",
@@ -92,6 +96,66 @@ def test_create_quiz_is_unpublished_with_tags(client: APIClient):
     assert data["active_question_count"] == 0
     assert {tag["id"] for tag in data["tags"]} == {tag.pk for tag in tags}
     assert Quiz.objects.get(pk=data["id"]).is_published is False
+
+
+def test_staff_can_set_replace_and_clear_the_places(client: APIClient):
+    make_country("GH")
+    make_country("NG")
+    make_region("west-africa", "West Africa")
+    created = client.post(
+        BASE_URL,
+        {
+            "title": "Highlife",
+            "difficulty": "easy",
+            "question_count": 2,
+            "country_codes": ["GH", "NG"],
+            "region_codes": ["west-africa"],
+        },
+        format="json",
+    ).json()
+    url = f"{BASE_URL}{created['id']}/"
+
+    assert created["countries"] == [
+        {"code": "GH", "name": "Ghana"},
+        {"code": "NG", "name": "Nigeria"},
+    ]
+    assert created["regions"] == [{"code": "west-africa", "name": "West Africa"}]
+
+    left_out = client.patch(url, {"title": "Highlife 2"}, format="json").json()
+    assert (left_out["countries"], left_out["regions"]) == (
+        created["countries"],
+        created["regions"],
+    )
+
+    changed = client.patch(
+        url, {"country_codes": ["NG"], "region_codes": []}, format="json"
+    ).json()
+    assert changed["countries"] == [{"code": "NG", "name": "Nigeria"}]
+    assert changed["regions"] == []
+
+
+@pytest.mark.parametrize("field", ["country_codes", "region_codes"])
+def test_unknown_place_codes_are_refused_on_their_field(client: APIClient, field: str):
+    quiz = QuizFactory()
+
+    response = client.patch(_quiz_url(quiz), {field: ["XX"]}, format="json")
+
+    assert response.status_code == 400
+    assert field in response.json()["errors"]
+
+
+def test_a_published_quiz_can_be_tagged_again(client: APIClient):
+    make_country("GH")
+    topic = TopicFactory()
+    quiz = _quiz_with_pool(question_count=2, active=3, is_published=True)
+
+    response = client.patch(
+        _quiz_url(quiz), {"tag_ids": [topic.pk], "country_codes": ["GH"]}, format="json"
+    )
+
+    assert response.status_code == 200, response.content
+    assert [tag["id"] for tag in response.json()["tags"]] == [topic.pk]
+    assert response.json()["countries"] == [{"code": "GH", "name": "Ghana"}]
 
 
 def test_create_quiz_without_tag_ids_has_no_tags(client: APIClient):
@@ -609,7 +673,7 @@ def test_published_quiz_rejects_detach(client: APIClient):
 
 
 def test_published_quiz_allows_title_difficulty_and_tags_change(client: APIClient):
-    tag = TagFactory()
+    tag = TopicFactory()
     quiz = _quiz_with_pool(
         question_count=2, active=3, is_published=True, title="Old", difficulty="easy"
     )

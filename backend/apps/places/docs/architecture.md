@@ -2,7 +2,8 @@
 
 ## Models
 
-- `Country`: two-letter code (primary key), three-letter code, name.
+- `Region`: a code such as `west-africa` (primary key, at least three characters), a name, and the larger region it is part of.
+- `Country`: two-letter code (primary key), three-letter code, name, and its smallest `region`.
 - `Place`: GeoNames id (empty for places that staff added), name, region, country, population, `is_active`, `timezone` (an IANA name such as `Africa/Lagos`; empty means that it is not known) and `latitude` and `longitude` (both or neither).
 - `PlaceName`: one name of a place **or** a country. The standard name has a row too, so every lookup reads this one table through its indexed `key`.
 - `PlaceDataset`: one row with the version of the list that is loaded.
@@ -21,6 +22,12 @@
 4. When the text names a country, other names of towns do not count: "USA" is not Yokkaichi in Japan. Two-letter codes are the exception, because "LA" can be Laos and Los Angeles.
 
 `place_search()`, for the Brand Space form, lists whole-name matches first, then places whose standard name starts with the text, then the rest, each group from the largest. Without that, Bo in Sierra Leone would never make the top ten. Text after a comma narrows by country or region.
+
+## Regions
+
+[regions.json](../data/regions.json) holds two levels: Africa, The Americas, Antarctica, Asia, Europe and Oceania, and the regions inside them. The groups follow the [United Nations M49 list](https://unstats.un.org/unsd/methodology/m49/), with everyday names ("Central Africa" for "Middle Africa"). Three things are ours: Taiwan is in East Asia, Kosovo is in Southern Europe, and Antarctica is a region of its own. A test checks that every country in the list has exactly one region.
+
+`regions_load()` adds and updates regions and links the countries that are in the database. It never deletes a region, because quizzes may use it. `Place.region` is something else: the state or province of a town, as text.
 
 ## Address search
 
@@ -58,4 +65,4 @@ Python has to know every time zone in the list ([timezones.py](../../common/time
 
 `places_load` runs in one transaction, so readers see the old list until the new one is complete. It matches on GeoNames id, replaces only the names that came from GeoNames, and marks missing places inactive. It never makes a place active again, because staff may have hidden it.
 
-A full load takes about 15 seconds on a local PostgreSQL database (2026-12-25). When the version is already loaded, it stops at once.
+A full load takes about 15 seconds on a local PostgreSQL database (2026-12-25). When the version is already loaded, it only loads the regions, which have no version of their own.

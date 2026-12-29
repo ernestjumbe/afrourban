@@ -100,6 +100,7 @@ describe('the Sentry tag for Google Tag Manager', () => {
                 { category: 'fetch', data: { url: '/api/uploads/images/9?name=secret.png' } },
                 { category: 'navigation', data: { from: '/search?q=a(secret)', to: '/members/kwame/followers' } },
                 { category: 'navigation', data: { from: '/quizzes/attempts/42', to: '/account/hosting/7/edit' } },
+                { category: 'navigation', data: { from: '/quizzes?q=secret', to: '/quizzes?q=secret&topic=music&page=2' } },
             ],
             exception: {
                 values: [
@@ -118,6 +119,7 @@ describe('the Sentry tag for Google Tag Manager', () => {
                 { category: 'fetch', data: { url: '/api/uploads/images/9' } },
                 { category: 'navigation', data: { from: '/search', to: '/members/[username]/followers' } },
                 { category: 'navigation', data: { from: '/quizzes/attempts/[attemptId]', to: '/account/hosting/[id]/edit' } },
+                { category: 'navigation', data: { from: '/quizzes', to: '/quizzes' } },
             ],
             exception: {
                 values: [

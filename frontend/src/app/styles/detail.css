@@ -426,6 +426,31 @@
     gap: 18px;
 }
 
+/* What a quiz is about: links to the quizzes with the same tag or place. */
+.tag-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tag-links a {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    padding: 6px 18px;
+    border: 2px solid var(--line-strong);
+    font-size: 18px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tag-links a:hover {
+    border-color: var(--ink);
+}
+
 /* Playing a quiz: the question beside the cloth it weaves */
 .start-quiz {
     display: grid;

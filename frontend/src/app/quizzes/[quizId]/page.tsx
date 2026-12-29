@@ -12,6 +12,7 @@ import { parseId } from '@/lib/parse-id';
 import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { quizPattern, quizTopic } from '@/lib/topics';
 
+import { QuizTagLinks } from '../_components/QuizTagLinks';
 import { StartQuizForm } from '../_components/StartQuizForm';
 import { GameForm } from '../games/_components/GameForm';
 import { gamePath } from '../games/_lib/game-code';
@@ -36,7 +37,7 @@ const HOW_IT_WORKS =
 
 /** The quiz's name and facts on its topic colour, with the main button. */
 function QuizHero({ quiz, children }: { quiz: Quiz; children: ReactNode }) {
-    const topic = quizTopic(quiz.tags.map((tag) => tag.name));
+    const topic = quizTopic(quiz.tags);
 
     return (
         <section className={`detail-hero bleed ${topic}`}>
@@ -82,6 +83,7 @@ async function SignedOutQuiz({ quizId }: { quizId: number }) {
                     Create an account
                 </Link>
             </section>
+            <QuizTagLinks quiz={quiz.data} />
         </div>
     );
 }
@@ -112,7 +114,7 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
         return <FormMessage status="error" message={quiz.message} />;
     }
 
-    const topic = quizTopic(quiz.data.tags.map((tag) => tag.name));
+    const topic = quizTopic(quiz.data.tags);
     const current = started.ok ? started.data.results[0] : undefined;
     const results = completed.ok ? completed.data.results : [];
 
@@ -184,6 +186,7 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
                     </ul>
                 </section>
             ) : null}
+            <QuizTagLinks quiz={quiz.data} />
         </div>
     );
 }

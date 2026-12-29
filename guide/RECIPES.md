@@ -17,7 +17,7 @@ Quizzes and events need an account in the API, so signed-out visitors get the qu
 ## List page (quizzes, events, Brand Spaces, later stories)
 
 1. `title`, and one line that says what is here.
-2. Filters, if there is more than one screen of items: one `list-filters` form with a labelled field for each. Keep them in the address, and say what was chosen when nothing matches.
+2. Filters, if there is more than one screen of items: one `list-filters` form with a labelled field for each. Keep them in the address, and say what was chosen when nothing matches. With filters set, the title is the number of results ("12 quizzes") and the line below it names the filters ("Filtered by Music, Ghana."). On a phone the form is one button above the items: "Filter quizzes", or "Change filters" when some are set.
 3. The items, edge to edge.
 
 Signed-out visitors get `ListSignIn`; on the quizzes page it also has the question of the day.
@@ -49,6 +49,7 @@ Keep the whole search in the address. With nothing to search for, show the form 
 2. The name in a topic block (`detail-hero`) with the facts and the main button (`btn-on-topic`) under it, or for a Brand Space its cover or pattern band, picture, name and description, then its main button (`btn`) and, for the owner, an edit link (`btn btn-line`). An event also has the bookmark button (`btn-on-topic-line`) for signed-in visitors, after it has ended too. Example: `frontend/src/app/brand-spaces/[businessId]/page.tsx`.
 3. The facts, as a `facts` list.
 4. What belongs to it: the host, upcoming events, past events, earlier results.
+5. On a quiz page, "More like this": links to the list, narrowed to one topic, place, period or tag.
 
 Leave out a part with nothing in it, unless people would look for it ("No events are coming up."). Example: `frontend/src/app/events/[eventId]/page.tsx`.
 

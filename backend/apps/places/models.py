@@ -7,9 +7,45 @@ from typing import Any
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Length
+from django.db.models.lookups import GreaterThanOrEqual
 
 from apps.common.timezones import TIMEZONE_MAX_LENGTH
 from apps.places.names import MAX_KEY_LENGTH, normalize_place_name
+
+
+class Region(models.Model):
+    """A part of the world, such as Africa or West Africa. Regions form a tree."""
+
+    code = models.SlugField(
+        primary_key=True,
+        max_length=50,
+        help_text="Like west-africa. Never two letters, as country codes are.",
+    )
+    name = models.CharField(max_length=100, help_text="Standard name.")
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="children",
+        blank=True,
+        null=True,
+        help_text="The larger region it is part of. Empty for the largest ones.",
+    )
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            # Country codes have two letters, so one web address can hold either.
+            models.CheckConstraint(
+                condition=GreaterThanOrEqual(Length("code"), 3),
+                name="places_region_code_min_length",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return the standard name."""
+
+        return self.name
 
 
 class Country(models.Model):
@@ -22,6 +58,14 @@ class Country(models.Model):
         max_length=3, blank=True, help_text="Three-letter ISO code, like GBR."
     )
     name = models.CharField(max_length=100, help_text="Standard name.")
+    region = models.ForeignKey(
+        Region,
+        on_delete=models.SET_NULL,
+        related_name="countries",
+        blank=True,
+        null=True,
+        help_text="The smallest region it is in.",
+    )
 
     class Meta:
         verbose_name_plural = "countries"

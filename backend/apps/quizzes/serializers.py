@@ -15,7 +15,10 @@ from apps.quizzes.models import (
     QuizAttempt,
     QuizAttemptQuestion,
     QuizDifficulty,
+    QuizLength,
     Tag,
+    TagKind,
+    TopicColour,
 )
 from apps.quizzes.selectors import quiz_eligible_question_ids
 
@@ -43,6 +46,15 @@ def _tag_ids_field() -> serializers.ListField:
         required=False,
         allow_empty=True,
         help_text="IDs of the tags to set. On update the list replaces the whole set.",
+    )
+
+
+def _codes_field(help_text: str) -> serializers.ListField:
+    return serializers.ListField(
+        child=serializers.CharField(max_length=50),
+        required=False,
+        allow_empty=True,
+        help_text=f"{help_text} On update the list replaces the whole set.",
     )
 
 
@@ -97,6 +109,9 @@ class AdminTagListQuerySerializer(AdminListQuerySerializer):
         allow_blank=True,
         help_text="Case-insensitive search over the tag name.",
     )
+    kind = serializers.ChoiceField(
+        choices=TagKind.choices, required=False, help_text="Filter to one kind."
+    )
 
 
 class AdminQuestionListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer):
@@ -138,7 +153,8 @@ class AdminQuizListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer
         required=False,
         allow_blank=True,
         help_text=(
-            "Case-insensitive search. Every word has to be in the title or a tag name."
+            "Case-insensitive search. Every word has to be in the title, a tag "
+            "name, or a name of one of its countries or regions."
         ),
     )
     ordering = serializers.CharField(
@@ -160,6 +176,14 @@ class AdminTagSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
     slug = serializers.CharField(read_only=True)
+    kind = serializers.ChoiceField(choices=TagKind.choices, read_only=True)
+    colour = serializers.CharField(
+        read_only=True, help_text="One of the topic colours, or empty."
+    )
+    position = serializers.IntegerField(read_only=True)
+    is_default = serializers.BooleanField(
+        read_only=True, help_text="The topic of published quizzes without another one."
+    )
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 
@@ -205,6 +229,13 @@ class AdminQuestionSerializer(serializers.Serializer):
         return sorted(link.quiz_id for link in obj.quiz_questions.all())
 
 
+class PlaceSummarySerializer(serializers.Serializer):
+    """A country or a region that a quiz is about."""
+
+    code = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
 class AdminQuizSerializer(serializers.Serializer):
     """Staff output serializer for quizzes."""
 
@@ -214,6 +245,8 @@ class AdminQuizSerializer(serializers.Serializer):
     question_count = serializers.IntegerField(read_only=True)
     is_published = serializers.BooleanField(read_only=True)
     tags = AdminTagSerializer(many=True, read_only=True)
+    countries = PlaceSummarySerializer(many=True, read_only=True)
+    regions = PlaceSummarySerializer(many=True, read_only=True)
     question_ids = serializers.SerializerMethodField()
     active_question_count = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(read_only=True)
@@ -268,12 +301,37 @@ AdminQuizListResponseSerializer = _paginated_response_serializer(
 
 
 class AdminTagInputSerializer(serializers.Serializer):
-    """Input serializer for tag create and update."""
+    """Input serializer for tag creation."""
 
     name = serializers.CharField(
         max_length=Tag.NAME_MAX_LENGTH,
         help_text="Tag name (1 to 50 characters). The slug is generated from it.",
     )
+    kind = serializers.ChoiceField(
+        choices=TagKind.choices,
+        required=False,
+        help_text="What the tag says about a quiz. A new tag is `other` without it.",
+    )
+    colour = serializers.ChoiceField(
+        choices=TopicColour.choices,
+        required=False,
+        allow_blank=True,
+        help_text="Only for topics. Empty for none.",
+    )
+    position = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=32767,
+        help_text="Order of the time periods, from the earliest.",
+    )
+
+
+class AdminTagUpdateInputSerializer(AdminTagInputSerializer):
+    """Input serializer for partial tag updates."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs["partial"] = True
+        super().__init__(*args, **kwargs)
 
 
 class AdminQuestionCreateInputSerializer(serializers.Serializer):
@@ -356,6 +414,10 @@ class AdminQuizCreateInputSerializer(serializers.Serializer):
     difficulty = serializers.ChoiceField(choices=QuizDifficulty.choices)
     question_count = serializers.IntegerField(min_value=QUESTION_COUNT_MIN)
     tag_ids = _tag_ids_field()
+    country_codes = _codes_field("Codes of the countries it is about, like GH.")
+    region_codes = _codes_field(
+        "Codes of the regions it is about as a whole, like west-africa."
+    )
 
 
 class AdminQuizUpdateInputSerializer(AdminQuizCreateInputSerializer):
@@ -391,7 +453,8 @@ class QuizListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer):
         required=False,
         allow_blank=True,
         help_text=(
-            "Case-insensitive search. Every word has to be in the title or a tag name."
+            "Case-insensitive search. Every word has to be in the title, a tag "
+            "name, or a name of one of its countries or regions."
         ),
     )
     ordering = serializers.CharField(
@@ -401,6 +464,31 @@ class QuizListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer):
             "One of title, -title, created_at, -created_at. "
             "Unsupported values fall back to -created_at."
         ),
+    )
+
+
+    country = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text="Code of a country, like GH. Does not find quizzes about its region.",
+    )
+    region = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text=(
+            "Code of a region, like west-africa. Also finds quizzes about a region or "
+            "a country inside it."
+        ),
+    )
+    length = serializers.ChoiceField(
+        choices=QuizLength.choices,
+        required=False,
+        help_text="Questions in one round: up to 5, 6 to 10, or 11 and more.",
+    )
+    not_played = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Leave out quizzes that the caller has finished.",
     )
 
 
@@ -442,6 +530,66 @@ class TagSummarySerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
     slug = serializers.CharField(read_only=True)
+    kind = serializers.ChoiceField(choices=TagKind.choices, read_only=True)
+    colour = serializers.CharField(
+        read_only=True, help_text="One of the topic colours, or empty."
+    )
+    position = serializers.IntegerField(
+        read_only=True, help_text="Order of the time periods. Lower comes first."
+    )
+
+
+class FilterTagSerializer(serializers.Serializer):
+    """A time period or another tag that members can filter by."""
+
+    name = serializers.CharField(read_only=True)
+    slug = serializers.CharField(read_only=True)
+
+
+class FilterTopicSerializer(FilterTagSerializer):
+    """A topic that members can filter by."""
+
+    colour = serializers.CharField(
+        read_only=True, help_text="One of the topic colours, or empty."
+    )
+
+
+class FilterRegionSerializer(PlaceSummarySerializer):
+    """A region that members can filter by."""
+
+    parent = serializers.CharField(
+        source="parent_id",
+        read_only=True,
+        allow_null=True,
+        help_text="Code of the larger region around it.",
+    )
+
+
+class FilterCountrySerializer(PlaceSummarySerializer):
+    """A country that members can filter by."""
+
+    region = serializers.CharField(
+        source="region_id",
+        read_only=True,
+        allow_null=True,
+        help_text="Code of its smallest region.",
+    )
+
+
+class QuizFilterOptionsSerializer(serializers.Serializer):
+    """The choices that at least one published quiz has."""
+
+    topics = FilterTopicSerializer(many=True, read_only=True)
+    periods = FilterTagSerializer(
+        many=True, read_only=True, help_text="From the earliest."
+    )
+    tags = FilterTagSerializer(many=True, read_only=True)
+    regions = FilterRegionSerializer(
+        many=True,
+        read_only=True,
+        help_text="Also the regions of the countries, and the larger ones around them.",
+    )
+    countries = FilterCountrySerializer(many=True, read_only=True)
 
 
 class QuizListItemSerializer(serializers.Serializer):
@@ -452,6 +600,8 @@ class QuizListItemSerializer(serializers.Serializer):
     difficulty = serializers.CharField(read_only=True)
     question_count = serializers.IntegerField(read_only=True)
     tags = TagSummarySerializer(many=True, read_only=True)
+    countries = PlaceSummarySerializer(many=True, read_only=True)
+    regions = PlaceSummarySerializer(many=True, read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 

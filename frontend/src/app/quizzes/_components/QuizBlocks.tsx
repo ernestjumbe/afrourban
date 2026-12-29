@@ -39,13 +39,15 @@ type QuizBlocksProps = {
     quizzes: Quiz[];
     /** Heading beside the colour key, when the page has more than this list. */
     title?: string;
+    /** Codes of the places that the list is narrowed to. A quiz about many places names one of these. */
+    chosenPlaces?: string[];
 };
 
 /**
  * Quizzes woven into rows. Width is the number of questions; on a phone the
  * cloth turns and height is.
  */
-export function QuizBlocks({ quizzes, title }: QuizBlocksProps) {
+export function QuizBlocks({ quizzes, title, chosenPlaces }: QuizBlocksProps) {
     const BlockHeading = title ? 'h3' : 'h2';
 
     return (
@@ -63,7 +65,7 @@ export function QuizBlocks({ quizzes, title }: QuizBlocksProps) {
             </div>
             <ul aria-label="Quizzes" className="cloth threads bleed">
                 {weaveQuizzes(quizzes).map((quiz) => {
-                    const topic = quizTopic(quiz.tags.map((tag) => tag.name));
+                    const topic = quizTopic(quiz.tags);
                     const progress = quizProgress(quiz);
 
                     return (
@@ -81,7 +83,7 @@ export function QuizBlocks({ quizzes, title }: QuizBlocksProps) {
                                 </BlockHeading>
                                 <div className="cloth-block__meta">
                                     {progress ? <p className="cloth-block__progress">{progress}</p> : null}
-                                    <p>{quizFacts(quiz)}</p>
+                                    <p>{quizFacts(quiz, chosenPlaces)}</p>
                                 </div>
                             </div>
                         </li>

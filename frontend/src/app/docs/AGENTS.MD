@@ -13,8 +13,8 @@ This directory owns App Router pages, root metadata, global styles, and route-lo
 - `layout.tsx`: runtime validation, HTML document, metadata, SessionProvider, and PageShell.
 - `page.tsx`: homepage copy, which differs for signed-in visitors.
 - `globals.css` and `styles/`: Tailwind import, design tokens, fonts, and shared styles.
-- `quizzes/`, `events/`, `brand-spaces/`: paginated lists for signed-in users, built with `ListPage` and a cloth of their own (`WeekLoom`, `QuizBlocks`, `KindRows`). `/brand-spaces` also takes `?search=` and `?kind=`.
-- `quizzes/[quizId]/`, `events/[eventId]/`, `brand-spaces/[businessId]/`: one item each, for signed-in users. A quiz also shows its name and facts to everyone else, and an event or Brand Space its public summary.
+- `quizzes/`, `events/`, `brand-spaces/`: paginated lists for signed-in users, built with `ListPage` and a cloth of their own (`WeekLoom`, `QuizBlocks`, `KindRows`). `/brand-spaces` also takes `?search=` and `?kind=`, and `/quizzes` has [filters](architecture.md#quiz-filters).
+- `quizzes/[quizId]/`, `events/[eventId]/`, `brand-spaces/[businessId]/`: one item each, for signed-in users. A quiz also shows its name, facts and "More like this" links to everyone else, and an event or Brand Space its public summary.
 - `quizzes/attempts/[attemptId]/`: plays an attempt (`QuizPlayer`) or shows its result (`QuizResult`). Server actions in `quizzes/actions.ts` ask Django for each question; asking starts its timer, so that never happens while a page renders. When the time runs out the player stops and waits: the next question is only asked for when the player goes on. Django hides right answers until the attempt is completed.
 - `quizzes/games/[code]/` and `quizzes/join/`: multiplayer quizzes for up to six people ([docs](../quizzes/games/docs/AGENTS.MD)).
 - `search/`: results for events, Brand Spaces, quizzes and people by word, place and date, for signed-in users ([docs](../search/docs/AGENTS.MD)).

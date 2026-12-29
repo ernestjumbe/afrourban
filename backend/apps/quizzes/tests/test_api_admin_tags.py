@@ -9,11 +9,18 @@ from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
 from apps.quizzes.models import Question, Quiz, Tag
-from apps.quizzes.tests.factories import QuestionFactory, QuizFactory, TagFactory
+from apps.quizzes.services import default_topic_get
+from apps.quizzes.tests.factories import (
+    PeriodFactory,
+    QuestionFactory,
+    QuizFactory,
+    TagFactory,
+    TopicFactory,
+)
 from apps.users.models import CustomUser
 from apps.users.tests.factories import StaffUserFactory, UserFactory
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_tags")]
 
 LIST_URL = "/api/v1/admin/quizzes/tags/"
 
@@ -81,6 +88,10 @@ def test_list_returns_pagination_envelope_ordered_by_name():
         "id",
         "name",
         "slug",
+        "kind",
+        "colour",
+        "position",
+        "is_default",
         "created_at",
         "updated_at",
     }
@@ -144,7 +155,8 @@ def test_create_returns_201_with_generated_slug():
 
     assert response.status_code == 201
     data = response.json()
-    assert set(data) == {"id", "name", "slug", "created_at", "updated_at"}
+    assert (data["kind"], data["colour"], data["position"]) == ("other", "", 0)
+    assert data["is_default"] is False
     assert data["name"] == "West African Music"
     assert data["slug"] == "west-african-music"
     assert Tag.objects.get(pk=data["id"]).slug == "west-african-music"
@@ -295,3 +307,87 @@ def test_delete_requires_delete_permission():
 
     assert response.status_code == 403
     assert Tag.objects.filter(pk=tag.pk).exists()
+
+
+# Kinds, colours and the default topic
+
+
+def test_create_and_patch_accept_kind_colour_and_position():
+    client = _superuser_client()
+
+    created = client.post(
+        LIST_URL, {"name": "Sport", "kind": "topic", "colour": "style"}, format="json"
+    )
+    assert created.status_code == 201
+    assert (created.json()["kind"], created.json()["colour"]) == ("topic", "style")
+
+    url = _detail_url(created.json()["id"])
+    changed = client.patch(url, {"kind": "period", "position": 5}, format="json")
+    assert changed.status_code == 200
+    data = changed.json()
+    assert (data["name"], data["slug"]) == ("Sport", "sport")
+    assert (data["kind"], data["colour"], data["position"]) == ("period", "", 5)
+
+
+def test_an_empty_patch_changes_nothing():
+    tag = TopicFactory(name="Food", slug="food", colour="food")
+
+    response = _staff_client("change_tag").patch(
+        _detail_url(tag.pk), {}, format="json"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["colour"] == "food"
+
+
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        ({"kind": "place"}, "kind"),
+        ({"colour": "purple"}, "colour"),
+        ({"colour": "music"}, "colour"),
+        ({"position": -1}, "position"),
+    ],
+)
+def test_wrong_kinds_colours_and_positions_are_refused(payload, field):
+    tag = TagFactory()
+
+    response = _staff_client("change_tag").patch(
+        _detail_url(tag.pk), payload, format="json"
+    )
+
+    assert response.status_code == 400
+    assert field in response.json()["errors"]
+
+
+def test_the_default_topic_can_be_renamed_but_not_deleted_or_changed():
+    client = _superuser_client()
+    url = _detail_url(default_topic_get().pk)
+
+    for response in (
+        client.delete(url),
+        client.patch(url, {"kind": "other"}, format="json"),
+    ):
+        assert response.status_code == 409
+        assert response.json()["code"] == "default_topic"
+
+    renamed = client.patch(
+        url, {"name": "Everything", "kind": "topic"}, format="json"
+    )
+    assert renamed.status_code == 200
+    assert (renamed.json()["name"], renamed.json()["is_default"]) == (
+        "Everything",
+        True,
+    )
+
+
+def test_list_filters_by_kind():
+    TagFactory()
+    TopicFactory()
+    period = PeriodFactory()
+    client = _staff_client("view_tag")
+
+    data = client.get(LIST_URL, {"kind": "period"}).json()
+
+    assert [item["id"] for item in data["results"]] == [period.pk]
+    assert client.get(LIST_URL, {"kind": "place"}).status_code == 400

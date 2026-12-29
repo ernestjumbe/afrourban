@@ -22,6 +22,11 @@
     gap: 24px;
 }
 
+/* It can name what someone typed. */
+.list-page__heading .reading {
+    overflow-wrap: anywhere;
+}
+
 .list-page__pages {
     display: flex;
     align-items: center;
@@ -92,9 +97,96 @@
     padding-block: 13px;
 }
 
+/* Less used fields, on a row of their own. */
+.list-filters__more {
+    flex: 1 0 100%;
+}
+
+/* Closed, it shares its row with the button. */
+.list-filters__more:not([open]) {
+    flex: 0 0 auto;
+    padding-block: 4px;
+}
+
+.list-filters__more summary {
+    width: fit-content;
+    padding-block: 10px;
+    line-height: 24px;
+    cursor: pointer;
+}
+
+.list-filters__fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    padding-top: 6px;
+}
+
+/* A checkbox lines up with the fields beside it. The line itself is .choice-line. */
+.list-filters .choice-line {
+    display: flex;
+    min-height: 52px;
+    gap: 14px;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.list-filters .choice-line input {
+    width: 22px;
+    min-height: 22px;
+}
+
+.list-filters__tag {
+    min-width: 0;
+    margin: 0;
+    padding-block: 13px;
+    overflow-wrap: anywhere;
+}
+
+.list-filters__tag .text-link {
+    margin-left: 8px;
+}
+
+/* A form above results. On a phone it opens with a button, so the results come first. */
+.form-collapse {
+    min-width: 0;
+    flex: 1 0 100%;
+}
+
+.form-collapse__button {
+    display: none;
+}
+
 @media (max-width: 599px) {
+    .list-page__intro {
+        justify-content: flex-start;
+        column-gap: 12px;
+    }
+
+    .list-page__intro > .btn,
+    .form-collapse__button {
+        padding-inline: 16px;
+    }
+
     .list-filters label {
         flex-basis: 100%;
+    }
+}
+
+/* Without JavaScript the button does nothing, so the form stays. */
+@media (max-width: 599px) and (scripting: enabled) {
+    /* Closed, it fits beside another button. */
+    .form-collapse[data-open='false'] {
+        flex: 0 1 auto;
+    }
+
+    .form-collapse[data-open='false'] .form-collapse__button {
+        display: inline-flex;
+    }
+
+    .form-collapse[data-open='false'] .form-collapse__form {
+        display: none;
     }
 }
 

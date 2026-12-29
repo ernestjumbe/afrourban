@@ -15,6 +15,7 @@ HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 USER_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/quizzes/": {"get"},
     "/api/v1/quizzes/tags/": {"get"},
+    "/api/v1/quizzes/filters/": {"get"},
     "/api/v1/quizzes/{quiz_id}/attempts/": {"post"},
     "/api/v1/quizzes/attempts/": {"get"},
     "/api/v1/quizzes/attempts/{attempt_id}/": {"get"},
@@ -83,13 +84,13 @@ def internal_schema() -> dict:
 
 
 def test_expected_operation_counts():
-    """The expected inventory is 14 staff paths/23 operations, 19 user and 3 public."""
+    """The expected inventory is 14 staff paths/23 operations, 20 user and 3 public."""
 
-    assert len(USER_EXPECTED_OPERATIONS) == 19
+    assert len(USER_EXPECTED_OPERATIONS) == 20
     assert len(STAFF_EXPECTED_OPERATIONS) == 14
-    assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 19
+    assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 20
     assert sum(len(m) for m in STAFF_EXPECTED_OPERATIONS.values()) == 23
-    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 45
+    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 46
 
 
 def test_internal_schema_includes_every_quiz_path_with_exact_methods(
@@ -103,7 +104,7 @@ def test_internal_schema_includes_every_quiz_path_with_exact_methods(
 
 
 def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
-    """Internal schema has no quiz path or operation beyond the 45 expected."""
+    """Internal schema has no quiz path or operation beyond the 46 expected."""
 
     quiz_paths = {
         path
@@ -112,7 +113,7 @@ def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
     }
     assert quiz_paths == set(ALL_EXPECTED_OPERATIONS)
     total = sum(len(_operation_methods(internal_schema, p)) for p in quiz_paths)
-    assert total == 45
+    assert total == 46
 
 
 def test_user_quiz_paths_have_authenticated_scope(internal_schema: dict):

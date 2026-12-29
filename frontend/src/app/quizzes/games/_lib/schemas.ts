@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { QuizTagSchema } from '@/lib/quiz-tag';
+
 import { ChoiceSchema } from '../../_lib/schemas';
 
 /** The answers of the game endpoints: `backend/apps/quizzes/game_serializers.py`. */
@@ -8,7 +10,7 @@ const GameQuizSchema = z.object({
     id: z.number().int(),
     title: z.string(),
     question_count: z.number().int(),
-    tags: z.array(z.object({ id: z.number().int(), name: z.string() })),
+    tags: z.array(QuizTagSchema),
 });
 
 const GameStatusSchema = z.enum(['lobby', 'playing', 'finished', 'closed']);

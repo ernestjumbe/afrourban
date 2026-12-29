@@ -81,6 +81,12 @@ class QuizTagSerializer(serializers.Serializer):
 
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
+    kind = serializers.CharField(
+        read_only=True, help_text="`topic`, `period` or `other`."
+    )
+    colour = serializers.CharField(
+        read_only=True, help_text="One of the topic colours, or empty."
+    )
 
 
 class QuizRowSerializer(serializers.Serializer):

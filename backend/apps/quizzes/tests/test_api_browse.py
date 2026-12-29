@@ -31,6 +31,8 @@ QUIZ_KEYS = {
     "difficulty",
     "question_count",
     "tags",
+    "countries",
+    "regions",
     "created_at",
     "updated_at",
 }
@@ -160,7 +162,16 @@ def test_list_item_has_the_documented_shape():
     assert item["title"] == "Kings"
     assert item["difficulty"] == "difficult"
     assert item["question_count"] == 7
-    assert item["tags"] == [{"id": tag.pk, "name": "History", "slug": "history"}]
+    assert item["tags"] == [
+        {
+            "id": tag.pk,
+            "name": "History",
+            "slug": "history",
+            "kind": "other",
+            "colour": "",
+            "position": 0,
+        }
+    ]
     assert item["created_at"]
     assert item["updated_at"]
 
@@ -386,6 +397,7 @@ def test_invalid_pagination_params_return_400(params: dict[str, Any]):
 # --- Tag list (FR-22) -------------------------------------------------------
 
 
+@pytest.mark.usefixtures("no_tags")
 def test_tag_list_is_ordered_by_name_for_any_authenticated_user():
     TagFactory(name="Zulu", slug="zulu")
     TagFactory(name="Alpha", slug="alpha")
@@ -400,7 +412,14 @@ def test_tag_list_is_ordered_by_name_for_any_authenticated_user():
         "Mike",
         "Zulu",
     ]
-    assert set(response.data["results"][0]) == {"id", "name", "slug"}
+    assert set(response.data["results"][0]) == {
+        "id",
+        "name",
+        "slug",
+        "kind",
+        "colour",
+        "position",
+    }
 
 
 def test_tag_list_search_matches_name_case_insensitively():
@@ -412,6 +431,7 @@ def test_tag_list_search_matches_name_case_insensitively():
     assert [item["name"] for item in response.data["results"]] == ["Afrobeat"]
 
 
+@pytest.mark.usefixtures("no_tags")
 def test_tag_list_includes_tags_not_used_by_published_quizzes():
     TagFactory(name="Unused", slug="unused")
 
@@ -455,7 +475,14 @@ def test_detail_returns_published_quiz_with_documented_shape():
     assert response.data["difficulty"] == "intermediate"
     assert response.data["question_count"] == 4
     assert response.data["tags"] == [
-        {"id": tag.pk, "name": "History", "slug": "history"}
+        {
+            "id": tag.pk,
+            "name": "History",
+            "slug": "history",
+            "kind": "other",
+            "colour": "",
+            "position": 0,
+        }
     ]
 
 

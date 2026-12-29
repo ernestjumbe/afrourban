@@ -44,26 +44,8 @@
     font-weight: 600;
 }
 
-/* The form above results. On a phone it opens with a button, so the results come first. */
-.search-collapse {
-    min-width: 0;
-    flex: 1 0 100%;
-}
-
-.search-collapse__button {
-    display: none;
-}
-
 @media (max-width: 599px) {
     .search-form .search-form__dates {
         flex-basis: 100%;
-    }
-
-    .search-collapse[data-open='false'] .search-collapse__button {
-        display: inline-flex;
-    }
-
-    .search-collapse[data-open='false'] .search-collapse__form {
-        display: none;
     }
 }

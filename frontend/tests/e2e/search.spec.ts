@@ -25,7 +25,7 @@ test.describe('search', () => {
         for (const place of ['Accra', 'ghana', 'Accra, GH']) {
             await page.goto(`/search?${new URLSearchParams({ q: name, place })}`);
             await expect(page.getByRole('main').getByRole('link', { name, exact: true })).toBeVisible();
-            await expect(page.getByText('Quizzes and people have no place, so they are not shown.')).toBeVisible();
+            await expect(page.getByText('Place search covers events and Brand Spaces only.')).toBeVisible();
         }
 
         await waitForHydration(page);
@@ -65,7 +65,7 @@ test.describe('search', () => {
         await page.goto('/search?q=jollof&place=Leeds');
         await waitForHydration(page);
         await page.getByRole('button', { name: 'Open search' }).click();
-        await expect(page.getByRole('dialog').getByLabel('Words')).toHaveValue('jollof');
+        await expect(page.getByRole('dialog').getByLabel('Search for')).toHaveValue('jollof');
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
 

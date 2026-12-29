@@ -77,7 +77,7 @@ describe('content types', () => {
             types: ['events'],
             note: 'Only events have a date, so Brand Spaces, quizzes and people are not shown.',
         });
-        expect(searchableTypes(parseSearchParams({ q: 'amara', place: 'Leeds' })).note).toBe('Quizzes and people have no place, so they are not shown.');
+        expect(searchableTypes(parseSearchParams({ q: 'amara', place: 'Leeds' })).note).toBe('Place search covers events and Brand Spaces only.');
     });
 
     it.each(['a', 'a b', 'é'])('needs a word of two letters to find people: %s', (q) => {

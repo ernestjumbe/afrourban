@@ -19,7 +19,7 @@ export function QuizRows({ quizzes }: { quizzes: QuizRow[] }) {
     return (
         <ul className="rows">
             {quizzes.map((row) => (
-                <li key={row.quiz_id} className={`row ${quizTopic(row.tags.map((tag) => tag.name))}`}>
+                <li key={row.quiz_id} className={`row ${quizTopic(row.tags)}`}>
                     <span aria-hidden="true" className="row__mark" />
                     <Link href={`/quizzes/${row.quiz_id}`} className={`row__title block-link ${displayFontClass(row.title)}`}>
                         {row.title}
