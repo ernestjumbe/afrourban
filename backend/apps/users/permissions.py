@@ -1,6 +1,6 @@
 """DRF permission classes for access control.
 
-Custom permission classes that check JWT token claims
+Custom permission classes that check Django permissions
 and user attributes for authorization decisions.
 """
 
@@ -17,21 +17,21 @@ if TYPE_CHECKING:
 
 
 class HasPermission(BasePermission):
-    """Check if user has a specific permission via token claims.
+    """Check if user has a specific Django permission.
 
     Usage:
         class MyView(APIView):
             permission_classes = [HasPermission]
             required_permission = "posts.add_post"
 
-    The permission is checked against the 'permissions' claim in the JWT
-    and also against Django's standard permission system as fallback.
+    The database decides, never the token: tokens carry no permissions, and
+    removing a permission takes effect at once.
     """
 
     message = "You do not have permission to perform this action."
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        """Check permission against token claims and Django permissions.
+        """Check the required permission with Django's permission system.
 
         Args:
             request: The incoming request.
@@ -47,27 +47,7 @@ class HasPermission(BasePermission):
         if not required_permission:
             return True
 
-        # Check token claims first (if available via JWT)
-        token_permissions = self._get_token_permissions(request)
-        if required_permission in token_permissions:
-            return True
-
-        # Fallback to Django's permission system
         return request.user.has_perm(required_permission)
-
-    def _get_token_permissions(self, request: Request) -> list[str]:
-        """Extract permissions from JWT token claims.
-
-        Args:
-            request: The incoming request.
-
-        Returns:
-            List of permission strings from the token.
-        """
-        # JWT claims are stored in request.auth for simplejwt
-        if hasattr(request, "auth") and request.auth:
-            return request.auth.get("permissions", [])
-        return []
 
 
 class IsStaffUser(BasePermission):

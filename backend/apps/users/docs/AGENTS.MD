@@ -25,7 +25,7 @@ Backend identity, registration, verification, JWT issuance, passkeys, and staff 
 - Email remains the login identifier; username is separate account metadata.
 - Password registration creates a profile and sends verification email without issuing login tokens.
 - Re-registering an unverified email replaces the old account, not just its verification token.
-- JWT claims contain role and policy snapshots, not automatic policy enforcement.
+- JWT claims contain role and policy snapshots, not automatic policy enforcement. They never contain permissions: the tokens live in a cookie and must stay small.
 - `manage.py seed_dev` (DEBUG only, idempotent) seeds legal pages, accounts, organizations, events and quizzes. Each app's data is in its own `seeds.py`; see [backend setup](../../../docs/setup.md#development-seed-data).
 - Every account needs a username without `@`, and every registration a date of birth of someone of 13 or over.
 - `manage.py create_test_user --email … --username … [--date-of-birth YYYY-MM-DD]` (password on stdin, an adult by default) creates a verified user for browser tests; it refuses to run unless `DEBUG` is on.

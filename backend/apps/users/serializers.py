@@ -375,7 +375,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     Extends the default TokenObtainPairSerializer to:
     1. Use email instead of username
     2. Include user data in response
-    3. Embed policies as private claims in the token
+    3. Embed roles and policy names, but no permissions, as private claims in the token
     """
 
     username_field = "email"
@@ -991,12 +991,17 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
     so without this a user who just accepted the Terms would keep a stale
     ``terms_needs_acceptance: true`` until their next full login. The age would
     stay the one at login too, also after a birthday or a corrected date of birth.
+
+    It also drops the permission list that tokens from older releases carry.
     """
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         from apps.users.claims import get_terms_needs_acceptance
 
         def update(token: AccessToken | RefreshToken) -> None:
+            policies = token.get("policies")
+            if isinstance(policies, dict):
+                policies.pop("permissions", None)
             token["terms_needs_acceptance"] = needs_acceptance
             if age_verification is not None:
                 token["age_verification"] = age_verification

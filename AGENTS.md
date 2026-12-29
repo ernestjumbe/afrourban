@@ -165,7 +165,8 @@ Python 3.13: Follow standard conventions
   `/brand-spaces` are lists for signed-in users with a page for each item, and quizzes
   can be played at `/quizzes/attempts/[attemptId]`. Registration does not sign the user in; `/login` does.
 - Frontend login uses Auth.js v5 (`frontend/src/auth.ts`) with encrypted session
-  cookies and server-side refresh rotation against the Django token endpoints.
+  cookies and server-side refresh rotation against the Django token endpoints. Both Django tokens are in that cookie,
+  so never put permissions or other long lists in a token: over 16 KB of headers, Node answers 431.
 - Multiplayer quizzes: the server owns the clock and players' syncs move the game on. The browser never has
   two game requests open at once, and players' names never go to a font or emoji service.
 - Who sees what of a member is decided only in `apps/members/selectors.py`. Members are named by username:
