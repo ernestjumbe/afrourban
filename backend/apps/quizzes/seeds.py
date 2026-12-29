@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from apps.places.models import Country, Region
 from apps.quizzes.models import Quiz, QuizDifficulty, Tag
 from apps.quizzes.services import (
     choice_create,
@@ -31,18 +32,33 @@ class SeedQuestion:
 
 
 @dataclass(frozen=True)
+class SeedTopic:
+    name: str
+    colour: str = ""
+
+
+@dataclass(frozen=True)
 class SeedQuiz:
     title: str
-    tag: str
+    topics: tuple[SeedTopic, ...]
     difficulty: str
     question_count: int
     questions: tuple[SeedQuestion, ...]
+    countries: tuple[str, ...] = ()
+    regions: tuple[str, ...] = ()
+    periods: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+
+
+HISTORY = SeedTopic("History", "history")
 
 
 SEED_QUIZZES = [
     SeedQuiz(
         title="African Music Legends",
-        tag="Music",
+        topics=(SeedTopic("Music", "music"),),
+        countries=("AO", "GH", "NG", "SN", "ZA"),
+        periods=("1946 to 1999",),
         difficulty=str(QuizDifficulty.EASY),
         question_count=3,
         questions=(
@@ -75,7 +91,8 @@ SEED_QUIZZES = [
     ),
     SeedQuiz(
         title="Food and Culture Across Africa",
-        tag="Food & Culture",
+        topics=(SeedTopic("Food & Culture", "food"),),
+        regions=("africa",),
         difficulty=str(QuizDifficulty.INTERMEDIATE),
         question_count=3,
         questions=(
@@ -108,7 +125,9 @@ SEED_QUIZZES = [
     ),
     SeedQuiz(
         title="Around the Continent",
-        tag="Geography",
+        topics=(SeedTopic("Geography", "history"),),
+        regions=("africa",),
+        periods=("2000 to today",),
         difficulty=str(QuizDifficulty.EASY),
         question_count=5,
         questions=(
@@ -156,7 +175,10 @@ SEED_QUIZZES = [
     ),
     SeedQuiz(
         title="Cloth, Pattern and Style",
-        tag="Fashion",
+        topics=(SeedTopic("Fashion", "style"),),
+        countries=("ML", "NG", "ZA"),
+        regions=("east-africa",),
+        tags=("Textiles",),
         difficulty=str(QuizDifficulty.EASY),
         question_count=4,
         questions=(
@@ -194,7 +216,10 @@ SEED_QUIZZES = [
     ),
     SeedQuiz(
         title="Black British History and Culture",
-        tag="Black British",
+        topics=(HISTORY,),
+        countries=("GB",),
+        periods=("1946 to 1999", "2000 to today"),
+        tags=("Black British",),
         difficulty=str(QuizDifficulty.INTERMEDIATE),
         question_count=4,
         questions=(
@@ -237,7 +262,10 @@ SEED_QUIZZES = [
     ),
     SeedQuiz(
         title="African Books and Film",
-        tag="Books & Film",
+        topics=(SeedTopic("Books & Film", "style"),),
+        # Most of its questions are about Nigeria, so it shows what a region finds.
+        countries=("NG",),
+        periods=("1946 to 1999",),
         difficulty=str(QuizDifficulty.INTERMEDIATE),
         question_count=4,
         questions=(
@@ -280,9 +308,13 @@ SEED_QUIZZES = [
     ),
     SeedQuiz(
         title="Empires and Independence",
-        tag="History",
+        topics=(HISTORY,),
+        countries=("HT",),
+        regions=("africa",),
+        periods=("Before 1500", "1800s", "1946 to 1999"),
+        tags=("Independence",),
         difficulty=str(QuizDifficulty.DIFFICULT),
-        question_count=5,
+        question_count=6,
         questions=(
             SeedQuestion(
                 "Mansa Musa ruled which empire?",
@@ -329,9 +361,29 @@ SEED_QUIZZES = [
 ]
 
 
-def _tag(name: str) -> Tag:
+def _tag(name: str, *, kind: str = "other", colour: str = "") -> Tag:
+    """Return the tag with this name as it is, or a new one."""
+
     tag = Tag.objects.filter(name__iexact=name).first()
-    return tag if tag is not None else tag_create(name=name)
+    if tag is not None:
+        return tag
+    return tag_create(name=name, kind=kind, colour=colour)
+
+
+def _tags(spec: SeedQuiz) -> list[Tag]:
+    """Return every tag of the quiz, the topics first."""
+
+    return [
+        *(_tag(item.name, kind="topic", colour=item.colour) for item in spec.topics),
+        *(_tag(name, kind="period") for name in spec.periods),
+        *(_tag(name) for name in spec.tags),
+    ]
+
+
+def _known(model: type[Country] | type[Region], codes: tuple[str, ...]) -> list[str]:
+    """Leave out places that are not loaded, as in tests."""
+
+    return list(model.objects.filter(pk__in=codes).values_list("pk", flat=True))
 
 
 def seed_quizzes(*, author: Any) -> list[str]:
@@ -340,14 +392,14 @@ def seed_quizzes(*, author: Any) -> list[str]:
     for spec in SEED_QUIZZES:
         if Quiz.objects.filter(title=spec.title).exists():
             continue
-        tag = _tag(spec.tag)
+        tag_ids = [tag.pk for tag in _tags(spec)]
         question_ids: list[int] = []
         for item in spec.questions:
             question = question_create(
                 actor=author,
                 text=item.text,
                 time_limit_seconds=TIME_LIMIT_SECONDS,
-                tag_ids=[tag.pk],
+                tag_ids=tag_ids[: len(spec.topics)],
             )
             # Put the correct answer in a different position for each question.
             options = list(item.wrong)
@@ -367,7 +419,9 @@ def seed_quizzes(*, author: Any) -> list[str]:
             title=spec.title,
             difficulty=str(spec.difficulty),
             question_count=spec.question_count,
-            tag_ids=[tag.pk],
+            tag_ids=tag_ids,
+            country_codes=_known(Country, spec.countries),
+            region_codes=_known(Region, spec.regions),
         )
         quiz_questions_attach(quiz=quiz, question_ids=question_ids)
         quiz_publish(quiz=Quiz.objects.get(pk=quiz.pk))

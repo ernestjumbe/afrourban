@@ -28,12 +28,27 @@ const pages = [
 
 const props = (page?: string) => ({ searchParams: Promise.resolve({ page }) });
 
+const filterOptions = {
+    topics: [{ name: 'General', slug: 'general', colour: '' }, { name: 'Music', slug: 'music', colour: 'music' }],
+    periods: [{ name: 'Before 1500', slug: 'before-1500' }],
+    tags: [{ name: 'Women’s football', slug: 'football' }],
+    regions: [
+        { code: 'africa', name: 'Africa', parent: null },
+        { code: 'west-africa', name: 'West Africa', parent: 'africa' },
+        { code: 'americas', name: 'The Americas', parent: null },
+    ],
+    countries: [
+        { code: 'GH', name: 'Ghana', region: 'west-africa' },
+        { code: 'ZZ', name: 'Nowhere yet', region: null },
+    ],
+};
+
 function answer(results: unknown[], extra: Record<string, unknown> = {}) {
-    vi.mocked(djangoGet).mockResolvedValue({
+    vi.mocked(djangoGet).mockImplementation(async (path: string) => ({
         ok: true,
         status: 200,
-        data: { count: results.length, next: null, previous: null, results, ...extra },
-    });
+        data: (path === '/quizzes/filters/' ? filterOptions : { count: results.length, next: null, previous: null, results, ...extra }) as never,
+    }));
 }
 
 const quiz = { id: 1, title: 'Around the Continent', difficulty: 'easy', question_count: 5, tags: [{ id: 2, name: 'Geography' }] };
@@ -209,6 +224,129 @@ it('shows the details of the pressed event', async () => {
 
     await userEvent.click(football);
     expect(week.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+});
+
+describe('quiz filters', () => {
+    const open = (params: Record<string, string>) => QuizzesPage({ searchParams: Promise.resolve(params) });
+    const field = (name: string) => screen.getByRole('combobox', { name });
+    const more = () => screen.getByText('More filters').closest('details')!;
+
+    function withoutChoices(results: unknown[]) {
+        vi.mocked(djangoGet).mockImplementation(async (path: string) =>
+            path === '/quizzes/filters/'
+                ? { ok: false, status: 503, fieldErrors: {}, message: 'The service is unavailable.' }
+                : { ok: true, status: 200, data: { count: results.length, next: null, previous: null, results } as never },
+        );
+    }
+
+    it('offers what quizzes have, with places in groups', async () => {
+        answer([quiz]);
+
+        render(await open({}));
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Quizzes' })).toBeInTheDocument();
+        expect(within(field('Topic')).getAllByRole('option').map((option) => option.textContent)).toEqual(['All topics', 'General', 'Music']);
+        const africa = within(field('Place')).getByRole('group', { name: 'Africa' });
+        expect(within(africa).getAllByRole('option').map((option) => option.textContent)).toEqual(['All of Africa', 'West Africa', 'Ghana']);
+        expect(within(field('Place')).getByRole('option', { name: 'All of the Americas' })).toHaveValue('americas');
+        expect(within(field('Place')).getByRole('option', { name: 'Nowhere yet' })).toHaveValue('ZZ');
+        expect(more()).not.toHaveAttribute('open');
+        expect(screen.queryByRole('link', { name: 'Clear filters' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Filter quizzes' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Join with a code' })).toBeInTheDocument();
+    });
+
+    it('filters, counts, and keeps the filters in the page links', async () => {
+        answer([quiz], { count: 30, next: 'x' });
+
+        render(await open({ q: 'drum', topic: 'music', place: 'GH', difficulty: 'easy' }));
+
+        expect(vi.mocked(djangoGet).mock.calls[0]?.[0]).toBe('/quizzes/?page=1&search=drum&tags=music&country=GH&difficulty=easy');
+        expect(screen.getByRole('heading', { level: 1, name: '30 quizzes' })).toBeInTheDocument();
+        expect(screen.getByText('Filtered by “drum”, Music, Ghana, easy.')).toBeInTheDocument();
+        expect(screen.getByRole('searchbox', { name: 'Search for' })).toHaveValue('drum');
+        expect(field('Topic')).toHaveDisplayValue('Music');
+        expect(field('Place')).toHaveDisplayValue('Ghana');
+        expect(field('Difficulty')).toHaveDisplayValue('Easy');
+        expect(more()).not.toHaveAttribute('open');
+        expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '/quizzes?q=drum&topic=music&place=GH&difficulty=easy&page=2');
+        expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/quizzes');
+        expect(screen.getByRole('button', { name: 'Change filters' })).toBeInTheDocument();
+    });
+
+    it.each<Record<string, string>>([{ length: 'short' }, { period: 'before-1500' }, { new: '1' }])('opens the other filters when one is set: %o', async (params) => {
+        answer([quiz]);
+
+        render(await open(params));
+
+        expect(more()).toHaveAttribute('open');
+        expect(screen.getByRole('heading', { level: 1, name: '1 quiz' })).toBeInTheDocument();
+        expect(field('Length')).toHaveValue(params.length ?? '');
+        expect(field('Period')).toHaveValue(params.period ?? '');
+        expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Not played yet' }).checked).toBe(Boolean(params.new));
+    });
+
+    it('shows a tag that a link set, keeps it in the form and can remove it', async () => {
+        answer([quiz]);
+
+        const { container } = render(await open({ tag: 'football', topic: 'music' }));
+
+        expect(screen.getByText(/^Tagged: Women’s football/)).toBeInTheDocument();
+        expect(container.querySelector('input[name="tag"]')).toHaveValue('football');
+        expect(screen.getByRole('link', { name: 'Remove the tag Women’s football' })).toHaveAttribute('href', '/quizzes?topic=music');
+    });
+
+    it('names the place that was asked for on a quiz about many', async () => {
+        const countries = [{ code: 'KE', name: 'Kenya' }, { code: 'GH', name: 'Ghana' }, { code: 'ZA', name: 'South Africa' }];
+        answer([{ ...quiz, countries, regions: [] }]);
+
+        render(await open({ place: 'west-africa' }));
+
+        expect(screen.getByText('Geography quiz, Ghana and 2 more places, easy, 5 questions')).toBeInTheDocument();
+    });
+
+    it('says what found nothing, and keeps the form in view', async () => {
+        answer([]);
+
+        render(await open({ topic: 'music', place: 'KE' }));
+
+        expect(screen.getByText('Nothing matches Music, Kenya. Try removing a filter.')).toBeInTheDocument();
+        expect(field('Place')).toHaveDisplayValue('Kenya (no quizzes now)');
+        expect(field('Place')).toHaveValue('KE');
+        expect(screen.queryByRole('button', { name: 'Change filters' })).not.toBeInTheDocument();
+    });
+
+    it('says that there are no quizzes at all without filters', async () => {
+        answer([]);
+
+        render(await open({ topic: 'NOT A SLUG' }));
+
+        expect(screen.getByText('No quizzes are published yet.')).toBeInTheDocument();
+    });
+
+    it('works without the choices, and keeps what was chosen', async () => {
+        withoutChoices([quiz]);
+
+        const { container } = render(await open({ topic: 'music', place: 'GH', period: 'before-1500' }));
+
+        expect(screen.getByRole('link', { name: 'Around the Continent' })).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Topic' })).not.toBeInTheDocument();
+        expect(field('Difficulty')).toBeInTheDocument();
+        const hidden = [...container.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map(({ name, value }) => [name, value]);
+        expect(hidden).toEqual([['topic', 'music'], ['place', 'GH'], ['period', 'before-1500']]);
+    });
+
+    it('comes back to the same filters after login', async () => {
+        vi.mocked(readAccessToken).mockResolvedValue(null);
+
+        render(await open({ topic: 'music', new: '1', page: '2' }));
+
+        expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute(
+            'href',
+            `/login?callbackUrl=${encodeURIComponent('/quizzes?topic=music&new=1&page=2')}`,
+        );
+        expect(screen.getByText('Log in to see quizzes filtered by Music, not played yet.')).toBeInTheDocument();
+    });
 });
 
 describe('event filters', () => {

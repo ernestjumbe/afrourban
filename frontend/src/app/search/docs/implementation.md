@@ -17,7 +17,7 @@
 
 ## Which types can match
 
-A date leaves only events. A place leaves events and Brand Spaces. People need a word of at least 2 letters, because Django finds nobody with less. The line under the title says why the others are missing. When only one type can match, it is shown in full and there is no type filter.
+A date leaves only events. A place leaves events and Brand Spaces: quizzes have countries and regions, but not towns, so their places are filters on [`/quizzes`](../../docs/architecture.md#quiz-filters). Words also find quizzes by the names of their countries and regions. People need a word of at least 2 letters, because Django finds nobody with less. The line under the title says why the others are missing. When only one type can match, it is shown in full and there is no type filter.
 
 ## What the page says
 
@@ -25,7 +25,7 @@ A date leaves only events. A place leaves events and Brand Spaces. People need a
 - The title is the search in words (`describeSearch()`), such as "Events and Brand Spaces in Ghana". Without a search it is "Search".
 - With no results, the line under the title says so once and suggests what to change. Types with no results are left out of the filter, except the chosen one.
 - Rows leave out the country when the search is for that country (`_lib/places.ts`). A search for a town keeps it, because "London" alone does not say which one.
-- On a phone, the form above results is one "Change search" button (`CollapsibleSearch`). It stays open when there is an error or nothing is found.
+- On a phone, the form above results is one "Change search" button ([`CollapsibleForm`](../../../components/collapsible-form.tsx), shared with `/quizzes`). It stays open when there is an error or nothing is found, and when JavaScript is off.
 
 ## Requests
 

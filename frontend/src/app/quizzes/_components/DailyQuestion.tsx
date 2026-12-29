@@ -14,7 +14,7 @@ import { ChoiceLabel } from './ChoiceLabel';
 export function DailyQuestion({ data: { question, quiz } }: { data: DailyQuestionData }) {
     const [pickedId, setPickedId] = useState<number | null>(null);
     const [result, setResult] = useState<DailyAnswer | null>(null);
-    const topic = quizTopic(quiz.tags.map((tag) => tag.name));
+    const topic = quizTopic(quiz.tags);
     const correctId = result?.ok ? result.correctChoiceId : null;
     const correctText = question.choices.find((choice) => choice.id === correctId)?.text;
 

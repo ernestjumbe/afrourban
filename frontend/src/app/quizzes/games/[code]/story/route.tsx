@@ -30,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cod
     }
 
     const { quiz, players, results, total_questions: total } = game.data;
-    const topic = quizTopic(quiz.tags.map((tag) => tag.name));
+    const topic = quizTopic(quiz.tags);
     const { fonts, logos } = await loadShareAssets();
     const rows = results
         .filter((result) => !result.has_left && result.place !== null)

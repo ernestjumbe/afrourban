@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- quiz-filters: Added filters on `/quizzes` (words, topic, country or region, difficulty, length, period, not played yet; `/api/v1/quizzes/filters/`), kinds and colours for tags (`TagKind`, `TopicColour`), countries and regions on quizzes, `Region` in `apps/places` (28 regions, filled by `places_load`), the topic "General" for published quizzes without one, "More like this" links on quiz pages, and `CollapsibleForm`, shared with `/search`
 - google-tag-manager: Added an optional Google Tag Manager container (`NEXT_PUBLIC_GTM_ID` at the frontend build, Terraform `gtm_container_id`), off when empty, and with it a cookie banner (Silktide Consent Manager, copied into `frontend/src/vendor/silktide/`) and "Cookie settings" in the footer. Tags for Google Analytics, PostHog and Sentry live in `docs/features/google-tag-manager/`, and CD uploads the frontend's source maps to Sentry (repository secret `SENTRY_AUTH_TOKEN`)
 - quizzes-only-launch: Switched off events and Brand Spaces for the launch with one switch per side (`EVENTS_AND_BRAND_SPACES_ENABLED` in Django, `NEXT_PUBLIC_EVENTS_AND_BRAND_SPACES_ENABLED` at the frontend build, both off by default): their pages and API routes answer 404, no menu, search or text names them, and the sample legal pages cover quizzes only (version 1.1)
 - brand-space-rename: Renamed the feature people knew as "business" and "organization" to "Brand Space" in every text, share image, message and the Django admin, and moved its pages to `/brand-spaces`, `/account/brand-spaces`, `/og/brand-spaces/*.png` and `/search?type=brand-spaces` (no redirects); the code, API and database keep "organization"
@@ -123,7 +124,8 @@ Python 3.13: Follow standard conventions
   (bookmarks [design](docs/features/event-bookmarks/design.md), change notifications
   [design](docs/features/event-change-notifications/design.md), addresses, hosting and local times
   [design](docs/features/address-search/design.md)),
-  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); multiplayer
+  [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); filters
+  [design](docs/features/quiz-filters/design.md) and [how to tag a quiz](docs/features/quiz-filters/tagging.md); multiplayer
   [design](docs/features/multiplayer-quiz/design.md) and
   [frontend](frontend/src/app/quizzes/games/docs/AGENTS.MD)),
   [images](backend/apps/images/docs/AGENTS.MD) ([design](docs/features/image-uploads/design.md),
@@ -168,6 +170,9 @@ Python 3.13: Follow standard conventions
   two game requests open at once, and players' names never go to a font or emoji service.
 - Who sees what of a member is decided only in `apps/members/selectors.py`. Members are named by username:
   never send another member's user ID, email address, age or date of birth.
+- A quiz tag has a kind: topic, period or other. Only topics have a colour. Every published quiz has a topic: any code that changes the tags or
+  the publishing of a quiz must go through `apps/quizzes/services.py`, or call `quizzes_ensure_topic`, which adds "General".
+- Quizzes have countries and regions from `apps/places`, not towns. A region finds the countries in it, and a country never finds its region.
 - Event bookmarks are private to the user who made them: never in the members API, the admin, a count or a log.
   `is_bookmarked` is about the caller, so load events with their viewer (`with_bookmarked`).
 - News about an event is deleted and made again, never updated in place: reading marks every ID up to the

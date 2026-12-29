@@ -58,7 +58,7 @@ export default async function AttemptPage({ params }: { params: Promise<{ attemp
 
     // An attempt does not say its quiz's tags. The quiz may be unpublished by now; then the cloth has no topic colour.
     const details = await djangoGet(`/quizzes/${quiz.id}/`, QuizSchema);
-    const topic = quizTopic(details.ok ? details.data.tags.map((tag) => tag.name) : []);
+    const topic = quizTopic(details.ok ? details.data.tags : []);
 
     return status === 'completed' ? (
         <QuizResult attempt={attempt.data} topic={topic} />

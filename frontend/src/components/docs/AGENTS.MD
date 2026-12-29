@@ -18,7 +18,8 @@ This directory contains shared editorial chrome and the homepage's content-only 
 - `members/`: `MemberRow`, `FollowButton`, `CopyLink` and `PeopleSection` ([how they work](../../app/members/docs/implementation.md)).
 - `auth/auth-method-tabs.tsx`: Passkey/Password tab switcher shared by registration and login.
 - `search-modal.tsx`: full-screen `<dialog>` with the search fields. It is a GET form to [`/search`](../../app/search/docs/AGENTS.MD) and closes when it is sent.
-- `search-fields.tsx`: Words, place, When and the from and to dates, shared by the dialog and the results page. The dates show only for "Choose dates", with CSS alone.
+- `search-fields.tsx`: "Search for", place, When and the from and to dates, shared by the dialog and the results page. The dates show only for "Choose dates", with CSS alone.
+- `collapsible-form.tsx`: `CollapsibleForm` (client) makes the form above results one button on a phone, for `/search` and `/quizzes`. Its styles are in `styles/list.css`.
 - `use-theme.ts` and `logo.tsx`: current theme and switch, and the logo in both themes.
 - `home-hero.tsx`, `topic-cloth.tsx`, `home-events.tsx`, `home-sections.tsx`, `home-band.tsx` and `home-notice.tsx`: homepage-specific presentation accepting content props.
 - `list-page.tsx`: `ListPage`, `ListIntro` and `ListSignIn` for the quizzes, events and Brand Spaces lists and the search results. `empty` replaces the text shown when nothing matches, and `action` is a link beside the heading. `PageLinks` is the previous and next part on its own. Each route has its own cloth in `_components/`; topic colours come from [topics.ts](../../lib/topics.ts).

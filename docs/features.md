@@ -116,13 +116,18 @@ Sources and details: [account deletion design](features/account-deletion/design.
   time limit (plus the `QUIZZES_ANSWER_GRACE_SECONDS` grace, default 2), answer,
   abandon, and review results. Correct answers and scores are hidden until an
   attempt is completed, and users only see their own attempts.
+- **Finding a quiz:** signed-in users narrow `/quizzes` by words, topic, country or region, difficulty, length,
+  time period and "Not played yet". The choice is in the address. A region finds quizzes about every country in it.
+  Each quiz page has "More like this" links to quizzes with the same topic, place, period or tag.
+- Every published quiz has a topic: Django adds "General" when staff choose none. Staff read
+  [how to tag a quiz](features/quiz-filters/tagging.md).
 - **Together:** "Play with others" on a quiz's page opens a lobby for up to six people, who join with a
   link or a code (`/quizzes/join`). Everyone gets the same question at the same time, 25 seconds at
   most. At the end all see one ranking, each sees only their own answers, and the ranking can be
   shared or saved as a story image. The host can remove players and report offensive names, which
   staff see in the Django admin. All of it happens at `/quizzes/games/[code]`.
 
-Sources and details: [multiplayer design](features/multiplayer-quiz/design.md), [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
+Sources and details: [filters design](features/quiz-filters/design.md), [multiplayer design](features/multiplayer-quiz/design.md), [quizzes](../backend/apps/quizzes/docs/AGENTS.MD),
 [architecture](../backend/apps/quizzes/docs/architecture.md), and
 [feature design](features/quiz-app/design.md).
 
@@ -149,11 +154,11 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
   when there is nothing to play. There is no stories section yet.
 - `/quizzes`, `/events` and `/brand-spaces` list published quizzes, events that have
   not ended and all Brand Spaces for signed-in users; other visitors are asked to
-  log in. Colour is the topic, set in `frontend/src/lib/topics.ts`. `/brand-spaces` can be
-  searched by name, description, address and kind, and narrowed to one kind. `/events` can be narrowed by topic and place.
+  log in. Colour is the topic, set in `frontend/src/lib/topics.ts`; staff choose it for quiz topics in the Django admin. `/brand-spaces` can be
+  searched by name, description, address and kind, and narrowed to one kind. `/events` can be narrowed by topic and place, and `/quizzes` by [what a quiz is about](#quizzes).
 - `/search`, opened from the header on every page, finds events, Brand Spaces, quizzes
   and people by words, by town, city or country, and by date, for signed-in users. Results can be
-  narrowed to one type. Quizzes and people have no place, only events have a date, and people
+  narrowed to one type. A place covers events and Brand Spaces only, only events have a date, and people
   need a word of 2 letters, so the page says when a type is left out. Other spellings of a place work too
   ([search routes](../frontend/src/app/search/docs/AGENTS.MD),
   [design](features/site-search/design.md)).

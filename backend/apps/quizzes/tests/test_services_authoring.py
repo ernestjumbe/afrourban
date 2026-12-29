@@ -11,11 +11,13 @@ from rest_framework.exceptions import ValidationError
 from apps.images.models import ImageDeletion
 from apps.images.tests.factories import ready_upload
 from apps.quizzes.exceptions import Conflict
+from apps.places.tests.factories import make_country
 from apps.quizzes.models import Choice, Question, Quiz, QuizQuestion, Tag
 from apps.quizzes.services import (
     choice_create,
     choice_delete,
     choice_update,
+    default_topic_get,
     question_activate,
     question_create,
     question_deactivate,
@@ -39,6 +41,7 @@ from apps.quizzes.tests.factories import (
     QuizFactory,
     QuizQuestionFactory,
     TagFactory,
+    TopicFactory,
     TextChoiceFactory,
     make_image_choice,
     make_published_quiz,
@@ -100,6 +103,7 @@ def test_tag_create_rejects_duplicate_slug_on_name():
     assert "name" in exc.value.detail
 
 
+@pytest.mark.usefixtures("no_tags")
 @pytest.mark.parametrize("name", ["   ", "!!!", "x" * (Tag.NAME_MAX_LENGTH + 1)])
 def test_tag_create_rejects_blank_symbol_only_or_too_long_name(name):
     with pytest.raises(ValidationError) as exc:
@@ -762,7 +766,7 @@ def test_published_quiz_rejects_question_count_change_attach_and_detach():
 
 def test_published_quiz_allows_title_difficulty_tags_and_same_question_count():
     quiz = make_published_quiz(question_count=3, pool_size=5)
-    tag = TagFactory()
+    tag = TopicFactory()
 
     quiz_update(
         quiz=quiz,
@@ -833,3 +837,135 @@ def test_quiz_delete_rejected_when_attempts_exist():
     assert exc.value.status_code == 409
     assert exc.value.get_codes() == "in_use"
     assert Quiz.objects.filter(pk=quiz.pk).exists()
+
+
+# Topics and the default topic
+
+
+def _tag_names(quiz: Quiz) -> list[str]:
+    return sorted(quiz.tags.values_list("name", flat=True))
+
+
+def test_publishing_without_a_topic_gives_the_default_one():
+    quiz = _quiz_with_pool(pool_size=3)
+    quiz.tags.add(TagFactory(name="Football"))
+
+    quiz_publish(quiz=quiz)
+
+    assert _tag_names(quiz) == ["Football", "General"]
+
+
+def test_publishing_with_a_topic_adds_nothing():
+    quiz = _quiz_with_pool(pool_size=3)
+    quiz.tags.add(TopicFactory(name="Music"))
+
+    quiz_publish(quiz=quiz)
+
+    assert _tag_names(quiz) == ["Music"]
+
+
+def test_a_published_quiz_that_loses_its_last_topic_gets_the_default_one():
+    for lose in (
+        lambda quiz, topic: tag_delete(tag=topic),
+        lambda quiz, topic: tag_update(tag=topic, kind="other"),
+        lambda quiz, topic: quiz_update(quiz=quiz, tag_ids=[]),
+    ):
+        topic = TopicFactory()
+        quiz = make_published_quiz()
+        quiz.tags.add(topic)
+
+        lose(quiz, topic)
+
+        assert "General" in _tag_names(quiz)
+
+
+def test_a_published_quiz_that_keeps_a_topic_does_not_get_the_default_one():
+    lost, kept = TopicFactory(name="Lost"), TopicFactory(name="Kept")
+    quiz = make_published_quiz()
+    quiz.tags.set([lost, kept])
+
+    tag_delete(tag=lost)
+
+    assert _tag_names(quiz) == ["Kept"]
+
+
+def test_an_unpublished_quiz_gets_no_default_topic():
+    topic = TopicFactory()
+    quiz = _quiz_with_pool(pool_size=3)
+    quiz.tags.add(topic)
+
+    tag_delete(tag=topic)
+    quiz_update(quiz=quiz, title="Still a draft")
+
+    assert _tag_names(quiz) == []
+
+
+def test_the_default_topic_stays_when_another_is_added():
+    quiz = make_published_quiz()
+    music = TopicFactory(name="Music")
+
+    quiz_update(quiz=quiz, tag_ids=[default_topic_get().pk, music.pk])
+
+    assert _tag_names(quiz) == ["General", "Music"]
+
+
+@pytest.mark.usefixtures("no_tags")
+def test_the_default_topic_is_created_when_it_is_missing():
+    quiz = _quiz_with_pool(pool_size=3)
+
+    quiz_publish(quiz=quiz)
+
+    topic = Tag.objects.get()
+    assert (topic.name, topic.kind, topic.colour, topic.is_default) == (
+        "General",
+        "topic",
+        "",
+        True,
+    )
+
+
+@pytest.mark.usefixtures("no_tags")
+def test_an_ordinary_tag_with_the_slug_becomes_the_default_topic():
+    tag = TagFactory(name="general", slug="general")
+
+    assert default_topic_get() == tag
+    tag.refresh_from_db()
+    assert (tag.name, tag.kind, tag.is_default) == ("general", "topic", True)
+
+
+def test_the_default_topic_cannot_be_deleted_or_changed_to_another_kind():
+    topic = default_topic_get()
+
+    with pytest.raises(Conflict) as deleted:
+        tag_delete(tag=topic)
+    with pytest.raises(Conflict) as changed:
+        tag_update(tag=topic, kind="other")
+
+    assert _error_code(deleted) == _error_code(changed) == "default_topic"
+    assert tag_update(tag=topic, name="Everything").is_default
+
+
+def test_a_tag_that_stops_being_a_topic_loses_its_colour():
+    tag = tag_create(name="Sport", kind="topic", colour="style")
+
+    tag_update(tag=tag, kind="other")
+
+    tag.refresh_from_db()
+    assert (tag.kind, tag.colour, tag.name) == ("other", "", "Sport")
+
+
+def test_places_are_set_only_when_they_are_sent():
+    make_country("GH")
+    quiz = _quiz_with_pool(pool_size=3)
+
+    quiz_update(quiz=quiz, country_codes=["GH", "GH"])
+    quiz_update(quiz=quiz, title="Other")
+    assert [country.code for country in quiz.countries.all()] == ["GH"]
+
+    with pytest.raises(ValidationError) as error:
+        quiz_update(quiz=quiz, country_codes=["GH", "ZZ"])
+    assert isinstance(error.value.detail, dict)
+    assert "country_codes" in error.value.detail
+
+    quiz_update(quiz=quiz, country_codes=[])
+    assert not quiz.countries.exists()

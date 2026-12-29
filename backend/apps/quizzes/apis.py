@@ -23,9 +23,11 @@ from apps.quizzes.selectors import (
     question_get_by_id,
     question_list,
     question_of_the_day_get,
+    quiz_filter_options,
     quiz_get_by_id,
     quiz_list,
     quiz_list_with_progress,
+    quizzes_not_played,
     tag_get_by_id,
     tag_list,
 )
@@ -40,6 +42,7 @@ from apps.quizzes.serializers import (
     AttemptStartSerializer,
     QuestionOfTheDayResultSerializer,
     QuestionOfTheDaySerializer,
+    QuizFilterOptionsSerializer,
     QuizListItemSerializer,
     QuizListQuerySerializer,
     QuizListResponseSerializer,
@@ -65,6 +68,7 @@ from apps.quizzes.serializers import (
     AdminTagListQuerySerializer,
     AdminTagListResponseSerializer,
     AdminTagSerializer,
+    AdminTagUpdateInputSerializer,
 )
 from apps.quizzes.services import (
     attempt_abandon,
@@ -238,7 +242,10 @@ class AdminTagCollectionApi(StaffModelPermissionMixin, APIView):
 
         query = AdminTagListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        queryset = tag_list(search=query.validated_data.get("search"))
+        queryset = tag_list(
+            search=query.validated_data.get("search"),
+            kind=query.validated_data.get("kind"),
+        )
         return _paginated_response(
             request=request,
             queryset=queryset,
@@ -260,7 +267,7 @@ class AdminTagCollectionApi(StaffModelPermissionMixin, APIView):
 
         input_serializer = AdminTagInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        tag = tag_create(name=input_serializer.validated_data["name"])
+        tag = tag_create(**input_serializer.validated_data)
         tag = _get_tag_or_404(tag_id=tag.pk)
         return Response(
             AdminTagSerializer(tag, context={"request": request}).data,
@@ -283,20 +290,25 @@ class AdminTagDetailApi(StaffModelPermissionMixin, APIView):
     serializer_class = AdminTagSerializer
 
     @extend_schema(
-        summary="Rename a tag",
-        request=AdminTagInputSerializer,
+        summary="Update a tag",
+        description=(
+            "Only supplied fields change. A new name changes the slug. A tag that stops "
+            "being a topic loses its colour. The default topic keeps its kind."
+        ),
+        request=AdminTagUpdateInputSerializer,
         responses=_responses(
-            {status.HTTP_200_OK: AdminTagSerializer}, BAD_REQUEST, NOT_FOUND
+            {status.HTTP_200_OK: AdminTagSerializer}, BAD_REQUEST, NOT_FOUND, CONFLICT
         ),
         tags=TAGS_TAG,
     )
     def patch(self, request: Request, tag_id: int) -> Response:
-        """Rename a tag and regenerate its slug."""
+        """Update the supplied tag fields."""
 
         tag = _get_tag_or_404(tag_id=tag_id)
-        input_serializer = AdminTagInputSerializer(data=request.data)
+        input_serializer = AdminTagUpdateInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        tag_update(tag=tag, name=input_serializer.validated_data["name"])
+        if input_serializer.validated_data:
+            tag_update(tag=tag, **input_serializer.validated_data)
         tag = _get_tag_or_404(tag_id=tag_id)
         return Response(
             AdminTagSerializer(tag, context={"request": request}).data,
@@ -305,7 +317,8 @@ class AdminTagDetailApi(StaffModelPermissionMixin, APIView):
 
     @extend_schema(
         summary="Delete a tag",
-        responses=_responses({status.HTTP_204_NO_CONTENT: None}, NOT_FOUND),
+        description="The default topic cannot be deleted.",
+        responses=_responses({status.HTTP_204_NO_CONTENT: None}, NOT_FOUND, CONFLICT),
         tags=TAGS_TAG,
     )
     def delete(self, request: Request, tag_id: int) -> Response:
@@ -662,6 +675,8 @@ class AdminQuizCollectionApi(StaffModelPermissionMixin, APIView):
             difficulty=data["difficulty"],
             question_count=data["question_count"],
             tag_ids=data.get("tag_ids"),
+            country_codes=data.get("country_codes"),
+            region_codes=data.get("region_codes"),
         )
         return _quiz_response(
             request=request, quiz_id=quiz.pk, status_code=status.HTTP_201_CREATED
@@ -697,8 +712,9 @@ class AdminQuizDetailApi(StaffModelPermissionMixin, APIView):
     @extend_schema(
         summary="Update a quiz",
         description=(
-            "Only supplied fields change. A supplied `tag_ids` replaces the tag set. "
-            "`question_count` cannot change while the quiz is published."
+            "Only supplied fields change. A supplied `tag_ids`, `country_codes` or "
+            "`region_codes` replaces the whole set. A published quiz without a topic "
+            "gets the default one. `question_count` cannot change while the quiz is published."
         ),
         request=AdminQuizUpdateInputSerializer,
         responses=_responses(
@@ -895,8 +911,13 @@ class QuizCollectionApi(APIView):
             tag_slugs=data.get("tags"),
             difficulty=data.get("difficulty"),
             search=data.get("search"),
+            country=data.get("country"),
+            region=data.get("region"),
+            length=data.get("length"),
             ordering=data["ordering"],
         )
+        if data["not_played"]:
+            queryset = quizzes_not_played(queryset=queryset, user=request.user)
         return _paginated_response(
             request=request,
             queryset=quiz_list_with_progress(queryset=queryset, user=request.user),
@@ -904,6 +925,26 @@ class QuizCollectionApi(APIView):
             page_size=data["page_size"],
             serializer_class=QuizWithProgressSerializer,
         )
+
+
+class QuizFilterOptionsApi(APIView):
+    """GET /api/v1/quizzes/filters/"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = QuizFilterOptionsSerializer
+
+    @extend_schema(
+        summary="List the choices for the quiz filters",
+        description="Only what at least one published quiz has.",
+        operation_id="quizzes_filters_retrieve",
+        responses=_user_responses({status.HTTP_200_OK: QuizFilterOptionsSerializer}),
+        tags=USER_QUIZZES_TAG,
+    )
+    def get(self, request: Request) -> Response:
+        """Return topics, periods, other tags, regions and countries."""
+
+        serializer = QuizFilterOptionsSerializer(quiz_filter_options())
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 def _get_question_of_the_day_or_404() -> tuple[Question, Quiz]:

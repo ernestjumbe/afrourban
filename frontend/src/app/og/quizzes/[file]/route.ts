@@ -9,7 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
         (await params).file,
         getPublicQuiz,
         (quiz) => {
-            const topic = quizTopic(quiz.tags.map((tag) => tag.name));
+            const topic = quizTopic(quiz.tags);
 
             return { ...quizShare(quiz), item: { topic, pattern: quizPattern(topic), fill: true } };
         },

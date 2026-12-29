@@ -11,9 +11,11 @@ from typing import Any, Callable
 
 from django import forms
 from django.contrib import admin, messages
-from django.db.models import Count, QuerySet
+from django.contrib.admin.actions import delete_selected
+from django.db import transaction
+from django.db.models import Count, Q, QuerySet
 from django.forms.models import BaseInlineFormSet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -34,6 +36,7 @@ from apps.quizzes.models import (
     QuizNameReport,
     QuizQuestion,
     Tag,
+    TagKind,
 )
 
 
@@ -60,7 +63,7 @@ class TagAdminForm(forms.ModelForm):
 
     class Meta:
         model = Tag
-        fields = ("name",)
+        fields = ("name", "kind", "colour", "position")
 
     def clean_name(self) -> str:
         """Reject blank names and names whose slug is empty or already taken."""
@@ -76,17 +79,88 @@ class TagAdminForm(forms.ModelForm):
             raise forms.ValidationError("A tag with this slug already exists.")
         return name
 
+    def clean(self) -> dict[str, Any]:
+        """Clear the colour of a tag that stops being a topic, as the services do."""
+
+        super().clean()
+        data = self.cleaned_data
+        kind = data.get("kind", self.instance.kind)
+        if kind != TagKind.TOPIC and "colour" not in self.changed_data:
+            data["colour"] = ""
+        return data
+
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
     """Admin interface for tags."""
 
     form = TagAdminForm
-    list_display = ("name", "slug", "created_at")
+    list_display = ("name", "slug", "kind", "colour", "position", "created_at")
+    list_filter = ("kind",)
     search_fields = ("name", "slug")
     ordering = ("name", "id")
-    readonly_fields = ("slug", "created_at", "updated_at")
-    fields = ("name", "slug", "created_at", "updated_at")
+    fields = (
+        "name",
+        "kind",
+        "colour",
+        "position",
+        "slug",
+        "is_default",
+        "created_at",
+        "updated_at",
+    )
+    actions = ("delete_selected",)
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Tag | None = None
+    ) -> tuple[str, ...]:
+        """The default topic has to stay a topic."""
+
+        readonly = ("slug", "is_default", "created_at", "updated_at")
+        if obj is not None and obj.is_default:
+            return ("kind", *readonly)
+        return readonly
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Tag | None = None
+    ) -> bool:
+        """Published quizzes without another topic need the default one."""
+
+        if obj is not None and obj.is_default:
+            return False
+        return super().has_delete_permission(request, obj)
+
+    @admin.action(description="Delete selected tags", permissions=["delete"])
+    def delete_selected(
+        self, request: HttpRequest, queryset: QuerySet[Tag]
+    ) -> HttpResponse | None:
+        """Delete the selected tags, but leave out the default topic."""
+
+        default = queryset.filter(is_default=True).first()
+        if default is not None:
+            self.message_user(
+                request,
+                f"“{default}” is the topic of quizzes that have no other topic, so "
+                "it cannot be deleted.",
+                level=messages.WARNING,
+            )
+            queryset = queryset.filter(is_default=False)
+            if not queryset.exists():
+                return None
+        return delete_selected(self, request, queryset)  # type: ignore[no-any-return]
+
+    def delete_model(self, request: HttpRequest, obj: Tag) -> None:
+        """Delete through the service, which keeps a topic on published quizzes."""
+
+        services.tag_delete(tag=obj)
+
+    def delete_queryset(self, request: HttpRequest, queryset: QuerySet[Tag]) -> None:
+        """Delete several tags, and keep a topic on published quizzes."""
+
+        with transaction.atomic():
+            quiz_ids = services.tags_published_quiz_ids(tags=queryset)
+            super().delete_queryset(request, queryset)
+            services.quizzes_ensure_topic(quiz_ids=quiz_ids)
 
     def save_model(
         self, request: HttpRequest, obj: Tag, form: Any, change: bool
@@ -95,6 +169,9 @@ class TagAdmin(admin.ModelAdmin):
 
         obj.slug = slugify(obj.name)[: Tag.SLUG_MAX_LENGTH]
         super().save_model(request, obj, form, change)
+        services.quizzes_ensure_topic(
+            quiz_ids=services.tags_published_quiz_ids(tags=[obj])
+        )
 
 
 class ChoiceInlineFormSet(BaseInlineFormSet):
@@ -311,6 +388,73 @@ class QuizQuestionInline(admin.TabularInline):
         return super().has_delete_permission(request, obj)
 
 
+class TopicFilter(admin.SimpleListFilter):
+    """Find quizzes of one topic, and quizzes that still need one."""
+
+    title = "topic"
+    parameter_name = "topic"
+
+    def lookups(self, request: HttpRequest, model_admin: Any) -> list[tuple[str, str]]:
+        """Offer the quizzes that need work first, then every topic."""
+
+        topics = Tag.objects.filter(kind=TagKind.TOPIC).order_by("name", "pk")
+        return [
+            ("default-only", "General only"),
+            # The previous release can publish one during a release.
+            ("none", "No topic"),
+            *((str(topic.pk), topic.name) for topic in topics),
+        ]
+
+    def queryset(
+        self, request: HttpRequest, queryset: QuerySet[Quiz]
+    ) -> QuerySet[Quiz]:
+        """Apply the chosen topic."""
+
+        value = self.value()
+        if value is None:
+            return queryset
+        topics = Quiz.objects.filter(tags__kind=TagKind.TOPIC)
+        if value == "none":
+            return queryset.exclude(pk__in=topics.values("pk"))
+        if value == "default-only":
+            default = Quiz.objects.filter(tags__is_default=True)
+            others = Quiz.objects.filter(
+                tags__in=Tag.objects.filter(kind=TagKind.TOPIC, is_default=False)
+            )
+            return queryset.filter(pk__in=default.values("pk")).exclude(
+                pk__in=others.values("pk")
+            )
+        if not value.isdecimal():
+            return queryset.none()
+        return queryset.filter(pk__in=topics.filter(tags=int(value)).values("pk"))
+
+
+class QuizPlaceFilter(admin.SimpleListFilter):
+    """Find quizzes that are not about a country or region yet."""
+
+    title = "place"
+    parameter_name = "place"
+
+    def lookups(self, request: HttpRequest, model_admin: Any) -> list[tuple[str, str]]:
+        """Offer quizzes with and without a place."""
+
+        return [("yes", "Has a place"), ("no", "No place")]
+
+    def queryset(
+        self, request: HttpRequest, queryset: QuerySet[Quiz]
+    ) -> QuerySet[Quiz]:
+        """Apply the chosen state."""
+
+        placed = Quiz.objects.filter(
+            Q(countries__isnull=False) | Q(regions__isnull=False)
+        ).values("pk")
+        if self.value() == "yes":
+            return queryset.filter(pk__in=placed)
+        if self.value() == "no":
+            return queryset.exclude(pk__in=placed)
+        return queryset
+
+
 @admin.register(Quiz)
 class QuizAdmin(admin.ModelAdmin):
     """Admin interface for quizzes with an attached-questions inline."""
@@ -324,17 +468,26 @@ class QuizAdmin(admin.ModelAdmin):
         "created_by",
         "created_at",
     )
-    list_filter = ("is_published", "difficulty", "tags", "created_at")
+    list_filter = (
+        "is_published",
+        TopicFilter,
+        QuizPlaceFilter,
+        "difficulty",
+        "tags",
+        "created_at",
+    )
     search_fields = ("title",)
     ordering = ("-created_at", "-id")
     list_select_related = ("created_by",)
-    filter_horizontal = ("tags",)
+    filter_horizontal = ("tags", "countries", "regions")
     fields = (
         "title",
         "difficulty",
         "question_count",
         "is_published",
         "tags",
+        "countries",
+        "regions",
         "created_by",
         "created_at",
         "updated_at",
@@ -359,6 +512,14 @@ class QuizAdmin(admin.ModelAdmin):
         if not change:
             obj.created_by = request.user  # type: ignore[assignment]
         super().save_model(request, obj, form, change)
+
+    def save_related(
+        self, request: HttpRequest, form: Any, formsets: Any, change: bool
+    ) -> None:
+        """Give a published quiz the default topic when staff chose none."""
+
+        super().save_related(request, form, formsets, change)
+        services.quizzes_ensure_topic(quiz_ids=[form.instance.pk])
 
     @admin.action(description="Publish selected quizzes", permissions=["change"])
     def publish_quizzes(self, request: HttpRequest, queryset: QuerySet[Quiz]) -> None:

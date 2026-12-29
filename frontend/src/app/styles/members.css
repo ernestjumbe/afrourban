@@ -219,6 +219,44 @@ a.member-row__name:hover {
     accent-color: var(--action);
 }
 
+/* Browsers round a checkbox, and every corner here is square. */
+.choice-line input[type='checkbox'] {
+    display: grid;
+    padding: 0;
+    border: 2px solid var(--line-strong);
+    appearance: none;
+    background: var(--ground);
+    place-content: center;
+}
+
+.choice-line input[type='checkbox']:checked {
+    border-color: var(--action);
+    background: var(--action);
+}
+
+.choice-line input[type='checkbox']:checked::before {
+    width: 14px;
+    height: 14px;
+    background: var(--on-action);
+    clip-path: polygon(14% 44%, 0 60%, 38% 96%, 100% 20%, 84% 6%, 36% 66%);
+    content: '';
+}
+
+.choice-line input[type='checkbox']:disabled {
+    opacity: 0.6;
+}
+
+/* Someone's own high-contrast colours would hide the mark. */
+@media (forced-colors: active) {
+    .choice-line input[type='checkbox'] {
+        appearance: auto;
+    }
+
+    .choice-line input[type='checkbox']:checked::before {
+        content: none;
+    }
+}
+
 .choice-line:has(input:disabled) {
     cursor: not-allowed;
 }

@@ -17,6 +17,9 @@ from django.db.models import (
 from django.utils import timezone
 
 from apps.common.search import search_words
+from apps.places.models import Country, PlaceName, Region
+from apps.places.names import normalize_place_name
+from apps.places.selectors import region_codes_within
 from apps.quizzes.models import (
     AttemptStatus,
     Choice,
@@ -24,7 +27,9 @@ from apps.quizzes.models import (
     Quiz,
     QuizAttempt,
     QuizAttemptQuestion,
+    QuizLength,
     Tag,
+    TagKind,
 )
 
 VALID_QUIZ_ORDERINGS = {
@@ -32,6 +37,14 @@ VALID_QUIZ_ORDERINGS = {
     "-title",
     "created_at",
     "-created_at",
+}
+
+
+# Questions in one round. The only place with these limits.
+_LENGTHS: dict[str, Q] = {
+    str(QuizLength.SHORT): Q(question_count__lte=5),
+    str(QuizLength.MEDIUM): Q(question_count__gte=6, question_count__lte=10),
+    str(QuizLength.LONG): Q(question_count__gte=11),
 }
 
 
@@ -60,9 +73,11 @@ def _filter_by_all_tags(
 
 
 def _quiz_base_queryset() -> QuerySet[Quiz]:
-    """Quizzes with tags, question links and ``active_question_count`` loaded."""
+    """Quizzes with tags, places, question links and ``active_question_count``."""
 
-    return Quiz.objects.prefetch_related("tags", "quiz_questions").annotate(
+    return Quiz.objects.prefetch_related(
+        "tags", "countries", "regions", "quiz_questions"
+    ).annotate(
         active_question_count=Count(
             "quiz_questions",
             filter=Q(quiz_questions__question__is_active=True),
@@ -71,10 +86,14 @@ def _quiz_base_queryset() -> QuerySet[Quiz]:
     )
 
 
-def tag_list(*, search: str | None = None) -> QuerySet[Tag]:
-    """Return tags ordered by name, optionally filtered by a name search."""
+def tag_list(
+    *, search: str | None = None, kind: str | None = None
+) -> QuerySet[Tag]:
+    """Return tags ordered by name, optionally of one kind or with a name search."""
 
     queryset = Tag.objects.all()
+    if kind:
+        queryset = queryset.filter(kind=kind)
 
     search = _clean_search(search)
     if search:
@@ -133,6 +152,44 @@ def choice_get_by_id(*, question_id: int, choice_id: int) -> Choice:
     return Choice.objects.get(pk=choice_id, question_id=question_id)
 
 
+def _in_region(code: str) -> Q | None:
+    """Match quizzes about the region, a region inside it, or a country in those."""
+
+    codes = region_codes_within(code=code)
+    if not codes:
+        return None
+    return Q(
+        Exists(Region.objects.filter(quizzes=OuterRef("pk"), code__in=codes))
+    ) | Q(Exists(Country.objects.filter(quizzes=OuterRef("pk"), region__in=codes)))
+
+
+def _has_word(word: str) -> Q:
+    """Match a word in the title, a tag, or a name of a country or region.
+
+    Subqueries, because a join would repeat quizzes and change the counts.
+    """
+
+    quiz = OuterRef("pk")
+    condition = (
+        Q(title__icontains=word)
+        | Q(Exists(Tag.objects.filter(quizzes=quiz, name__icontains=word)))
+        | Q(Exists(Country.objects.filter(quizzes=quiz, name__icontains=word)))
+        | Q(Exists(Region.objects.filter(quizzes=quiz, name__icontains=word)))
+    )
+
+    # Other names, such as "Holland" and "UK". The list also has codes such as "IN",
+    # "TO" and "US", so two letters count only in capitals and only as a whole name.
+    key = normalize_place_name(word)
+    names = PlaceName.objects.filter(country__quizzes=quiz)
+    if len(key) >= 3:
+        condition |= Q(
+            Exists(names.filter(Q(key__startswith=key) | Q(key__contains=f" {key}")))
+        )
+    elif len(key) == 2 and word.isupper():
+        condition |= Q(Exists(names.filter(key=key)))
+    return condition
+
+
 def quiz_list(
     *,
     published_only: bool,
@@ -140,12 +197,18 @@ def quiz_list(
     difficulty: str | None = None,
     is_published: bool | None = None,
     search: str | None = None,
+    country: str | None = None,
+    region: str | None = None,
+    length: str | None = None,
     ordering: str = "-created_at",
 ) -> QuerySet[Quiz]:
     """Return quizzes that have all of the given tags and match the filters.
 
-    Results prefetch ``tags`` and ``quiz_questions`` (for ``question_ids``) and
-    are annotated with ``active_question_count``.
+    ``country`` finds quizzes about that country, not those about its region.
+    ``region`` also finds quizzes about anything inside it. An unknown code finds
+    nothing. Results prefetch ``tags``, ``countries``, ``regions`` and
+    ``quiz_questions`` (for ``question_ids``) and are annotated with
+    ``active_question_count``.
     """
 
     queryset = _quiz_base_queryset()
@@ -163,15 +226,73 @@ def quiz_list(
     search = _clean_search(search)
     if search:
         for word in search_words(search):
-            # A subquery, because a join would repeat quizzes and change the counts.
-            has_tag = Tag.objects.filter(quizzes=OuterRef("pk"), name__icontains=word)
-            queryset = queryset.filter(Q(title__icontains=word) | Exists(has_tag))
+            queryset = queryset.filter(_has_word(word))
+
+    if country:
+        queryset = queryset.filter(
+            Exists(Country.objects.filter(quizzes=OuterRef("pk"), code=country))
+        )
+
+    if region:
+        in_region = _in_region(region)
+        queryset = (
+            queryset.filter(in_region) if in_region is not None else queryset.none()
+        )
+
+    if length:
+        queryset = queryset.filter(_LENGTHS[length])
 
     if ordering not in VALID_QUIZ_ORDERINGS:
         ordering = "-created_at"
 
     tiebreak = "-pk" if ordering.startswith("-") else "pk"
     return queryset.order_by(ordering, tiebreak)
+
+
+def quizzes_not_played(*, queryset: QuerySet[Quiz], user: Any) -> QuerySet[Quiz]:
+    """Leave out quizzes that the user has finished, alone or in a game."""
+
+    finished = QuizAttempt.objects.filter(
+        user=user, quiz=OuterRef("pk"), status=AttemptStatus.COMPLETED
+    )
+    return queryset.filter(~Exists(finished))
+
+
+def quiz_filter_options() -> dict[str, list[Any]]:
+    """Return the choices that at least one published quiz has.
+
+    ``regions`` holds the regions of the quizzes and of their countries, and every
+    larger region around those.
+    """
+
+    used = {"quizzes__is_published": True}
+    tags = list(Tag.objects.filter(**used).distinct().order_by("name", "pk"))
+    countries = list(Country.objects.filter(**used).distinct().order_by("name"))
+
+    regions = Region.objects.in_bulk()
+    waiting = {
+        *Region.objects.filter(**used).values_list("pk", flat=True),
+        *(country.region_id for country in countries),
+    }
+    found: set[str] = set()
+    while waiting:
+        code = waiting.pop()
+        if code is not None and code not in found:
+            found.add(code)
+            waiting.add(regions[code].parent_id)
+
+    def of_kind(kind: str) -> list[Tag]:
+        return [tag for tag in tags if tag.kind == kind]
+
+    return {
+        "topics": of_kind(str(TagKind.TOPIC)),
+        "periods": sorted(of_kind(str(TagKind.PERIOD)), key=lambda tag: tag.position),
+        "tags": of_kind(str(TagKind.OTHER)),
+        "regions": sorted(
+            (regions[code] for code in found), key=lambda region: region.name
+        ),
+        "countries": countries,
+    }
 
 
 def quiz_list_with_progress(*, queryset: QuerySet[Quiz], user: Any) -> QuerySet[Quiz]:

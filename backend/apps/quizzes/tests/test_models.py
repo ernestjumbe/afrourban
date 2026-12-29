@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
 
 from apps.quizzes.models import (
@@ -14,6 +14,8 @@ from apps.quizzes.models import (
     Quiz,
     QuizDifficulty,
     Tag,
+    TagKind,
+    TopicColour,
 )
 from apps.quizzes.tests.factories import (
     QuestionFactory,
@@ -23,6 +25,7 @@ from apps.quizzes.tests.factories import (
     QuizQuestionFactory,
     TagFactory,
     TextChoiceFactory,
+    TopicFactory,
 )
 from apps.users.tests.factories import UserFactory
 
@@ -32,6 +35,55 @@ IMAGE_NAME = "quizzes/choices/test.png"
 
 
 # --- Database constraints ---------------------------------------------------
+
+
+@pytest.mark.usefixtures("no_tags")
+def test_only_one_tag_can_be_the_default() -> None:
+    TopicFactory(is_default=True)
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        TopicFactory(is_default=True)
+
+
+@pytest.mark.usefixtures("no_tags")
+def test_the_default_has_to_be_a_topic() -> None:
+    with pytest.raises(IntegrityError), transaction.atomic():
+        TagFactory(is_default=True)
+
+
+@pytest.mark.parametrize("kind", [TagKind.OTHER, TagKind.PERIOD])
+def test_only_topics_have_a_colour(kind: str) -> None:
+    with pytest.raises(IntegrityError), transaction.atomic():
+        TagFactory(kind=kind, colour=TopicColour.MUSIC)
+
+    assert TopicFactory(colour=TopicColour.MUSIC).pk is not None
+
+
+def test_a_tag_from_the_previous_release_is_an_other_tag() -> None:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO quizzes_tag (name, slug, created_at, updated_at) "
+            "VALUES ('Old', 'old', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        )
+
+    tag = Tag.objects.get(slug="old")
+    assert (tag.kind, tag.colour, tag.position, tag.is_default) == (
+        "other",
+        "",
+        0,
+        False,
+    )
+
+
+@pytest.mark.usefixtures("no_tags")
+def test_tag_clean_explains_what_only_topics_can_have() -> None:
+    tag = Tag(name="1800s", slug="x", kind=TagKind.PERIOD, colour=TopicColour.FOOD)
+    tag.is_default = True
+
+    with pytest.raises(ValidationError) as error:
+        tag.full_clean()
+
+    assert set(error.value.message_dict) == {"kind", "colour"}
 
 
 @pytest.mark.parametrize("seconds", [4, 3601])

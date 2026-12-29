@@ -54,7 +54,7 @@ it('starts on the words, sends all three fields to /search and closes', async ()
     const onClose = vi.fn();
     render(<SearchModal isOpen onClose={onClose} />);
 
-    expect(screen.getByRole('searchbox', { name: 'Words' })).toHaveFocus();
+    expect(screen.getByRole('searchbox', { name: 'Search for' })).toHaveFocus();
     await user.keyboard('jollof');
     await user.type(screen.getByRole('combobox', { name: 'Town, city or country' }), 'Leeds');
     await user.selectOptions(screen.getByRole('combobox', { name: 'When' }), 'This weekend');
@@ -86,14 +86,14 @@ it('starts with the search on the results page, and empty elsewhere', () => {
     Object.assign(address, { path: '/search', query: 'q=jollof&place=Leeds&date=weekend' });
     const { unmount } = render(<SearchModal isOpen onClose={vi.fn()} />);
 
-    expect(screen.getByRole('searchbox', { name: 'Words' })).toHaveValue('jollof');
+    expect(screen.getByRole('searchbox', { name: 'Search for' })).toHaveValue('jollof');
     expect(screen.getByLabelText('Town, city or country')).toHaveValue('Leeds');
     expect(screen.getByRole('combobox', { name: 'When' })).toHaveValue('weekend');
     unmount();
 
     address.path = '/quizzes';
     render(<SearchModal isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole('searchbox', { name: 'Words' })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: 'Search for' })).toHaveValue('');
 });
 
 it('suggests places, and works without them', async () => {

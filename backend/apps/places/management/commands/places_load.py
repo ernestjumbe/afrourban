@@ -14,6 +14,7 @@ from django.db import transaction
 
 from apps.places.models import Country, Place, PlaceDataset, PlaceName
 from apps.places.names import normalize_place_name
+from apps.places.services import regions_load
 
 BATCH_SIZE = 5000
 
@@ -30,6 +31,8 @@ class Command(BaseCommand):
         with gzip.open(settings.PLACES_DATA_FILE, "rt", encoding="utf-8") as file:
             version = json.loads(next(file))["version"]
             if PlaceDataset.objects.filter(version=version).exists():
+                # Regions have no version, and older databases have none yet.
+                regions_load()
                 self.stdout.write(f"Places are up to date ({version}).")
                 return
             records = [json.loads(line) for line in file]
@@ -101,6 +104,7 @@ class Command(BaseCommand):
 
         PlaceDataset.objects.all().delete()
         PlaceDataset.objects.create(version=version)
+        regions_load()
         self.stdout.write(
             f"Loaded {len(places)} places in {len(countries)} countries ({version}); "
             f"{len(removed)} are no longer in the list."

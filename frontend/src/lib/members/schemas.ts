@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { publicMediaUrl } from '@/lib/api/media';
+import { QuizTagSchema } from '@/lib/quiz-tag';
 
 /*
  * The answers of the members API: `backend/apps/members/serializers.py`.
@@ -30,7 +31,7 @@ export type MemberSummary = z.infer<typeof MemberSummarySchema>;
 export const QuizRowSchema = z.object({
     quiz_id: z.number().int(),
     title: z.string(),
-    tags: z.array(z.object({ id: z.number().int(), name: z.string() })),
+    tags: z.array(QuizTagSchema),
     best_correct: z.number().int(),
     best_total: z.number().int(),
     last_played_at: z.string().datetime({ offset: true }),

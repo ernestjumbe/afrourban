@@ -7,7 +7,7 @@ import random
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
 import structlog
 from django.conf import settings
@@ -20,6 +20,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.images.kinds import ImageKind
 from apps.images.services import image_upload_use
+from apps.places.models import Country, Region
 from apps.quizzes.exceptions import Conflict
 from apps.quizzes.models import (
     AttemptQuestionOutcome,
@@ -31,6 +32,7 @@ from apps.quizzes.models import (
     QuizAttemptQuestion,
     QuizQuestion,
     Tag,
+    TagKind,
 )
 from apps.quizzes.selectors import (
     attempt_get_latest_for_user,
@@ -43,6 +45,9 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _UNSET = object()
+
+DEFAULT_TOPIC_NAME = "General"
+DEFAULT_TOPIC_SLUG = "general"
 
 MIN_CHOICES_FOR_ACTIVE_QUESTION = 2
 QUESTION_NOT_READY_ERROR = (
@@ -84,6 +89,32 @@ def _resolve_tags(*, tag_ids: Sequence[int]) -> list[Tag]:
     return tags
 
 
+def _resolve_countries(*, codes: Sequence[str]) -> list[Country]:
+    """Load countries by code and reject unknown codes with a 400."""
+
+    countries = list(Country.objects.filter(pk__in=codes))
+    _reject_unknown_codes(
+        field="country_codes", codes=codes, found={item.pk for item in countries}
+    )
+    return countries
+
+
+def _resolve_regions(*, codes: Sequence[str]) -> list[Region]:
+    """Load regions by code and reject unknown codes with a 400."""
+
+    regions = list(Region.objects.filter(pk__in=codes))
+    _reject_unknown_codes(
+        field="region_codes", codes=codes, found={item.pk for item in regions}
+    )
+    return regions
+
+
+def _reject_unknown_codes(*, field: str, codes: Sequence[str], found: set[str]) -> None:
+    missing = [code for code in dict.fromkeys(codes) if code not in found]
+    if missing:
+        raise ValidationError({field: [f"Unknown codes: {', '.join(missing)}."]})
+
+
 def _full_clean(instance: Any) -> None:
     """Run ``full_clean`` and raise a DRF ``ValidationError`` on failure."""
 
@@ -103,6 +134,52 @@ def _build_tag_slug(*, name: str) -> str:
     if not slug:
         raise ValidationError({"name": ["Tag name must contain letters or numbers."]})
     return slug
+
+
+def default_topic_get() -> Tag:
+    """Return the topic of quizzes without another one, creating it when missing.
+
+    A migration creates it. Tests with real transactions empty the tables.
+    """
+
+    topic = Tag.objects.filter(is_default=True).first()
+    if topic is not None:
+        return topic
+    values = {"kind": TagKind.TOPIC, "colour": "", "is_default": True}
+    topic, _ = Tag.objects.update_or_create(
+        slug=DEFAULT_TOPIC_SLUG,
+        defaults=values,
+        create_defaults={"name": DEFAULT_TOPIC_NAME, **values},
+    )
+    return topic
+
+
+def quizzes_ensure_topic(*, quiz_ids: Iterable[int]) -> None:
+    """Give the default topic to those of the quizzes that are published without one.
+
+    Call it in the transaction of every change that can take a topic away.
+    """
+
+    with_topic = Quiz.objects.filter(tags__kind=TagKind.TOPIC).values("pk")
+    lacking = list(
+        Quiz.objects.filter(pk__in=list(quiz_ids), is_published=True)
+        .exclude(pk__in=with_topic)
+        .values_list("pk", flat=True)
+    )
+    if not lacking:
+        return
+    default_topic_get().quizzes.add(*lacking)
+    log_quiz_outcome(outcome="quizzes_default_topic_added", quiz_count=len(lacking))
+
+
+def tags_published_quiz_ids(*, tags: Iterable[Tag]) -> list[int]:
+    """Return the published quizzes with any of the tags. Ask before a deletion."""
+
+    return list(
+        Quiz.objects.filter(is_published=True, tags__in=list(tags))
+        .distinct()
+        .values_list("pk", flat=True)
+    )
 
 
 def _save_tag(*, tag: Tag, name: str) -> Tag:
@@ -134,27 +211,67 @@ def _save_tag(*, tag: Tag, name: str) -> Tag:
     return tag
 
 
-def tag_create(*, name: str) -> Tag:
+def tag_create(
+    *,
+    name: str,
+    kind: str = "other",
+    colour: str = "",
+    position: int = 0,
+) -> Tag:
     """Create a tag with a slug generated from its name."""
 
     try:
-        tag = _save_tag(tag=Tag(), name=name)
+        tag = _save_tag(tag=Tag(kind=kind, colour=colour, position=position), name=name)
     except ValidationError:
-        log_quiz_outcome(outcome="tag_create_rejected", reason="invalid_name")
+        log_quiz_outcome(outcome="tag_create_rejected", reason="invalid_input")
         raise
 
     log_quiz_outcome(outcome="tag_created", tag_id=tag.pk)
     return tag
 
 
-def tag_update(*, tag: Tag, name: str) -> Tag:
-    """Rename a tag and regenerate its slug."""
+def _raise_default_topic(*, tag: Tag, outcome: str) -> None:
+    log_quiz_outcome(outcome=outcome, tag_id=tag.pk, reason="default_topic")
+    raise Conflict(
+        "This is the topic of quizzes that have no other topic. It can be renamed, "
+        "but not deleted or changed to another kind.",
+        code="default_topic",
+    )
+
+
+def tag_update(
+    *,
+    tag: Tag,
+    name: Any = _UNSET,
+    kind: Any = _UNSET,
+    colour: Any = _UNSET,
+    position: Any = _UNSET,
+) -> Tag:
+    """Update the supplied tag fields. A new name regenerates the slug.
+
+    A tag that stops being a topic loses its colour, and published quizzes that had
+    no other topic get the default one.
+    """
+
+    if kind is not _UNSET and kind != tag.kind:
+        if tag.is_default:
+            _raise_default_topic(tag=tag, outcome="tag_update_rejected")
+        tag.kind = kind
+        if kind != TagKind.TOPIC:
+            tag.colour = ""
+    if colour is not _UNSET:
+        tag.colour = colour
+    if position is not _UNSET:
+        tag.position = position
 
     try:
-        tag = _save_tag(tag=tag, name=name)
+        with transaction.atomic():
+            tag = _save_tag(tag=tag, name=tag.name if name is _UNSET else name)
+            if tag.kind != TagKind.TOPIC:
+                quizzes_ensure_topic(quiz_ids=tags_published_quiz_ids(tags=[tag]))
     except ValidationError:
         log_quiz_outcome(
-            outcome="tag_update_rejected", tag_id=tag.pk, reason="invalid_name"
+            outcome="tag_update_rejected", tag_id=tag.pk, reason="invalid_input"
         )
         raise
 
@@ -165,8 +282,14 @@ def tag_update(*, tag: Tag, name: str) -> Tag:
 def tag_delete(*, tag: Tag) -> None:
     """Delete a tag. It is removed from every quiz and question."""
 
+    if tag.is_default:
+        _raise_default_topic(tag=tag, outcome="tag_delete_rejected")
+
     tag_id = tag.pk
-    tag.delete()
+    with transaction.atomic():
+        quiz_ids = tags_published_quiz_ids(tags=[tag])
+        tag.delete()
+        quizzes_ensure_topic(quiz_ids=quiz_ids)
     log_quiz_outcome(outcome="tag_deleted", tag_id=tag_id)
 
 
@@ -506,10 +629,14 @@ def quiz_create(
     difficulty: str,
     question_count: int,
     tag_ids: Sequence[int] | None = None,
+    country_codes: Sequence[str] | None = None,
+    region_codes: Sequence[str] | None = None,
 ) -> Quiz:
     """Create an unpublished quiz."""
 
-    tags = _resolve_tags(tag_ids=tag_ids) if tag_ids is not None else None
+    tags = _resolve_tags(tag_ids=tag_ids or [])
+    countries = _resolve_countries(codes=country_codes or [])
+    regions = _resolve_regions(codes=region_codes or [])
     quiz = Quiz(
         title=title,
         difficulty=difficulty,
@@ -521,8 +648,9 @@ def quiz_create(
 
     with transaction.atomic():
         quiz.save()
-        if tags is not None:
-            quiz.tags.set(tags)
+        quiz.tags.set(tags)
+        quiz.countries.set(countries)
+        quiz.regions.set(regions)
 
     log_quiz_outcome(
         outcome="quiz_created",
@@ -551,8 +679,10 @@ def quiz_update(
     difficulty: Any = _UNSET,
     question_count: Any = _UNSET,
     tag_ids: Any = _UNSET,
+    country_codes: Any = _UNSET,
+    region_codes: Any = _UNSET,
 ) -> Quiz:
-    """Update the supplied quiz fields."""
+    """Update the supplied quiz fields. Only the structure is frozen once published."""
 
     if (
         quiz.is_published
@@ -564,6 +694,16 @@ def quiz_update(
     tags = (
         _resolve_tags(tag_ids=tag_ids or [])
         if tag_ids is not _UNSET and tag_ids is not None
+        else None
+    )
+    countries = (
+        _resolve_countries(codes=country_codes or [])
+        if country_codes is not _UNSET
+        else None
+    )
+    regions = (
+        _resolve_regions(codes=region_codes or [])
+        if region_codes is not _UNSET
         else None
     )
     if title is not _UNSET:
@@ -578,6 +718,11 @@ def quiz_update(
         quiz.save()
         if tag_ids is not _UNSET:
             quiz.tags.set(tags or [])
+        if countries is not None:
+            quiz.countries.set(countries)
+        if regions is not None:
+            quiz.regions.set(regions)
+        quizzes_ensure_topic(quiz_ids=[quiz.pk])
 
     log_quiz_outcome(outcome="quiz_updated", quiz_id=quiz.pk)
     return quiz
@@ -602,7 +747,10 @@ def quiz_delete(*, quiz: Quiz) -> None:
 
 
 def quiz_publish(*, quiz: Quiz) -> Quiz:
-    """Publish a quiz whose active pool is larger than its question count."""
+    """Publish a quiz whose active pool is larger than its question count.
+
+    A quiz without a topic gets the default one, so that never stops it.
+    """
 
     if quiz.is_published:
         return quiz
@@ -623,7 +771,9 @@ def quiz_publish(*, quiz: Quiz) -> Quiz:
         )
 
     quiz.is_published = True
-    quiz.save(update_fields=["is_published", "updated_at"])
+    with transaction.atomic():
+        quiz.save(update_fields=["is_published", "updated_at"])
+        quizzes_ensure_topic(quiz_ids=[quiz.pk])
     log_quiz_outcome(outcome="quiz_published", quiz_id=quiz.pk, pool_size=pool_size)
     return quiz
 

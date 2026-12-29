@@ -48,7 +48,7 @@ Make the header search work, and add a results page at `/search`. Members can se
 
 ### Search dialog (header)
 
-1. The dialog must have three fields: **Words**, **Town, city or country**, and **When**. It must have one gold **Search** button.
+1. The dialog must have three fields: **Search for** (first called "Words"), **Town, city or country**, and **When**. It must have one gold **Search** button.
 2. Submitting must open `/search` with the chosen values and close the dialog.
 3. Submitting with every field empty must open `/search` with its empty form. It must not show an error.
 4. The "does not cover the site yet" text must be removed.

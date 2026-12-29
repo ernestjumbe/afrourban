@@ -11,7 +11,7 @@ from django.db.models import QuerySet
 from django.http import HttpRequest
 
 from apps.common.timezones import timezone_choices
-from apps.places.models import Country, Place, PlaceName
+from apps.places.models import Country, Place, PlaceName, Region
 from apps.places.names import normalize_place_name
 
 
@@ -76,13 +76,42 @@ class OtherNamesMixin:
         return ", ".join(names.values_list("name", flat=True)) or "-"
 
 
+@admin.register(Region)
+class RegionAdmin(admin.ModelAdmin):
+    """Regions come from the committed list, so staff can only read them."""
+
+    list_display = ("name", "code", "parent")
+    list_select_related = ("parent",)
+    search_fields = ("name", "code")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """The list already covers the whole world."""
+
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: Region | None = None
+    ) -> bool:
+        """The next load would undo a change."""
+
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Region | None = None
+    ) -> bool:
+        """Countries and quizzes use their region."""
+
+        return False
+
+
 @admin.register(Country)
 class CountryAdmin(OtherNamesMixin, admin.ModelAdmin):
     """Countries come from GeoNames; staff can only add names."""
 
-    list_display = ("name", "code", "code3")
+    list_display = ("name", "code", "code3", "region")
+    list_select_related = ("region",)
     search_fields = ("name", "code", "code3")
-    readonly_fields = ("name", "code", "code3", "listed_names")
+    readonly_fields = ("name", "code", "code3", "region", "listed_names")
     inlines = (CustomNameInline,)
 
     def has_add_permission(self, request: HttpRequest) -> bool:

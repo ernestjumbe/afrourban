@@ -96,6 +96,7 @@ their documentation visibility.
 | PATCH | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
 | DELETE | `/api/v1/admin/users/roles/{role_id}/` | staff | staff user | no | yes |
 | GET | `/api/v1/quizzes/` | authenticated | authenticated user | no | yes |
+| GET | `/api/v1/quizzes/filters/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/tags/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/question-of-the-day/` | public | none | yes | yes |
 | POST | `/api/v1/quizzes/question-of-the-day/answers/` | public | none | yes | yes |
@@ -482,8 +483,18 @@ their documentation visibility.
   routes only resolve the caller's own attempts (other users' attempts return
   `404`). Staff routes under `/api/v1/admin/quizzes/` require `is_staff` plus the
   Django model permission listed per method.
-- Quiz, question, and attempt endpoints appear in the internal schema only and
-  remain absent from the public schema.
+- The question of the day and one published quiz are public. Every other quiz endpoint
+  appears in the internal schema only.
+- `GET /api/v1/quizzes/` filters by `tags` (all of them), `difficulty`, `country`,
+  `region` (with everything inside it), `length` (`short`, `medium`, `long`),
+  `not_played` and `search`. Unknown tags and places find nothing.
+- `GET /api/v1/quizzes/filters/` lists what published quizzes have: `topics`, `periods`,
+  `tags`, `regions` (with `parent`) and `countries` (with `region`).
+- A tag has a `kind` (`topic`, `period`, `other`) and a `colour`, which is empty unless
+  it is a topic with one. `position` orders the periods. A quiz has `countries` and `regions` with `code` and `name`.
+- Staff set `kind`, `colour` and `position` on a tag, and `country_codes` and
+  `region_codes` on a quiz. The default topic cannot be deleted or change its kind:
+  `409` `default_topic`.
 - Coded errors return a top-level `code` in the Problem Details body. Authoring
   codes: `400` `question_not_ready` and `quiz_pool_too_small`; `409`
   `quiz_structure_frozen`, `question_in_published_quiz` and `in_use`. Attempt `409`

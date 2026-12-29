@@ -30,7 +30,18 @@ export function eventTopic(category: string): TopicClass {
     return EVENT_TOPICS.get(category) ?? 'topic-none';
 }
 
-/** Quiz tags are free text, so only names that plainly belong to a topic are here. */
+/** `TopicColour` in `backend/apps/quizzes/models.py`. */
+const COLOUR_TOPICS = new Map<string, TopicClass>([
+    ['music', 'topic-music'],
+    ['food', 'topic-food'],
+    ['style', 'topic-style'],
+    ['history', 'topic-history'],
+]);
+
+/**
+ * Only for answers without a `kind`, from a backend that is one release behind.
+ * Remove this list, and its use below, one release after the tag kinds are live.
+ */
 const TAG_TOPICS = new Map<string, TopicClass>([
     ['music', 'topic-music'],
     ['food', 'topic-food'],
@@ -45,10 +56,12 @@ const TAG_TOPICS = new Map<string, TopicClass>([
     ['black british', 'topic-history'],
 ]);
 
-/** The topic of the first tag that has one. */
-export function quizTopic(tagNames: string[]): TopicClass {
-    for (const name of tagNames) {
-        const topic = TAG_TOPICS.get(name.trim().toLowerCase());
+/** The colour of the first topic that has one. Staff choose it. Django sends the tags by name. */
+export function quizTopic(tags: { name: string; kind?: string; colour?: string }[]): TopicClass {
+    const hasKinds = tags.some(({ kind }) => kind);
+
+    for (const { name, kind, colour } of tags) {
+        const topic = hasKinds ? COLOUR_TOPICS.get(kind === 'topic' ? (colour ?? '') : '') : TAG_TOPICS.get(name.trim().toLowerCase());
 
         if (topic) {
             return topic;

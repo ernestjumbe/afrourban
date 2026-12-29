@@ -17,6 +17,7 @@ from apps.quizzes.apis import (
     QuizAttemptStartApi,
     QuizCollectionApi,
     QuizDetailApi,
+    QuizFilterOptionsApi,
     QuizTagCollectionApi,
     AdminChoiceCollectionApi,
     AdminChoiceDetailApi,
@@ -52,6 +53,7 @@ app_name = "quizzes"
 # User-facing quiz URLs (mounted at /api/v1/quizzes/)
 user_urlpatterns: list = [
     path("", QuizCollectionApi.as_view(), name="quiz-list"),
+    path("filters/", QuizFilterOptionsApi.as_view(), name="quiz-filters"),
     path("tags/", QuizTagCollectionApi.as_view(), name="tag-list"),
     path(
         "question-of-the-day/",

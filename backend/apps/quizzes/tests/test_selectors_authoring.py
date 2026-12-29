@@ -27,6 +27,7 @@ def _set_created_at(instance: Quiz | Question, *, days_ago: int) -> None:
     )
 
 
+@pytest.mark.usefixtures("no_tags")
 class TestTagList:
     def test_orders_by_name_then_id(self) -> None:
         zulu = TagFactory(name="Zulu", slug="zulu")
@@ -439,7 +440,7 @@ class TestQuizList:
             for _ in range(2):
                 QuizQuestionFactory(quiz=quiz, question=make_ready_question())
 
-        with django_assert_max_num_queries(3):
+        with django_assert_max_num_queries(5):
             for quiz in selectors.quiz_list(published_only=True):
                 assert len(quiz.tags.all()) == 2
                 assert (
@@ -455,7 +456,7 @@ class TestQuizList:
             quiz = QuizFactory(is_published=True)
             quiz.tags.set(tags)
 
-        with django_assert_max_num_queries(3):
+        with django_assert_max_num_queries(5):
             result = selectors.quiz_list(
                 published_only=True, tag_slugs=[tag.slug for tag in tags]
             )
@@ -474,7 +475,7 @@ class TestQuizGetById:
         QuizQuestionFactory(quiz=quiz, question=active)
         QuizQuestionFactory(quiz=quiz, question=QuestionFactory(is_active=False))
 
-        with django_assert_num_queries(3):
+        with django_assert_num_queries(5):
             loaded = selectors.quiz_get_by_id(quiz_id=quiz.pk)
             assert loaded.active_question_count == 1  # type: ignore[attr-defined]
             assert len(loaded.tags.all()) == 2

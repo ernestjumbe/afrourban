@@ -9,7 +9,9 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from apps.quizzes.admin import QuizAdmin, QuizAttemptAdmin, QuizQuestionInline
+from apps.places.tests.factories import make_country, make_region
 from apps.quizzes.models import Choice, Question, Quiz, QuizQuestion, Tag
+from apps.quizzes.services import default_topic_get
 from apps.quizzes.tests.factories import (
     QuestionFactory,
     QuizAttemptFactory,
@@ -18,6 +20,7 @@ from apps.quizzes.tests.factories import (
     QuizQuestionFactory,
     TagFactory,
     TextChoiceFactory,
+    TopicFactory,
     make_published_quiz,
     make_ready_question,
 )
@@ -120,9 +123,10 @@ def test_change_pages_load(staff_client):
         assert staff_client.get(url).status_code == 200, url
 
 
+@pytest.mark.usefixtures("no_tags")
 def test_tag_admin_generates_slug_and_renames(staff_client):
     response = staff_client.post(
-        reverse("admin:quizzes_tag_add"), {"name": "  Afro Beats  "}
+        reverse("admin:quizzes_tag_add"), {"name": "  Afro Beats  ", "kind": "other", "position": 0}
     )
 
     assert response.status_code == 302
@@ -130,16 +134,21 @@ def test_tag_admin_generates_slug_and_renames(staff_client):
     assert (tag.name, tag.slug) == ("Afro Beats", "afro-beats")
 
     staff_client.post(
-        reverse("admin:quizzes_tag_change", args=[tag.pk]), {"name": "Highlife"}
+        reverse("admin:quizzes_tag_change", args=[tag.pk]),
+        {"name": "Highlife", "kind": "other", "position": 0},
     )
     tag.refresh_from_db()
     assert (tag.name, tag.slug) == ("Highlife", "highlife")
 
 
+@pytest.mark.usefixtures("no_tags")
 def test_tag_admin_rejects_duplicate_slug(staff_client):
     TagFactory(name="Jazz", slug="jazz")
 
-    response = staff_client.post(reverse("admin:quizzes_tag_add"), {"name": "JAZZ"})
+    response = staff_client.post(
+        reverse("admin:quizzes_tag_add"),
+        {"name": "JAZZ", "kind": "other", "position": 0},
+    )
 
     assert response.status_code == 200
     assert Tag.objects.count() == 1
@@ -493,3 +502,183 @@ def test_question_count_change_ignored_while_published(staff_client):
     quiz.refresh_from_db()
     assert quiz.title == "Renamed"
     assert quiz.question_count == 3
+
+
+# --- Kinds of tags, the default topic and places ------------------------------
+
+
+def _tag_form(**changes):
+    return {"name": "Sport", "kind": "topic", "colour": "", "position": 0, **changes}
+
+
+def _quiz_form(quiz, **changes):
+    links = list(quiz.quiz_questions.all())
+    return {
+        "title": quiz.title,
+        "difficulty": quiz.difficulty,
+        "quiz_questions-TOTAL_FORMS": len(links),
+        "quiz_questions-INITIAL_FORMS": len(links),
+        "quiz_questions-MIN_NUM_FORMS": 0,
+        "quiz_questions-MAX_NUM_FORMS": 1000,
+        **changes,
+    }
+
+
+def _topic_names(quiz):
+    return sorted(quiz.tags.filter(kind="topic").values_list("name", flat=True))
+
+
+def _listed(client, model, **params):
+    response = client.get(reverse(f"admin:quizzes_{model}_changelist"), params)
+    assert response.status_code == 200
+    return set(response.context["cl"].queryset.values_list("pk", flat=True))
+
+
+def test_tag_admin_sets_kind_colour_and_position(staff_client):
+    add = reverse("admin:quizzes_tag_add")
+
+    assert staff_client.post(add, _tag_form(colour="style")).status_code == 302
+    sport = Tag.objects.get(slug="sport")
+    assert (sport.kind, sport.colour) == ("topic", "style")
+
+    refused = staff_client.post(
+        add, _tag_form(name="Goals", kind="other", colour="music")
+    )
+    assert refused.status_code == 200
+    assert "colour" in refused.context["adminform"].form.errors
+    assert _listed(staff_client, "tag", kind__exact="topic") == {
+        sport.pk,
+        default_topic_get().pk,
+    }
+
+
+def test_tag_admin_kind_change_clears_the_colour_and_keeps_a_topic(staff_client):
+    sport = TopicFactory(name="Sport", slug="sport", colour="style")
+    quiz = make_published_quiz()
+    quiz.tags.add(sport)
+
+    response = staff_client.post(
+        reverse("admin:quizzes_tag_change", args=[sport.pk]),
+        _tag_form(kind="other", colour="style"),
+    )
+
+    assert response.status_code == 302
+    sport.refresh_from_db()
+    assert (sport.kind, sport.colour) == ("other", "")
+    assert _topic_names(quiz) == ["General"]
+
+
+def test_tag_admin_protects_the_default_topic(staff_client):
+    topic = default_topic_get()
+    change = reverse("admin:quizzes_tag_change", args=[topic.pk])
+    delete = reverse("admin:quizzes_tag_delete", args=[topic.pk])
+
+    page = staff_client.get(change)
+    assert "kind" not in page.context["adminform"].form.fields
+    assert delete not in page.content.decode()
+    assert staff_client.post(delete, {"post": "yes"}).status_code == 403
+
+    response = staff_client.post(change, _tag_form(name="Everything", kind="other"))
+    assert response.status_code == 302
+    topic.refresh_from_db()
+    assert (topic.name, topic.kind, topic.is_default) == ("Everything", "topic", True)
+
+
+def test_tag_admin_deleting_one_tag_keeps_a_topic(staff_client):
+    sport = TopicFactory()
+    quiz = make_published_quiz()
+    quiz.tags.add(sport)
+
+    staff_client.post(
+        reverse("admin:quizzes_tag_delete", args=[sport.pk]), {"post": "yes"}
+    )
+
+    assert _topic_names(quiz) == ["General"]
+
+
+def test_tag_admin_deleting_several_leaves_out_the_default(staff_client):
+    first, second, topic = TopicFactory(), TopicFactory(), default_topic_get()
+    quiz = make_published_quiz()
+    quiz.tags.set([first, second])
+    url = reverse("admin:quizzes_tag_changelist")
+    data = {
+        "action": "delete_selected",
+        "_selected_action": [first.pk, second.pk, topic.pk],
+    }
+
+    asked = staff_client.post(url, data)
+    assert asked.status_code == 200
+    assert "Are you sure" in asked.content.decode()
+
+    done = staff_client.post(url, {**data, "post": "yes"}, follow=True)
+
+    levels = [level for level, _ in _messages(done)] or [
+        message.level_tag for message in done.context["messages"]
+    ]
+    assert "warning" in levels
+    assert not Tag.objects.filter(pk__in=[first.pk, second.pk]).exists()
+    assert Tag.objects.filter(pk=topic.pk).exists()
+    assert _topic_names(quiz) == ["General"]
+
+
+def test_tag_admin_does_nothing_when_only_the_default_is_selected(staff_client):
+    topic = default_topic_get()
+
+    response = _run_action(staff_client, "tag", "delete_selected", topic)
+
+    assert response.status_code == 200
+    assert Tag.objects.filter(pk=topic.pk).exists()
+
+
+def test_quiz_admin_sets_places_and_the_default_topic(staff_client):
+    make_country("GH")
+    make_region("west-africa", "West Africa")
+    quiz = make_published_quiz()
+    url = reverse("admin:quizzes_quiz_change", args=[quiz.pk])
+
+    response = staff_client.post(
+        url, _quiz_form(quiz, countries=["GH"], regions=["west-africa"])
+    )
+
+    assert response.status_code == 302
+    assert [country.code for country in quiz.countries.all()] == ["GH"]
+    assert [region.code for region in quiz.regions.all()] == ["west-africa"]
+    assert _topic_names(quiz) == ["General"]
+
+
+def test_quiz_admin_leaves_a_draft_without_a_topic(staff_client):
+    quiz = QuizFactory()
+
+    response = staff_client.post(
+        reverse("admin:quizzes_quiz_change", args=[quiz.pk]),
+        _quiz_form(quiz, question_count=3),
+    )
+
+    assert response.status_code == 302
+    assert _topic_names(quiz) == []
+
+
+def test_quiz_admin_finds_what_still_needs_tags(staff_client):
+    music = TopicFactory()
+    general = default_topic_get()
+    make_country("GH")
+    only_general, both, only_music, none = QuizFactory.create_batch(4)
+    only_general.tags.add(general, TagFactory())
+    both.tags.add(general, music)
+    only_music.tags.add(music)
+    none.tags.add(TagFactory())
+    both.countries.add("GH")
+
+    assert _listed(staff_client, "quiz", topic="default-only") == {only_general.pk}
+    assert _listed(staff_client, "quiz", topic="none") == {none.pk}
+    assert _listed(staff_client, "quiz", topic=str(music.pk)) == {
+        both.pk,
+        only_music.pk,
+    }
+    assert _listed(staff_client, "quiz", topic="x") == set()
+    assert _listed(staff_client, "quiz", place="yes") == {both.pk}
+    assert _listed(staff_client, "quiz", place="no") == {
+        only_general.pk,
+        only_music.pk,
+        none.pk,
+    }

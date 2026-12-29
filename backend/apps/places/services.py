@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
+from pathlib import Path
 
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
-from apps.places.models import Place
+from apps.places.models import Country, Place, Region
 from apps.places.names import normalize_place_name
 from apps.places.selectors import country_codes_named, places_named
+
+REGIONS_FILE = Path(__file__).parent / "data" / "regions.json"
 
 UNKNOWN_PLACE_ERROR = "This place is not in our list."
 UNKNOWN_COUNTRY_ERROR = "We do not know a country with this name."
@@ -21,6 +26,32 @@ AMBIGUOUS_TOWN_ERROR = (
 )
 COORDINATES_PAIR_ERROR = "Send both the latitude and the longitude, or neither."
 COORDINATES_RANGE_ERROR = "This is not a place on earth."
+
+
+@transaction.atomic
+def regions_load() -> None:
+    """Add and update the committed regions, and put each country in its region.
+
+    Never deletes a region, because quizzes may use it.
+    """
+
+    records = json.loads(REGIONS_FILE.read_text(encoding="utf-8"))
+    # A parent stands before its parts in the file.
+    Region.objects.bulk_create(
+        [
+            Region(
+                code=record["code"], name=record["name"], parent_id=record["parent"]
+            )
+            for record in records
+        ],
+        update_conflicts=True,
+        unique_fields=["code"],
+        update_fields=["name", "parent"],
+    )
+    for record in records:
+        Country.objects.filter(code__in=record["countries"]).update(
+            region_id=record["code"]
+        )
 
 
 def coordinates_validate(

@@ -1039,6 +1039,16 @@ components:
           items:
             $ref: '#/components/schemas/AdminTag'
           readOnly: true
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSummary'
+          readOnly: true
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSummary'
+          readOnly: true
         question_ids:
           type: array
           items:
@@ -1062,12 +1072,14 @@ components:
           readOnly: true
       required:
       - active_question_count
+      - countries
       - created_at
       - difficulty
       - id
       - is_published
       - question_count
       - question_ids
+      - regions
       - tags
       - title
       - updated_at
@@ -1090,6 +1102,20 @@ components:
             minimum: 1
           description: IDs of the tags to set. On update the list replaces the whole
             set.
+        country_codes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          description: Codes of the countries it is about, like GH. On update the
+            list replaces the whole set.
+        region_codes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          description: Codes of the regions it is about as a whole, like west-africa.
+            On update the list replaces the whole set.
       required:
       - difficulty
       - question_count
@@ -1141,6 +1167,21 @@ components:
         slug:
           type: string
           readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TagKindEnum'
+          readOnly: true
+        colour:
+          type: string
+          readOnly: true
+          description: One of the topic colours, or empty.
+        position:
+          type: integer
+          readOnly: true
+        is_default:
+          type: boolean
+          readOnly: true
+          description: The topic of published quizzes without another one.
         created_at:
           type: string
           format: date-time
@@ -1150,19 +1191,48 @@ components:
           format: date-time
           readOnly: true
       required:
+      - colour
       - created_at
       - id
+      - is_default
+      - kind
       - name
+      - position
       - slug
       - updated_at
     AdminTagInput:
       type: object
-      description: Input serializer for tag create and update.
+      description: Input serializer for tag creation.
       properties:
         name:
           type: string
           description: Tag name (1 to 50 characters). The slug is generated from it.
           maxLength: 50
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TagKindEnum'
+          description: |-
+            What the tag says about a quiz. A new tag is `other` without it.
+
+            * `topic` - Topic
+            * `period` - Time period
+            * `other` - Other
+        colour:
+          description: |-
+            Only for topics. Empty for none.
+
+            * `music` - Music
+            * `food` - Food
+            * `style` - Art and style
+            * `history` - History and community
+          oneOf:
+          - $ref: '#/components/schemas/ColourEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          description: Order of the time periods, from the earliest.
       required:
       - name
     AdminTagListResponse:
@@ -1716,6 +1786,18 @@ components:
         * `owns_organizations` - owns_organizations
         * `last_superuser` - last_superuser
         * `admin_managed` - admin_managed
+    ColourEnum:
+      enum:
+      - music
+      - food
+      - style
+      - history
+      type: string
+      description: |-
+        * `music` - Music
+        * `food` - Food
+        * `style` - Art and style
+        * `history` - History and community
     CustomTokenObtainPair:
       type: object
       description: |-
@@ -1738,11 +1820,12 @@ components:
     CustomTokenRefresh:
       type: object
       description: |-
-        Token refresh that recomputes ``terms_needs_acceptance``.
+        Token refresh that recomputes ``terms_needs_acceptance`` and ``age_verification``.
 
         SimpleJWT copies claims from the refresh token into the new access token,
         so without this a user who just accepted the Terms would keep a stale
-        ``terms_needs_acceptance: true`` until their next full login.
+        ``terms_needs_acceptance: true`` until their next full login. The age would
+        stay the one at login too, also after a birthday or a corrected date of birth.
       properties:
         refresh:
           type: string
@@ -2380,6 +2463,75 @@ components:
         * `wrong_type` - Use a JPEG, PNG or WebP image.
         * `too_many_pixels` - This image has too many pixels. Use a smaller version.
         * `unreadable` - We could not read this image. Try another one.
+    FilterCountry:
+      type: object
+      description: A country that members can filter by.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        region:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Code of its smallest region.
+      required:
+      - code
+      - name
+      - region
+    FilterRegion:
+      type: object
+      description: A region that members can filter by.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        parent:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Code of the larger region around it.
+      required:
+      - code
+      - name
+      - parent
+    FilterTag:
+      type: object
+      description: A time period or another tag that members can filter by.
+      properties:
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+      required:
+      - name
+      - slug
+    FilterTopic:
+      type: object
+      description: A topic that members can filter by.
+      properties:
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+        colour:
+          type: string
+          readOnly: true
+          description: One of the topic colours, or empty.
+      required:
+      - colour
+      - name
+      - slug
     FollowState:
       type: object
       description: The caller's follow state after the change.
@@ -3880,14 +4032,53 @@ components:
             minimum: 1
           description: IDs of the tags to set. On update the list replaces the whole
             set.
-    PatchedAdminTagInput:
+        country_codes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          description: Codes of the countries it is about, like GH. On update the
+            list replaces the whole set.
+        region_codes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          description: Codes of the regions it is about as a whole, like west-africa.
+            On update the list replaces the whole set.
+    PatchedAdminTagUpdateInput:
       type: object
-      description: Input serializer for tag create and update.
+      description: Input serializer for partial tag updates.
       properties:
         name:
           type: string
           description: Tag name (1 to 50 characters). The slug is generated from it.
           maxLength: 50
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TagKindEnum'
+          description: |-
+            What the tag says about a quiz. A new tag is `other` without it.
+
+            * `topic` - Topic
+            * `period` - Time period
+            * `other` - Other
+        colour:
+          description: |-
+            Only for topics. Empty for none.
+
+            * `music` - Music
+            * `food` - Food
+            * `style` - Art and style
+            * `history` - History and community
+          oneOf:
+          - $ref: '#/components/schemas/ColourEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          description: Order of the time periods, from the earliest.
     PatchedAdminUserDetail:
       type: object
       description: |-
@@ -4333,6 +4524,19 @@ components:
           readOnly: true
       required:
       - results
+    PlaceSummary:
+      type: object
+      description: A country or a region that a quiz is about.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - name
     PolicyCheckOutput:
       type: object
       description: |-
@@ -4602,6 +4806,44 @@ components:
       required:
       - correct_choice_id
       - is_correct
+    QuizFilterOptions:
+      type: object
+      description: The choices that at least one published quiz has.
+      properties:
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilterTopic'
+          readOnly: true
+        periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilterTag'
+          readOnly: true
+          description: From the earliest.
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilterTag'
+          readOnly: true
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilterRegion'
+          readOnly: true
+          description: Also the regions of the countries, and the larger ones around
+            them.
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilterCountry'
+          readOnly: true
+      required:
+      - countries
+      - periods
+      - regions
+      - tags
+      - topics
     QuizListItem:
       type: object
       description: User output serializer for a published quiz. No question data.
@@ -4623,6 +4865,16 @@ components:
           items:
             $ref: '#/components/schemas/TagSummary'
           readOnly: true
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSummary'
+          readOnly: true
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSummary'
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -4632,10 +4884,12 @@ components:
           format: date-time
           readOnly: true
       required:
+      - countries
       - created_at
       - difficulty
       - id
       - question_count
+      - regions
       - tags
       - title
       - updated_at
@@ -4767,8 +5021,18 @@ components:
         name:
           type: string
           readOnly: true
+        kind:
+          type: string
+          readOnly: true
+          description: '`topic`, `period` or `other`.'
+        colour:
+          type: string
+          readOnly: true
+          description: One of the topic colours, or empty.
       required:
+      - colour
       - id
+      - kind
       - name
     QuizWithProgress:
       type: object
@@ -4790,6 +5054,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TagSummary'
+          readOnly: true
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSummary'
+          readOnly: true
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSummary'
           readOnly: true
         created_at:
           type: string
@@ -4813,11 +5087,13 @@ components:
       required:
       - best_correct_count
       - best_total_questions
+      - countries
       - created_at
       - difficulty
       - has_attempt_in_progress
       - id
       - question_count
+      - regions
       - tags
       - title
       - updated_at
@@ -4984,6 +5260,16 @@ components:
       - pending
       type: string
       description: '* `pending` - pending'
+    TagKindEnum:
+      enum:
+      - topic
+      - period
+      - other
+      type: string
+      description: |-
+        * `topic` - Topic
+        * `period` - Time period
+        * `other` - Other
     TagListResponse:
       type: object
       properties:
@@ -5019,9 +5305,24 @@ components:
         slug:
           type: string
           readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TagKindEnum'
+          readOnly: true
+        colour:
+          type: string
+          readOnly: true
+          description: One of the topic colours, or empty.
+        position:
+          type: integer
+          readOnly: true
+          description: Order of the time periods. Lower comes first.
       required:
+      - colour
       - id
+      - kind
       - name
+      - position
       - slug
     TermsAcceptInput:
       type: object

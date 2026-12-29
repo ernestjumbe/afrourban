@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from apps.places.models import Country, Place, PlaceName
+from apps.places.models import Country, Place, PlaceName, Region
 
 # Name of each country that tests use, by its two-letter code.
 COUNTRIES = {
@@ -16,6 +16,15 @@ COUNTRIES = {
     "SG": "Singapore",
     "US": "United States",
 }
+
+
+def make_region(code: str, name: str, parent: Region | None = None) -> Region:
+    """Return the region, creating it when needed."""
+
+    region, _ = Region.objects.get_or_create(
+        code=code, defaults={"name": name, "parent": parent}
+    )
+    return region
 
 
 def make_country(code: str, *names: str) -> Country:

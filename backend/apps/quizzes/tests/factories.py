@@ -23,6 +23,7 @@ from apps.quizzes.models import (
     QuizGamePlayer,
     QuizQuestion,
     Tag,
+    TagKind,
 )
 from apps.users.tests.factories import UserFactory
 
@@ -49,6 +50,18 @@ class TagFactory(_TypedFactory[Tag]):
 
     name = factory.Sequence(lambda n: f"Tag {n}")
     slug = factory.Sequence(lambda n: f"tag-{n}")
+
+
+class TopicFactory(TagFactory):
+    """Factory for topics without a colour."""
+
+    kind = TagKind.TOPIC
+
+
+class PeriodFactory(TagFactory):
+    """Factory for time periods."""
+
+    kind = TagKind.PERIOD
 
 
 class QuestionFactory(_TypedFactory[Question]):

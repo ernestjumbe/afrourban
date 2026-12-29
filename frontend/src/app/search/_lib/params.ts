@@ -142,7 +142,7 @@ export function searchableTypes({ q, place, date }: SearchParams): { types: read
     }
 
     if (place) {
-        return { types: ['events', 'brand-spaces'], note: 'Quizzes and people have no place, so they are not shown.' };
+        return { types: ['events', 'brand-spaces'], note: 'Place search covers events and Brand Spaces only.' };
     }
 
     if (!q.split(/\s+/).some((word) => word.length >= PEOPLE_WORD_MIN_LENGTH)) {

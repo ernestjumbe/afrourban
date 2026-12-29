@@ -132,7 +132,7 @@ describe('search', () => {
 
     it('has only words', async () => {
         expectNothingClosed(await openSearch({}));
-        expect(screen.getByLabelText('Words')).toBeInTheDocument();
+        expect(screen.getByLabelText('Search for')).toBeInTheDocument();
         expect(screen.queryByLabelText('Town, city or country')).toBeNull();
         expect(screen.queryByLabelText('When')).toBeNull();
         expect(djangoGet).not.toHaveBeenCalled();

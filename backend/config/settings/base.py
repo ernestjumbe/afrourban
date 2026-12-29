@@ -190,6 +190,7 @@ SPECTACULAR_SETTINGS = {
     "SORT_OPERATIONS": True,
     "SCHEMA_PATH_PREFIX": r"^/api/v1",
     "PREPROCESSING_HOOKS": ["config.api_schema.exclude_non_api_endpoints"],
+    "ENUM_NAME_OVERRIDES": {"TagKindEnum": "apps.quizzes.models.TagKind"},
 }
 
 # Simple JWT

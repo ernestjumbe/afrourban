@@ -20,7 +20,7 @@ from django.db.models import (
 from rest_framework.exceptions import ValidationError
 
 from apps.places.geoapify import address_autocomplete
-from apps.places.models import Country, Place, PlaceName
+from apps.places.models import Country, Place, PlaceName, Region
 from apps.places.names import MAX_KEY_LENGTH, normalize_place_name
 
 # What people type to find things that happen online. Not a place in the list, so
@@ -47,6 +47,26 @@ def is_online(text: str) -> bool:
     """Tell whether the typed place means "online"."""
 
     return normalize_place_name(text) == ONLINE
+
+
+def region_codes_within(*, code: str) -> set[str]:
+    """Return the region and every region inside it, or nothing for an unknown code."""
+
+    parents = dict(Region.objects.values_list("code", "parent_id"))
+    if code not in parents:
+        return set()
+    children: dict[str | None, list[str]] = {}
+    for region_code, parent in parents.items():
+        children.setdefault(parent, []).append(region_code)
+
+    found: set[str] = set()
+    waiting = [code]
+    while waiting:
+        current = waiting.pop()
+        if current not in found:
+            found.add(current)
+            waiting += children.get(current, [])
+    return found
 
 
 def country_codes_named(name: str) -> set[str]:
