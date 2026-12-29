@@ -18,8 +18,8 @@ from apps.legal.tests.factories import make_legal_page
 from apps.members.models import Follow, FollowStatus
 from apps.members.selectors import PARTS, member_access, member_get
 from apps.organizations.models import Organization, OrganizationType
-from apps.quizzes.models import Question, Quiz, QuizDifficulty
-from apps.quizzes.selectors import quiz_eligible_question_ids
+from apps.quizzes.models import Question, Quiz, QuizBookmark, QuizDifficulty
+from apps.quizzes.selectors import bookmarked_quiz_list, quiz_eligible_question_ids
 from apps.users.models import CustomUser
 from apps.users.seeds import DEFAULT_DEV_PASSWORD, SEED_USERS
 
@@ -40,6 +40,7 @@ def _counts() -> dict[str, int]:
         "events": Event.objects.count(),
         "bookmarks": EventBookmark.objects.count(),
         "quizzes": Quiz.objects.count(),
+        "quiz_bookmarks": QuizBookmark.objects.count(),
         "questions": Question.objects.count(),
         "terms_versions": TermsVersion.objects.count(),
         "acceptances": TermsAcceptance.objects.count(),
@@ -63,9 +64,9 @@ def test_seeds_every_domain(monkeypatch):
     output = _seed()
 
     # Legal: every page live; Terms published as 0.9 then 1.1.
-    assert set(
-        LegalPage.objects.filter(live=True).values_list("version", flat=True)
-    ) == {"1.1"}
+    assert dict(
+        LegalPage.objects.filter(live=True).values_list("document_type", "version")
+    ) == {"terms": "1.1", "privacy": "1.2", "cookies": "1.2"}
     assert list(
         TermsVersion.objects.order_by("published_at").values_list("version", flat=True)
     ) == [
@@ -234,3 +235,19 @@ def test_seeds_an_upcoming_and_a_past_bookmark_and_keeps_manual_changes():
     EventBookmark.objects.filter(event=past.get()).delete()
     _seed()
     assert EventBookmark.objects.count() == 1
+
+
+@override_settings(DEBUG=True)
+def test_seeds_two_quiz_bookmarks_and_keeps_manual_changes():
+    _seed()
+    amara = CustomUser.objects.get(username="amara")
+    saved = bookmarked_quiz_list(user=amara)
+    assert {quiz.title for quiz in saved} == {
+        "African Music Legends",
+        "Empires and Independence",
+    }
+    assert QuizBookmark.objects.count() == 2
+
+    QuizBookmark.objects.filter(quiz__title="African Music Legends").delete()
+    _seed()
+    assert [quiz.title for quiz in saved.all()] == ["Empires and Independence"]

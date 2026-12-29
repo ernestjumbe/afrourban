@@ -34,6 +34,7 @@ from apps.quizzes.apis import (
     AdminTagCollectionApi,
     AdminTagDetailApi,
 )
+from apps.quizzes.bookmark_apis import QuizBookmarkApi, QuizBookmarkCollectionApi
 from apps.quizzes.game_apis import (
     GameAnswerApi,
     GameCreateApi,
@@ -65,6 +66,7 @@ user_urlpatterns: list = [
         QuestionOfTheDayAnswerApi.as_view(),
         name="question-of-the-day-answer",
     ),
+    path("bookmarks/", QuizBookmarkCollectionApi.as_view(), name="bookmark-list"),
     path("attempts/", AttemptCollectionApi.as_view(), name="attempt-list"),
     path(
         "attempts/<int:attempt_id>/",
@@ -87,6 +89,7 @@ user_urlpatterns: list = [
         name="attempt-abandon",
     ),
     path("<int:quiz_id>/", QuizDetailApi.as_view(), name="quiz-detail"),
+    path("<int:quiz_id>/bookmark/", QuizBookmarkApi.as_view(), name="bookmark"),
     path(
         "<int:quiz_id>/attempts/",
         QuizAttemptStartApi.as_view(),

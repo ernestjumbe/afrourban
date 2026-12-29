@@ -21,7 +21,8 @@
 - [Address fields](../../components/docs/AGENTS.MD) live in `components/address/`. Events and Brand Spaces share its `PlaceSchema`, and `mapUrl` in [schemas.ts](../events/_lib/schemas.ts) makes the map link of both.
 - [Search](../search/docs/implementation.md) reads the whole search from its address and reuses the lists' `WeekLoom`, `KindRows` and `QuizBlocks`. The header dialog is only a form that opens it.
 - [format.ts](../events/_lib/format.ts) writes every event time, by the clock where the event is: "local time" at a place, "London time" online. Never format `start_at` or `end_at` without the event's `timezone`. Whether an event has ended goes by the exact moment.
-- [Bookmark actions](../events/actions.ts) are shared by the event pages and [`/account/events`](../account/docs/implementation.md), which lists the bookmarked events. They do not revalidate: `BookmarkButton` refreshes the pages that need it, so that a removed row stays in the list.
+- Bookmark actions for [events](../events/actions.ts) and [quizzes](../quizzes/actions.ts) are shared by the item pages and the [account lists](../account/docs/implementation.md). They do not revalidate: the button refreshes the pages that need it, so that a removed row stays in the list. `BookmarkButton` and `QuizBookmarkButton` only name their actions; [`BookmarkToggle`](../../components/bookmark-button.tsx) does the rest.
+- The quiz itself is public in Django and does not say who bookmarked it. The quiz and result pages therefore ask `GET /quizzes/{id}/bookmark/` for signed-in visitors, and leave the button out when that fails.
 - [Member pages](../members/docs/implementation.md) show what Django lets the viewer see. Their server actions are shared with the account pages, games and notifications.
 - [Email verification page](../registration/email-verification/page.tsx) provides a Suspense boundary for client query-parameter reading and calls a separate verification action.
 

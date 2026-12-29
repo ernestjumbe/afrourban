@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { answerQuestionAction, checkDailyAnswerAction, nextQuestionAction, startQuizAction } from '@/app/quizzes/actions';
+import {
+    answerQuestionAction,
+    bookmarkQuizAction,
+    checkDailyAnswerAction,
+    nextQuestionAction,
+    removeQuizBookmarkAction,
+    startQuizAction,
+} from '@/app/quizzes/actions';
 import { djangoPublicPost, djangoSend } from '@/lib/api/django-client';
 import { initialFormState } from '@/lib/forms/form-state';
 
@@ -125,5 +132,30 @@ describe('checkDailyAnswerAction', () => {
         vi.mocked(djangoPublicPost).mockResolvedValue(fail(404));
 
         expect(await checkDailyAnswerAction(20, 77)).toEqual({ ok: false, message: expect.stringContaining('new question') });
+    });
+});
+
+describe('bookmark actions', () => {
+    it.each([
+        [bookmarkQuizAction, 'POST', true],
+        [removeQuizBookmarkAction, 'DELETE', false],
+    ] as const)('%o sends %s', async (action, method, isBookmarked) => {
+        vi.mocked(djangoSend).mockResolvedValue(ok({ is_bookmarked: isBookmarked }));
+
+        expect(await action(7)).toEqual({ ok: true, isBookmarked });
+        expect(vi.mocked(djangoSend).mock.calls[0]!.slice(0, 3)).toEqual([method, '/quizzes/7/bookmark/', null]);
+    });
+
+    it.each([0, -1, 1.5, Number.NaN, '7/../8' as unknown as number, null as unknown as number])('never put %o in an API path', async (id) => {
+        expect((await bookmarkQuizAction(id)).ok).toBe(false);
+        expect((await removeQuizBookmarkAction(id)).ok).toBe(false);
+        expect(djangoSend).not.toHaveBeenCalled();
+    });
+
+    it('say in words that a quiz is gone, and pass other messages on', async () => {
+        vi.mocked(djangoSend).mockResolvedValueOnce(fail(404)).mockResolvedValueOnce(fail(503));
+
+        expect(await bookmarkQuizAction(7)).toEqual({ ok: false, message: 'This quiz is not here any more.' });
+        expect(await bookmarkQuizAction(7)).toEqual({ ok: false, message: 'No.' });
     });
 });

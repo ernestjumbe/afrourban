@@ -7,11 +7,13 @@ import { FormMessage } from '@/components/account/form-message';
 import { ListSignIn } from '@/components/list-page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
+import { BookmarkResultSchema } from '@/lib/bookmarks';
 import { displayFontClass } from '@/lib/display-font';
 import { parseId } from '@/lib/parse-id';
 import { itemMetadata, pageMetadata } from '@/lib/share/metadata';
 import { quizPattern, quizTopic } from '@/lib/topics';
 
+import { QuizBookmarkButton } from '../_components/QuizBookmarkButton';
 import { QuizTagLinks } from '../_components/QuizTagLinks';
 import { StartQuizForm } from '../_components/StartQuizForm';
 import { GameForm } from '../games/_components/GameForm';
@@ -100,10 +102,12 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
         return SignedOutQuiz({ quizId });
     }
 
-    const [quiz, started, completed] = await Promise.all([
+    const [quiz, started, completed, bookmark] = await Promise.all([
         djangoGet(`/quizzes/${quizId}/`, QuizSchema),
         djangoGet(`/quizzes/attempts/?quiz_id=${quizId}&status=in_progress&page_size=1`, AttemptListSchema),
         djangoGet(`/quizzes/attempts/?quiz_id=${quizId}&status=completed&page_size=${RESULTS_SHOWN}`, AttemptListSchema),
+        // Not a part of the quiz, because Django shows that to everyone.
+        djangoGet(`/quizzes/${quizId}/bookmark/`, BookmarkResultSchema),
     ]);
 
     if (!quiz.ok) {
@@ -140,6 +144,14 @@ export default async function QuizPage({ params }: { params: Promise<{ quizId: s
                         value={quizId}
                         className="btn btn-on-topic-line"
                     />
+                    {/* Left out when it is not known: it must never guess. */}
+                    {bookmark.ok ? (
+                        <QuizBookmarkButton
+                            quiz={{ id: quizId, title: quiz.data.title, isBookmarked: bookmark.data.is_bookmarked }}
+                            refreshes
+                            className="btn btn-on-topic-line"
+                        />
+                    ) : null}
                 </div>
             </QuizHero>
             {current ? (

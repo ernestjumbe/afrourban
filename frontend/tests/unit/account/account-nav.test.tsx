@@ -22,16 +22,16 @@ describe('account navigation', () => {
         expect(screen.getByRole('link', { name: 'Profile' })).not.toHaveAttribute('aria-current');
     });
 
-    it('has saved and hosted events after privacy, also for staff', () => {
+    it('has saved quizzes, saved events and hosted events after privacy, also for staff', () => {
         const labels = () => screen.getAllByRole('link').map((link) => link.textContent);
         const { unmount } = open('/account/events');
 
-        expect(labels()).toEqual(['Profile', 'Followers', 'Privacy', 'Saved events', 'Hosting', 'Your Brand Spaces', 'Settings']);
+        expect(labels()).toEqual(['Profile', 'Followers', 'Privacy', 'Saved quizzes', 'Saved events', 'Hosting', 'Your Brand Spaces', 'Settings']);
         expect(screen.getByRole('link', { name: 'Saved events' })).toHaveAttribute('aria-current', 'page');
         unmount();
 
         open('/account/events', true);
-        expect(labels()).toEqual(['Profile', 'Saved events', 'Hosting', 'Your Brand Spaces', 'Settings']);
+        expect(labels()).toEqual(['Profile', 'Saved quizzes', 'Saved events', 'Hosting', 'Your Brand Spaces', 'Settings']);
     });
 
     it('brings the current link to the middle of the row, also after going to another page', () => {
@@ -43,11 +43,11 @@ describe('account navigation', () => {
         });
         const { rerender } = open('/account/hosting');
 
-        expect(screen.getByRole('list').scrollLeft).toBe(300);
+        expect(screen.getByRole('list').scrollLeft).toBe(400);
 
         at.pathname = '/account/settings';
         rerender(<AccountNav />);
-        expect(screen.getByRole('list').scrollLeft).toBe(500);
+        expect(screen.getByRole('list').scrollLeft).toBe(600);
         expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
 
         [width, row, left].forEach((spy) => spy.mockRestore());

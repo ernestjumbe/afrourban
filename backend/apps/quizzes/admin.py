@@ -22,6 +22,7 @@ from django.utils.html import format_html
 from django.utils.text import slugify
 from rest_framework.exceptions import APIException
 
+from apps.common.admin import HidePrivateRelationsMixin
 from apps.quizzes import services
 from apps.images.forms import ProcessedImagesMixin
 from apps.images.kinds import ImageKind
@@ -456,7 +457,7 @@ class QuizPlaceFilter(admin.SimpleListFilter):
 
 
 @admin.register(Quiz)
-class QuizAdmin(admin.ModelAdmin):
+class QuizAdmin(HidePrivateRelationsMixin, admin.ModelAdmin):
     """Admin interface for quizzes with an attached-questions inline."""
 
     inlines = (QuizQuestionInline,)

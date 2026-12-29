@@ -13,7 +13,12 @@ from rest_framework.test import APIClient
 
 import config.urls
 from apps.legal.models import LegalPage, TermsVersion
-from apps.legal.seeds import CURRENT_TERMS_VERSION, SAMPLE_NOTICE, seed_legal_pages
+from apps.legal.seeds import (
+    CURRENT_TERMS_VERSION,
+    OTHER_PAGES_SUMMARY,
+    SAMPLE_NOTICE,
+    seed_legal_pages,
+)
 from apps.notifications.models import Notification, NotificationKind
 from apps.notifications.selectors import (
     notification_list_for,
@@ -21,6 +26,7 @@ from apps.notifications.selectors import (
 )
 from apps.organizations.models import Organization
 from apps.organizations.tests.factories import OrganizationFactory
+from apps.quizzes.tests.factories import QuizFactory
 from apps.users.tests.factories import UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -75,6 +81,17 @@ def test_routes_are_gone(quizzes_only: None, client: APIClient, path: str) -> No
 
 def test_quizzes_still_work(quizzes_only: None, client: APIClient) -> None:
     assert client.get("/api/v1/quizzes/").status_code == 200
+
+
+def test_quizzes_can_be_bookmarked(quizzes_only: None, client: APIClient) -> None:
+    quiz = QuizFactory.create(is_published=True)
+    url = f"/api/v1/quizzes/{quiz.pk}/bookmark/"
+
+    assert client.post(url).json() == {"is_bookmarked": True}
+    [listed] = client.get("/api/v1/quizzes/bookmarks/").json()["results"]
+    assert listed["id"] == quiz.pk
+    assert client.delete(url).json() == {"is_bookmarked": False}
+    assert client.get("/api/v1/quizzes/bookmarks/").json()["count"] == 0
 
 
 def test_schema_leaves_them_out(quizzes_only: None, client: APIClient) -> None:
@@ -161,5 +178,8 @@ def test_older_sample_pages_are_updated_and_other_text_is_kept() -> None:
     for page in (terms, privacy, cookies):
         page.refresh_from_db()
     assert "An old text" not in str(terms.body) + str(privacy.body)
+    assert "quizzes you bookmark" in str(privacy.body)
+    assert privacy.summary_of_changes == OTHER_PAGES_SUMMARY
+    assert "bookmark" not in terms.summary_of_changes
     assert "Reviewed text" in str(cookies.body)
     assert seed_legal_pages().published == []

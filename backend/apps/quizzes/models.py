@@ -875,3 +875,39 @@ class QuizAttemptQuestion(models.Model):
             f"QuizAttemptQuestion(attempt={self.attempt_id}, "
             f"position={self.position}, outcome={self.outcome})"
         )
+
+
+class QuizBookmark(models.Model):
+    """A private link between one user and one quiz.
+
+    Only the user may learn that it exists, so it is not in the admin.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="quiz_bookmarks",
+        help_text="User who bookmarked the quiz.",
+    )
+    quiz = models.ForeignKey(
+        Quiz,
+        on_delete=models.CASCADE,
+        related_name="bookmarks",
+        help_text="Quiz that was bookmarked.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "quiz bookmark"
+        verbose_name_plural = "quiz bookmarks"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "quiz"], name="quizzes_bookmark_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Name nobody: the admin lists this text when it deletes a quiz."""
+
+        return f"QuizBookmark({self.pk})"

@@ -18,6 +18,7 @@ from apps.quizzes.models import (
     Quiz,
     QuizAttempt,
     QuizAttemptQuestion,
+    QuizBookmark,
     QuizDifficulty,
     QuizGame,
     QuizGamePlayer,
@@ -136,6 +137,16 @@ class QuizAttemptQuestionFactory(_TypedFactory[QuizAttemptQuestion]):
         lambda obj: obj.question.time_limit_seconds
     )
     outcome = AttemptQuestionOutcome.PENDING
+
+
+class QuizBookmarkFactory(_TypedFactory[QuizBookmark]):
+    """Factory for creating QuizBookmark instances in tests."""
+
+    class Meta:
+        model = QuizBookmark
+
+    user = factory.SubFactory(UserFactory)
+    quiz = factory.SubFactory(QuizFactory, is_published=True)
 
 
 def make_ready_question(

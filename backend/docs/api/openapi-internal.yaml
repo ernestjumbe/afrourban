@@ -4159,6 +4159,81 @@ paths:
         '409':
           description: The current state forbids the request. The body carries a `code`.
       x-access-scope: authenticated
+  /api/v1/quizzes/{quiz_id}/bookmark/:
+    get:
+      operationId: quizzes_bookmark_retrieve
+      description: Answers `false` too when there is no such quiz.
+      summary: Say whether the caller has bookmarked a quiz
+      parameters:
+      - in: path
+        name: quiz_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quizzes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizBookmark'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+    post:
+      operationId: quizzes_bookmark_create
+      description: Bookmarking twice changes nothing and succeeds.
+      summary: Bookmark a quiz
+      parameters:
+      - in: path
+        name: quiz_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quizzes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizBookmark'
+          description: ''
+        '404':
+          description: Quiz not found.
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
+    delete:
+      operationId: quizzes_bookmark_destroy
+      description: Succeeds too when there is no such bookmark or quiz.
+      summary: Remove a quiz bookmark
+      parameters:
+      - in: path
+        name: quiz_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Quizzes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizBookmark'
+          description: ''
+        '401':
+          description: Authentication credentials were not provided.
+      x-access-scope: authenticated
   /api/v1/quizzes/{quiz_id}/games/:
     post:
       operationId: quizzes_games_create
@@ -4379,6 +4454,41 @@ paths:
           description: The resource was not found.
         '409':
           description: The current state forbids the request. The body carries a `code`.
+      x-access-scope: authenticated
+  /api/v1/quizzes/bookmarks/:
+    get:
+      operationId: quizzes_bookmarks_list
+      description: 'Newest bookmark first. Unpublished quizzes are left out. Bookmarks
+        are private: there is no way to ask for someone else''s.'
+      summary: List the quizzes the caller has bookmarked
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      tags:
+      - Quizzes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizBookmarkList'
+          description: ''
+        '400':
+          description: Invalid query parameters.
+        '401':
+          description: Authentication credentials were not provided.
       x-access-scope: authenticated
   /api/v1/quizzes/filters/:
     get:
@@ -9045,6 +9155,40 @@ components:
       required:
       - correct_choice_id
       - is_correct
+    QuizBookmark:
+      type: object
+      description: Whether the caller has bookmarked the quiz now.
+      properties:
+        is_bookmarked:
+          type: boolean
+          readOnly: true
+      required:
+      - is_bookmarked
+    QuizBookmarkList:
+      type: object
+      description: One page of the caller's bookmarked quizzes.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        next:
+          type: string
+          readOnly: true
+          nullable: true
+        previous:
+          type: string
+          readOnly: true
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizWithProgress'
+          readOnly: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     QuizFilterOptions:
       type: object
       description: The choices that at least one published quiz has.

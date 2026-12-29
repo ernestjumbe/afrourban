@@ -5,7 +5,8 @@
 - **Signed out:** a login prompt that names nobody, so a shared link has a preview and gives nothing away. The pages are not indexed.
 - **Public or followed:** the parts the owner turned on. **Private and not followed:** name, username, picture, "This profile is private." and the follow button.
 - **Oneself:** everything, with a line on each part that says whether others see it, and a link to the settings.
-- **Saved events:** `BookmarkedEvents` shows the first five of each list, only when `follow_state` is `self`. It loads them from `/events/bookmarks/`, not from the member, and a failure there leaves the rest of the profile as it is.
+- **Saved quizzes:** `SavedQuizzes` shows the first five bookmarked quizzes, above the saved events and only when `follow_state` is `self`. It loads them from `/quizzes/bookmarks/`, at the same time as the events, and does not depend on the events switch.
+- **Saved events:** `BookmarkedEvents` shows the first five of each list, only when `follow_state` is `self`. It loads them from `/events/bookmarks/`, not from the member. A failure in either section leaves the rest of the profile as it is.
 - **Staff** have no profile page. They can open others', without a follow button, because `follow_state` is `null`.
 
 ## Following

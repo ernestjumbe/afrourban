@@ -46,7 +46,7 @@ Keep the whole search in the address. With nothing to search for, show the form 
 ## Detail page (one quiz, event or Brand Space)
 
 1. A link back to the list.
-2. The name in a topic block (`detail-hero`) with the facts and the main button (`btn-on-topic`) under it, or for a Brand Space its cover or pattern band, picture, name and description, then its main button (`btn`) and, for the owner, an edit link (`btn btn-line`). An event also has the bookmark button (`btn-on-topic-line`) for signed-in visitors, after it has ended too. Example: `frontend/src/app/brand-spaces/[businessId]/page.tsx`.
+2. The name in a topic block (`detail-hero`) with the facts and the main button (`btn-on-topic`) under it, or for a Brand Space its cover or pattern band, picture, name and description, then its main button (`btn`) and, for the owner, an edit link (`btn btn-line`). An event and a quiz also have the bookmark button (`btn-on-topic-line`), last, for signed-in visitors; an event keeps it after it has ended. Example: `frontend/src/app/brand-spaces/[businessId]/page.tsx`.
 3. The facts, as a `facts` list.
 4. What belongs to it: the host, upcoming events, past events, earlier results.
 5. On a quiz page, "More like this": links to the list, narrowed to one topic, place, period or tag.
@@ -58,7 +58,7 @@ Leave out a part with nothing in it, unless people would look for it ("No events
 `frontend/src/app/members/[username]/page.tsx`
 
 1. The identity header with the follow button and "More" (blocking and reporting, in a panel below the header that says first what each does), or on one's own page "Edit profile", "Choose what people see" and "Copy link".
-2. The bio, then on one's own page "Saved events" with "Only you see this." It cannot be shown to others, so it stands above the line about parts that can.
+2. The bio, then on one's own page "Saved quizzes" and "Saved events", each with "Only you see this." They cannot be shown to others, so they stand above the line about parts that can.
 3. One section for each part the visitor may see, with its first items and "See all". Leave out a hidden part without a word. On one's own page show it, with "Only you see this.", and one link to the settings when everything is off.
 
 Someone who does not exist, has blocked the visitor, or has no page gives the same "not found" page. Signed out, never name the member.

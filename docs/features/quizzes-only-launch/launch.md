@@ -33,7 +33,7 @@ Automated tests of the two features run with the switch on. [test_quizzes_only.p
 
 **Only the maintainer can do this.** The published pages are in the CMS at `/cms/`, not in the code. A release does not change them. The texts below have not had a legal review.
 
-On all three pages, remove everything about events, Brand Spaces, bookmarks, hosting and address search. Geoapify gets no data while the features are off.
+On all three pages, remove everything about events, Brand Spaces, event bookmarks, hosting and address search. Bookmarks of quizzes stay in. Geoapify gets no data while the features are off.
 
 Give the Terms a **new version label**. Everyone who already has an account must then accept them at their next visit. The Cookie Policy needs no new text for this.
 
@@ -63,7 +63,7 @@ Fill in what only you know before publishing: who runs AfroUrban, a contact addr
 
 > **What we collect**
 >
-> Your email address, username, date of birth and profile details, the quizzes you play with your answers and scores, whom you follow and block, and the games you are invited to.
+> Your email address, username, date of birth and profile details, the quizzes you play with your answers and scores, the quizzes you bookmark, whom you follow and block, and the games you are invited to.
 >
 > **Your profile**
 >
@@ -72,6 +72,10 @@ Fill in what only you know before publishing: who runs AfroUrban, a contact addr
 > **Playing with others**
 >
 > When you play a quiz with others, everyone in that game sees your name and score.
+>
+> **Quizzes you bookmark**
+>
+> When you bookmark a quiz, we save that you did, so that we can show you your list. Other members cannot see it. You can remove a bookmark at any time. If you delete your account, your bookmarks are deleted with it, after the 30 days in which you can still cancel.
 >
 > **Your date of birth**
 >
@@ -109,7 +113,7 @@ Fill in what only you know before publishing: who runs AfroUrban, a contact addr
 >
 > **When you delete your account**
 >
-> We remove your account 30 days after you ask, and until then you can change your mind. Your profile, quiz history, follows, blocks, invites and notifications are deleted with it, and your pictures within about a day. In games you played with others, your place in the ranking stays, without your name. What Google, PostHog and Sentry received is not tied to your account, so it is not deleted with it, but after the times above. A report you made about someone else is kept without your name.
+> We remove your account 30 days after you ask, and until then you can change your mind. Your profile, quiz history, bookmarks, follows, blocks, invites and notifications are deleted with it, and your pictures within about a day. In games you played with others, your place in the ranking stays, without your name. What Google, PostHog and Sentry received is not tied to your account, so it is not deleted with it, but after the times above. A report you made about someone else is kept without your name.
 
 "Visits, errors and approximate location" describes [Google Tag Manager](../google-tag-manager/launch.md), [Google Analytics](../google-tag-manager/analytics.md), [PostHog](../google-tag-manager/posthog.md) and [Sentry](../google-tag-manager/sentry.md). It must be published before the container is:
 
@@ -117,6 +121,8 @@ Fill in what only you know before publishing: who runs AfroUrban, a contact addr
 - It says how long Google, PostHog and Sentry keep data. [These are the settings behind it](../google-tag-manager/launch.md#how-long-each-service-keeps-data).
 - Name only the tools you use. The text expects Google Analytics and Google's ads; add any other ad service.
 - It says that Google gets no usernames or search words. That is true for our Analytics tag. Before you add an ad tag, check what it sends, and change the text if needed.
+
+"Quizzes you bookmark" comes from the [quiz bookmarks design](../quiz-bookmarks/design.md) and must be published before the release that has them.
 
 The profile, following, reporting and picture texts come from the [member profiles](../../tasks/TASK-6.0-MEMBER-PROFILES-CLOSEOUT-COMPLETION-SUMMARY.md) and [image uploads](../image-uploads/launch.md) drafts, without events and Brand Spaces.
 

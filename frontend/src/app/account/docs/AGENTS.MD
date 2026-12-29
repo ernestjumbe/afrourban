@@ -13,6 +13,7 @@ Signed-in pages under `/account` for editing the person profile, the Brand Space
 - `profile/`: display name, bio, phone, date of birth, avatar.
 - `followers/`: follow requests, followers and the people the member follows.
 - `privacy/`: private profile, what the profile shows, and blocked people.
+- `quizzes/`: the quizzes the user bookmarked, the newest bookmark first. For staff too, and open while events are switched off.
 - `events/`: the events the user bookmarked, coming up and past. For staff too.
 - `hosting/`: the events the user hosts, coming up and past, `new/`, and `[eventId]/edit/` with the cover. For staff too, but only their own events.
 - `brand-spaces/`: Brand Spaces, which the code calls organizations. List (`?page=N`), `new/`, and `[id]/edit/` with logo and cover.
@@ -34,5 +35,5 @@ Signed-in pages under `/account` for editing the person profile, the Brand Space
 - Organization and event edit pages and actions are owners only, even for staff (staff use Django admin). For an event, `is_mine` decides.
 - Saving an event tells everyone who bookmarked it about a new title, time or place. `updateEvent` therefore sends nothing that was not changed by hand.
 - Show the age as it is, and never call it verified: members declare it themselves.
-- Bookmarks are private, and a removed one stays in the list until the page is loaded again. Do not revalidate after a bookmark action.
+- Bookmarks of quizzes and events are private, and a removed one stays in the list until the page is loaded again. Do not revalidate after a bookmark action.
 - Password change keeps the user signed in; username change updates the session via `updateSession`.

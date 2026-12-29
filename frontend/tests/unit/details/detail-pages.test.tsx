@@ -229,6 +229,73 @@ describe('quiz', () => {
         expect(screen.getByText('Your answer')).toBeInTheDocument();
     });
 
+    describe('bookmark', () => {
+        const BOOKMARK = '/quizzes/1/bookmark/';
+        const RESULT = '/quizzes/attempts/5/';
+        const ready = { '/quizzes/1/': quiz, [started]: list([]), [completed]: list([]) };
+        const button = () => screen.queryByRole('button', { name: /^Bookmark/ });
+        const asked = () => vi.mocked(djangoGet).mock.calls.map(([path]) => path);
+
+        it.each([
+            [false, 'Bookmark Capitals'],
+            [true, 'Bookmarked Capitals. Remove bookmark'],
+        ])('is the last button on the quiz page (%s)', async (is_bookmarked, name) => {
+            api({ ...ready, [BOOKMARK]: { is_bookmarked } });
+            const { container } = render(await pages[0]!.open('1'));
+
+            const buttons = within(container.querySelector<HTMLElement>('.quiz-ways')!).getAllByRole('button');
+            expect(buttons).toHaveLength(3);
+            expect(buttons.at(-1)).toHaveAccessibleName(name);
+        });
+
+        it('is left out when its state is not known, and the page still works', async () => {
+            api(ready);
+            const { unmount } = render(await pages[0]!.open('1'));
+            expect(screen.getByRole('button', { name: 'Start the quiz' })).toBeInTheDocument();
+            expect(button()).not.toBeInTheDocument();
+            unmount();
+
+            api({ [RESULT]: attempt, '/quizzes/1/': quiz });
+            render(await pages[1]!.open('5'));
+            expect(screen.getByRole('button', { name: 'Play again' })).toBeInTheDocument();
+            expect(button()).not.toBeInTheDocument();
+        });
+
+        it('is not there for signed-out visitors', async () => {
+            vi.mocked(readAccessToken).mockResolvedValue(null);
+            vi.mocked(djangoPublicGet).mockResolvedValue({ ok: true, status: 200, data: quiz });
+            render(await pages[0]!.open('1'));
+
+            expect(button()).not.toBeInTheDocument();
+            expect(djangoGet).not.toHaveBeenCalled();
+        });
+
+        it('comes after the other ways on from a result', async () => {
+            api({ [RESULT]: attempt, '/quizzes/1/': quiz, [BOOKMARK]: { is_bookmarked: true } });
+            const { container } = render(await pages[1]!.open('5'));
+
+            const actions = [...container.querySelectorAll('.empty-page__actions :is(a, button)')];
+            expect(actions).toHaveLength(3);
+            expect(actions.at(-1)).toHaveAccessibleName('Bookmarked Capitals. Remove bookmark');
+        });
+
+        it('is not there on the result of an unpublished quiz', async () => {
+            api({ [RESULT]: attempt, [BOOKMARK]: { is_bookmarked: true } });
+            render(await pages[1]!.open('5'));
+
+            expect(button()).not.toBeInTheDocument();
+            expect(asked()).not.toContain(BOOKMARK);
+        });
+
+        it.each(['in_progress', 'abandoned'])('is not there while a round is %s', async (status) => {
+            api({ [RESULT]: { ...attempt, status, correct_count: null }, '/quizzes/1/': quiz, [BOOKMARK]: { is_bookmarked: true } });
+            render(await pages[1]!.open('5'));
+
+            expect(button()).not.toBeInTheDocument();
+            expect(asked()).not.toContain(BOOKMARK);
+        });
+    });
+
     it('explains a round that was started again', async () => {
         api({ '/quizzes/attempts/5/': { ...attempt, status: 'abandoned', correct_count: null } });
 

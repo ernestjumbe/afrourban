@@ -54,7 +54,7 @@ with a new version label asks every user to accept it again. Settings:
 to show. It only runs with `DEBUG` on, and it is idempotent: anything that already
 exists (matched by email, name or title) is left alone.
 
-- **Legal pages:** Privacy and Cookie pages published as `1.1`; Terms published as
+- **Legal pages:** Privacy and Cookie pages published as `1.2`; Terms published as
   `0.9`, then `1.1`. Older sample pages are brought up to date. A live page that already
   has real content is never overwritten.
 - **Accounts** (all email-verified, `@afrourban.test`): `admin` (superuser, for
@@ -67,7 +67,7 @@ exists (matched by email, name or title) is left alone.
 - **Events:** 21 Brand Space and personal events in every category, upcoming and
   past, in-person and online. Dates are relative to when the seed runs.
 - **Quizzes:** seven published quizzes with tags, across all three difficulties, each
-  with more questions than it serves per attempt.
+  with more questions than it serves per attempt. Amara has bookmarked two of them.
 
 Every account uses one password: `DEV_SEED_PASSWORD` from the environment, or
 `DEFAULT_DEV_PASSWORD` in [apps/users/seeds.py](../apps/users/seeds.py).

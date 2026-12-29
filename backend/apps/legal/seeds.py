@@ -24,10 +24,17 @@ from apps.legal.selectors import terms_version_current
 
 PREVIOUS_TERMS_VERSION = "0.9"
 CURRENT_TERMS_VERSION = "1.1"
-OTHER_PAGES_VERSION = "1.1"
+OTHER_PAGES_VERSION = "1.2"
 
 QUIZZES_ONLY_SUMMARY = (
     "The text now covers quizzes and profiles. Events and Brand Spaces are not open."
+)
+
+# For the Privacy Policy and the Cookie Policy, which share a version. It must be true
+# for both, whichever older sample they had.
+OTHER_PAGES_SUMMARY = (
+    "The pages now cover quizzes and profiles only. The Privacy Policy also names the "
+    "quizzes you bookmark. Our use of cookies is the same."
 )
 
 SAMPLE_NOTICE = (
@@ -76,8 +83,9 @@ PRIVACY_SECTIONS = [
         "what-we-collect",
         "What we collect",
         "<p>Your email address, username, date of birth and profile details, the "
-        "quizzes you play with your answers and scores, whom you follow and block, "
-        "and the games you are invited to.</p>",
+        "quizzes you play with your answers and scores, the quizzes you bookmark, "
+        "which only you can see, whom you follow and block, and the games you are "
+        "invited to.</p>",
     ),
     _section(
         "how-we-use-it",
@@ -160,7 +168,7 @@ def seed_legal_pages() -> LegalSeedResult:
                 page,
                 version=OTHER_PAGES_VERSION,
                 body=sections,
-                summary="First published version." if is_draft else QUIZZES_ONLY_SUMMARY,
+                summary="First published version." if is_draft else OTHER_PAGES_SUMMARY,
             )
             published.append(f"{page.title} {OTHER_PAGES_VERSION}")
 
