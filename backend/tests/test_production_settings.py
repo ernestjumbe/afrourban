@@ -143,6 +143,9 @@ def test_email_goes_through_resend(production: ModuleType):
     assert production.EMAIL_HOST_USER == "resend"
     assert production.EMAIL_HOST_PASSWORD == "re_dummy"
     assert production.EMAIL_USE_TLS is True
+    # DigitalOcean blocks 25, 465 and 587 on droplets.
+    assert production.EMAIL_PORT == 2587
+    assert production.EMAIL_TIMEOUT == 10
 
 
 def test_middleware_order(production: ModuleType):

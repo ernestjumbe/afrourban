@@ -88,6 +88,14 @@ run "defaults" {
   }
 
   assert {
+    condition = (
+      contains([for r in digitalocean_firewall.app.outbound_rule : r.port_range if r.protocol == "tcp"], "2587") &&
+      length([for r in digitalocean_firewall.app.outbound_rule : r if contains(["25", "465", "587"], r.port_range)]) == 0
+    )
+    error_message = "Email must leave on 2587: DigitalOcean blocks 25, 465 and 587 on droplets."
+  }
+
+  assert {
     condition     = toset(keys(cloudflare_dns_record.app)) == toset(["afrourban.co", "www.afrourban.co", "admin.afrourban.co"])
     error_message = "Tunnel records must cover the apex, www and admin."
   }

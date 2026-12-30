@@ -33,7 +33,7 @@ Droplet afrourban-production-app (reserved IP)            Docker Swarm: gateway,
   `afrourban-production-app`, `s-2vcpu-4gb`, monitoring on, reserved IP, no backups
   (`droplet_backups`). A newer snapshot never replaces it by itself.
 - **Firewalls** (`network.tf`, `deploy.tf`): the main one allows inbound SSH from
-  `trusted_ssh_cidrs` only. Outbound: HTTP(S), SMTP submission (587, Resend), DNS, NTP,
+  `trusted_ssh_cidrs` only. Outbound: HTTP(S), SMTP submission (2587, Resend), DNS, NTP,
   the tunnel (7844) and PostgreSQL (25060) inside the VPC. The deploy firewall starts
   empty; the deploy workflow adds its runner's address for the length of a deploy.
 - **PostgreSQL** (`databases.tf`): version 17, `db-s-1vcpu-1gb`, private network; its
