@@ -158,7 +158,7 @@ We will add four layers. Each tool has one job:
    - **Static files:** WhiteNoise middleware (new dependency) for Django admin's static files.
    - **Media:** `STORAGES["default"]` = `storages.backends.s3.S3Storage` against the Spaces endpoint. Add `django-storages[s3]` and `boto3` as main dependencies. Settings come from `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (see §4.4 for object visibility).
    - **Email:** Resend over SMTP with Django's own SMTP backend, so no new dependency:
-     - host `smtp.resend.com`, port 587, TLS on
+     - host `smtp.resend.com`, port 2587 (DigitalOcean blocks 25, 465 and 587 on droplets), STARTTLS on
      - user `resend`, password `RESEND_API_KEY`
      - `DEFAULT_FROM_EMAIL=noreply@mail.afrourban.co`
    - **Links in emails:** `USERS_EMAIL_VERIFICATION_BASE_URL=https://afrourban.co`.

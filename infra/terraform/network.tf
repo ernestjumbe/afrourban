@@ -45,10 +45,10 @@ resource "digitalocean_firewall" "app" {
     }
   }
 
-  # Resend's SMTP submission port (STARTTLS).
+  # Resend's other STARTTLS port: DigitalOcean blocks 25, 465 and 587 on droplets.
   outbound_rule {
     protocol              = "tcp"
-    port_range            = "587"
+    port_range            = "2587"
     destination_addresses = ["0.0.0.0/0", "::/0"]
   }
 

@@ -162,7 +162,8 @@ IMAGE_UPLOAD_DIRECT = True
 # ------------------------------------------------------------------ email (Resend over SMTP)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.resend.com"
-EMAIL_PORT = 587
+# DigitalOcean blocks 25, 465 and 587 on droplets. 2587 is Resend's other STARTTLS port.
+EMAIL_PORT = 2587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = "resend"
 EMAIL_HOST_PASSWORD = get_secret("RESEND_API_KEY")
