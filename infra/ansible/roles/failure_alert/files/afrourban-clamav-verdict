@@ -1,0 +1,8 @@
+#!/bin/sh
+# The scan script succeeds even when it finds a virus. This runs after it and fails, so
+# that the unit fails and the alert goes out.
+log=$(find "${1:-/var/log/clamav}" -name 'scan-*.log' | sort | tail -n 1)
+if [ -z "$log" ] || ! grep -q '^Infected files: 0$' "$log"; then
+    echo "The newest scan log does not say that 0 files are infected: ${log:-no log}" >&2
+    exit 1
+fi

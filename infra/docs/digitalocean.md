@@ -303,7 +303,7 @@ turns off Ubuntu's duplicate check. Apply only this part with
 `--tags hardening_aide`.
 
 A `failed` `aide-check.service` means that files changed, or that the check could not run.
-Nobody is notified. Read the report:
+You get an email (next section). Read the report:
 
 ```bash
 sudo journalctl -u aide-check --since yesterday -o cat
@@ -316,6 +316,34 @@ you accept the changes. When every line of the report is explained, make a new b
 ```bash
 sudo sh -c 'aideinit --yes --force && cp -p /var/lib/aide/aide.db.new /var/lib/aide/aide.db'
 ```
+
+### Alerts about failed checks
+
+`ansible/roles/failure_alert` sends an email when the virus scan, the file integrity check
+or the weekly OpenSCAP scan fails, and when the virus scan finds something. The email says
+what happened, but holds no file names. It goes through Resend's HTTPS API, because
+DigitalOcean blocks the usual mail ports. A failed attempt is repeated every 5 minutes for
+about an hour.
+
+It needs a **Sending access** key of its own, restricted to `mail.afrourban.co`, and an
+address. Neither belongs in this repository. With both in your keychain:
+
+```bash
+export AFROURBAN_ALERT_EMAIL="$(security find-generic-password -a "$USER" -s AFROURBAN_ALERT_EMAIL -w)"
+export AFROURBAN_ALERT_RESEND_KEY="$(security find-generic-password -a "$USER" -s AFROURBAN_ALERT_RESEND_KEY -w)"
+cd infra/ansible && ansible-playbook -i inventory/production.ini swarm.yml --tags failure_alert
+```
+
+Later runs keep the address and key on the server when these are not set. Send a test:
+
+```bash
+sudo systemctl start failure-alert@test.service
+```
+
+After a virus alert, the newest `/var/log/clamav/scan-*.log` names the files. Nothing was
+moved or deleted.
+
+No email is sent when a check never starts, or when the server is down.
 
 ## Checks
 

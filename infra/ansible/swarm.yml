@@ -25,6 +25,8 @@
       tags: [hardening_clamav]
     - role: aide_check
       tags: [hardening_aide]
+    - role: failure_alert
+      tags: [failure_alert]
   tasks:
     # AllowUsers in the sshd drop-in must list the deploy user (group_vars/all.yml).
     - name: Re-render the hardened sshd configuration
