@@ -66,6 +66,20 @@ describe('PageShell', () => {
         expect(footer.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
     });
 
+    it('links to our profiles on social media', () => {
+        render(<PageShell>content</PageShell>);
+
+        const social = within(screen.getByRole('contentinfo')).getByRole('navigation', { name: 'Social media' });
+
+        expect(within(social).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+            ['Instagram', 'https://www.instagram.com/afrourbandk'],
+            ['TikTok', 'https://www.tiktok.com/@afrourban'],
+            ['Facebook', 'https://www.facebook.com/afrourbandk'],
+            ['YouTube', 'https://www.youtube.com/@afrourban6151'],
+            ['X', 'https://x.com/afrourbanco'],
+        ]);
+    });
+
     it('has no links that go nowhere', () => {
         render(<PageShell>content</PageShell>);
 

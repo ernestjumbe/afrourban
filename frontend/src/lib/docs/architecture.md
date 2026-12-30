@@ -20,7 +20,7 @@
 - [auth/terms-gate.ts](../auth/terms-gate.ts) lists the paths that are exempt while `session.termsNeedsAcceptance` is true. The proxy redirects every other path to `/legal/accept?callbackUrl=<path>`.
 - [instrumentation.ts](../../instrumentation.ts) removes the query string and referrer before reporting an error to Sentry, because emailed links carry one-time tokens.
 - [auth/django.ts](../auth/django.ts) `acceptTerms()` posts a Terms acceptance and returns a `DjangoApiResult`. A stale version is `rejected` with status 409 and code `TERMS_VERSION_OUTDATED`.
-- `legalNavigation` in [site-config.ts](../site-config.ts) feeds the footer legal links.
+- `legalNavigation` in [site-config.ts](../site-config.ts) feeds the footer legal links, and `socialLinks` the links to our social media profiles.
 - [topics.ts](../topics.ts) decides every topic colour. `quizTopic()` takes a quiz's tags and uses the colour that staff gave its first topic. The list of tag names in it is only for a backend one release behind: remove it one release after the tag kinds are live. [quiz-tag.ts](../quiz-tag.ts) is the schema of such a tag.
 - [bookmarks.ts](../bookmarks.ts) has what Django answers about a bookmark and what a bookmark action tells its button, for events and quizzes.
 - [display-font.ts](../display-font.ts) `displayFontClass()` sets a heading in the text font when it has letters the headline font lacks.

@@ -174,6 +174,8 @@ Sources: [legal app](../backend/apps/legal/docs/AGENTS.MD),
 - The bookmark button is on the event page and in the opened details of an event on
   `/events`. One's own profile page shows the first bookmarks, coming up and past, and
   `/account/events` shows all of them. Nobody else sees that section.
+- The footer of every page links to AfroUrban on Instagram, TikTok, Facebook, YouTube and X
+  ([design](features/social-links/design.md)).
 - Night and day themes; the choice is kept in the browser.
 - Registration and email verification routes use Zod and Next.js server actions
   to call Django. This is current working-tree implementation, not a verified

@@ -43,5 +43,6 @@ This directory contains shared editorial chrome and the homepage's content-only 
 - `AddressPicker` only suggests. Forms must work when it says that search is not available, so keep every address field visible. The browser never calls the address service, and the typed text is never logged or sent with the form.
 - The credits under `AddressPicker` and in the footer are required by Geoapify and by the licence of OpenStreetMap. The list opens below the credits, so they stay in sight.
 - The footer credits GeoNames for the place names, with a link to the licence. CC BY 4.0 requires it, so keep it.
-- The footer has no newsletter form or social links until there is a mailing list and real profiles to link to. There is no stories section yet (a deliberate deviation from spec 011 FR-008).
+- The footer links to our social media profiles (`socialLinks` in site-config.ts) in words, not icons, like every other link in it. Add a network only when there is a real profile.
+- The footer has no newsletter form until there is a mailing list. There is no stories section yet (a deliberate deviation from spec 011 FR-008).
 - The gold trim (`data-testid="page-shell-trim"`) is pinned inside the fixed header in `site-navigation.tsx`; the theme toggle floats bottom-right.
