@@ -12,7 +12,7 @@
 - The date of birth is required for passkey and password alike. [date-of-birth.ts](../../../lib/date-of-birth.ts) checks it in the browser and in the action, and refuses under 13 without asking Django. It is never logged; the form uses `method="post"`, so a submit before hydration does not put it in the address.
 - [parseApiErrors](../_lib/parse-errors.ts) understands Django's RFC 9457 Problem Details bodies (field errors under `errors`, metadata keys ignored) as well as flat DRF bodies. It normalizes field keys (`password_confirm` → `passwordConfirm`, `date_of_birth` → `dateOfBirth`, `accept_terms`/`terms_version` → `acceptedTerms`) and maps `detail`/`non_field_errors` to `_form`. The current form displays `_form` through PasskeyTab, not a common error panel for both methods.
 - **Terms of Service consent.**
-  - [The page](../page.tsx) fetches the current Terms version server-side (`fetchLegalPage('terms')`, 5-minute revalidation) and passes it to the form, which posts it as the hidden `termsVersion` field.
+  - [The page](../page.tsx) fetches the current Terms version server-side (`fetchLegalPage('terms')`, 5-minute revalidation) and passes it to the form, which posts it as the hidden `termsVersion` field. The page is rendered on every request (`force-dynamic`): the image is built without Django, so a prerendered page would have no version, and Django would refuse every registration.
   - The required checkbox links to `/legal/terms` and `/legal/privacy` in new tabs.
   - The action sends `accept_terms: true` and, when a version exists, `terms_version`.
   - A 409 `terms_version_outdated` becomes a form error asking the user to refresh.
