@@ -41,6 +41,7 @@ poetry run pytest \
 - [Username changes](../tests/test_username_change.py): first change, active and expired cooldowns, configured cooldown length, invalid inputs, duplicate rejection, and unchanged state on rejected changes.
 - [User privacy](../tests/test_api_email_visibility.py) and [profile privacy](../../profiles/tests/test_api_email_visibility.py): owner email visibility, non-owned email omission, and staff access through admin detail.
 - [Staff permissions](../tests/test_api_admin_permissions.py): every operation of the user and role API without a permission, with only the others, with the right one and as a superuser; permissions and roles that the caller does not hold, also for themselves; and changes to superusers.
+- [Django admin permissions](../tests/test_admin_permissions.py): the same rules in the admin forms for accounts and roles, setting or deleting a superuser, the password page, and normal use by staff and superusers.
 - Account deletion:
   - [Model rules](../tests/test_account_deletion_models.py) cover one request per user, the row surviving the user, and nullable cancel tokens.
   - [Request and cancel](../tests/test_account_deletion_request.py) covers each account type, every blocker, the password check, double requests, token revocation, the confirmation email, valid/used/unknown/expired cancel tokens, admin cancel, and reuse of the row.

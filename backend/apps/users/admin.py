@@ -1,9 +1,17 @@
 """Admin configuration for users app."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from django import forms
 from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from apps.common.admin import HidePrivateRelationsMixin
@@ -13,7 +21,13 @@ from apps.users.models import (
     CustomUser,
     WebAuthnCredential,
 )
-from apps.users.services import username_is_taken, validate_username_format
+from apps.users.services import (
+    permissions_grant_check,
+    roles_grant_check,
+    user_change_check,
+    username_is_taken,
+    validate_username_format,
+)
 
 
 def _clean_username(username: str, *, user_id: int | None) -> str:
@@ -29,14 +43,57 @@ def _clean_username(username: str, *, user_id: int | None) -> str:
     return username
 
 
+@contextmanager
+def _refusal_as_form_error() -> Iterator[None]:
+    """Show a refusal of the services next to the field."""
+    try:
+        yield
+    except ApiPermissionDenied as error:
+        raise ValidationError(str(error.detail)) from error
+
+
 class CustomUserCreationForm(AdminUserCreationForm):
     def clean_username(self) -> str:
         return _clean_username(self.cleaned_data["username"], user_id=None)
 
 
 class CustomUserChangeForm(UserChangeForm):
+    actor: CustomUser  # Set by CustomUserAdmin.get_form.
+
     def clean_username(self) -> str:
         return _clean_username(self.cleaned_data["username"], user_id=self.instance.pk)
+
+    def clean_groups(self) -> Any:
+        roles = self.cleaned_data["groups"]
+        with _refusal_as_form_error():
+            roles_grant_check(
+                actor=self.actor, roles=roles, current=self.instance.groups.all()
+            )
+        return roles
+
+    def clean_user_permissions(self) -> Any:
+        permissions = self.cleaned_data["user_permissions"]
+        with _refusal_as_form_error():
+            permissions_grant_check(
+                actor=self.actor,
+                permissions=permissions,
+                current=self.instance.user_permissions.all(),
+            )
+        return permissions
+
+
+class RoleForm(forms.ModelForm):
+    actor: CustomUser  # Set by RoleAdmin.get_form.
+
+    def clean_permissions(self) -> Any:
+        permissions = self.cleaned_data["permissions"]
+        with _refusal_as_form_error():
+            permissions_grant_check(
+                actor=self.actor,
+                permissions=permissions,
+                current=self.instance.permissions.all() if self.instance.pk else (),
+            )
+        return permissions
 
 
 @admin.register(CustomUser)
@@ -44,7 +101,9 @@ class CustomUserAdmin(HidePrivateRelationsMixin, BaseUserAdmin):
     """Admin interface for CustomUser model.
 
     Customizes the default UserAdmin to work with email-based
-    authentication instead of username-based.
+    authentication instead of username-based. Staff who are not superusers follow
+    the rules of the staff API: they cannot change a superuser or make one, and can
+    add only permissions they hold and roles they have.
     """
 
     form = CustomUserChangeForm
@@ -102,6 +161,51 @@ class CustomUserAdmin(HidePrivateRelationsMixin, BaseUserAdmin):
 
     readonly_fields = ("date_joined", "last_login")
     inlines = [TermsAcceptanceInline]
+
+    def get_form(self, request: Any, obj: Any = None, **kwargs: Any) -> Any:
+        form = super().get_form(request, obj, **kwargs)
+        form.actor = request.user  # Django makes a new form class for each request.
+        return form
+
+    def get_readonly_fields(self, request: Any, obj: Any = None) -> Any:
+        fields = super().get_readonly_fields(request, obj)
+        return fields if request.user.is_superuser else (*fields, "is_superuser")
+
+    def has_change_permission(self, request: Any, obj: Any = None) -> bool:
+        """Also decides who may set the password."""
+        return super().has_change_permission(request, obj) and self._may_change(
+            request, obj
+        )
+
+    def has_delete_permission(self, request: Any, obj: Any = None) -> bool:
+        return super().has_delete_permission(request, obj) and self._may_change(
+            request, obj
+        )
+
+    @staticmethod
+    def _may_change(request: Any, obj: Any) -> bool:
+        if obj is None:
+            return True
+        try:
+            user_change_check(actor=request.user, user=obj)
+        except ApiPermissionDenied:
+            return False
+        return True
+
+
+admin.site.unregister(Group)
+
+
+@admin.register(Group)
+class RoleAdmin(BaseGroupAdmin):
+    """Django's admin for roles, where staff can add only permissions they hold."""
+
+    form = RoleForm
+
+    def get_form(self, request: Any, obj: Any = None, **kwargs: Any) -> Any:
+        form = super().get_form(request, obj, **kwargs)
+        form.actor = request.user  # Django makes a new form class for each request.
+        return form
 
 
 @admin.register(WebAuthnCredential)
