@@ -44,7 +44,8 @@ INSTALLED_APPS = [
     # email templates replace Wagtail's.
     "apps.emails",
     # Wagtail (headless CMS for legal pages; admin at /cms/)
-    "wagtail.users",
+    # Wagtail's users app; only superusers can open its pages.
+    "apps.users.cms_config.CmsUsersConfig",
     "wagtail.snippets",
     "wagtail.documents",
     "wagtail.images",
