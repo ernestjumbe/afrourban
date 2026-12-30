@@ -157,7 +157,7 @@ Python 3.13: Follow standard conventions
   `EVENTS_AND_BRAND_SPACES_ENABLED` (`frontend/src/lib/features.ts`, `backend/config/settings/base.py`). Tests run with it on.
 - Google Tag Manager uses AfroUrban's own container and loads only after the visitor accepts analytics or marketing in the cookie banner
   ([how, and launch steps](docs/features/google-tag-manager/launch.md)). Tags send page addresses to Google, so it never loads after arriving with
-  a `token` in the address. Members under 18 or without a date of birth never get marketing (`session.user.isAdult`), and no age goes to the browser
+  a `token` in the address. Members under 18 or without a date of birth never get marketing (`session.user.isAdult`), members under 15 or without one never get analytics either (`session.user.mayChooseAnalytics`), and no age goes to the browser
   or to a tag. Browser errors reach Sentry through a tag in that container, never through site code
   ([Sentry](docs/features/google-tag-manager/sentry.md)), and visits reach Google Analytics and PostHog the same way ([Analytics](docs/features/google-tag-manager/analytics.md), never with Tag Manager's own "Google tag"; [PostHog](docs/features/google-tag-manager/posthog.md)); a new address that holds something private must be cleaned in all three tags: `sentry-tag.html`, `posthog-tag.html` and `analytics-tag.html`. Never tie a visit to an account. Call any new one-time secret in an address `token` too. Never edit `frontend/src/vendor/`.
 - People see "Brand Space", always with both capitals. Code and the API say "organization", and older frontend code also says

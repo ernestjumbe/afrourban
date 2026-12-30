@@ -103,6 +103,8 @@ Fill in what only you know before publishing: who runs AfroUrban, a contact addr
 >
 > Nothing in your browser is sent to Google, PostHog or Sentry until you accept it in the cookie banner. You can change your choice at any time with "Cookie settings" at the bottom of any page.
 >
+> If you are logged in and under 15, or we do not have your date of birth, analytics is always off.
+>
 > *Google.* If you accept analytics cookies, we use Google Tag Manager and Google Analytics to see how people use AfroUrban. Google receives the kind of pages you visit, how long you stay, the site you came from, and details about your device. We take out usernames, game codes and the words you searched for first. Google works out roughly where you are from your IP address, and it sets cookies that last up to two years. If you accept marketing cookies, Google also uses what you do here to measure our ads and choose ads for you. If you are logged in and under 18, marketing is always off. Google may handle this information outside the EU, also in the United States. Google deletes the details of a visit after about 2 months, and what belongs to the number in your cookie about 14 months after your last visit. Totals, such as the number of visits in a month, are kept longer and do not show single visitors.
 >
 > *PostHog.* If you accept analytics cookies, we also use PostHog to see how people use AfroUrban. It receives the kind of pages you visit, how long you stay, the site you came from, and details about your device and browser. It also works out roughly where you are from your IP address: your country, region, town and postcode, and coordinates that can be many kilometres off. PostHog keeps that place with the visit, but not the IP address itself.

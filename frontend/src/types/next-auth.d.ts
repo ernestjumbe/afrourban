@@ -9,6 +9,7 @@ declare module 'next-auth' {
         accessTokenExpires?: number;
         termsNeedsAcceptance?: boolean;
         isAdult?: boolean;
+        mayChooseAnalytics?: boolean;
     }
 
     interface Session {
@@ -21,6 +22,8 @@ declare module 'next-auth' {
             isStaff: boolean;
             /** False for members under 18, and for those without a date of birth. */
             isAdult: boolean;
+            /** False for members under 15, and for those without a date of birth. */
+            mayChooseAnalytics: boolean;
         } & DefaultSession['user'];
     }
 }
@@ -35,5 +38,6 @@ declare module '@auth/core/jwt' {
         accessTokenExpires?: number;
         termsNeedsAcceptance?: boolean;
         isAdult?: boolean;
+        mayChooseAnalytics?: boolean;
     }
 }

@@ -83,21 +83,24 @@ describe('django auth client', () => {
                 isStaff: true,
                 termsNeedsAcceptance: false,
                 isAdult: false,
+                mayChooseAnalytics: false,
             },
         });
     });
 
     it.each([
-        ['18', { age: 18, status: 'self_declared' }, true],
-        ['17', { age: 17, status: 'self_declared' }, false],
-        ['no date of birth', undefined, false],
-        ['an unexpected claim', { age: 'old' }, false],
-    ])('says whether the member is an adult: %s', async (_who, age_verification, isAdult) => {
+        ['18', { age: 18, status: 'self_declared' }, true, true],
+        ['17', { age: 17, status: 'self_declared' }, false, true],
+        ['15', { age: 15, status: 'self_declared' }, false, true],
+        ['14', { age: 14, status: 'self_declared' }, false, false],
+        ['no date of birth', undefined, false, false],
+        ['an unexpected claim', { age: 'old' }, false, false],
+    ])('says whether the member is an adult and may choose analytics: %s', async (_who, age_verification, isAdult, mayChooseAnalytics) => {
         const token = makeJwt({ exp: 2_000_000_000, user_id: 42, email: 'kwame@example.com', age_verification });
 
         fetchMock.mockResolvedValueOnce(jsonResponse({ access: token, refresh: 'refresh-1' }));
 
-        expect(await loginWithPassword('kwame@example.com', 'secret-pass')).toMatchObject({ ok: true, data: { isAdult } });
+        expect(await loginWithPassword('kwame@example.com', 'secret-pass')).toMatchObject({ ok: true, data: { isAdult, mayChooseAnalytics } });
     });
 
     it.each([

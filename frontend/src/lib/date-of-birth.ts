@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 export const MINIMUM_AGE = 13;
 export const ADULT_AGE = 18;
+/** In Denmark, the age at which someone can consent to online services themselves. */
+export const ANALYTICS_CONSENT_AGE = 15;
 
 /** Backend rule: `date.today() - timedelta(days=120 * 365)`. */
 const MAX_AGE_DAYS = 120 * 365;
