@@ -128,8 +128,18 @@ run "defaults" {
   }
 
   assert {
-    condition     = toset(keys(cloudflare_dns_record.email)) == toset(["resend_dkim", "resend_spf", "resend_mx"])
-    error_message = "Resend records: DKIM, SPF and bounce MX (no rsend CNAME unless return_path)."
+    condition     = toset(keys(cloudflare_dns_record.email)) == toset(["resend_dkim", "resend_send", "resend_rsend"])
+    error_message = "Resend records: DKIM and the send and rsend CNAMEs."
+  }
+
+  assert {
+    condition = {
+      for key, record in cloudflare_dns_record.email : key => "${record.name} ${record.type} ${record.content}" if key != "resend_dkim"
+      } == {
+      resend_send  = "send.mail.afrourban.co CNAME send.forge.rmta.net"
+      resend_rsend = "rsend.mail.afrourban.co CNAME rsend-euw1.forge.rmta.net"
+    }
+    error_message = "The send and rsend CNAMEs must match what Resend lists for the domain."
   }
 
   assert {

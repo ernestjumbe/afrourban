@@ -265,7 +265,7 @@ We will add four layers. Each tool has one job:
       - **pre-launch site protection** (`site_access.tf`, new): while `site_access_enabled = true` (the default), an Access application covers `afrourban.co` and `www.afrourban.co`. It allows the emails in `site_access_emails` (one-time PIN), and the deploy service token (service auth) so the deploy's public check still passes. To launch, set `site_access_enabled = false` and apply. Last Updated: 2026-12-15.
       - **existing records adopted:** `afrourban.co` already has mail DNS records. They are imported by record `id` through `dns_records` and `email_dns_record_ids` (find the IDs with `scripts/list-dns-records.sh`). Terraform never creates duplicates, and the first plan must show only imports plus comment or TTL changes.
     - **GitHub:** the `production` environment with every secret and variable.
-    - **Resend DNS:** DKIM, SPF and the bounce MX for `mail.afrourban.co`.
+    - **Resend DNS:** DKIM and the `send` and `rsend` CNAMEs for `mail.afrourban.co` (changed 2026-12-30: Resend's Forge replaced the SPF TXT and bounce MX).
     - **Generated secrets:** `random_password` for `SECRET_KEY` (written base64-encoded), `AUTH_SECRET`, the Valkey password, and an ed25519 deploy SSH key.
 29. Only one environment exists, so `production.tfvars` owns the zone settings. Existing DNS records are adopted through `dns_records` with an `id` field, as in lostapp.
 30. Remote state lives in AfroUrban's own private, versioned Spaces bucket (`afrourban-terraform-state`, configured in `backend.hcl`), separate from lostapp's state. `*.tfvars`, `*.secrets.tfvars`, `backend.hcl`, state and plan files are git-ignored. Commit only the `.example` files.
@@ -380,7 +380,7 @@ These were the open questions. The user answered them on 2026-12-15.
 | 2 | GitHub plan | The repository is private. No required reviewers. Production deploys come only from `v*` tags (environment deployment policy, no branches). Rollback is run from a `v*` tag (confirmed 2026-12-16). |
 | 3 | Media visibility | Media objects are `public-read`. Bucket listing stays off. |
 | 4 | Resend | The sending subdomain is `mail.afrourban.co`, in AfroUrban's own Resend account. |
-| 5 | Existing mail DNS | Mail records already exist on `afrourban.co`. Terraform adopts them by `id`; it never recreates them. |
+| 5 | Existing mail DNS | Mail records already exist on `afrourban.co`. Terraform adopts them by `id`; it never recreates them. **Corrected 2026-12-29:** public DNS shows only a verification TXT and DMARC. There are no Resend, MX or SPF records, so Terraform creates the Resend ones. |
 | 6 | Admin access list | One address: the maintainer's own email. It is set only in the git-ignored `production.tfvars`, never in a committed file. |
 | 7 | Site visibility before launch | The whole site is behind Cloudflare Access until launch, managed in Terraform (`site_access.tf`). |
 | 8 | Runtimes | Upgrade both: Python 3.13 and Node 24 LTS. |

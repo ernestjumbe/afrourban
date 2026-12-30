@@ -33,7 +33,7 @@ admin_access_emails = ["<staff email>"]
 site_access_enabled = true
 site_access_emails  = ["<tester email>"]
 
-# Records already in the zone that Terraform should own (apex MX, SPF, DMARC, ...).
+# Records already in the zone that Terraform should own (verification TXT, DMARC, ...).
 # scripts/list-dns-records.sh prints them in this format, ids included, so they are
 # adopted instead of duplicated.
 dns_records = {
@@ -43,16 +43,18 @@ dns_records = {
 # Resend sending domain (values from the domain's page in AfroUrban's Resend account).
 resend = {
   domain          = "mail.afrourban.co"
-  region          = "eu-west-1"
   dkim_public_key = "<p= value of resend._domainkey.mail.afrourban.co>"
-  return_path     = false # true only if Resend lists an rsend.mail.afrourban.co CNAME
+  # Only if Resend lists other targets for the two CNAMEs:
+  # send_target  = "send.forge.rmta.net"
+  # rsend_target = "rsend-euw1.forge.rmta.net"
 }
 
-# The Resend records already exist: their Cloudflare ids, so they are adopted.
+# Leave empty: Terraform creates the Resend records. Only if they already exist in the zone,
+# put their Cloudflare ids here, so they are adopted.
 email_dns_record_ids = {
-  # resend_dkim = "<32-hex record id>"
-  # resend_spf  = "<32-hex record id>"
-  # resend_mx   = "<32-hex record id>"
+  # resend_dkim  = "<32-hex record id>"
+  # resend_send  = "<32-hex record id>"
+  # resend_rsend = "<32-hex record id>"
 }
 
 # After the first apply: ssh-keyscan -t ed25519 <droplet_ip> (from a trusted network).
