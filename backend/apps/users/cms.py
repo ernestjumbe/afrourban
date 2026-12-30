@@ -1,4 +1,4 @@
-"""User and role management in the CMS at /cms/, for superusers only.
+"""Accounts in the CMS at /cms/: user and role management, for superusers only.
 
 Wagtail checks only the add, change and delete permissions of the model. It does not
 know our rule that nobody hands out more than they hold. Other staff manage users and
@@ -11,6 +11,7 @@ from typing import Any
 
 from django import forms
 from django.contrib.auth import get_user_model
+from wagtail.admin.forms.account import NameEmailForm
 from wagtail.permission_policies import ModelPermissionPolicy
 from wagtail.users.forms import UserCreationForm, UserEditForm
 from wagtail.users.views.bulk_actions import (
@@ -61,6 +62,16 @@ class CmsUserEditForm(UserEditForm):
 
     def clean_username(self) -> str:
         return username_clean(self.cleaned_data["username"], user_id=self.instance.pk)
+
+
+class CmsEmailForm(NameEmailForm):
+    """Ask people for their email address only, on their own account page."""
+
+    first_name = None
+    last_name = None
+
+    class Meta(NameEmailForm.Meta):
+        fields = ("email",)
 
 
 class SuperuserUserViewSet(UserViewSet):

@@ -31,7 +31,7 @@ The users app owns authentication identity and account lifecycle. [Routes](../ur
 - **Only superusers manage users and roles in the CMS.** Wagtail has its own pages for them at `/cms/users/` and `/cms/groups/`. [cms.py](../cms.py) gives those pages, and the actions in the user list, a policy that allows only superusers. Other staff use the Django admin, whatever permissions they hold.
   - [CmsUsersConfig](../cms_config.py) replaces `wagtail.users` in `INSTALLED_APPS`, and [wagtail_hooks.py](../wagtail_hooks.py) replaces the list actions.
   - The add and edit pages have their own [forms](../cms.py) and [templates](../templates/users/cms/): they ask for a username, by the same rules as registration, and not for a first or last name, which our accounts do not have.
-  - Everyone with CMS access can still change their own name, email address and password at `/cms/account/`.
+  - Everyone with CMS access can still change their own email address and password at `/cms/account/`. [wagtail_hooks.py](../wagtail_hooks.py) removes the name fields from that page too; Wagtail has no setting for it, so check it after an upgrade.
 
 ## Component relationships
 

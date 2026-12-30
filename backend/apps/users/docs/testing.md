@@ -43,6 +43,7 @@ poetry run pytest \
 - [Staff permissions](../tests/test_api_admin_permissions.py): every operation of the user and role API without a permission, with only the others, with the right one and as a superuser; permissions and roles that the caller does not hold, also for themselves; and changes to superusers.
 - [Django admin permissions](../tests/test_admin_permissions.py): the same rules in the admin forms for accounts and roles, setting or deleting a superuser, the password page, and normal use by staff and superusers.
 - [CMS users](../tests/test_cms_users.py): superusers add and edit users in the CMS, and a username that cannot be used is a form error.
+- [CMS account page](../tests/test_cms_account.py): people change their own email address or password without being asked for a name.
 - [CMS permissions](../tests/test_cms_permissions.py): only superusers open the user and role pages of the CMS or use its list actions. It reads the addresses from Wagtail's URL list, so pages added by an upgrade are covered. A new list action makes a test fail until it is added to `cms.py`.
 - Account deletion:
   - [Model rules](../tests/test_account_deletion_models.py) cover one request per user, the row surviving the user, and nullable cancel tokens.
