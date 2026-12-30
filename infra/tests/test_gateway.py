@@ -8,7 +8,7 @@ Routing rules under test (docs/features/infrastructure/design.md, FR-18):
   - the public host reaches only the frontend, never the backend (BFF rule)
   - www redirects to the primary host
   - the admin host needs Cloudflare Access's header, and serves only /admin/, /cms/,
-    /documents/, /static/, the staff quiz API and its sign-in
+    /documents/, /static/, the staff quiz API (except publishing) and its sign-in
   - unknown hosts get no answer (444)
   - every answer from a routed host carries X-Afrourban-Color
 """
@@ -232,6 +232,9 @@ def test_admin_paths_reach_the_backend_with_access_header(gateway, path):
         "/api/v1/admin/quizzes/",
         "/api/v1/admin/quizzes/questions/?page=2&search=E.T.%20Mensah",
         "/api/v1/admin/quizzes/questions/68/choices/",
+        "/api/v1/admin/quizzes/questions/68/activate/",
+        "/api/v1/admin/quizzes/9/",
+        "/api/v1/admin/quizzes/9/questions/",
     ],
 )
 def test_quiz_tool_paths_reach_the_backend_with_access_header(gateway, path):
@@ -277,6 +280,34 @@ def test_nothing_else_of_the_api_is_reachable(gateway, path):
     status, headers, _ = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
     assert status == 404
     assert "x-upstream" not in headers
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/admin/quizzes/9/publish/",
+        "/api/v1/admin/quizzes/9/publish",
+        "/api/v1/admin/quizzes/9/unpublish/",
+        "/api/v1/admin/quizzes/9/publish/?x=1",
+        "/api/v1/admin/quizzes/9/%70ublish/",
+        "/api/v1/admin/quizzes/9//publish/",
+        "/api/v1/admin/quizzes/9/questions/../publish/",
+        "/api/v1/admin/quizzes/9%2fpublish/",
+    ],
+)
+def test_the_quiz_tool_cannot_publish(gateway, path):
+    """People publish, in the Django admin."""
+    status, headers, _ = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
+    assert status == 403
+    assert "x-upstream" not in headers
+
+
+def test_publishing_in_the_django_admin_is_not_affected(gateway):
+    status, headers, _ = gateway.request(
+        "/admin/quizzes/quiz/9/change/", ADMIN_HOST, ACCESS_HEADER
+    )
+    assert status == 200
+    assert headers["x-upstream"] == "backend"
 
 
 def test_admin_root_redirects_to_admin(gateway):

@@ -136,6 +136,13 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
     }
 
+    # Publishing stays with people, in the Django admin. The permission the quiz tool needs
+    # to add questions to a quiz also allows publishing, so it is refused here. This must
+    # come before the next location: nginx uses the first one that matches.
+    location ~ ^/api/v1/admin/quizzes/[0-9]+/(un)?publish {
+        return 403;
+    }
+
     # The quiz tool (afrourban-content): the staff quiz API and the sign-in it needs, nothing
     # else. Cloudflare Access lets in only the tool's own service token here
     # (infra/terraform/content_access.tf), and Django checks that token again.
