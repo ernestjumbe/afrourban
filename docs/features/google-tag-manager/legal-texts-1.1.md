@@ -1,6 +1,6 @@
 # Cookie and Privacy Policy, version 1.1
 
-Changes to the pages published on 30 December 2026 (version 1.0), needed before the cookie banner and Google Tag Manager go live. A draft without a legal review.
+Changes to the pages published on 30 December 2026 (version 1.0), needed before the cookie banner and Google Tag Manager go live. Published on 30 December 2026, without a legal review.
 
 On both pages, set **Version** to `1.1` and **Effective date** to the day you publish. Sections that are not named here stay as they are. The Terms do not change.
 
@@ -8,7 +8,9 @@ The text describes the three tags in the container today: Google Analytics, Post
 
 ## Cookie Policy
 
-### 1. Section "What we keep in your browser" (`essential`): add one item
+### 1. Section "What we keep in your browser" (`essential`): two changes
+
+Change the first sentence to "The site needs these to work:". The old one, "We use only what the site needs to work", is no longer true.
 
 After "Light or dark theme", add:
 
@@ -47,7 +49,11 @@ After "Light or dark theme", add:
 
 > **To see how people use the site and find errors in it,** but only if you accept analytics in the cookie banner. This is your consent. You can take it back at any time with "Cookie settings" at the bottom of any page. What happened before then stays lawful.
 
-### 2. New section, after "Emails"
+### 2. Section "Your date of birth" (`date-of-birth`): change the first sentence
+
+> We ask for it to check that you are at least 13, to keep the profiles of members under 18 private, and to decide whether we may ask you about analytics (from 15) and marketing (from 18).
+
+### 3. New section, after "Emails"
 
 Anchor `visits-and-errors`, title "Visits, errors and approximate location"
 
@@ -63,17 +69,17 @@ Anchor `visits-and-errors`, title "Visits, errors and approximate location"
 >
 > We use no ad services today.
 
-### 3. Section "Companies that help us" (`who-helps-us`): add to the list
+### 4. Section "Companies that help us" (`who-helps-us`): add to the list
 
 > - **Google** counts visits with Google Analytics, only if you accept. It can handle this data outside the EU, also in the United States.
 > - **PostHog** counts visits, only if you accept. The data is stored in the EU.
 > - **Sentry** receives reports of errors on our pages, only if you accept. The data is stored in the EU.
 
-### 4. Section "How long we keep it" (`how-long`): add at the end
+### 5. Section "How long we keep it" (`how-long`): add at the end
 
 > How long Google, PostHog and Sentry keep data is under "Visits, errors and approximate location".
 
-### 5. Section "When you delete your account" (`deleting-your-account`): add at the end
+### 6. Section "When you delete your account" (`deleting-your-account`): add at the end
 
 > What Google, PostHog and Sentry received is not tied to your account, so it is not deleted with it, but after the times given above.
 
