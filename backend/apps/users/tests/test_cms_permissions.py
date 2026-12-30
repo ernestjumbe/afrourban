@@ -58,8 +58,7 @@ def _client(user: Any) -> Client:
 def _account_form(user: Any, **changes: Any) -> dict[str, Any]:
     form = {
         "email": user.email,
-        "first_name": "First",
-        "last_name": "Last",
+        "username": user.username,
         "is_active": "on",
         "groups": [group.pk for group in user.groups.all()],
     }
@@ -137,8 +136,7 @@ def test_staff_cannot_add_a_superuser() -> None:
         f"{USERS}new/",
         {
             "email": "new@example.com",
-            "first_name": "First",
-            "last_name": "Last",
+            "username": "new_user",
             "password1": PASSWORD,
             "password2": PASSWORD,
             "is_superuser": "on",

@@ -1,0 +1,12 @@
+{% extends "wagtailusers/users/edit.html" %}
+{% load wagtailadmin_tags %}
+{# Our accounts have a username, and no first or last name. #}
+{% block fields %}
+    <li>{% formattedfield form.email %}</li>
+    <li>{% formattedfield form.username %}</li>
+    <li>{% formattedfield form.password1 %}</li>
+    <li>{% formattedfield form.password2 %}</li>
+    {% if form.is_active %}
+        <li>{% formattedfield form.is_active %}</li>
+    {% endif %}
+{% endblock fields %}

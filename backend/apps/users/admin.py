@@ -12,10 +12,10 @@ from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied
-from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from apps.common.admin import HidePrivateRelationsMixin
 from apps.legal.admin import TermsAcceptanceInline
+from apps.users.forms import username_clean
 from apps.users.models import (
     AccountDeletionRequest,
     CustomUser,
@@ -25,22 +25,7 @@ from apps.users.services import (
     permissions_grant_check,
     roles_grant_check,
     user_change_check,
-    username_is_taken,
-    validate_username_format,
 )
-
-
-def _clean_username(username: str, *, user_id: int | None) -> str:
-    """Apply the rules of registration to a username typed in the admin."""
-    try:
-        username = validate_username_format(username=username)
-    except ApiValidationError as error:
-        raise ValidationError(
-            [str(message) for message in error.detail["username"]]  # type: ignore[call-overload,index]
-        ) from error
-    if username_is_taken(username=username, exclude_user_id=user_id):
-        raise ValidationError("This username is already in use.")
-    return username
 
 
 @contextmanager
@@ -54,14 +39,14 @@ def _refusal_as_form_error() -> Iterator[None]:
 
 class CustomUserCreationForm(AdminUserCreationForm):
     def clean_username(self) -> str:
-        return _clean_username(self.cleaned_data["username"], user_id=None)
+        return username_clean(self.cleaned_data["username"], user_id=None)
 
 
 class CustomUserChangeForm(UserChangeForm):
     actor: CustomUser  # Set by CustomUserAdmin.get_form.
 
     def clean_username(self) -> str:
-        return _clean_username(self.cleaned_data["username"], user_id=self.instance.pk)
+        return username_clean(self.cleaned_data["username"], user_id=self.instance.pk)
 
     def clean_groups(self) -> Any:
         roles = self.cleaned_data["groups"]

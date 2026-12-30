@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from django import forms
 from django.contrib.auth import get_user_model
 from wagtail.permission_policies import ModelPermissionPolicy
+from wagtail.users.forms import UserCreationForm, UserEditForm
 from wagtail.users.views.bulk_actions import (
     AssignRoleBulkAction,
     DeleteBulkAction,
@@ -18,6 +20,8 @@ from wagtail.users.views.bulk_actions import (
 )
 from wagtail.users.views.groups import GroupViewSet
 from wagtail.users.views.users import UserViewSet
+
+from apps.users.forms import username_clean
 
 
 class SuperuserPermissionPolicy(ModelPermissionPolicy):
@@ -30,8 +34,43 @@ class SuperuserPermissionPolicy(ModelPermissionPolicy):
         return get_user_model().objects.filter(is_active=True, is_superuser=True)
 
 
+class CmsUserCreationForm(UserCreationForm):
+    """Ask for a username, and not for the names that Wagtail expects.
+
+    Our accounts have no first or last name, so Wagtail's fields would save nothing.
+    """
+
+    first_name = None
+    last_name = None
+
+    class Meta(UserCreationForm.Meta):
+        fields = ("email", "username", "is_superuser", "groups")
+
+    def clean_username(self) -> str:
+        return username_clean(self.cleaned_data["username"], user_id=None)
+
+
+class CmsUserEditForm(UserEditForm):
+    """The same fields, for an account that exists."""
+
+    first_name = None
+    last_name = None
+
+    class Meta(UserEditForm.Meta):
+        fields = ("email", "username", "is_active", "is_superuser", "groups")
+
+    def clean_username(self) -> str:
+        return username_clean(self.cleaned_data["username"], user_id=self.instance.pk)
+
+
 class SuperuserUserViewSet(UserViewSet):
     """The user pages."""
+
+    create_template_name = "users/cms/create.html"
+    edit_template_name = "users/cms/edit.html"
+
+    def get_form_class(self, for_update: bool = False) -> type[forms.ModelForm]:
+        return CmsUserEditForm if for_update else CmsUserCreationForm
 
     @property
     def permission_policy(self) -> SuperuserPermissionPolicy:
