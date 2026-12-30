@@ -405,7 +405,7 @@ def user_change_check(*, actor: "CustomUser", user: "CustomUser") -> None:
         )
 
 
-def _permissions_grant_check(
+def permissions_grant_check(
     *,
     actor: "CustomUser",
     permissions: Iterable[Permission],
@@ -423,6 +423,28 @@ def _permissions_grant_check(
                 "You can only grant permissions that you hold.",
                 code="permission_not_held",
             )
+
+
+def roles_grant_check(
+    *,
+    actor: "CustomUser",
+    roles: Iterable["Group"],
+    current: Iterable["Group"] = (),
+) -> None:
+    """Refuse to add roles that the actor does not have.
+
+    Holding the same permissions is not enough, because a role also carries policies.
+    Roles in ``current`` are already there, so keeping them grants nothing.
+    """
+    if actor.is_superuser:
+        return
+    allowed = {role.pk for role in current} | set(
+        actor.groups.values_list("pk", flat=True)
+    )
+    if any(role.pk not in allowed for role in roles):
+        raise PermissionDenied(
+            "You can only give roles that you have.", code="role_not_held"
+        )
 
 
 @transaction.atomic
@@ -447,7 +469,7 @@ def user_permissions_set(
     permissions = Permission.objects.filter(pk__in=permission_ids).select_related(
         "content_type"
     )
-    _permissions_grant_check(
+    permissions_grant_check(
         actor=actor, permissions=permissions, current=user.user_permissions.all()
     )
     user.user_permissions.set(permissions)
@@ -481,16 +503,12 @@ def user_update(
 
     user_change_check(actor=actor, user=user)
 
-    if group_ids is not None and not actor.is_superuser:
-        added = set(
-            Group.objects.filter(pk__in=group_ids)
-            .exclude(user=user)
-            .values_list("pk", flat=True)
+    if group_ids is not None:
+        roles_grant_check(
+            actor=actor,
+            roles=Group.objects.filter(pk__in=group_ids),
+            current=user.groups.all(),
         )
-        if added - set(actor.groups.values_list("pk", flat=True)):
-            raise PermissionDenied(
-                "You can only give roles that you have.", code="role_not_held"
-            )
 
     fields_to_update = []
 
@@ -668,7 +686,7 @@ def role_create(
         permissions = Permission.objects.filter(pk__in=permission_ids).select_related(
             "content_type"
         )
-        _permissions_grant_check(actor=actor, permissions=permissions)
+        permissions_grant_check(actor=actor, permissions=permissions)
         group.permissions.set(permissions)
 
     return group
@@ -705,7 +723,7 @@ def role_update(
         permissions = Permission.objects.filter(pk__in=permission_ids).select_related(
             "content_type"
         )
-        _permissions_grant_check(
+        permissions_grant_check(
             actor=actor, permissions=permissions, current=role.permissions.all()
         )
         role.permissions.set(permissions)
