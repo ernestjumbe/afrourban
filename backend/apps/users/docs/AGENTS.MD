@@ -32,3 +32,4 @@ Backend identity, registration, verification, JWT issuance, passkeys, and staff 
 - Backend passkey endpoints exist; they do not establish a complete frontend authentication flow.
 - Account deletion is staged: a request deactivates the account and revokes its refresh tokens at once, and a daily purge deletes it after the grace period (30 days by default). The emailed link cancels it until then.
 - Staff and superuser accounts cannot delete themselves; only another superuser can schedule them, and the last active superuser can never be deleted. Owning an organization blocks deletion until each one is deleted.
+- The staff user and role API needs a Django model permission for each method. Staff who are not superusers can only hand out permissions and roles they hold, and cannot change a superuser.

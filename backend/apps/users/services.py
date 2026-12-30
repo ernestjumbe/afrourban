@@ -9,6 +9,7 @@ import json
 import re
 import secrets
 import uuid
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -388,20 +389,67 @@ def user_deactivate(*, user: "CustomUser") -> "CustomUser":
     return user
 
 
+def user_change_check(*, actor: "CustomUser", user: "CustomUser") -> None:
+    """Refuse a change to a superuser by anyone who is not one.
+
+    Args:
+        actor: The user making the change.
+        user: The user being changed.
+
+    Raises:
+        PermissionDenied: If only a superuser may change this user.
+    """
+    if user.is_superuser and not actor.is_superuser:
+        raise PermissionDenied(
+            "Only a superuser can change a superuser.", code="superuser_protected"
+        )
+
+
+def _permissions_grant_check(
+    *,
+    actor: "CustomUser",
+    permissions: Iterable[Permission],
+    current: Iterable[Permission] = (),
+) -> None:
+    """Refuse to add permissions that the actor does not hold.
+
+    Permissions in ``current`` are already there, so keeping them grants nothing.
+    """
+    current_ids = {permission.pk for permission in current}
+    for permission in permissions:
+        name = f"{permission.content_type.app_label}.{permission.codename}"
+        if permission.pk not in current_ids and not actor.has_perm(name):
+            raise PermissionDenied(
+                "You can only grant permissions that you hold.",
+                code="permission_not_held",
+            )
+
+
 @transaction.atomic
 def user_permissions_set(
-    *, user: "CustomUser", permission_ids: list[int]
+    *, actor: "CustomUser", user: "CustomUser", permission_ids: list[int]
 ) -> list[Permission]:
     """Set user's direct permissions (replaces existing).
 
     Args:
+        actor: The user making the change.
         user: The user to update permissions for.
         permission_ids: List of permission IDs to assign.
 
     Returns:
         List of assigned Permission instances.
+
+    Raises:
+        PermissionDenied: If the actor adds a permission they do not hold, or
+            changes a superuser without being one.
     """
-    permissions = Permission.objects.filter(pk__in=permission_ids)
+    user_change_check(actor=actor, user=user)
+    permissions = Permission.objects.filter(pk__in=permission_ids).select_related(
+        "content_type"
+    )
+    _permissions_grant_check(
+        actor=actor, permissions=permissions, current=user.user_permissions.all()
+    )
     user.user_permissions.set(permissions)
     return list(permissions)
 
@@ -409,6 +457,7 @@ def user_permissions_set(
 @transaction.atomic
 def user_update(
     *,
+    actor: "CustomUser",
     user: "CustomUser",
     is_staff: bool | None = None,
     group_ids: list[int] | None = None,
@@ -416,14 +465,32 @@ def user_update(
     """Update user account settings.
 
     Args:
+        actor: The user making the change.
         user: The user to update.
         is_staff: New staff status (optional).
         group_ids: List of group (role) IDs to assign (optional).
 
     Returns:
         The updated user instance.
+
+    Raises:
+        PermissionDenied: If the actor adds a role they do not have, or changes
+            a superuser without being one.
     """
     from django.contrib.auth.models import Group
+
+    user_change_check(actor=actor, user=user)
+
+    if group_ids is not None and not actor.is_superuser:
+        added = set(
+            Group.objects.filter(pk__in=group_ids)
+            .exclude(user=user)
+            .values_list("pk", flat=True)
+        )
+        if added - set(actor.groups.values_list("pk", flat=True)):
+            raise PermissionDenied(
+                "You can only give roles that you have.", code="role_not_held"
+            )
 
     fields_to_update = []
 
@@ -575,12 +642,14 @@ def email_verification_resend(*, email: str) -> None:
 @transaction.atomic
 def role_create(
     *,
+    actor: "CustomUser",
     name: str,
     permission_ids: list[int] | None = None,
 ) -> "Group":
     """Create a new role (Django Group) with optional permissions.
 
     Args:
+        actor: The user creating the role.
         name: Unique role name.
         permission_ids: List of permission IDs to assign (optional).
 
@@ -589,13 +658,17 @@ def role_create(
 
     Raises:
         IntegrityError: If role name already exists.
+        PermissionDenied: If the actor adds a permission they do not hold.
     """
     from django.contrib.auth.models import Group
 
     group = Group.objects.create(name=name)
 
     if permission_ids:
-        permissions = Permission.objects.filter(pk__in=permission_ids)
+        permissions = Permission.objects.filter(pk__in=permission_ids).select_related(
+            "content_type"
+        )
+        _permissions_grant_check(actor=actor, permissions=permissions)
         group.permissions.set(permissions)
 
     return group
@@ -604,6 +677,7 @@ def role_create(
 @transaction.atomic
 def role_update(
     *,
+    actor: "CustomUser",
     role: "Group",
     name: str | None = None,
     permission_ids: list[int] | None = None,
@@ -611,12 +685,16 @@ def role_update(
     """Update a role's name and/or permissions.
 
     Args:
+        actor: The user making the change.
         role: The Group instance to update.
         name: New role name (optional).
         permission_ids: List of permission IDs to assign, replaces existing (optional).
 
     Returns:
         The updated Group instance.
+
+    Raises:
+        PermissionDenied: If the actor adds a permission they do not hold.
     """
 
     if name is not None:
@@ -624,7 +702,12 @@ def role_update(
         role.save(update_fields=["name"])
 
     if permission_ids is not None:
-        permissions = Permission.objects.filter(pk__in=permission_ids)
+        permissions = Permission.objects.filter(pk__in=permission_ids).select_related(
+            "content_type"
+        )
+        _permissions_grant_check(
+            actor=actor, permissions=permissions, current=role.permissions.all()
+        )
         role.permissions.set(permissions)
 
     return role
