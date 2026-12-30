@@ -294,6 +294,29 @@ ansible-playbook swarm.yml -i inventory/production.ini --tags hardening_clamav
 Scans skip Docker's directories, so they cover the host and not the containers. Results are
 in `/var/log/clamav/scan-*.log`; nobody is notified.
 
+### File integrity check
+
+AIDE compares the host's files with a baseline once a day (`aide-check.timer`, between
+00:00 and 01:00 UTC, about 10 minutes). `ansible/roles/aide_check` gives the hardening
+role's check the configuration file it lacks, skips folders that change every day, and
+turns off Ubuntu's duplicate check. Apply only this part with
+`--tags hardening_aide`.
+
+A `failed` `aide-check.service` means that files changed, or that the check could not run.
+Nobody is notified. Read the report:
+
+```bash
+sudo journalctl -u aide-check --since yesterday -o cat
+```
+
+Security updates and our own playbooks change files too, so the check stays `failed` until
+you accept the changes. When every line of the report is explained, make a new baseline
+(about 5 minutes), also after setting up a new droplet:
+
+```bash
+sudo sh -c 'aideinit --yes --force && cp -p /var/lib/aide/aide.db.new /var/lib/aide/aide.db'
+```
+
 ## Checks
 
 From the repository root:
