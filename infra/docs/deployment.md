@@ -96,7 +96,7 @@ passed, so **a failed deploy leaves the live colour untouched**.
    once, so scheduled jobs (such as the daily account-deletion purge) never run twice.
 10. **Standby.** With `STANDBY=running` (the default) the old colour's web services stay
     up, so a switch back takes seconds. With `STANDBY=stopped` they are scaled to 0 to
-    save memory.
+    save memory, after a deploy and after a swap; a switch back starts them first.
 11. **Clean-up.** Settings secrets and configs that no service uses any more are removed.
     Swarm refuses to remove one in use, so the standby keeps its own.
 
