@@ -1,0 +1,47 @@
+---
+# Repairs the daily file integrity check. Must come after the hardening role, which
+# installs its units and must stay identical to lostapp's copy.
+- name: Create the drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/aide-check.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Tell the daily check which configuration to use
+  ansible.builtin.copy:
+    src: aide-check.conf
+    dest: /etc/systemd/system/aide-check.service.d/zz-afrourban.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Skip folders that change every day
+  ansible.builtin.copy:
+    src: 98_afrourban
+    dest: /etc/aide/aide.conf.d/98_afrourban
+    owner: root
+    group: root
+    mode: "0644"
+
+# Ubuntu's own daily check would do the same work a second time.
+- name: Turn off the duplicate daily check
+  ansible.builtin.systemd:
+    name: dailyaidecheck.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+
+- name: Look for the baseline
+  ansible.builtin.stat:
+    path: /var/lib/aide/aide.db
+  register: aide_check_baseline
+
+# It has done its work, and at every boot its ordering makes systemd drop cloud-init's last
+# stage.
+- name: Turn off the first-boot baseline once it exists
+  ansible.builtin.systemd:
+    name: aide-init.service
+    enabled: false
+  when: aide_check_baseline.stat.exists
