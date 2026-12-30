@@ -31,7 +31,7 @@
         "aide_enabled": {% if service_status.results | selectattr('name', 'equalto', 'aide-check.timer') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %}
       },
       "malware_protection": {
-        "clamav_enabled": {% if service_status.results | selectattr('name', 'equalto', 'clamav-daemon') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %},
+        "clamav_enabled": {% if service_status.results | selectattr('name', 'equalto', 'clamav-scan.timer') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %},
         "freshclam_enabled": {% if service_status.results | selectattr('name', 'equalto', 'clamav-freshclam') | map(attribute='status.UnitFileState') | first == 'enabled' %}true{% else %}false{% endif %}
       },
       "intrusion_prevention": {
