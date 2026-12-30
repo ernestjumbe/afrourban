@@ -53,7 +53,8 @@ Cloudflare's tunnel sends every hostname to `http://gateway:80`
 | `admin.afrourban.co` | no `Cf-Access-Jwt-Assertion` header | `403` |
 | `admin.afrourban.co` | `/` | `302` to `/admin/` |
 | `admin.afrourban.co` | `/admin/…`, `/cms/…`, `/documents/…`, `/static/…` | `backend-<ACTIVE_COLOR>:8000` |
-| `admin.afrourban.co` | `/api/v1/admin/quizzes/…` and exactly `/api/v1/auth/token/` | `backend-<ACTIVE_COLOR>:8000`, for the quiz tool |
+| `admin.afrourban.co` | `/api/v1/admin/quizzes/<id>/publish/` and `…/unpublish/` | `403` |
+| `admin.afrourban.co` | the rest of `/api/v1/admin/quizzes/…` and exactly `/api/v1/auth/token/` | `backend-<ACTIVE_COLOR>:8000`, for the quiz tool |
 | `admin.afrourban.co` | anything else | `404` |
 | any other host | | `444` (connection closed, no answer) |
 | port 8080 | `/healthz` | the gateway's own health (`ok <colour>`); not reachable through the tunnel |
@@ -73,7 +74,9 @@ Things to notice:
   own staff account. Its token does not open the admin, and a staff member's one-time PIN
   does not open its two paths: Django checks a different audience for each. The gateway
   refuses these paths when they contain dots, encoded characters or double slashes,
-  because nginx and Django could read such a path differently.
+  because nginx and Django could read such a path differently. It also refuses publishing
+  and unpublishing: the permission the tool needs to add questions to a quiz allows both,
+  and people publish in the Django admin.
 - **Before launch the whole site is behind Cloudflare Access** too
   ([`terraform/site_access.tf`](../terraform/site_access.tf)). The gateway does not
   change at launch; only Cloudflare does.
