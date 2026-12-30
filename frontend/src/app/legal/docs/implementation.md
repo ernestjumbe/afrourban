@@ -2,7 +2,7 @@
 
 ## Overview
 
-Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {API_URL}/legal/pages/<type>/` on the server with `next.revalidate = 300` and validates the response with `LegalPageSchema`. It returns `null` on any failure, and the page then renders `notFound()`. At build time without a backend the pages are prerendered as 404s and regenerate after five minutes.
+Legal pages are server components. `fetchLegalPage(documentType)` calls `GET {API_URL}/legal/pages/<type>/` on the server with `next.revalidate = 300` and validates the response with `LegalPageSchema`. It returns `null` on any failure, and the page then renders `notFound()`. The pages are rendered on every request (`force-dynamic`): the image is built without Django, so prerendered pages would answer 404 after every release.
 
 ## Key patterns
 

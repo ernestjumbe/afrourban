@@ -123,6 +123,6 @@ _Last Updated: 2026-12-18_
 - **Editor permissions.** Migration `0002` creates the "Legal editors" group with
   Wagtail admin access. `legal_bootstrap` grants it add, change and publish on
   the legal index page, because that page does not exist when migrations run.
-- **Static legal pages.** `/legal/[slug]` is prerendered with 5-minute ISR. A
-  build without a reachable API prerenders 404s that regenerate after five
-  minutes.
+- **Legal pages on request.** `/legal/[slug]` is rendered on every request, with
+  the text cached for five minutes. It was prerendered at first, but the image is
+  built without Django, so every release started with 404s.
