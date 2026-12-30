@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ADULT_AGE } from '@/lib/date-of-birth';
+import { ADULT_AGE, ANALYTICS_CONSENT_AGE } from '@/lib/date-of-birth';
 import { getReservedServerConfig } from '@/lib/env';
 
 /**
@@ -24,6 +24,8 @@ export type DjangoTokens = {
     termsNeedsAcceptance: boolean;
     /** False for members under 18, and for those without a date of birth. */
     isAdult: boolean;
+    /** False for members under 15, and for those without a date of birth. */
+    mayChooseAnalytics: boolean;
 };
 
 export type DjangoAuthFailureCode =
@@ -119,6 +121,7 @@ function toTokens(accessToken: string, refreshToken: string): DjangoTokens | nul
         isStaff: claims.is_staff,
         termsNeedsAcceptance: claims.terms_needs_acceptance,
         isAdult: (claims.age_verification?.age ?? 0) >= ADULT_AGE,
+        mayChooseAnalytics: (claims.age_verification?.age ?? 0) >= ANALYTICS_CONSENT_AGE,
     };
 }
 

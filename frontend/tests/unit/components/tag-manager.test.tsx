@@ -11,7 +11,12 @@ const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }));
 vi.mock('next-auth/react', () => ({ useSession, signOut: vi.fn() }));
 
 const VISITOR = { data: null, status: 'unauthenticated' };
-const member = (isAdult?: boolean) => ({ data: { user: { username: 'ama', isAdult } }, status: 'authenticated' });
+const member = (isAdult?: boolean, mayChooseAnalytics = isAdult) => ({
+    data: { user: { username: 'ama', isAdult, mayChooseAnalytics } },
+    status: 'authenticated',
+});
+const TEENAGER = member(false, true);
+const UNDER_15 = member(false, false);
 
 const LOADED = ['https://www.googletagmanager.com/gtm.js?id=GTM-TEST123'];
 const scripts = () => [...document.querySelectorAll<HTMLScriptElement>('script[src*="googletagmanager"]')].map(({ src }) => src);
@@ -167,11 +172,8 @@ describe('cookie banner and Tag Manager', () => {
         expect(commands()).toContainEqual(['consent', 'update', consent]);
     });
 
-    it.each([
-        ['under 18', member(false)],
-        ['whose session is from before the check', member(undefined)],
-    ])('never offers marketing to a member %s', async (_who, session) => {
-        await open('/', { session });
+    it('never offers marketing to a member under 18', async () => {
+        await open('/', { session: TEENAGER });
 
         expect(banner()).not.toHaveTextContent('ads');
         expect(screen.queryByRole('checkbox', { name: 'Marketing' })).toBeNull();
@@ -188,7 +190,7 @@ describe('cookie banner and Tag Manager', () => {
         await choose('Accept all');
         expect(localStorage.getItem('stcm.consent.marketing')).toBe('true');
 
-        await open('/', { session: member(false) });
+        await open('/', { session: TEENAGER });
         await waitFor(() => expect(scripts()).toEqual(LOADED));
         expect(JSON.stringify(commands())).not.toMatch(/"ad_\w+":"granted"/);
 
@@ -213,7 +215,7 @@ describe('cookie banner and Tag Manager', () => {
         expect(document.getElementById('stcm-wrapper')).toBeNull();
         expect(scripts()).toEqual([]);
 
-        await change(member(false));
+        await change(TEENAGER);
         await waitFor(() => expect(document.getElementById('stcm-wrapper')).not.toBeNull());
         expect(scripts()).toEqual([]);
         expect(localStorage.getItem('stcm.consent.marketing')).toBeNull();
@@ -222,8 +224,57 @@ describe('cookie banner and Tag Manager', () => {
     it('takes marketing away when a member under 18 logs in in another tab', async () => {
         const change = await open('/');
 
-        await change(member(false));
+        await change(TEENAGER);
         await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Marketing' })).toBeNull());
+        expect(document.querySelectorAll('#stcm-wrapper')).toHaveLength(1);
+    });
+
+    it.each([
+        ['under 15', UNDER_15],
+        ['whose session is from before the check', member(undefined)],
+    ])('asks a member %s nothing, and says why in the settings', async (_who, session) => {
+        await open('/', { session });
+
+        expect(banner()).toBeNull();
+
+        await userEvent.click(within(document.querySelector<HTMLElement>('.site-footer')!).getByRole('button', { name: 'Cookie settings' }));
+
+        const settings = within(document.getElementById('stcm-modal')!);
+
+        expect(document.getElementById('stcm-modal')).toHaveTextContent('off for members under 15');
+        expect(settings.getAllByRole('checkbox')).toEqual([settings.getByRole('checkbox', { name: 'Essential' })]);
+        expect(settings.queryByRole('button', { name: 'Save settings' })).toBeNull();
+        expect(settings.queryByRole('button', { name: 'Reject all' })).toBeNull();
+
+        await userEvent.click(settings.getByRole('button', { name: 'Close cookie settings' }));
+        expect(scripts()).toEqual([]);
+
+        // The next person in this browser is still asked.
+        await open('/');
+        expect(banner()).not.toBeNull();
+    });
+
+    it('switches analytics off that was accepted before a member under 15 logged in, also after logging out', async () => {
+        await open('/');
+        await choose('Accept all');
+        await waitFor(() => expect(scripts()).toEqual(LOADED));
+
+        await open('/', { session: UNDER_15 });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(scripts()).toEqual([]);
+        // Our tags read this before they send anything.
+        expect(localStorage.getItem('stcm.consent.analytics')).toBe('false');
+
+        await open('/');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(scripts()).toEqual([]);
+    });
+
+    it('takes the banner away when a member under 15 logs in in another tab', async () => {
+        const change = await open('/');
+
+        await change(UNDER_15);
+        await waitFor(() => expect(banner()).toBeNull());
         expect(document.querySelectorAll('#stcm-wrapper')).toHaveLength(1);
     });
 

@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 
-import { forgetMarketing, startCookieConsent, type OptionalCookies } from '@/lib/cookie-consent';
+import { forgetMarketing, refuseAnalytics, startCookieConsent, type OptionalCookies } from '@/lib/cookie-consent';
 import { GTM_ID, hasToken, loadTagManager, refuseConsentByDefault } from '@/lib/tag-manager';
 
 let mayLoad: boolean | undefined;
@@ -33,8 +33,9 @@ function refuse(cookies: OptionalCookies) {
  * The cookie banner, and Google Tag Manager once the visitor accepts
  * analytics or marketing. Consent mode tells the tags in the container which of the two.
  *
- * Members under 18, or without a date of birth, are never offered marketing. If it was accepted
- * in this browser before, it is switched off.
+ * Members under 18 are never offered marketing, and members under 15 are not offered analytics
+ * either, so they see no banner. Without a date of birth a member counts as under 15. What was
+ * accepted in this browser before is switched off.
  *
  * Tags send the page's address to Google, so nothing loads when the visitor arrived with a
  * one-time token. That is decided once for each full page load: otherwise the Back button
@@ -45,6 +46,7 @@ export function TagManager() {
     const isLoading = status === 'loading';
     // Of a visitor who is not logged in, we do not know the age.
     const offersMarketing = !session || session.user.isAdult === true;
+    const offersAnalytics = !session || session.user.mayChooseAnalytics === true;
 
     useEffect(() => {
         if (!GTM_ID) {
@@ -66,9 +68,13 @@ export function TagManager() {
             forgetMarketing();
             refuse('marketing');
         }
+        if (!offersAnalytics) {
+            refuseAnalytics();
+            refuse('analytics');
+        }
 
-        void startCookieConsent({ offersMarketing, onAllow: allow, onRefuse: refuse });
-    }, [isLoading, offersMarketing]);
+        void startCookieConsent({ offersAnalytics, offersMarketing, onAllow: allow, onRefuse: refuse });
+    }, [isLoading, offersAnalytics, offersMarketing]);
 
     return null;
 }

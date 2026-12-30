@@ -15,15 +15,16 @@ The site can load one Google Tag Manager container. It belongs to AfroUrban's ow
 | Analytics | `analytics_storage` |
 | Marketing | `ad_storage`, `ad_user_data`, `ad_personalization` |
 
+- **Members under 15 are never offered analytics,** and neither are members without a date of birth. In Denmark, people can consent to online services themselves from that age. As they get no marketing either, they see no banner, and "Cookie settings" explains why. If analytics was accepted in the same browser before they logged in, it is switched off, and it stays off after they log out until someone turns it on again.
 - **Members under 18 are never offered marketing,** and neither are members without a date of birth. If marketing was accepted in the same browser before they logged in, it is switched off, and it stays off after they log out until someone turns it on again. The banner waits until it knows who is logged in.
-- Django puts the age into the access token and works it out again on every refresh. The Next.js server turns it into yes or no (`session.user.isAdult`), so the browser never gets the age. A new date of birth, or an 18th birthday, counts from the next refresh, within the life of an access token.
+- Django puts the age into the access token and works it out again on every refresh. The Next.js server turns it into yes or no (`session.user.isAdult` and `session.user.mayChooseAnalytics`), so the browser never gets the age. A new date of birth, or a 15th or 18th birthday, counts from the next refresh, within the life of an access token.
 - **Nothing loads when the visitor arrives with a one-time token** in the address: password reset, email verification and keeping an account. Tags send the address to Google. It starts again at the next full page load, so visits that begin from these emails are partly missing.
 - There is no `<noscript>` frame, because it could not follow these rules.
 
 ## Turn it on
 
 1. **Done.** AfroUrban's container is `GTM-KC7L74CC`. On 29 December 2026 its published version had no tags yet. Google Analytics, PostHog and Sentry are in the Default Workspace, tested in Preview and not published.
-2. In the CMS, publish the cookie text below, and "Visits, errors and approximate location" from the [Privacy Policy text](../quizzes-only-launch/launch.md#privacy-policy).
+2. In the CMS, publish [version 1.1 of the Cookie Policy and the Privacy Policy](legal-texts-1.1.md). Version 1.0, published on 30 December 2026, says that the site uses no analytics.
 3. Set `gtm_container_id = "GTM-KC7L74CC"` in `infra/terraform/production.tfvars` and apply. This creates the repository variable `NEXT_PUBLIC_GTM_ID`.
 4. Publish the container in Tag Manager. Until then, visitors who accept get a container without tags.
 5. Release a **new commit** with a `v*` tag. The ID is built into the image, and a commit's image is never built twice.
@@ -36,7 +37,7 @@ To turn it off, empty the setting, apply, and release a new commit. To stop tags
 
 - Use the normal "All Pages" trigger. Google's own tags follow the two switches by themselves. Do not use the "Google tag" for Analytics: [here is why](analytics.md).
 - **Give every other tag a consent requirement** in Tag Manager (Advanced settings, Consent settings, "Require additional consent"): `analytics_storage` for analytics, and all three ad settings for ads (a Meta or TikTok pixel, for example). Without it, an ad tag also runs for people who accepted only analytics.
-- Of visitors who are not logged in we do not know the age, so some who accept marketing can be under 18. Check what applies to your ads.
+- Of visitors who are not logged in we do not know the age, so some who accept marketing can be under 18, and some who accept analytics under 15. Check what applies to your ads.
 - Errors in the browser go to Sentry through a tag too: [sentry.md](sentry.md). Visits go to Google Analytics and PostHog the same way: [analytics.md](analytics.md) and [posthog.md](posthog.md).
 - Page addresses can hold usernames (`/members/…`), search words (`/search?q=…`), game codes (`/quizzes/games/…`), and numbers that belong to one member (`/quizzes/attempts/…`, and the edit pages of events and Brand Spaces). Our own tags remove them. Any other tag must do so too, before it is published.
 
@@ -50,7 +51,7 @@ A draft without a legal review. Name the tools you really use, and how long thei
 >
 > **Analytics**
 >
-> If you accept, we use Google Tag Manager and Google Analytics to see how people use AfroUrban. Google then receives the kind of pages you visit, how long you stay, the site you came from and details about your device. It works out roughly where you are from your IP address, and sets cookies that last up to two years. Google deletes the details of a visit after about 2 months, and what belongs to the number in your cookie about 14 months after your last visit. Totals, such as the number of visits in a month, are kept longer. We use PostHog for the same purpose. It receives the kind of pages you visit, how long you stay, and details about your device and the site you came from. It also works out roughly where you are, such as your country, town and postcode, and keeps that with the visit, but not the IP address itself. It sets no cookies, but keeps a random number in your browser to recognise it on your next visit, until you delete it. PostHog keeps the details of a visit for one year, and deletes them some time after that. It does not learn who you are on AfroUrban. We also use Sentry to find errors on the site. When something goes wrong, Sentry receives the error, the kind of page and details about your browser. It does not keep your IP address or where you are, sets no cookies, and deletes the report after 90 days at most.
+> If you are logged in and under 15, this is always off. If you accept, we use Google Tag Manager and Google Analytics to see how people use AfroUrban. Google then receives the kind of pages you visit, how long you stay, the site you came from and details about your device. It works out roughly where you are from your IP address, and sets cookies that last up to two years. Google deletes the details of a visit after about 2 months, and what belongs to the number in your cookie about 14 months after your last visit. Totals, such as the number of visits in a month, are kept longer. We use PostHog for the same purpose. It receives the kind of pages you visit, how long you stay, and details about your device and the site you came from. It also works out roughly where you are, such as your country, town and postcode, and keeps that with the visit, but not the IP address itself. It sets no cookies, but keeps a random number in your browser to recognise it on your next visit, until you delete it. PostHog keeps the details of a visit for one year, and deletes them some time after that. It does not learn who you are on AfroUrban. We also use Sentry to find errors on the site. When something goes wrong, Sentry receives the error, the kind of page and details about your browser. It does not keep your IP address or where you are, sets no cookies, and deletes the report after 90 days at most.
 >
 > **Marketing**
 >
