@@ -16,6 +16,9 @@ DJANGO_CSRF_TRUSTED_ORIGINS
 ADMIN_HOSTNAME
 CF_ACCESS_TEAM_DOMAIN
 CF_ACCESS_ADMIN_AUD
+# The quiz tool's Access application (infra/terraform/content_access.tf). Without it the
+# tool's API paths answer 403 on the admin hostname.
+CF_ACCESS_CONTENT_AUD?
 
 # --- PostgreSQL (managed, private VPC host)
 SQL_HOST

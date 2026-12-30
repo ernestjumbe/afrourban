@@ -17,7 +17,8 @@ their Django apps.
 - [test_liveness.py](../test_liveness.py): `GET /livez` in `config/wsgi.py` answers
   without Django; every other path is delegated.
 - [test_admin_access.py](../test_admin_access.py): `AdminAccessMiddleware` with
-  signed test JWTs (a locally generated RSA key replaces Cloudflare's certs).
+  signed test JWTs (a locally generated RSA key replaces Cloudflare's certs), for the admin and the quiz
+  tool's API paths.
 - [test_production_settings.py](../test_production_settings.py): imports
   `config.settings.production` fresh from a dummy environment and checks each
   settings group; restores the original modules afterwards.

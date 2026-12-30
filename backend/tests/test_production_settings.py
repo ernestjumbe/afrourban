@@ -183,6 +183,16 @@ def test_admin_hostname_without_access_settings_fails_start_up(
         _import_fresh(MODULE)
 
 
+def test_quiz_tool_audience_is_optional(
+    production_env: None, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.delenv("CF_ACCESS_CONTENT_AUD", raising=False)
+    assert _import_fresh(MODULE).CF_ACCESS_CONTENT_AUD == ""
+
+    monkeypatch.setenv("CF_ACCESS_CONTENT_AUD", "dummy-content-aud")
+    assert _import_fresh(MODULE).CF_ACCESS_CONTENT_AUD == "dummy-content-aud"
+
+
 @pytest.mark.parametrize("name", ["config.settings.local", "config.settings.test"])
 def test_other_settings_modules_still_import(
     name: str, monkeypatch: pytest.MonkeyPatch

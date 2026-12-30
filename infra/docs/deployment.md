@@ -625,6 +625,49 @@ Access. To open the site to everyone:
 Deploys keep working: the deploy service token simply isn't needed for the public check
 any more.
 
+## Quiz tool access
+
+The quiz tool (`afrourban-content`) sends drafts to the staff quiz API on the admin host.
+It needs a Cloudflare service token, then its own staff account. Both stay in the tool's
+`.env` file and never in Git.
+
+**First time:** run `terraform apply` before the release that contains the gateway change.
+The release then receives `CF_ACCESS_CONTENT_AUD`. Without it, the tool's two paths answer
+403 and nothing else changes.
+
+Read the token in `infra/terraform`, with the credentials loaded (step 2 above):
+
+```bash
+terraform output -raw content_access_client_id
+```
+
+```bash
+terraform output -raw content_access_client_secret
+```
+
+**The token expires after a year.** Only the quiz tool stops then. See the date with:
+
+```bash
+terraform output -raw content_access_expires_at
+```
+
+- **Renew it:** in Cloudflare, open Zero Trust → Access controls → Service credentials →
+  Service Tokens and choose refresh on `afrourban-production-content`. The ID and secret
+  stay the same.
+- **Replace it** (for example, after a lost laptop): plan with `-replace`, check that only
+  this token and its policy change, then apply. The old token stops working. Copy the new
+  ID and secret to the tool. No release is needed.
+
+  ```bash
+  terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -replace=cloudflare_zero_trust_access_service_token.content -out=tfplan
+  ```
+
+  ```bash
+  terraform apply tfplan
+  ```
+
+  Also change the password of the tool's staff account in the Django admin.
+
 ## Checks
 
 ```bash
