@@ -16,7 +16,7 @@
 - The root layout renders [PageShell](../../components/page-shell.tsx) around route children.
 - The homepage feeds content props to [HomeHero](../../components/home-hero.tsx), [TopicCloth](../../components/topic-cloth.tsx) and [HomeSections](../../components/home-sections.tsx), which reside in shared components despite their homepage-specific role.
 - [RegistrationPage](../registration/page.tsx) composes an introduction with a client form backed by a server action.
-- [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, ISR every 5 minutes) render Wagtail CMS content fetched server-side. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
+- [Legal pages](../legal/docs/AGENTS.MD) (`/legal/[slug]`, rendered on every request) show Wagtail CMS content fetched server-side and cached for 5 minutes. `/legal/accept` is the dynamic Terms re-accept screen that the proxy sends users to.
 - [Multiplayer quizzes](../quizzes/games/docs/implementation.md) keep one page up to date by asking a route handler for the game's state. They share the countdown, cloth and reviewed answers with solo quizzes.
 - [Address fields](../../components/docs/AGENTS.MD) live in `components/address/`. Events and Brand Spaces share its `PlaceSchema`, and `mapUrl` in [schemas.ts](../events/_lib/schemas.ts) makes the map link of both.
 - [Search](../search/docs/implementation.md) reads the whole search from its address and reuses the lists' `WeekLoom`, `KindRows` and `QuizBlocks`. The header dialog is only a form that opens it.

@@ -4,7 +4,7 @@ Public legal pages and the Terms of Service re-accept screen. Content is edited 
 
 ## Structure
 
-- [[slug]/page.tsx](../[slug]/page.tsx): `/legal/terms`, `/legal/privacy` and `/legal/cookies` (statically generated, 5-minute ISR). Unknown slugs and unpublished pages call `notFound()`.
+- [[slug]/page.tsx](../[slug]/page.tsx): `/legal/terms`, `/legal/privacy` and `/legal/cookies` (rendered on every request, with the text cached for 5 minutes). Unknown slugs and unpublished pages call `notFound()`.
 - [accept/](../accept/page.tsx): `/legal/accept`, the re-accept screen. [actions.ts](../accept/actions.ts) holds the server action and [AcceptForm](../accept/_components/AcceptForm.tsx) the client form.
 - [_components](../_components/): `LegalDocument` (Story Detail recipe) and `LegalBlocks` (StreamField renderer).
 - [_lib](../_lib/):

@@ -5,18 +5,15 @@ import { pageMetadata } from '@/lib/share/metadata';
 
 import { LegalDocument } from '../_components/LegalDocument';
 import { fetchLegalPage } from '../_lib/fetch-legal-page';
-import { isLegalSlug, LEGAL_LINKS, toDocumentType } from '../_lib/slugs';
+import { isLegalSlug, toDocumentType } from '../_lib/slugs';
 
-/** Re-fetch legal content from Django at most every five minutes (ISR). */
-export const revalidate = 300;
+// Render on every request. The image is built without Django, so prerendered pages would answer
+// 404 after every release. The text itself is still cached for five minutes (`fetchLegalPage`).
+export const dynamic = 'force-dynamic';
 
 type LegalPageProps = {
     params: Promise<{ slug: string }>;
 };
-
-export function generateStaticParams() {
-    return LEGAL_LINKS.map((link) => ({ slug: link.slug }));
-}
 
 export async function generateMetadata({ params }: LegalPageProps): Promise<Metadata> {
     const { slug } = await params;
