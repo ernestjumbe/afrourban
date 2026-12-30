@@ -7,7 +7,8 @@
 #   REDIRECT_HOSTNAMES  301 -> https://PRIMARY_HOSTNAME
 #   ADMIN_HOSTNAME      /admin/, /cms/ (Wagtail), /documents/ and /static/ ->
 #                       backend-<ACTIVE_COLOR>:8000, only with Cloudflare Access's
-#                       assertion header; everything else 404
+#                       assertion header; the staff quiz API and its sign-in likewise,
+#                       for the quiz tool; everything else 404
 #   anything else       444 (connection closed, no response)
 # Tested by infra/tests/test_gateway.py.
 
@@ -21,6 +22,14 @@ map $http_upgrade $connection_upgrade {
 map $http_cf_access_jwt_assertion $admin_ok {
     default 1;
     '' 0;
+}
+
+# The path exactly as the client sent it, in plain characters only: no dots, no encoding, no
+# double slashes. nginx chooses a location from the cleaned-up path but passes the original
+# on, so without this Django could read a different path from the one allowed here.
+map $request_uri $plain_path {
+    default 0;
+    "~^(/[A-Za-z0-9_-]+)+/?(\?|$)" 1;
 }
 
 # Requests arrive from cloudflared inside the overlay network; Cloudflare puts the
@@ -127,7 +136,28 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
     }
 
-    # The app and the API are never served on the admin hostname.
+    # Publishing stays with people, in the Django admin. The permission the quiz tool needs
+    # to add questions to a quiz also allows publishing, so it is refused here. This must
+    # come before the next location: nginx uses the first one that matches.
+    location ~ ^/api/v1/admin/quizzes/[0-9]+/(un)?publish {
+        return 403;
+    }
+
+    # The quiz tool (afrourban-content): the staff quiz API and the sign-in it needs, nothing
+    # else. Cloudflare Access lets in only the tool's own service token here
+    # (infra/terraform/content_access.tf), and Django checks that token again.
+    location ~ ^/api/v1/(admin/quizzes/|auth/token/$) {
+        if ($plain_path = 0) {
+            return 404;
+        }
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # The app and the rest of the API are never served on the admin hostname.
     location / {
         return 404;
     }

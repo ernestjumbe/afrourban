@@ -8,7 +8,7 @@ Routing rules under test (docs/features/infrastructure/design.md, FR-18):
   - the public host reaches only the frontend, never the backend (BFF rule)
   - www redirects to the primary host
   - the admin host needs Cloudflare Access's header, and serves only /admin/, /cms/,
-    /documents/ and /static/
+    /documents/, /static/, the staff quiz API (except publishing) and its sign-in
   - unknown hosts get no answer (444)
   - every answer from a routed host carries X-Afrourban-Color
 """
@@ -168,7 +168,7 @@ def test_healthz_reports_the_active_colour(gateway):
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/events", "/api/live", "/api/health", "/api/v1/health/", "/admin/", "/cms/", "/documents/1/x.pdf", "/static/x.css"],
+    ["/", "/events", "/api/live", "/api/health", "/api/v1/health/", "/api/v1/auth/token/", "/api/v1/admin/quizzes/", "/admin/", "/cms/", "/documents/1/x.pdf", "/static/x.css"],
 )
 def test_public_host_only_ever_reaches_the_frontend(gateway, path):
     status, headers, body = gateway.request(path, APP_HOST, ACCESS_HEADER)
@@ -191,7 +191,13 @@ def test_unknown_host_gets_no_answer(gateway):
     assert "x-upstream" not in headers
 
 
-@pytest.mark.parametrize("path", ["/admin/", "/cms/", "/documents/1/terms.pdf", "/static/admin/css/base.css", "/"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/admin/", "/cms/", "/documents/1/terms.pdf", "/static/admin/css/base.css", "/",
+        "/api/v1/admin/quizzes/questions/", "/api/v1/auth/token/",
+    ],
+)
 def test_admin_host_without_access_header_is_refused(gateway, path):
     status, headers, _ = gateway.request(path, ADMIN_HOST)
     assert status == 403
@@ -217,6 +223,91 @@ def test_admin_paths_reach_the_backend_with_access_header(gateway, path):
     assert headers["x-seen-uri"] == path
     assert headers["x-seen-proto"] == "https"
     assert headers.get("x-afrourban-color") == "blue"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/auth/token/",
+        "/api/v1/admin/quizzes/",
+        "/api/v1/admin/quizzes/questions/?page=2&search=E.T.%20Mensah",
+        "/api/v1/admin/quizzes/questions/68/choices/",
+        "/api/v1/admin/quizzes/questions/68/activate/",
+        "/api/v1/admin/quizzes/9/",
+        "/api/v1/admin/quizzes/9/questions/",
+    ],
+)
+def test_quiz_tool_paths_reach_the_backend_with_access_header(gateway, path):
+    status, headers, body = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
+    assert status == 200
+    assert body == "backend"
+    assert headers["x-seen-uri"] == path
+    assert headers["x-seen-proto"] == "https"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # Near the two allowed paths, but not them.
+        "/api/v1/auth/token",
+        "/api/v1/auth/token/refresh/",
+        "/api/v1/auth/token/verify/",
+        "/api/v1/auth/register/",
+        "/api/v1/admin/quizzes",
+        "/api/v1/admin/quizzesx/",
+        "/api/v1/admin/users/",
+        "/api/v1/quizzes/",
+        "/x/api/v1/auth/token/",
+        "/API/v1/auth/token/",
+        # Leaving an allowed path.
+        "/api/v1/admin/quizzes/../users/",
+        "/api/v1/admin/quizzes/%2e%2e/users/",
+        "/api/v1/admin/quizzes/..%2fusers/",
+        "/api/v1/admin/quizzes%2f..%2fusers/",
+        "/api/v1/auth/token/../register/",
+        # Arriving at an allowed path in disguise: nginx and Django could disagree.
+        "/api/v1/quizzes/../admin/quizzes/",
+        "/api/v1/users/%2e%2e/auth/token/",
+        "/admin/../api/v1/auth/token/",
+        "/api/v1/auth%2ftoken/",
+        "/api/v1//auth/token/",
+        "/api/v1/auth/token/%0a",
+        "/api/v1/admin/quizzes/%252e%252e/users/",
+        "/api/v1/admin/quizzes/./questions/",
+    ],
+)
+def test_nothing_else_of_the_api_is_reachable(gateway, path):
+    status, headers, _ = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
+    assert status == 404
+    assert "x-upstream" not in headers
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/admin/quizzes/9/publish/",
+        "/api/v1/admin/quizzes/9/publish",
+        "/api/v1/admin/quizzes/9/unpublish/",
+        "/api/v1/admin/quizzes/9/publish/?x=1",
+        "/api/v1/admin/quizzes/9/%70ublish/",
+        "/api/v1/admin/quizzes/9//publish/",
+        "/api/v1/admin/quizzes/9/questions/../publish/",
+        "/api/v1/admin/quizzes/9%2fpublish/",
+    ],
+)
+def test_the_quiz_tool_cannot_publish(gateway, path):
+    """People publish, in the Django admin."""
+    status, headers, _ = gateway.request(path, ADMIN_HOST, ACCESS_HEADER)
+    assert status == 403
+    assert "x-upstream" not in headers
+
+
+def test_publishing_in_the_django_admin_is_not_affected(gateway):
+    status, headers, _ = gateway.request(
+        "/admin/quizzes/quiz/9/change/", ADMIN_HOST, ACCESS_HEADER
+    )
+    assert status == 200
+    assert headers["x-upstream"] == "backend"
 
 
 def test_admin_root_redirects_to_admin(gateway):

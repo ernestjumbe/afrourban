@@ -45,6 +45,7 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - A quiz presents `question_count` questions drawn at random from its larger pool. Publishing needs more active questions than `question_count`.
 - While a quiz is published, its `question_count` and question pool are frozen.
 - A user has at most one in-progress attempt per quiz. Starting again abandons the old one; the new attempt uses the same question set in a different order. A new attempt after completion draws a fresh random set.
+- `Question.review_notes` is staff only and can reveal the answer. Never add it to a user-facing serializer.
 - Questions are served one at a time with a server-enforced time limit. Correct answers and scores are hidden until the attempt is completed.
 - Bookmarks are private to the user who made them: never in the public quiz, the members API, the admin, a count, a log or an error report. New code that handles them goes in the two bookmark files, because `config/sentry.py` knows those.
 - Users only ever see their own attempts; another user's attempt is a `404`.

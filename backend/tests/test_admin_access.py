@@ -19,6 +19,8 @@ from config.admin_access import AdminAccessMiddleware, validate_admin_access_set
 ADMIN_HOST = "admin.example.test"
 TEAM = "example-team.cloudflareaccess.com"
 AUD = "test-audience"
+CONTENT_AUD = "test-content-audience"
+CONTENT_PATHS = ["/api/v1/admin/quizzes/questions/", "/api/v1/auth/token/"]
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -65,6 +67,7 @@ GATED = dict(
     ADMIN_HOSTNAME=ADMIN_HOST,
     CF_ACCESS_TEAM_DOMAIN=TEAM,
     CF_ACCESS_ADMIN_AUD=AUD,
+    CF_ACCESS_CONTENT_AUD=CONTENT_AUD,
     ALLOWED_HOSTS=[ADMIN_HOST, "afrourban.example.test", "localhost", "127.0.0.1"],
 )
 
@@ -132,6 +135,42 @@ def test_wagtail_paths_are_gated_like_admin(path: str):
 @override_settings(**GATED)
 def test_admin_host_matching_ignores_port_and_case():
     assert _run("/admin/", "ADMIN.example.test:443", _token()) == 200
+
+
+@override_settings(**GATED)
+@pytest.mark.parametrize("path", CONTENT_PATHS)
+def test_quiz_tool_paths_need_the_tools_own_token(path: str):
+    assert _run(path, ADMIN_HOST, _token(aud=CONTENT_AUD)) == 200
+    assert _run(path, ADMIN_HOST) == 403
+    assert _run(path, ADMIN_HOST, _token()) == 403  # a staff member's admin token
+    assert _run(path, ADMIN_HOST, _token(aud=CONTENT_AUD, key=_OTHER_KEY)) == 403
+    assert _run(path, ADMIN_HOST, _token(aud=CONTENT_AUD, exp_in=-60)) == 403
+
+
+@override_settings(**GATED)
+@pytest.mark.parametrize("path", ["/admin/", "/cms/", "/documents/1/terms.pdf"])
+def test_the_quiz_tools_token_does_not_open_the_admin(path: str):
+    assert _run(path, ADMIN_HOST, _token(aud=CONTENT_AUD)) == 403
+
+
+@pytest.mark.parametrize("path", CONTENT_PATHS)
+@pytest.mark.parametrize("aud", [CONTENT_AUD, AUD, ""])
+def test_quiz_tool_paths_are_refused_without_an_audience(path: str, aud: str):
+    settings_without = {k: v for k, v in GATED.items() if k != "CF_ACCESS_CONTENT_AUD"}
+    with override_settings(**settings_without):
+        assert _run(path, ADMIN_HOST, _token(aud=aud)) == 403
+    with override_settings(**{**GATED, "CF_ACCESS_CONTENT_AUD": ""}):
+        assert _run(path, ADMIN_HOST, _token(aud=aud)) == 403
+
+
+@pytest.mark.parametrize("path", CONTENT_PATHS)
+@pytest.mark.parametrize("host", ["backend", "backend-blue", "localhost"])
+def test_quiz_tool_paths_are_untouched_on_other_hosts(path: str, host: str):
+    """The Next.js server signs members in through http://backend:8000."""
+    with override_settings(
+        **{**GATED, "ALLOWED_HOSTS": ["backend", "backend-blue", "localhost"]}
+    ):
+        assert _run(path, host) == 200
 
 
 def test_validate_requires_team_and_audience_when_hostname_set():

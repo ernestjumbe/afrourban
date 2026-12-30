@@ -57,8 +57,8 @@ key list is `infra/swarm/env/backend.keys` (design:
 | Cache and Celery | 2 s Valkey socket timeouts | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` |
 | Static | WhiteNoise right after `SecurityMiddleware`; `STATIC_ROOT=backend/staticfiles` (`BASE_DIR` here is the `secrets` one, `backend/`, because `secrets` is star-imported after `base`) | none |
 | Media | DigitalOcean Spaces via django-storages: `media/` prefix, `public-read`, no signed URLs, no overwrite. Originals: `tmp/uploads/`, private, signed forms | `MEDIA_S3_BUCKET`, `MEDIA_S3_REGION`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_CUSTOM_DOMAIN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
-| Email | Resend over SMTP (`smtp.resend.com:587`, TLS, user `resend`) | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
-| Admin access | `AdminAccessMiddleware` right after `AuthenticationMiddleware`; start-up fails if the hostname is set without team domain and audience | `ADMIN_HOSTNAME`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_ADMIN_AUD` |
+| Email | Resend over SMTP (`smtp.resend.com:2587`, STARTTLS, user `resend`). DigitalOcean blocks 25, 465 and 587 | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
+| Admin access | `AdminAccessMiddleware` right after `AuthenticationMiddleware`; start-up fails if the hostname is set without team domain and audience | `ADMIN_HOSTNAME`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_ADMIN_AUD`, `CF_ACCESS_CONTENT_AUD` (optional) |
 | Address search | off without a key | `GEOAPIFY_API_KEY`, `GEOAPIFY_DAILY_LIMIT` |
 | Sentry | only when a DSN is set, through [sentry.py](../sentry.py): no user identity, request bodies, SQL values or row values in database errors, and no local variables from the events API, the quiz bookmark API, the places API or when people are told about an event they bookmarked. The text of an address search is cut from errors, breadcrumbs (`before_breadcrumb`) and traces (`before_send_span`; this SDK has no `before_send_transaction`). Outgoing requests get no trace headers. Other reports keep their variables, which can show a user's email address. Logged errors are not sent | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE` |
 
@@ -73,7 +73,7 @@ down. Dependency state belongs to `/api/v1/health/ready/`, never to liveness.
 
 ## Admin access (`admin_access.py`)
 
-Ported from lostapp. Only the staff paths in `ADMIN_PATH_PREFIXES` are checked:
+Ported from lostapp. The staff paths in `ADMIN_PATH_PREFIXES` are checked:
 Django `/admin/`, the Wagtail CMS `/cms/` and its `/documents/`. They are checked only
 when `ADMIN_HOSTNAME` is set (it is empty in local and test settings):
 
@@ -82,6 +82,12 @@ when `ADMIN_HOSTNAME` is set (it is empty in local and test settings):
   `/cdn-cgi/access/certs`, cached for an hour), otherwise 403;
 - on `localhost` / `127.0.0.1` / `[::1]`: allowed (SSH-tunnel fallback);
 - on any other host: 404.
+
+The quiz tool's paths, `/api/v1/admin/quizzes/…` and exactly `/api/v1/auth/token/`, are
+checked on `ADMIN_HOSTNAME` only. They need a token for `CF_ACCESS_CONTENT_AUD`; a staff
+token gets 403, and so does every request when that setting is missing. **Never add them
+to `ADMIN_PATH_PREFIXES`:** that answers 404 on every other host, and the Next.js server
+signs members in through `/api/v1/auth/token/`.
 
 Production sets `WAGTAILADMIN_BASE_URL` to `https://<ADMIN_HOSTNAME>`, so links in
 Wagtail's notification emails point at the protected host.

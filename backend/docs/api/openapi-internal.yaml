@@ -360,6 +360,21 @@ paths:
       summary: List questions
       parameters:
       - in: query
+        name: difficulty
+        schema:
+          enum:
+          - easy
+          - intermediate
+          - difficult
+          type: string
+          minLength: 1
+        description: |-
+          Filter to one difficulty. Questions without one never match.
+
+          * `easy` - Easy
+          * `intermediate` - Intermediate
+          * `difficult` - Difficult
+      - in: query
         name: is_active
         schema:
           type: boolean
@@ -5284,6 +5299,16 @@ components:
         time_limit_seconds:
           type: integer
           readOnly: true
+        difficulty:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DifficultyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        review_notes:
+          type: string
+          readOnly: true
+          nullable: true
         is_active:
           type: boolean
           readOnly: true
@@ -5314,9 +5339,11 @@ components:
       required:
       - choices
       - created_at
+      - difficulty
       - id
       - is_active
       - quiz_ids
+      - review_notes
       - tags
       - text
       - time_limit_seconds
@@ -5332,6 +5359,23 @@ components:
           type: integer
           maximum: 3600
           minimum: 5
+        difficulty:
+          nullable: true
+          description: |-
+            Difficulty level. Null means not classified.
+
+            * `easy` - Easy
+            * `intermediate` - Intermediate
+            * `difficult` - Difficult
+          oneOf:
+          - $ref: '#/components/schemas/DifficultyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        review_notes:
+          type: string
+          nullable: true
+          description: Staff-only sources, explanation and warnings. Never shown to
+            users.
+          maxLength: 4000
         tag_ids:
           type: array
           items:
@@ -8357,6 +8401,23 @@ components:
           type: integer
           maximum: 3600
           minimum: 5
+        difficulty:
+          nullable: true
+          description: |-
+            Difficulty level. Null means not classified.
+
+            * `easy` - Easy
+            * `intermediate` - Intermediate
+            * `difficult` - Difficult
+          oneOf:
+          - $ref: '#/components/schemas/DifficultyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        review_notes:
+          type: string
+          nullable: true
+          description: Staff-only sources, explanation and warnings. Never shown to
+            users.
+          maxLength: 4000
         tag_ids:
           type: array
           items:

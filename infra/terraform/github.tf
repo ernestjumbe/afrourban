@@ -85,6 +85,7 @@ locals {
     AWS_ACCESS_KEY_ID     = digitalocean_spaces_key.app.access_key
     AWS_SECRET_ACCESS_KEY = digitalocean_spaces_key.app.secret_key
     CF_ACCESS_ADMIN_AUD   = cloudflare_zero_trust_access_application.admin.aud
+    CF_ACCESS_CONTENT_AUD = cloudflare_zero_trust_access_application.content.aud
     # Deploy plumbing
     DEPLOY_SSH_KEY          = tls_private_key.deploy.private_key_openssh
     DEPLOY_FIREWALL_TOKEN   = var.deploy_firewall_token
@@ -104,7 +105,7 @@ locals {
     [
       "SECRET_KEY", "AUTH_SECRET", "SQL_PASSWORD", "VALKEY_PASSWORD", "REDIS_URL",
       "CELERY_BROKER_URL", "CELERY_RESULT_BACKEND", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-      "CF_ACCESS_ADMIN_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
+      "CF_ACCESS_ADMIN_AUD", "CF_ACCESS_CONTENT_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
       "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET",
     ],
     local.app_secret_names,

@@ -302,6 +302,8 @@ def question_create(
     text: str,
     time_limit_seconds: int,
     tag_ids: Sequence[int] | None = None,
+    difficulty: str | None = None,
+    review_notes: str | None = None,
 ) -> Question:
     """Create an inactive question without choices."""
 
@@ -309,6 +311,8 @@ def question_create(
     question = Question(
         text=text,
         time_limit_seconds=time_limit_seconds,
+        difficulty=difficulty,
+        review_notes=review_notes,
         is_active=False,
         created_by=actor,
     )
@@ -333,8 +337,13 @@ def question_update(
     text: Any = _UNSET,
     time_limit_seconds: Any = _UNSET,
     tag_ids: Any = _UNSET,
+    difficulty: Any = _UNSET,
+    review_notes: Any = _UNSET,
 ) -> Question:
-    """Update the supplied question fields."""
+    """Update the supplied question fields.
+
+    ``None`` clears ``difficulty`` and ``review_notes``.
+    """
 
     tags = (
         _resolve_tags(tag_ids=tag_ids or [])
@@ -345,6 +354,10 @@ def question_update(
         question.text = text
     if time_limit_seconds is not _UNSET:
         question.time_limit_seconds = time_limit_seconds
+    if difficulty is not _UNSET:
+        question.difficulty = difficulty
+    if review_notes is not _UNSET:
+        question.review_notes = review_notes
     _full_clean_question(question)
 
     with transaction.atomic():
@@ -357,7 +370,7 @@ def question_update(
 
 
 def _full_clean_question(question: Question) -> None:
-    """Validate a question, including the prompt length the model leaves unchecked."""
+    """Validate a question, including the text lengths the model leaves unchecked."""
 
     try:
         question.full_clean()
@@ -368,6 +381,14 @@ def _full_clean_question(question: Question) -> None:
     if len(question.text) > Question.TEXT_MAX_LENGTH:
         errors["text"] = [
             f"Ensure this value has at most {Question.TEXT_MAX_LENGTH} characters."
+        ]
+    if (
+        question.review_notes is not None
+        and len(question.review_notes) > Question.REVIEW_NOTES_MAX_LENGTH
+    ):
+        errors["review_notes"] = [
+            "Ensure this value has at most "
+            f"{Question.REVIEW_NOTES_MAX_LENGTH} characters."
         ]
     if errors:
         raise ValidationError(errors)

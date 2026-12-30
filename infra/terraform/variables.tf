@@ -229,18 +229,18 @@ variable "dns_records" {
 # -------------------------------------------------------------------- email
 variable "resend" {
   type = object({
-    domain          = string                        # sending domain verified in Resend: mail.afrourban.co
-    region          = optional(string, "eu-west-1") # the domain's Resend region (picks the bounce MX)
-    dkim_public_key = string                        # the p= value of Resend's resend._domainkey record
-    return_path     = optional(bool, false)         # also manage the rsend.<domain> CNAME, if Resend lists one
+    domain          = string                                        # sending domain verified in Resend: mail.afrourban.co
+    dkim_public_key = string                                        # the p= value of Resend's resend._domainkey record
+    send_target     = optional(string, "send.forge.rmta.net")       # what Resend lists for the send.<domain> CNAME
+    rsend_target    = optional(string, "rsend-euw1.forge.rmta.net") # what Resend lists for the rsend.<domain> CNAME
   })
-  description = "Resend sending domain. Sets DEFAULT_FROM_EMAIL to noreply@<domain> and owns the domain's DKIM, SPF and bounce records (email_dns.tf). Resend has no Terraform provider: the values come from the domain's page in AfroUrban's Resend account. null leaves those records alone."
+  description = "Resend sending domain. Sets DEFAULT_FROM_EMAIL to noreply@<domain> and owns the domain's DKIM record and its send and rsend CNAMEs (email_dns.tf). Resend has no Terraform provider: the values come from the domain's page in AfroUrban's Resend account. null leaves those records alone."
   default     = null
 }
 
 variable "email_dns_record_ids" {
   type        = map(string)
-  description = "Cloudflare record IDs of Resend records that already exist, keyed as in email_dns.tf (resend_dkim, resend_spf, resend_mx, resend_rsend). Terraform adopts them instead of creating duplicates."
+  description = "Cloudflare record IDs of Resend records that already exist, keyed as in email_dns.tf (resend_dkim, resend_send, resend_rsend). Terraform adopts them instead of creating duplicates."
   default     = {}
 
   validation {

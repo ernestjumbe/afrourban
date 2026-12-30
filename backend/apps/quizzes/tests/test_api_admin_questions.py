@@ -99,6 +99,91 @@ def test_create_question_without_tag_ids(client):
     assert response.json()["tags"] == []
 
 
+def test_create_question_stores_difficulty_and_review_notes(client):
+    response = client.post(
+        BASE,
+        {
+            "text": "Capital of Ghana?",
+            "time_limit_seconds": 20,
+            "difficulty": "easy",
+            "review_notes": "Source: https://example.com/ghana",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["difficulty"] == "easy"
+    assert data["review_notes"] == "Source: https://example.com/ghana"
+    question = Question.objects.get(pk=data["id"])
+    assert question.difficulty == "easy"
+    assert question.review_notes == "Source: https://example.com/ghana"
+
+
+def test_difficulty_and_review_notes_default_to_null(client):
+    data = client.post(
+        BASE, {"text": "Plain?", "time_limit_seconds": 15}, format="json"
+    ).json()
+
+    assert data["difficulty"] is None
+    assert data["review_notes"] is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("difficulty", "impossible"),
+        ("difficulty", ""),
+        ("review_notes", "x" * 4001),
+    ],
+)
+def test_create_question_rejects_invalid_review_fields(client, field, value):
+    response = client.post(
+        BASE,
+        {"text": "Plain?", "time_limit_seconds": 15, field: value},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert field in str(response.json())
+    assert Question.objects.count() == 0
+
+
+def test_update_changes_and_clears_difficulty_and_review_notes(client):
+    question = QuestionFactory(difficulty="easy", review_notes="Old note")
+
+    changed = client.patch(
+        _detail_url(question.pk), {"difficulty": "difficult"}, format="json"
+    ).json()
+    assert changed["difficulty"] == "difficult"
+    assert changed["review_notes"] == "Old note"
+
+    cleared = client.patch(
+        _detail_url(question.pk),
+        {"difficulty": None, "review_notes": None},
+        format="json",
+    ).json()
+    assert cleared["difficulty"] is None
+    assert cleared["review_notes"] is None
+
+
+def test_list_questions_filters_by_difficulty(client):
+    tag = TagFactory()
+    match = QuestionFactory(difficulty="easy")
+    match.tags.add(tag)
+    QuestionFactory(difficulty="easy")
+    QuestionFactory(difficulty="difficult").tags.add(tag)
+    QuestionFactory().tags.add(tag)
+
+    response = client.get(BASE, {"difficulty": "easy", "tags": tag.slug})
+
+    assert [item["id"] for item in response.json()["results"]] == [match.pk]
+
+
+def test_list_questions_rejects_unknown_difficulty(client):
+    assert client.get(BASE, {"difficulty": "impossible"}).status_code == 400
+
+
 @pytest.mark.parametrize(
     "payload",
     [

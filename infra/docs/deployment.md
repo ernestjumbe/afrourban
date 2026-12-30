@@ -96,7 +96,7 @@ passed, so **a failed deploy leaves the live colour untouched**.
    once, so scheduled jobs (such as the daily account-deletion purge) never run twice.
 10. **Standby.** With `STANDBY=running` (the default) the old colour's web services stay
     up, so a switch back takes seconds. With `STANDBY=stopped` they are scaled to 0 to
-    save memory.
+    save memory, after a deploy and after a swap; a switch back starts them first.
 11. **Clean-up.** Settings secrets and configs that no service uses any more are removed.
     Swarm refuses to remove one in use, so the standby keeps its own.
 
@@ -436,11 +436,17 @@ List the DNS records `afrourban.co` already has:
 scripts/list-dns-records.sh afrourban.co
 ```
 
-- Copy the apex mail records (MX, SPF, DMARC, verification TXT) into `dns_records`.
-  Each entry needs its `id`, so Terraform adopts it rather than creating a copy.
-- Put the IDs of the three Resend records into `email_dns_record_ids`.
-- If `afrourban.co`, `www` or `admin` already have an A or CNAME record, delete it in
-  the Cloudflare dashboard first.
+On 2026-12-29 public DNS showed the Zoho verification TXT, the DMARC TXT, and address
+records for `afrourban.co` and `www`. It showed no Resend records, and no MX or SPF record
+on `afrourban.co`.
+
+- Copy the verification TXT and DMARC records (and MX and SPF, if they have been added
+  since) into `dns_records`. Each entry needs its `id`, so Terraform adopts it rather than
+  creating a copy.
+- Leave `email_dns_record_ids` empty, so Terraform creates the three Resend records. Only
+  if the script lists Resend records, put their IDs there.
+- Delete the A, AAAA or CNAME records of `afrourban.co`, `www` and `admin` in the
+  Cloudflare dashboard first. Terraform creates its own for those names.
 
 ```bash
 terraform init -backend-config=backend.hcl
@@ -461,6 +467,9 @@ terraform apply tfplan
 This creates the droplet, the database, Spaces, the tunnel, DNS, Access and the GitHub
 `production` environment with every secret and variable. It also sets the
 `PRODUCTION_ENABLED` repository variable, which switches CD on.
+
+If Terraform created the Resend records, open `mail.afrourban.co` in Resend and verify the
+domain. Emails are not sent until it is verified.
 
 ### 6. Pin the droplet's host key
 
@@ -527,7 +536,7 @@ cd ../terraform && scripts/init-database.sh
 4. Watch **Actions → CD**. The first deploy builds both images, migrates the database
    and makes **blue** live.
 
-### 10. Create the admin user
+### 10. Create the admin user and the legal pages
 
 SSH to the droplet as the admin user:
 
@@ -544,6 +553,18 @@ docker exec -it "$(docker ps -qf name=afrourban-blue_backend | head -1)" /bin/sh
 
 It asks for an email address, a username (3-30 letters, numbers, `_` or `.`, never an
 email address) and a password.
+
+Then create the legal pages. A release does not do this; only local startup does:
+
+```bash
+docker exec -it "$(docker ps -qf name=afrourban-blue_backend | head -1)" /bin/sh /etc/afrourban/load-env.sh python manage.py legal_bootstrap
+```
+
+It creates **drafts** of the Terms, Privacy and Cookie pages with placeholder text, and is
+safe to run again. Until you publish them, `/legal/*` answers 404 and nobody is asked to
+accept the Terms. Replace the text and publish the pages at
+`https://admin.afrourban.co/cms/` before [launch](#launch)
+([texts](../../docs/features/quizzes-only-launch/launch.md#legal-texts-to-publish)).
 
 ### 11. Check production
 
@@ -603,6 +624,49 @@ Access. To open the site to everyone:
 
 Deploys keep working: the deploy service token simply isn't needed for the public check
 any more.
+
+## Quiz tool access
+
+The quiz tool (`afrourban-content`) sends drafts to the staff quiz API on the admin host.
+It needs a Cloudflare service token, then its own staff account. Both stay in the tool's
+`.env` file and never in Git.
+
+**First time:** run `terraform apply` before the release that contains the gateway change.
+The release then receives `CF_ACCESS_CONTENT_AUD`. Without it, the tool's two paths answer
+403 and nothing else changes.
+
+Read the token in `infra/terraform`, with the credentials loaded (step 2 above):
+
+```bash
+terraform output -raw content_access_client_id
+```
+
+```bash
+terraform output -raw content_access_client_secret
+```
+
+**The token expires after a year.** Only the quiz tool stops then. See the date with:
+
+```bash
+terraform output -raw content_access_expires_at
+```
+
+- **Renew it:** in Cloudflare, open Zero Trust → Access controls → Service credentials →
+  Service Tokens and choose refresh on `afrourban-production-content`. The ID and secret
+  stay the same.
+- **Replace it** (for example, after a lost laptop): plan with `-replace`, check that only
+  this token and its policy change, then apply. The old token stops working. Copy the new
+  ID and secret to the tool. No release is needed.
+
+  ```bash
+  terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -replace=cloudflare_zero_trust_access_service_token.content -out=tfplan
+  ```
+
+  ```bash
+  terraform apply tfplan
+  ```
+
+  Also change the password of the tool's staff account in the Django admin.
 
 ## Checks
 

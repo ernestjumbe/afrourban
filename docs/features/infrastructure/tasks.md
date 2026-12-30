@@ -710,7 +710,7 @@ Can run at the same time as Phases 1–4 and 6.
       - **Started**: 2026-12-16 12:11:00 UTC+1
       - **Completed**: 2026-12-16 12:11:40 UTC+1
       - **Duration**: 40s
-      - **Implementation notes**: Keys `resend_dkim` (TXT `p=<key>`), `resend_spf`, `resend_mx`, as lostapp writes them from Resend's dashboard. The `rsend` CNAME is optional (`resend.return_path`, default false) because it could not be checked against AfroUrban's Resend account.
+      - **Implementation notes**: Keys `resend_dkim` (TXT `p=<key>`), `resend_spf`, `resend_mx`, as lostapp writes them from Resend's dashboard. The `rsend` CNAME is optional (`resend.return_path`, default false) because it could not be checked against AfroUrban's Resend account. **Changed 2026-12-30:** Resend's page lists CNAMEs for `send.mail` and `rsend.mail` instead of the TXT and MX, so the keys are now `resend_dkim`, `resend_send` and `resend_rsend`, and `region` and `return_path` are gone.
     - [x] 5.7 GitHub environment and generated secrets (owns `github.tf`)
       - **Generated values:** `random_password` for `secret_key` (64 characters; written as `base64encode(...)` to `SECRET_KEY`), `auth_secret` (48 characters) and `valkey_password` (48, alphanumeric).
       - **Environment:** `github_repository_environment` `production`, with `deployment_branch_policy { protected_branches = false, custom_branch_policies = true }` plus a `github_repository_environment_deployment_policy` with `tag_pattern = "v*"`. **No reviewers** (decision 2).
@@ -987,7 +987,7 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
   - [ ] 8.3 **(user)** Build the image and apply Terraform
     - `cd infra/packer && packer init droplet.pkr.hcl && packer build droplet.pkr.hcl`.
     - In `infra/terraform`: copy `backend.hcl.example` to `backend.hcl`, `production.tfvars.example` to `production.tfvars`, and `secrets.tfvars.example` to `production.secrets.tfvars`, then fill them in. Set `admin_access_emails` and `site_access_emails` to the maintainer's own email (decision 6). These files are git-ignored.
-    - Run `scripts/list-dns-records.sh afrourban.co`. Copy the existing mail records (MX, SPF, DMARC, verification TXT) into `dns_records` with their `id` (decision 5).
+    - Run `scripts/list-dns-records.sh afrourban.co`. Copy the existing records (verification TXT, DMARC, and MX and SPF if added since) into `dns_records` with their `id` (decision 5). Leave `email_dns_record_ids` empty unless the script lists Resend records.
     - `export DIGITALOCEAN_TOKEN="$AFROURBAN_DIGITALOCEAN_TOKEN" TF_VAR_cloudflare_api_token="$AFROURBAN_CLOUDFLARE_API_TOKEN"` (plus the Spaces keys and `GITHUB_TOKEN`).
     - `terraform init -backend-config=backend.hcl`, then `terraform plan -var-file=production.tfvars -var-file=production.secrets.tfvars -out=tfplan`. **Review it:** the existing records must show only `will be imported` plus comment or TTL changes. Then `terraform apply tfplan`.
     - Pin the host key: put the output of `ssh-keyscan -t ed25519 "$(terraform output -raw droplet_ip)"` into `ssh_known_hosts` and apply again.
@@ -1013,6 +1013,7 @@ Needs Phases 1–7. This phase is sequential with no parallel groups: each step 
       ```
 
       Use the live colour shown by `deploy.sh status`.
+    - Run `python manage.py legal_bootstrap` the same way. It creates the draft legal pages; releases do not run it.
     - **Waiting on**: the maintainer (follow `infra/docs/deployment.md`, One-time manual set-up).
     - **Started**: TBD
     - **Completed**: TBD

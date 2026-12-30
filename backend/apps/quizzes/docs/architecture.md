@@ -24,12 +24,13 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 
 - **Tags.** [tag_create](../services.py) trims the name and builds the slug with `slugify`. A blank name, an empty slug or a duplicate slug is a `400` on `name`. Renaming regenerates the slug. Deleting a tag removes it from quizzes and questions only. A tag that stops being a topic loses its colour.
 - **Question lifecycle.** A question is created inactive with no choices. [question_activate](../services.py) needs at least two choices and exactly one correct choice, otherwise `400` with code `question_not_ready`. On an active question, a choice change or deletion that would break that rule is rejected the same way and rolled back.
+- **Question difficulty and review notes.** `Question.difficulty` uses `QuizDifficulty` and is `NULL` when nobody has classified the question. `Question.review_notes` holds staff-only sources, explanation and warnings, up to 4000 characters. It can give away the answer, so it must never be added to a user-facing serializer; [test_review_notes_private.py](../tests/test_review_notes_private.py) checks the user routes. Both columns are nullable because the previous release still inserts questions during a blue/green deploy.
 - **Published quizzes lock questions.** Deactivating or deleting a question that sits in a published quiz is `409 question_in_published_quiz`. Deleting a question that an attempt used, or a choice an attempt selected, is `409 in_use`.
 - **Publishing.** [quiz_publish](../services.py) needs strictly more active attached questions than `question_count`, otherwise `400 quiz_pool_too_small`. Inactive questions do not count. Publish, unpublish, activate and deactivate are idempotent.
 - **Frozen structure.** While a quiz is published, changing `question_count` to a different value, attaching questions or detaching a question is `409 quiz_structure_frozen`. Title, difficulty, tags, countries and regions can still change. Unpublishing lifts the lock.
 - **Deleting quizzes.** A quiz with attempts cannot be deleted (`409 in_use`).
 - **Choices.** Exactly one of text and image. Supplying text on update clears the image and the reverse. Setting `is_correct` clears the other correct choice in the same transaction.
-- **Atomicity and logging.** Services use `transaction.atomic()`, call `full_clean()` and log each outcome through `log_quiz_outcome`. `Question.text` is a `TextField`, so the 1000-character limit is checked in the question services.
+- **Atomicity and logging.** Services use `transaction.atomic()`, call `full_clean()` and log each outcome through `log_quiz_outcome`. `Question.text` is a `TextField`, so the 1000-character limit is checked in the question services, as is the 4000-character limit of `review_notes`.
 
 ### Topics and "General"
 
@@ -48,7 +49,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 - **Views.** One `Admin*Api` class per route group in [apis.py](../apis.py). Each lists a `required_permissions` entry for every method it implements, for example `POST` to `quizzes.add_quiz`. Attach, detach, publish and unpublish need `change_quiz`; activate and deactivate need `change_question`; choice routes use the choice model permissions.
 - **Access.** The scope is staff: `is_staff` plus the Django model permission, or a superuser. A non-staff user who holds the permission is still denied. `HasPermission` decides with `user.has_perm()`; the JWT carries no permissions.
 - **Fail closed.** [StaffModelPermissionMixin](../permissions.py) returns `users.__unmapped__` for an unmapped method so `HasPermission` never allows it.
-- **Lists.** Every list returns `count`, `next`, `previous`, `results`, with `page` (default 1) and `page_size` (default 20, capped at 100). The `tags` filter means "has all of these tags". The tag list has a `kind` filter.
+- **Lists.** Every list returns `count`, `next`, `previous`, `results`, with `page` (default 1) and `page_size` (default 20, capped at 100). The `tags` filter means "has all of these tags". The tag list has a `kind` filter. The question list also filters by `difficulty`; questions without one never match.
 - **Places.** Quizzes accept `country_codes` and `region_codes`. An unknown code is a `400` on that field. Leaving a field out of a `PATCH` changes nothing, and an empty list clears it. An empty `PATCH` on a tag changes nothing either.
 - **Errors.** Coded errors appear as a top-level `code` in the Problem Details body. Detach of a question that is not attached is a `404`.
 - **Schema.** `config/api_schema.py` classifies `/api/v1/admin/quizzes/` as `staff`.
@@ -154,7 +155,7 @@ Staff send `image_upload_id` of a finished upload with the kind `quiz_choice`. [
 | Model | Purpose | Key constraints |
 | --- | --- | --- |
 | `Tag` | Label for quizzes and questions, with kind, colour and position | unique `slug`, `quizzes_tag_one_default`, `quizzes_tag_default_is_topic`, `quizzes_tag_colour_only_for_topics` |
-| `Question` | Prompt, time limit, active flag, tags | `quizzes_question_time_limit_range` (5 to 3600) |
+| `Question` | Prompt, time limit, optional difficulty, staff-only review notes, active flag, tags | `quizzes_question_time_limit_range` (5 to 3600) |
 | `Choice` | One option of a question | `quizzes_choice_text_xor_image`, `quizzes_choice_one_correct_per_question` |
 | `Quiz` | Title, difficulty, question count, published flag, tags, countries, regions | `quizzes_quiz_question_count_min` |
 | `QuizQuestion` | Quiz and question link | `quizzes_quizquestion_unique` |
