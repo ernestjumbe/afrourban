@@ -102,7 +102,8 @@ Design: [infrastructure design](../../docs/features/infrastructure/design.md) ·
   backend secrets (`tests/test_keys.py`).
 - The public hostnames only ever reach the frontend; Django is reachable from outside
   only on the admin hostname, behind Cloudflare Access: `/admin/`, the Wagtail CMS
-  (`/cms/`, `/documents/`) and `/static/`.
+  (`/cms/`, `/documents/`), `/static/`, and two API paths for the quiz tool
+  (`/api/v1/admin/quizzes/…`, `/api/v1/auth/token/`) with its own service token.
 - Production deploys only from `v*` tags: the GitHub `production` environment admits
   nothing else, with no reviewers. CD and Rollback must be run from a `v*` tag. Images
   are tagged `sha-<commit>`, built once and reused by re-runs and rollbacks.

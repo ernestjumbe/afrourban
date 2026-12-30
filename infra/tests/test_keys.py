@@ -49,6 +49,8 @@ def test_backend_keys_match_the_shared_contract():
         "RESEND_API_KEY", "DEFAULT_FROM_EMAIL", "USERS_EMAIL_VERIFICATION_BASE_URL",
     }
     assert {"SENTRY_DSN", "SQL_SSLMODE", "GUNICORN_WORKERS"} <= set(keys) - required
+    # Without it, the quiz tool's API paths answer 403 on the admin hostname.
+    assert "CF_ACCESS_CONTENT_AUD" in set(keys) - required
     # Without them, address search is off and nothing else changes.
     assert {"GEOAPIFY_API_KEY", "GEOAPIFY_DAILY_LIMIT"} <= set(keys) - required
 

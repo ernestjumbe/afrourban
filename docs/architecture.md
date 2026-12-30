@@ -53,13 +53,14 @@ listens on the internet: Cloudflare reaches it through an outbound tunnel.
 Browser ─HTTPS─► Cloudflare (DNS, TLS, Access) ─tunnel─► cloudflared ─► gateway (nginx)
                                                                           │ live colour
                                     afrourban.co, www ──► frontend (Next.js) ─► backend (Django)
-                                    admin.afrourban.co ─► backend /admin/ only
+                                    admin.afrourban.co ─► backend: staff paths only
 backend, Celery ─► managed PostgreSQL 17 (VPC) · Valkey (in the swarm) · Spaces (media) · Resend · Geoapify
 ```
 
 - **The BFF boundary holds at the edge.** The public hostnames are routed only to the
   Next.js server. Django is reachable from outside only on the admin hostname, behind
-  Cloudflare Access, and only for `/admin/` and `/static/`. The frontend calls Django
+  Cloudflare Access: for `/admin/`, `/cms/`, `/documents/` and `/static/`, and for the staff
+  quiz API and its sign-in, which the quiz tool (`afrourban-content`) uses with its own service token. The frontend calls Django
   inside the swarm at `http://backend:8000/api/v1`.
 - **Images do not pass through the BFF.** This is the one exception. A server action asks Django for a signed
   form, and the browser sends the file to Spaces with it. A private original becomes two public files in the

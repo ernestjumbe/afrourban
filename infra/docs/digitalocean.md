@@ -50,11 +50,12 @@ Droplet afrourban-production-app (reserved IP)            Docker Swarm: gateway,
   - The app's daily image cleanup removes every version of an image it deletes, so those
     cannot be recovered from old versions
     ([design](../../docs/features/image-uploads/design.md)).
-- **Cloudflare** (`cloudflare.tf`, `access.tf`, `admin_access.tf`, `site_access.tf`,
+- **Cloudflare** (`cloudflare.tf`, `access.tf`, `admin_access.tf`, `content_access.tf`, `site_access.tf`,
   `email_dns.tf`): a tunnel whose routes send `afrourban.co`, `www` and `admin` to the
   gateway; their CNAME records; zone settings (SSL Full, Always Use HTTPS, TLS 1.2+);
-  Access applications for the admin host and, before launch, the whole site; a service
-  token that lets deploy checks through; the Resend DNS records for `mail.afrourban.co`.
+  Access applications for the admin host, the quiz tool's API paths and, before launch,
+  the whole site; a service token that lets deploy checks through and one for the quiz
+  tool; the Resend DNS records for `mail.afrourban.co`.
 - **GitHub** (`github.tf`): the `production` environment (no reviewers; only `v*` tags,
   no branch, may enter it), with every secret and variable the deploy needs, including
   generated `SECRET_KEY`, `AUTH_SECRET` and the Valkey password.
@@ -248,6 +249,7 @@ under the repository's Settings → Environments → production. Useful outputs:
 | `admin_access_aud` | the backend's `CF_ACCESS_ADMIN_AUD` (already in GitHub) |
 | `media_base_url` | where uploaded files are served from |
 | `deploy_access_client_id`, `deploy_access_client_secret` | the deploy service token, for checking the site by hand while it is behind Access (the secret prints only with `-raw`) |
+| `content_access_client_id`, `content_access_client_secret`, `content_access_expires_at` | the quiz tool's service token and its end date ([quiz tool access](deployment.md#quiz-tool-access)) |
 
 ## 3. Re-apply hardening to the live droplet
 

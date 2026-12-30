@@ -106,10 +106,44 @@ run "defaults" {
   }
 
   assert {
+    condition = toset([for d in cloudflare_zero_trust_access_application.content.destinations : d.uri]) == toset([
+      "admin.afrourban.co/api/v1/admin/quizzes", "admin.afrourban.co/api/v1/auth/token",
+    ])
+    error_message = "The quiz tool may reach only the staff quiz API and its sign-in."
+  }
+
+  assert {
+    condition = (
+      [for p in cloudflare_zero_trust_access_application.content.policies : p.id] == [cloudflare_zero_trust_access_policy.content.id] &&
+      cloudflare_zero_trust_access_policy.content.decision == "non_identity" &&
+      [for i in cloudflare_zero_trust_access_policy.content.include : i.service_token.token_id] == [cloudflare_zero_trust_access_service_token.content.id]
+    )
+    error_message = "Only the quiz tool's own service token may open its paths."
+  }
+
+  assert {
+    condition     = [for p in cloudflare_zero_trust_access_application.admin.policies : p.id] == [cloudflare_zero_trust_access_policy.admin_staff.id]
+    error_message = "The admin must stay open to staff emails only, never to a service token."
+  }
+
+  assert {
+    condition = (
+      cloudflare_zero_trust_access_service_token.content.id != cloudflare_zero_trust_access_service_token.deploy.id &&
+      cloudflare_zero_trust_access_service_token.content.duration == "8760h"
+    )
+    error_message = "The quiz tool needs its own token, and it must expire."
+  }
+
+  assert {
+    condition     = local.generated_secrets.CF_ACCESS_CONTENT_AUD == cloudflare_zero_trust_access_application.content.aud
+    error_message = "The backend must check the quiz tool's own audience."
+  }
+
+  assert {
     condition = local.secret_names == toset([
       "SECRET_KEY", "AUTH_SECRET", "SQL_PASSWORD", "VALKEY_PASSWORD", "REDIS_URL",
       "CELERY_BROKER_URL", "CELERY_RESULT_BACKEND", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-      "CF_ACCESS_ADMIN_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
+      "CF_ACCESS_ADMIN_AUD", "CF_ACCESS_CONTENT_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
       "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET", "RESEND_API_KEY",
     ])
     error_message = "Secret names must match Shared contracts (blank Sentry DSNs are skipped)."

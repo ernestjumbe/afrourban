@@ -107,6 +107,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 ADMIN_HOSTNAME = get_secret("ADMIN_HOSTNAME")
 CF_ACCESS_TEAM_DOMAIN = get_secret("CF_ACCESS_TEAM_DOMAIN")
 CF_ACCESS_ADMIN_AUD = get_secret("CF_ACCESS_ADMIN_AUD")
+# The quiz tool's own Access application. Optional: without it those paths answer 403 on
+# the admin hostname and nothing else changes.
+CF_ACCESS_CONTENT_AUD = get_secret("CF_ACCESS_CONTENT_AUD")
 validate_admin_access_settings(
     ADMIN_HOSTNAME, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_ADMIN_AUD
 )
