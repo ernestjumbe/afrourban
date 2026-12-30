@@ -6,14 +6,16 @@ import { RegistrationIntro } from './_components/RegistrationIntro';
 
 export const metadata = pageMetadata('registration');
 
+// Render on every request. The image is built without Django, so a prerendered page
+// has no Terms version and Django refuses every registration sent from it. The Terms
+// themselves are still cached for five minutes (`fetchLegalPage`).
+export const dynamic = 'force-dynamic';
+
 /**
  * Registration page — `/registration`
  *
  * Sign-up page (recipe in `guide/RECIPES.md`): what an account gives you on
  * the left, the form on the right. The page shell comes from the root layout.
- *
- * Re-rendered at most every five minutes (the legal page fetch revalidates),
- * so a newly published Terms version reaches the form quickly.
  */
 export default async function RegistrationPage() {
     // The Terms version shown here is sent with the registration, so Django
