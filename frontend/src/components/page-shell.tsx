@@ -9,7 +9,7 @@ import { SiteNavigation } from '@/components/site-navigation';
 import { useTheme } from '@/components/use-theme';
 import { openCookieSettings } from '@/lib/cookie-consent';
 import { EVENTS_AND_BRAND_SPACES_ENABLED } from '@/lib/features';
-import { getVisibleNavigationItems, legalNavigation, siteShell, type SiteNavigationItem } from '@/lib/site-config';
+import { getVisibleNavigationItems, legalNavigation, siteShell, socialLinks, type SiteNavigationItem } from '@/lib/site-config';
 import { GTM_ID } from '@/lib/tag-manager';
 
 type PageShellProps = {
@@ -31,15 +31,26 @@ function SiteFooter({ wordmark, items, releaseId }: { wordmark: string; items: S
                         </Link>
                         <p className="site-footer__tagline">{siteShell.tagline}</p>
                     </div>
-                    <nav aria-label="Footer">
-                        <ul className="site-footer__links">
-                            {items.map((item) => (
-                                <li key={item.href}>
-                                    <Link href={item.href}>{item.label}</Link>
-                                </li>
-                            ))}
-                        </ul>
-                    </nav>
+                    <div className="site-footer__navs">
+                        <nav aria-label="Footer">
+                            <ul className="site-footer__links">
+                                {items.map((item) => (
+                                    <li key={item.href}>
+                                        <Link href={item.href}>{item.label}</Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </nav>
+                        <nav aria-label="Social media">
+                            <ul className="site-footer__links">
+                                {socialLinks.map((link) => (
+                                    <li key={link.href}>
+                                        <a href={link.href}>{link.label}</a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </nav>
+                    </div>
                 </div>
                 <div className="site-footer__bottom">
                     <nav aria-label="Legal">

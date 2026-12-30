@@ -30,6 +30,15 @@ export const legalNavigation: ReadonlyArray<{ slug: 'terms' | 'privacy' | 'cooki
     { slug: 'cookies', label: 'Cookie Policy', href: '/legal/cookies' },
 ];
 
+/** AfroUrban's own profiles, linked from the footer. */
+export const socialLinks: ReadonlyArray<SiteNavigationItem> = [
+    { label: 'Instagram', href: 'https://www.instagram.com/afrourbandk' },
+    { label: 'TikTok', href: 'https://www.tiktok.com/@afrourban' },
+    { label: 'Facebook', href: 'https://www.facebook.com/afrourbandk' },
+    { label: 'YouTube', href: 'https://www.youtube.com/@afrourban6151' },
+    { label: 'X', href: 'https://x.com/afrourbanco' },
+];
+
 export const siteExtensionPoints = {
     authRoutePrefixes: ['/account', '/notifications', '/saved', '/settings'],
     bffRoutePrefix: '/api',

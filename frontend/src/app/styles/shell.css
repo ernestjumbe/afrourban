@@ -296,6 +296,11 @@
     text-wrap: balance;
 }
 
+.site-footer__navs {
+    display: grid;
+    gap: 4px;
+}
+
 .site-footer__links {
     display: flex;
     flex-wrap: wrap;
