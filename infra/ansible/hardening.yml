@@ -10,3 +10,8 @@
     DEBIAN_FRONTEND: noninteractive
   roles:
     - role: hardening
+    # Live hosts only: an image build must end with the hardening role's cleanup. New droplets
+    # get this role from swarm.yml.
+    - role: clamav_on_demand
+      when: not (hardening_image_build | default(false) | bool)
+      tags: [hardening_clamav, hardening_system]

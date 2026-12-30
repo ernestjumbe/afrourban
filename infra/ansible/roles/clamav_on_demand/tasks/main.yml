@@ -1,0 +1,55 @@
+---
+# Runs clamd only for the daily scan. Must come after the hardening role, which enables and
+# starts clamd and must stay identical to lostapp's copy.
+- name: Create the ClamAV drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [clamav-daemon.service, clamav-daemon.socket]
+
+- name: Install the ClamAV drop-ins
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.unit }}.d/zz-afrourban.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: clamav-daemon.conf, unit: clamav-daemon.service }
+    - { src: clamav-daemon-socket.conf, unit: clamav-daemon.socket }
+
+# Reloading beside the old signatures would need twice the memory.
+- name: Unload the old signatures before loading new ones
+  ansible.builtin.lineinfile:
+    path: /etc/clamav/clamd.conf
+    regexp: '^ConcurrentDatabaseReload\s'
+    line: ConcurrentDatabaseReload false
+
+# The hardening role sets 4. Each thread can unpack a large file in memory, and 4 at once
+# came within 50 MB of MemoryMax. The droplet has 2 CPUs, so 2 is as fast.
+- name: Scan two files at a time
+  ansible.builtin.lineinfile:
+    path: /etc/clamav/clamd.conf
+    regexp: '^MaxThreads\s'
+    line: MaxThreads 2
+
+# Any error makes the scan fail. clamd's own temporary files vanish during the scan, and
+# Postfix's directories hold only sockets and devices, which cannot be scanned.
+- name: Skip what always gives errors
+  ansible.builtin.lineinfile:
+    path: /etc/clamav/clamd.conf
+    line: "ExcludePath {{ item }}"
+  loop:
+    - '^/tmp/clamav-[0-9a-f]{32}\.tmp$'
+    - ^/var/spool/postfix/(dev|private|public)/
+
+- name: Keep clamd off outside the daily scan
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  loop: [clamav-daemon.socket, clamav-daemon.service]

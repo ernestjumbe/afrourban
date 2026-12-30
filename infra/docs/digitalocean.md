@@ -278,6 +278,22 @@ overlay pool `10.200.0.0/16` (outside AfroUrban's VPC `10.120.32.0/20`), creates
 `deploy` user whose key can only run `docker system dial-stdio`, installs a weekly
 prune of unused images, and re-renders the sshd configuration so `deploy` is allowed.
 
+### Virus scanner
+
+The hardening role installs ClamAV, and `ansible/roles/clamav_on_demand` changes how it
+runs. clamd needs 1 to 1.4 GB, so it runs only during the daily scan (`clamav-scan.timer`,
+starting between 00:00 and 04:00 UTC, about half an hour) and is stopped the rest of the
+day: `inactive` is normal. The role also turns off the hardening role's systemd sandbox for
+clamd, which made AppArmor block its socket ("Not listening on any interfaces"). Apply only
+this part with:
+
+```bash
+ansible-playbook swarm.yml -i inventory/production.ini --tags hardening_clamav
+```
+
+Scans skip Docker's directories, so they cover the host and not the containers. Results are
+in `/var/log/clamav/scan-*.log`; nobody is notified.
+
 ## Checks
 
 From the repository root:

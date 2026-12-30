@@ -20,6 +20,9 @@
     - role: do_agent
     - role: docker
     - role: swarm_host
+    # The image leaves clamd enabled; droplets run it only for the daily scan.
+    - role: clamav_on_demand
+      tags: [hardening_clamav]
   tasks:
     # AllowUsers in the sshd drop-in must list the deploy user (group_vars/all.yml).
     - name: Re-render the hardened sshd configuration

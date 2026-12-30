@@ -89,6 +89,7 @@ Droplet `s-2vcpu-4gb`. Memory **limits** (ceilings, not reservations):
 | Standby colour (no worker or beat) | ≈ 2 GB |
 | Valkey (`maxmemory 256mb`) | 384M |
 | Edge: gateway 2 × 128M, cloudflared 2 × 128M | 512M |
+| Virus scanner, only during the daily scan ([details](digitalocean.md#virus-scanner)) | 1.5 GB, uses 1 to 1.4 GB |
 
 The limits add up to more than 4 GB, but the processes use far less than their limits
 when idle. `STANDBY=running` is the default. If the droplet's memory graphs show
