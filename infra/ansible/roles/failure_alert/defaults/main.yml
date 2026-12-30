@@ -1,0 +1,7 @@
+---
+failure_alert_units: [clamav-scan.service, aide-check.service, openscap-scan.service]
+failure_alert_from: AfroUrban server <alerts@mail.afrourban.co>
+# Read on the Ansible controller; the repository is public, so neither belongs in it. Leave
+# them unset to keep what the server already has.
+failure_alert_to: "{{ lookup('ansible.builtin.env', 'AFROURBAN_ALERT_EMAIL') }}"
+failure_alert_key: "{{ lookup('ansible.builtin.env', 'AFROURBAN_ALERT_RESEND_KEY') }}"
