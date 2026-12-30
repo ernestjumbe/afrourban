@@ -28,6 +28,9 @@ The users app owns authentication identity and account lifecycle. [Routes](../ur
   - For staff who are not superusers, `is_superuser` is read-only, and a superuser's account can be looked at but not changed or deleted. Its password page answers `403`, because Django asks `has_change_permission` there too.
   - Adding a permission or role that they do not hold is an error on that field. What is already there may stay or be removed.
   - **Limit:** staff with `users.change_customuser` can still set the password and email address of other staff who are not superusers, and so sign in as someone who holds more than they do. Give that permission only to people you trust with every staff account.
+- **Only superusers manage users and roles in the CMS.** Wagtail has its own pages for them at `/cms/users/` and `/cms/groups/`. [cms.py](../cms.py) gives those pages, and the actions in the user list, a policy that allows only superusers. Other staff use the Django admin, whatever permissions they hold.
+  - [CmsUsersConfig](../cms_config.py) replaces `wagtail.users` in `INSTALLED_APPS`, and [wagtail_hooks.py](../wagtail_hooks.py) replaces the list actions.
+  - Everyone with CMS access can still change their own name, email address and password at `/cms/account/`.
 
 ## Component relationships
 
