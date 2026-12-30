@@ -21,11 +21,13 @@ cmd_switch
 """
 
 
-def swap(standby: str) -> list[str]:
+def swap(tmp_path: Path, standby: str) -> list[str]:
     source = SCRIPT.read_text().rstrip()
     assert source.endswith('main "$@"')
+    script = tmp_path / "swap.sh"
+    script.write_text(source.removesuffix('main "$@"') + STUBS)
     result = subprocess.run(
-        ["bash", "-c", source.removesuffix('main "$@"') + STUBS],
+        ["bash", str(script)],
         env={"PATH": os.environ["PATH"], "STANDBY": standby},
         capture_output=True,
         text=True,
@@ -42,11 +44,11 @@ def parked(lines: list[str]) -> list[str]:
     ]
 
 
-def test_swap_parks_the_old_colour() -> None:
-    lines = swap("stopped")
+def test_swap_parks_the_old_colour(tmp_path: Path) -> None:
+    lines = swap(tmp_path, "stopped")
     assert len(parked(lines)) == 1
     assert "green_frontend=0" in parked(lines)[0]
 
 
-def test_swap_keeps_a_running_standby() -> None:
-    assert parked(swap("running")) == []
+def test_swap_keeps_a_running_standby(tmp_path: Path) -> None:
+    assert parked(swap(tmp_path, "running")) == []
