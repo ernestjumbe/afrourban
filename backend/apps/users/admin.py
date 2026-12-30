@@ -37,6 +37,15 @@ def _refusal_as_form_error() -> Iterator[None]:
         raise ValidationError(str(error.detail)) from error
 
 
+def _may_change_account(request: Any, user: Any) -> bool:
+    """Return whether the signed-in person may change this account."""
+    try:
+        user_change_check(actor=request.user, user=user)
+    except ApiPermissionDenied:
+        return False
+    return True
+
+
 class CustomUserCreationForm(AdminUserCreationForm):
     def clean_username(self) -> str:
         return username_clean(self.cleaned_data["username"], user_id=None)
@@ -169,13 +178,7 @@ class CustomUserAdmin(HidePrivateRelationsMixin, BaseUserAdmin):
 
     @staticmethod
     def _may_change(request: Any, obj: Any) -> bool:
-        if obj is None:
-            return True
-        try:
-            user_change_check(actor=request.user, user=obj)
-        except ApiPermissionDenied:
-            return False
-        return True
+        return obj is None or _may_change_account(request, obj)
 
 
 admin.site.unregister(Group)
@@ -195,6 +198,13 @@ class RoleAdmin(BaseGroupAdmin):
 
 @admin.register(WebAuthnCredential)
 class WebAuthnCredentialAdmin(admin.ModelAdmin):
+    """Admin for passkeys, which sign in the account they belong to.
+
+    Nobody can add one or give it to another account: only the person who holds the
+    device can register it. The passkeys of a superuser follow the rules of their
+    account, so other staff can only look at them.
+    """
+
     list_display = (
         "id",
         "user",
@@ -206,13 +216,30 @@ class WebAuthnCredentialAdmin(admin.ModelAdmin):
     list_filter = ("is_enabled", "created_at")
     search_fields = ("user__email", "device_label")
     readonly_fields = (
+        "user",
         "credential_id",
         "public_key",
         "sign_count",
         "webauthn_user_id",
         "created_at",
     )
-    raw_id_fields = ("user",)
+
+    def has_add_permission(self, request: Any) -> bool:
+        return False
+
+    def has_change_permission(self, request: Any, obj: Any = None) -> bool:
+        return super().has_change_permission(request, obj) and self._may_change(
+            request, obj
+        )
+
+    def has_delete_permission(self, request: Any, obj: Any = None) -> bool:
+        return super().has_delete_permission(request, obj) and self._may_change(
+            request, obj
+        )
+
+    @staticmethod
+    def _may_change(request: Any, obj: Any) -> bool:
+        return obj is None or _may_change_account(request, obj.user)
 
 
 @admin.register(AccountDeletionRequest)
