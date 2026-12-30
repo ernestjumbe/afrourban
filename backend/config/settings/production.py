@@ -107,6 +107,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 ADMIN_HOSTNAME = get_secret("ADMIN_HOSTNAME")
 CF_ACCESS_TEAM_DOMAIN = get_secret("CF_ACCESS_TEAM_DOMAIN")
 CF_ACCESS_ADMIN_AUD = get_secret("CF_ACCESS_ADMIN_AUD")
+# The quiz tool's own Access application. Optional: without it those paths answer 403 on
+# the admin hostname and nothing else changes.
+CF_ACCESS_CONTENT_AUD = get_secret("CF_ACCESS_CONTENT_AUD")
 validate_admin_access_settings(
     ADMIN_HOSTNAME, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_ADMIN_AUD
 )
@@ -162,7 +165,8 @@ IMAGE_UPLOAD_DIRECT = True
 # ------------------------------------------------------------------ email (Resend over SMTP)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.resend.com"
-EMAIL_PORT = 587
+# DigitalOcean blocks 25, 465 and 587 on droplets. 2587 is Resend's other STARTTLS port.
+EMAIL_PORT = 2587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = "resend"
 EMAIL_HOST_PASSWORD = get_secret("RESEND_API_KEY")

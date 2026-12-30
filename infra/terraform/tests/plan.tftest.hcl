@@ -88,6 +88,14 @@ run "defaults" {
   }
 
   assert {
+    condition = (
+      contains([for r in digitalocean_firewall.app.outbound_rule : r.port_range if r.protocol == "tcp"], "2587") &&
+      length([for r in digitalocean_firewall.app.outbound_rule : r if contains(["25", "465", "587"], r.port_range)]) == 0
+    )
+    error_message = "Email must leave on 2587: DigitalOcean blocks 25, 465 and 587 on droplets."
+  }
+
+  assert {
     condition     = toset(keys(cloudflare_dns_record.app)) == toset(["afrourban.co", "www.afrourban.co", "admin.afrourban.co"])
     error_message = "Tunnel records must cover the apex, www and admin."
   }
@@ -98,10 +106,44 @@ run "defaults" {
   }
 
   assert {
+    condition = toset([for d in cloudflare_zero_trust_access_application.content.destinations : d.uri]) == toset([
+      "admin.afrourban.co/api/v1/admin/quizzes", "admin.afrourban.co/api/v1/auth/token",
+    ])
+    error_message = "The quiz tool may reach only the staff quiz API and its sign-in."
+  }
+
+  assert {
+    condition = (
+      [for p in cloudflare_zero_trust_access_application.content.policies : p.id] == [cloudflare_zero_trust_access_policy.content.id] &&
+      cloudflare_zero_trust_access_policy.content.decision == "non_identity" &&
+      [for i in cloudflare_zero_trust_access_policy.content.include : i.service_token.token_id] == [cloudflare_zero_trust_access_service_token.content.id]
+    )
+    error_message = "Only the quiz tool's own service token may open its paths."
+  }
+
+  assert {
+    condition     = [for p in cloudflare_zero_trust_access_application.admin.policies : p.id] == [cloudflare_zero_trust_access_policy.admin_staff.id]
+    error_message = "The admin must stay open to staff emails only, never to a service token."
+  }
+
+  assert {
+    condition = (
+      cloudflare_zero_trust_access_service_token.content.id != cloudflare_zero_trust_access_service_token.deploy.id &&
+      cloudflare_zero_trust_access_service_token.content.duration == "8760h"
+    )
+    error_message = "The quiz tool needs its own token, and it must expire."
+  }
+
+  assert {
+    condition     = local.generated_secrets.CF_ACCESS_CONTENT_AUD == cloudflare_zero_trust_access_application.content.aud
+    error_message = "The backend must check the quiz tool's own audience."
+  }
+
+  assert {
     condition = local.secret_names == toset([
       "SECRET_KEY", "AUTH_SECRET", "SQL_PASSWORD", "VALKEY_PASSWORD", "REDIS_URL",
       "CELERY_BROKER_URL", "CELERY_RESULT_BACKEND", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-      "CF_ACCESS_ADMIN_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
+      "CF_ACCESS_ADMIN_AUD", "CF_ACCESS_CONTENT_AUD", "DEPLOY_SSH_KEY", "DEPLOY_FIREWALL_TOKEN", "CLOUDFLARE_TUNNEL_TOKEN",
       "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET", "RESEND_API_KEY",
     ])
     error_message = "Secret names must match Shared contracts (blank Sentry DSNs are skipped)."
@@ -128,8 +170,18 @@ run "defaults" {
   }
 
   assert {
-    condition     = toset(keys(cloudflare_dns_record.email)) == toset(["resend_dkim", "resend_spf", "resend_mx"])
-    error_message = "Resend records: DKIM, SPF and bounce MX (no rsend CNAME unless return_path)."
+    condition     = toset(keys(cloudflare_dns_record.email)) == toset(["resend_dkim", "resend_send", "resend_rsend"])
+    error_message = "Resend records: DKIM and the send and rsend CNAMEs."
+  }
+
+  assert {
+    condition = {
+      for key, record in cloudflare_dns_record.email : key => "${record.name} ${record.type} ${record.content}" if key != "resend_dkim"
+      } == {
+      resend_send  = "send.mail.afrourban.co CNAME send.forge.rmta.net"
+      resend_rsend = "rsend.mail.afrourban.co CNAME rsend-euw1.forge.rmta.net"
+    }
+    error_message = "The send and rsend CNAMEs must match what Resend lists for the domain."
   }
 
   assert {

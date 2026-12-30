@@ -1,24 +1,22 @@
 # DNS for the Resend sending domain (var.resend, e.g. mail.afrourban.co) in the Cloudflare
-# zone. Resend signs with DKIM on <domain> and sends bounces to send.<domain> (SPF and MX).
+# zone. The domain is on Forge, Resend's newest sending infrastructure: DKIM on <domain>,
+# and CNAMEs on send.<domain> and rsend.<domain> that lead to Resend's own SPF and MX. A CNAME
+# cannot share its name with other records, so send.<domain> must have no TXT or MX.
 # Resend has no Terraform provider: the values come from the domain's page in AfroUrban's
 # Resend account, and the domain itself is added there by hand. Check the names below match
 # that page before the first apply.
 #
-# The records already exist (design decision 5): put their IDs in email_dns_record_ids and
-# Terraform adopts them; the first plan then shows imports and at most a comment change.
+# Terraform creates these records. If they already exist in the zone, put their IDs in
+# email_dns_record_ids and Terraform adopts them; the first plan then shows imports and at
+# most a comment change.
 # Apex mail records (MX, SPF, DMARC) are not generated here: adopt them through dns_records.
 
 locals {
-  resend_dns = var.resend == null ? {} : merge(
-    {
-      resend_dkim = { name = "resend._domainkey.${var.resend.domain}", type = "TXT", content = "p=${var.resend.dkim_public_key}", priority = null }
-      resend_spf  = { name = "send.${var.resend.domain}", type = "TXT", content = "v=spf1 include:amazonses.com ~all", priority = null }
-      resend_mx   = { name = "send.${var.resend.domain}", type = "MX", content = "feedback-smtp.${var.resend.region}.amazonses.com", priority = 10 }
-    },
-    var.resend.return_path ? {
-      resend_rsend = { name = "rsend.${var.resend.domain}", type = "CNAME", content = "send.forge.rmta.net", priority = null }
-    } : {},
-  )
+  resend_dns = var.resend == null ? {} : {
+    resend_dkim  = { name = "resend._domainkey.${var.resend.domain}", type = "TXT", content = "p=${var.resend.dkim_public_key}" }
+    resend_send  = { name = "send.${var.resend.domain}", type = "CNAME", content = var.resend.send_target }
+    resend_rsend = { name = "rsend.${var.resend.domain}", type = "CNAME", content = var.resend.rsend_target }
+  }
 }
 
 # Records that already exist in the zone are adopted by id, not created (same as
@@ -37,9 +35,8 @@ resource "cloudflare_dns_record" "email" {
   type    = each.value.type
   # Cloudflare stores TXT content quoted, in strings of at most 255 characters (a 2048-bit
   # DKIM key needs two).
-  content  = each.value.type == "TXT" ? format("\"%s\"", join("\" \"", regexall(".{1,255}", each.value.content))) : each.value.content
-  priority = each.value.priority
-  ttl      = 1 # automatic
-  proxied  = false
-  comment  = "AfroUrban ${each.key} (Terraform: infra/terraform)"
+  content = each.value.type == "TXT" ? format("\"%s\"", join("\" \"", regexall(".{1,255}", each.value.content))) : each.value.content
+  ttl     = 1 # automatic
+  proxied = false
+  comment = "AfroUrban ${each.key} (Terraform: infra/terraform)"
 }

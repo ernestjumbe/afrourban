@@ -124,6 +124,11 @@ class AdminQuestionListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerial
         default=None,
         help_text="Filter by active state.",
     )
+    difficulty = serializers.ChoiceField(
+        choices=QuizDifficulty.choices,
+        required=False,
+        help_text="Filter to one difficulty. Questions without one never match.",
+    )
     quiz_id = serializers.IntegerField(
         required=False,
         min_value=1,
@@ -217,6 +222,10 @@ class AdminQuestionSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     text = serializers.CharField(read_only=True)
     time_limit_seconds = serializers.IntegerField(read_only=True)
+    difficulty = serializers.ChoiceField(
+        choices=QuizDifficulty.choices, read_only=True, allow_null=True
+    )
+    review_notes = serializers.CharField(read_only=True, allow_null=True)
     is_active = serializers.BooleanField(read_only=True)
     tags = AdminTagSerializer(many=True, read_only=True)
     choices = AdminChoiceSerializer(many=True, read_only=True)
@@ -342,6 +351,19 @@ class AdminQuestionCreateInputSerializer(serializers.Serializer):
     time_limit_seconds = serializers.IntegerField(
         min_value=TIME_LIMIT_MIN_SECONDS,
         max_value=TIME_LIMIT_MAX_SECONDS,
+    )
+    difficulty = serializers.ChoiceField(
+        choices=QuizDifficulty.choices,
+        required=False,
+        allow_null=True,
+        help_text="Difficulty level. Null means not classified.",
+    )
+    review_notes = serializers.CharField(
+        max_length=Question.REVIEW_NOTES_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Staff-only sources, explanation and warnings. Never shown to users.",
     )
     tag_ids = _tag_ids_field()
 

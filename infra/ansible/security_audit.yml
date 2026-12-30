@@ -90,7 +90,7 @@
         - unattended-upgrades
         - auditd
         - aide-check.timer
-        - clamav-daemon
+        - clamav-scan.timer
         - clamav-freshclam
         - fail2ban
 
@@ -135,7 +135,7 @@
       loop:
         - auditd
         - apparmor
-        - clamav-daemon
+        - clamav-scan.timer
         - clamav-freshclam
         - ufw
         - fail2ban

@@ -118,3 +118,21 @@ output "deploy_access_client_secret" {
   value       = cloudflare_zero_trust_access_service_token.deploy.client_secret
   sensitive   = true
 }
+
+# The quiz tool's service token, for its .env file (infra/docs/deployment.md, "Quiz tool
+# access"). The secret prints only with -raw.
+output "content_access_client_id" {
+  description = "Client ID of the quiz tool's service token (CF-Access-Client-Id header)."
+  value       = cloudflare_zero_trust_access_service_token.content.client_id
+}
+
+output "content_access_client_secret" {
+  description = "Client secret of the quiz tool's service token (CF-Access-Client-Secret header)."
+  value       = cloudflare_zero_trust_access_service_token.content.client_secret
+  sensitive   = true
+}
+
+output "content_access_expires_at" {
+  description = "When the quiz tool's service token stops working."
+  value       = cloudflare_zero_trust_access_service_token.content.expires_at
+}

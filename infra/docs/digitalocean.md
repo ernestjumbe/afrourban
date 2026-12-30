@@ -33,7 +33,7 @@ Droplet afrourban-production-app (reserved IP)            Docker Swarm: gateway,
   `afrourban-production-app`, `s-2vcpu-4gb`, monitoring on, reserved IP, no backups
   (`droplet_backups`). A newer snapshot never replaces it by itself.
 - **Firewalls** (`network.tf`, `deploy.tf`): the main one allows inbound SSH from
-  `trusted_ssh_cidrs` only. Outbound: HTTP(S), SMTP submission (587, Resend), DNS, NTP,
+  `trusted_ssh_cidrs` only. Outbound: HTTP(S), SMTP submission (2587, Resend), DNS, NTP,
   the tunnel (7844) and PostgreSQL (25060) inside the VPC. The deploy firewall starts
   empty; the deploy workflow adds its runner's address for the length of a deploy.
 - **PostgreSQL** (`databases.tf`): version 17, `db-s-1vcpu-1gb`, private network; its
@@ -50,11 +50,12 @@ Droplet afrourban-production-app (reserved IP)            Docker Swarm: gateway,
   - The app's daily image cleanup removes every version of an image it deletes, so those
     cannot be recovered from old versions
     ([design](../../docs/features/image-uploads/design.md)).
-- **Cloudflare** (`cloudflare.tf`, `access.tf`, `admin_access.tf`, `site_access.tf`,
+- **Cloudflare** (`cloudflare.tf`, `access.tf`, `admin_access.tf`, `content_access.tf`, `site_access.tf`,
   `email_dns.tf`): a tunnel whose routes send `afrourban.co`, `www` and `admin` to the
   gateway; their CNAME records; zone settings (SSL Full, Always Use HTTPS, TLS 1.2+);
-  Access applications for the admin host and, before launch, the whole site; a service
-  token that lets deploy checks through; the Resend DNS records for `mail.afrourban.co`.
+  Access applications for the admin host, the quiz tool's API paths and, before launch,
+  the whole site; a service token that lets deploy checks through and one for the quiz
+  tool; the Resend DNS records for `mail.afrourban.co`.
 - **GitHub** (`github.tf`): the `production` environment (no reviewers; only `v*` tags,
   no branch, may enter it), with every secret and variable the deploy needs, including
   generated `SECRET_KEY`, `AUTH_SECRET` and the Valkey password.
@@ -173,8 +174,9 @@ public IP for `trusted_ssh_cidrs`, and the emails for `admin_access_emails` and
 
 ### Adopt the DNS records that already exist
 
-`afrourban.co` already has records (mail on the apex and the Resend records). Terraform
-must adopt them, not create duplicates:
+`afrourban.co` already has a verification TXT and a DMARC record. Terraform must adopt
+them, not create duplicates. On 2026-12-29 public DNS showed no Resend records, and no MX
+or SPF record on the apex. List what is there now:
 
 ```bash
 export AFROURBAN_CLOUDFLARE_API_TOKEN="$TF_VAR_cloudflare_api_token"
@@ -185,9 +187,12 @@ The script prints every record as a `dns_records` entry with its `id`.
 
 - Copy the apex records you want Terraform to own (MX, SPF, DMARC, verification TXT)
   into `dns_records`.
-- Put the IDs of the three Resend records (`resend._domainkey.mail`, TXT and MX on
-  `send.mail`) into `email_dns_record_ids` as `resend_dkim`, `resend_spf`, `resend_mx`.
-- If `afrourban.co`, `www` or `admin` already have A or CNAME records, delete them in
+- Leave `email_dns_record_ids` empty, so Terraform creates the three Resend records
+  (`resend._domainkey.mail`, CNAMEs on `send.mail` and `rsend.mail`); then verify the domain in
+  Resend. Compare them with the domain's page in Resend first: it can list other targets
+  (`send_target` and `rsend_target`). Only if the script lists the records, put their IDs
+  there as `resend_dkim`, `resend_send` and `resend_rsend`.
+- If `afrourban.co`, `www` or `admin` already have A, AAAA or CNAME records, delete them in
   the dashboard first: Terraform creates the tunnel CNAMEs for those names.
 
 ### Plan and apply
@@ -244,6 +249,7 @@ under the repository's Settings → Environments → production. Useful outputs:
 | `admin_access_aud` | the backend's `CF_ACCESS_ADMIN_AUD` (already in GitHub) |
 | `media_base_url` | where uploaded files are served from |
 | `deploy_access_client_id`, `deploy_access_client_secret` | the deploy service token, for checking the site by hand while it is behind Access (the secret prints only with `-raw`) |
+| `content_access_client_id`, `content_access_client_secret`, `content_access_expires_at` | the quiz tool's service token and its end date ([quiz tool access](deployment.md#quiz-tool-access)) |
 
 ## 3. Re-apply hardening to the live droplet
 
@@ -273,6 +279,73 @@ ansible-playbook swarm.yml
 overlay pool `10.200.0.0/16` (outside AfroUrban's VPC `10.120.32.0/20`), creates the
 `deploy` user whose key can only run `docker system dial-stdio`, installs a weekly
 prune of unused images, and re-renders the sshd configuration so `deploy` is allowed.
+
+### Virus scanner
+
+The hardening role installs ClamAV, and `ansible/roles/clamav_on_demand` changes how it
+runs. clamd needs 1 to 1.4 GB, so it runs only during the daily scan (`clamav-scan.timer`,
+starting between 00:00 and 04:00 UTC, about half an hour) and is stopped the rest of the
+day: `inactive` is normal. The role also turns off the hardening role's systemd sandbox for
+clamd, which made AppArmor block its socket ("Not listening on any interfaces"). Apply only
+this part with:
+
+```bash
+ansible-playbook swarm.yml -i inventory/production.ini --tags hardening_clamav
+```
+
+Scans skip Docker's directories, so they cover the host and not the containers. Results are
+in `/var/log/clamav/scan-*.log`; nobody is notified.
+
+### File integrity check
+
+AIDE compares the host's files with a baseline once a day (`aide-check.timer`, between
+00:00 and 01:00 UTC, about 10 minutes). `ansible/roles/aide_check` gives the hardening
+role's check the configuration file it lacks, skips folders that change every day, and
+turns off Ubuntu's duplicate check. Apply only this part with
+`--tags hardening_aide`.
+
+A `failed` `aide-check.service` means that files changed, or that the check could not run.
+You get an email (next section). Read the report:
+
+```bash
+sudo journalctl -u aide-check --since yesterday -o cat
+```
+
+Security updates and our own playbooks change files too, so the check stays `failed` until
+you accept the changes. When every line of the report is explained, make a new baseline
+(about 5 minutes), also after setting up a new droplet:
+
+```bash
+sudo sh -c 'aideinit --yes --force && cp -p /var/lib/aide/aide.db.new /var/lib/aide/aide.db'
+```
+
+### Alerts about failed checks
+
+`ansible/roles/failure_alert` sends an email when the virus scan, the file integrity check
+or the weekly OpenSCAP scan fails, and when the virus scan finds something. The email says
+what happened, but holds no file names. It goes through Resend's HTTPS API, because
+DigitalOcean blocks the usual mail ports. A failed attempt is repeated every 5 minutes for
+about an hour.
+
+It needs a **Sending access** key of its own, restricted to `mail.afrourban.co`, and an
+address. Neither belongs in this repository. With both in your keychain:
+
+```bash
+export AFROURBAN_ALERT_EMAIL="$(security find-generic-password -a "$USER" -s AFROURBAN_ALERT_EMAIL -w)"
+export AFROURBAN_ALERT_RESEND_KEY="$(security find-generic-password -a "$USER" -s AFROURBAN_ALERT_RESEND_KEY -w)"
+cd infra/ansible && ansible-playbook -i inventory/production.ini swarm.yml --tags failure_alert
+```
+
+Later runs keep the address and key on the server when these are not set. Send a test:
+
+```bash
+sudo systemctl start failure-alert@test.service
+```
+
+After a virus alert, the newest `/var/log/clamav/scan-*.log` names the files. Nothing was
+moved or deleted.
+
+No email is sent when a check never starts, or when the server is down.
 
 ## Checks
 

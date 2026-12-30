@@ -143,6 +143,9 @@ def test_email_goes_through_resend(production: ModuleType):
     assert production.EMAIL_HOST_USER == "resend"
     assert production.EMAIL_HOST_PASSWORD == "re_dummy"
     assert production.EMAIL_USE_TLS is True
+    # DigitalOcean blocks 25, 465 and 587 on droplets.
+    assert production.EMAIL_PORT == 2587
+    assert production.EMAIL_TIMEOUT == 10
 
 
 def test_middleware_order(production: ModuleType):
@@ -178,6 +181,16 @@ def test_admin_hostname_without_access_settings_fails_start_up(
 
     with pytest.raises(ImproperlyConfigured):
         _import_fresh(MODULE)
+
+
+def test_quiz_tool_audience_is_optional(
+    production_env: None, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.delenv("CF_ACCESS_CONTENT_AUD", raising=False)
+    assert _import_fresh(MODULE).CF_ACCESS_CONTENT_AUD == ""
+
+    monkeypatch.setenv("CF_ACCESS_CONTENT_AUD", "dummy-content-aud")
+    assert _import_fresh(MODULE).CF_ACCESS_CONTENT_AUD == "dummy-content-aud"
 
 
 @pytest.mark.parametrize("name", ["config.settings.local", "config.settings.test"])

@@ -218,6 +218,68 @@ def test_question_admin_create_sets_created_by(staff_client, superuser):
     assert question.is_active is False
 
 
+def test_question_changelist_filters_by_difficulty(staff_client):
+    easy = QuestionFactory(difficulty="easy")
+    QuestionFactory(difficulty="difficult")
+    QuestionFactory(difficulty=None)
+
+    response = staff_client.get(
+        reverse("admin:quizzes_question_changelist"), {"difficulty__exact": "easy"}
+    )
+
+    assert response.status_code == 200
+    assert list(response.context["cl"].queryset) == [easy]
+
+
+def test_question_admin_saves_difficulty_and_review_notes(staff_client):
+    question = QuestionFactory()
+    url = reverse("admin:quizzes_question_change", args=[question.pk])
+    data = _choice_formset_data(question, [])
+
+    response = staff_client.post(
+        url,
+        {**data, "difficulty": "intermediate", "review_notes": "Source: atlas\np. 4"},
+    )
+
+    assert response.status_code == 302
+    question.refresh_from_db()
+    assert question.difficulty == "intermediate"
+    assert question.review_notes is not None
+    assert question.review_notes.splitlines() == ["Source: atlas", "p. 4"]
+
+    response = staff_client.post(url, {**data, "difficulty": "", "review_notes": ""})
+
+    assert response.status_code == 302
+    question.refresh_from_db()
+    assert question.difficulty is None
+    assert question.review_notes is None
+
+
+def test_question_change_page_escapes_review_notes(staff_client):
+    question = QuestionFactory(review_notes="<script>alert('notes')</script>")
+
+    response = staff_client.get(
+        reverse("admin:quizzes_question_change", args=[question.pk])
+    )
+
+    content = response.content.decode()
+    assert '<textarea name="review_notes"' in content
+    assert "&lt;script&gt;alert(" in content
+    assert "<script>alert(" not in content
+
+
+def test_question_changelist_hides_review_notes(staff_client):
+    question = QuestionFactory(
+        text="Largest city?", review_notes="secret-explanation-marker"
+    )
+
+    response = staff_client.get(reverse("admin:quizzes_question_changelist"))
+
+    content = response.content.decode()
+    assert question.text in content
+    assert "secret-explanation-marker" not in content
+
+
 def test_is_active_and_is_published_are_read_only(staff_client):
     question = make_ready_question(active=False)
     quiz = QuizFactory()

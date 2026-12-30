@@ -276,13 +276,14 @@ class QuestionAdmin(ProcessedImagesMixin, admin.ModelAdmin):
     inlines = (ChoiceInline,)
     list_display = (
         "text",
+        "difficulty",
         "time_limit_seconds",
         "is_active",
         "choice_count",
         "created_by",
         "created_at",
     )
-    list_filter = ("is_active", "tags", "created_at")
+    list_filter = ("is_active", "difficulty", "tags", "created_at")
     search_fields = ("text",)
     ordering = ("-created_at", "-id")
     list_select_related = ("created_by",)
@@ -290,7 +291,9 @@ class QuestionAdmin(ProcessedImagesMixin, admin.ModelAdmin):
     readonly_fields = ("is_active", "created_by", "created_at", "updated_at")
     fields = (
         "text",
+        "difficulty",
         "time_limit_seconds",
+        "review_notes",
         "is_active",
         "tags",
         "created_by",

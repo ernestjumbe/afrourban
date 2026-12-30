@@ -364,6 +364,7 @@ class AdminQuestionCollectionApi(StaffModelPermissionMixin, APIView):
         queryset = question_list(
             tag_slugs=data.get("tags"),
             is_active=data.get("is_active"),
+            difficulty=data.get("difficulty"),
             quiz_id=data.get("quiz_id"),
             search=data.get("search"),
         )
@@ -394,6 +395,8 @@ class AdminQuestionCollectionApi(StaffModelPermissionMixin, APIView):
             actor=request.user,
             text=data["text"],
             time_limit_seconds=data["time_limit_seconds"],
+            difficulty=data.get("difficulty"),
+            review_notes=data.get("review_notes"),
             tag_ids=data.get("tag_ids"),
         )
         return _question_response(

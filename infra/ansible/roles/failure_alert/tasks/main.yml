@@ -1,0 +1,94 @@
+---
+# Emails the operator when a daily or weekly check fails. Must come after the hardening role,
+# which installs the checks and must stay identical to lostapp's copy.
+- name: Look for the settings already on the server
+  ansible.builtin.stat:
+    path: "/etc/afrourban/failure-alert.{{ item }}"
+  loop: [env, key]
+  register: failure_alert_existing
+
+- name: Check that the address and the key are known
+  ansible.builtin.assert:
+    that:
+      - failure_alert_to | length > 0 or failure_alert_existing.results[0].stat.exists
+      - failure_alert_key | length > 0 or failure_alert_existing.results[1].stat.exists
+    fail_msg: >-
+      Set AFROURBAN_ALERT_EMAIL and AFROURBAN_ALERT_RESEND_KEY (infra/docs/digitalocean.md,
+      "Alerts about failed checks").
+
+- name: Create the settings directory
+  ansible.builtin.file:
+    path: /etc/afrourban
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Write the addresses
+  ansible.builtin.copy:
+    dest: /etc/afrourban/failure-alert.env
+    content: |
+      ALERT_FROM="{{ failure_alert_from }}"
+      ALERT_TO="{{ failure_alert_to }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: failure_alert_to | length > 0
+
+- name: Write the key
+  ansible.builtin.copy:
+    dest: /etc/afrourban/failure-alert.key
+    content: "{{ failure_alert_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: failure_alert_key | length > 0
+
+- name: Install the scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [afrourban-failure-alert, afrourban-clamav-verdict]
+
+- name: Install the alert unit
+  ansible.builtin.copy:
+    src: failure-alert@.service
+    dest: /etc/systemd/system/failure-alert@.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ failure_alert_units }}"
+
+- name: Send an alert when a check fails
+  ansible.builtin.copy:
+    src: on-failure.conf
+    dest: "/etc/systemd/system/{{ item }}.d/zz-afrourban-alert.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ failure_alert_units }}"
+
+- name: Count a found virus as a failure
+  ansible.builtin.copy:
+    src: clamav-verdict.conf
+    dest: /etc/systemd/system/clamav-scan.service.d/zz-afrourban-verdict.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Load the changed units
+  ansible.builtin.systemd:
+    daemon_reload: true

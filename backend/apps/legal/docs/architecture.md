@@ -65,4 +65,4 @@ The frontend sanitises all HTML before rendering.
 
 - Business logic lives in services and selectors. The signal handler is a one-line adapter, so tests can call the service directly.
 - Tests publish through `page.save_revision().publish()` (see [tests/factories.py](../tests/factories.py)) so that the real Wagtail signal path runs.
-- Local startup runs `legal_bootstrap`, which creates three **draft** pages. Nothing is public, and no Terms version exists, until an editor publishes.
+- Local startup runs `legal_bootstrap`, which creates three **draft** pages. Nothing is public, and no Terms version exists, until an editor publishes. Releases do not run it: in production it is run once by hand ([first deploy, step 10](../../../../infra/docs/deployment.md#10-create-the-admin-user-and-the-legal-pages)).

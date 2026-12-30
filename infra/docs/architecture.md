@@ -52,7 +52,9 @@ Cloudflare's tunnel sends every hostname to `http://gateway:80`
 | `www.afrourban.co` | every path | `301` to `https://afrourban.co<same path>` |
 | `admin.afrourban.co` | no `Cf-Access-Jwt-Assertion` header | `403` |
 | `admin.afrourban.co` | `/` | `302` to `/admin/` |
-| `admin.afrourban.co` | `/admin/…`, `/static/…` | `backend-<ACTIVE_COLOR>:8000` |
+| `admin.afrourban.co` | `/admin/…`, `/cms/…`, `/documents/…`, `/static/…` | `backend-<ACTIVE_COLOR>:8000` |
+| `admin.afrourban.co` | `/api/v1/admin/quizzes/<id>/publish/` and `…/unpublish/` | `403` |
+| `admin.afrourban.co` | the rest of `/api/v1/admin/quizzes/…` and exactly `/api/v1/auth/token/` | `backend-<ACTIVE_COLOR>:8000`, for the quiz tool |
 | `admin.afrourban.co` | anything else | `404` |
 | any other host | | `444` (connection closed, no answer) |
 | port 8080 | `/healthz` | the gateway's own health (`ok <colour>`); not reachable through the tunnel |
@@ -66,6 +68,15 @@ Things to notice:
   adds a signed `Cf-Access-Jwt-Assertion` header. The gateway refuses requests without
   the header, and Django verifies its signature ([`config/admin_access.py`](../../backend/config/admin_access.py)),
   which is the real security boundary.
+- **The quiz tool has its own way in.** `afrourban-content` sends quiz drafts to the staff
+  quiz API with a Cloudflare service token
+  ([`terraform/content_access.tf`](../terraform/content_access.tf)), then signs in as its
+  own staff account. Its token does not open the admin, and a staff member's one-time PIN
+  does not open its two paths: Django checks a different audience for each. The gateway
+  refuses these paths when they contain dots, encoded characters or double slashes,
+  because nginx and Django could read such a path differently. It also refuses publishing
+  and unpublishing: the permission the tool needs to add questions to a quiz allows both,
+  and people publish in the Django admin.
 - **Before launch the whole site is behind Cloudflare Access** too
   ([`terraform/site_access.tf`](../terraform/site_access.tf)). The gateway does not
   change at launch; only Cloudflare does.
@@ -89,6 +100,7 @@ Droplet `s-2vcpu-4gb`. Memory **limits** (ceilings, not reservations):
 | Standby colour (no worker or beat) | ≈ 2 GB |
 | Valkey (`maxmemory 256mb`) | 384M |
 | Edge: gateway 2 × 128M, cloudflared 2 × 128M | 512M |
+| Virus scanner, only during the daily scan ([details](digitalocean.md#virus-scanner)) | 1.5 GB, uses 1 to 1.4 GB |
 
 The limits add up to more than 4 GB, but the processes use far less than their limits
 when idle. `STANDBY=running` is the default. If the droplet's memory graphs show

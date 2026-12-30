@@ -460,6 +460,7 @@ cmd_switch() {
   smoke_color "$target"
   switch_traffic "$target" "$active"
   handover_workers "$active" "$target"
+  park_standby "$active"
 
   summary "### Switched traffic **$active → $target**"
   summary ""
