@@ -75,7 +75,7 @@ test.describe('with Django', () => {
         await host.page.getByRole('button', { name: 'Start the quiz' }).click();
 
         // Both see the same question, and a reload during it changes nothing.
-        const heading = (page: Page) => page.locator('h1');
+        const heading = (page: Page) => page.getByRole('main').locator('h1');
         await expect(host.page.getByRole('timer')).toBeVisible({ timeout: 10_000 });
         await expect(guest.page.getByRole('timer')).toBeVisible();
         const question = await heading(host.page).textContent();

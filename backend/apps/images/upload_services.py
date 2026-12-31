@@ -22,8 +22,8 @@ from apps.images.kinds import (
     ALLOWED_CONTENT_TYPES,
     FAILURE_MESSAGES,
     MAX_IMAGE_BYTES,
+    QUIZ_KINDS,
     FailureCode,
-    ImageKind,
 )
 from apps.images.models import DeletionReason, ImageUpload, UploadStatus
 from apps.images.processing import ImageRejected, image_process
@@ -69,7 +69,7 @@ def image_upload_start(
         raise ValidationError({"size": [FAILURE_MESSAGES[FailureCode.TOO_LARGE]]})
     if size < 1:
         raise ValidationError({"size": [FAILURE_MESSAGES[FailureCode.UNREADABLE]]})
-    if kind == ImageKind.QUIZ_CHOICE and not (
+    if kind in QUIZ_KINDS and not (
         user.is_staff and user.has_perm("quizzes.change_question")
     ):
         raise PermissionDenied

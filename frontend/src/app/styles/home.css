@@ -158,10 +158,34 @@
     align-content: start;
 }
 
+/* With an image there is more room below the answers than below the question. */
+@media (min-width: 900px) {
+    .daily__body:has(.question-image) > :first-child {
+        grid-row: span 2;
+    }
+
+    .daily__body:has(.question-image) > .answers {
+        grid-row: auto;
+    }
+
+    /* So that the button still fits on a laptop screen. */
+    .daily__body:has(.question-image) > .daily__result {
+        gap: 12px;
+    }
+}
+
 .daily__label {
     margin: 0 0 14px;
     font-size: 18px;
     font-weight: 600;
+}
+
+.daily .question-image {
+    margin-top: 28px;
+}
+
+.daily .question-image__press button:focus-visible {
+    outline-color: var(--on-topic);
 }
 
 .daily__result {

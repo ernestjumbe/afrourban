@@ -13,6 +13,7 @@ from apps.quizzes.tests.factories import (
     QuizAttemptFactory,
     QuizFactory,
     make_image_choice,
+    make_question_image,
     make_published_quiz,
 )
 from apps.users.tests.factories import UserFactory
@@ -184,7 +185,18 @@ class TestServeQuestion:
         assert body["position"] == 1
         assert body["total_questions"] == 3
         question = body["question"]
-        assert set(question) == {"id", "text", "time_limit_seconds", "choices"}
+        assert set(question) == {
+            "id",
+            "text",
+            "time_limit_seconds",
+            "choices",
+            "image_url",
+            "image_small_url",
+            "image_description",
+        }
+        assert question["image_url"] is None
+        assert question["image_small_url"] is None
+        assert question["image_description"] is None
         assert question["time_limit_seconds"] == 30
         assert len(question["choices"]) == 4
         for choice in question["choices"]:
@@ -370,7 +382,12 @@ class TestCompleteAttempt:
                 "selected_choice_id",
                 "correct_choice_id",
                 "choices",
+                "image_url",
+                "image_small_url",
+                "image_description",
+                "image_credit",
             }
+            assert entry["image_url"] is None and entry["image_credit"] is None
             correct = Choice.objects.get(
                 question_id=entry["question_id"], is_correct=True
             )
@@ -396,6 +413,33 @@ class TestCompleteAttempt:
         assert body["correct_count"] == 1
         assert body["score_percent"] == _expected_score(1, 3) == 33
         assert isinstance(body["score_percent"], int)
+
+
+class TestQuestionImages:
+    def test_the_credit_comes_only_with_the_review(self, client):
+        quiz = make_published_quiz(question_count=2, pool_size=3)
+        quiz.questions.update(**make_question_image())
+        image = quiz.questions.first().image.name
+        attempt = _start(client, quiz)
+
+        served = client.post(_next_url(attempt["id"]), format="json")
+
+        question = served.json()["question"]
+        assert question["image_url"] == f"http://testserver/media/{image}"
+        small = image.replace("-large", "-small")
+        assert question["image_small_url"] == f"http://testserver/media/{small}"
+        assert question["image_description"] == "A tower beside a river"
+        # It can hint at the answer (FR-20).
+        assert b"Ama Mensah" not in served.content
+        assert b"image_credit" not in served.content
+        assert b"Ama Mensah" not in client.get(_detail_url(attempt["id"])).content
+
+        _play(client, attempt["id"], 2, [CHOOSE_WRONG, CHOOSE_WRONG])
+        for entry in client.get(_detail_url(attempt["id"])).json()["questions"]:
+            assert entry["image_url"] == question["image_url"]
+            assert entry["image_small_url"] == question["image_small_url"]
+            assert entry["image_description"] == "A tower beside a river"
+            assert entry["image_credit"] == "Photo: Ama Mensah"
 
 
 class TestImageChoices:

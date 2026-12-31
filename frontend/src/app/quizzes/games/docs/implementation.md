@@ -16,7 +16,7 @@ Django sends the milliseconds left, not a time, so a wrong clock on a device doe
 
 ## Focus and announcements
 
-The question's heading takes the focus when it opens, and the result's heading when the game ends. Other players never move the focus. Joins, waiting, closing and "10 seconds left" are polite live regions.
+The question's heading takes the focus when it opens, and the result's heading when the game ends. Other players never move the focus, and never close the larger view of a question's image; the next question does. Joins, waiting, closing and "10 seconds left" are polite live regions.
 
 ## Reviewed answers
 

@@ -9,6 +9,7 @@ import { quizPattern, quizTopic } from '@/lib/topics';
 import { checkDailyAnswerAction, type DailyAnswer } from '../actions';
 import type { DailyQuestionData } from '../_lib/schemas';
 import { ChoiceLabel } from './ChoiceLabel';
+import { QuestionImage } from './QuestionImage';
 
 /** One question anyone can answer without an account. There is a new one every day. */
 export function DailyQuestion({ data: { question, quiz } }: { data: DailyQuestionData }) {
@@ -51,6 +52,7 @@ export function DailyQuestion({ data: { question, quiz } }: { data: DailyQuestio
                     <h2 className={`heading ${displayFontClass(question.text)}`} id="daily-title">
                         {question.text}
                     </h2>
+                    <QuestionImage question={question} credit={result?.ok ? result.imageCredit : null} />
                 </div>
                 <div className="answers">
                     {question.choices.map((choice, index) => {

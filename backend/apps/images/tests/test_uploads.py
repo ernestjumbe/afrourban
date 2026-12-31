@@ -104,7 +104,8 @@ def test_start_refuses(values: dict[str, Any], field: str) -> None:
     assert not ImageUpload.objects.exists()
 
 
-def test_quiz_pictures_are_for_staff_who_may_change_questions() -> None:
+@pytest.mark.parametrize("kind", ["quiz_choice", "quiz_question"])
+def test_quiz_pictures_are_for_staff_who_may_change_questions(kind: str) -> None:
     allowed = StaffUserFactory.create()
     permission = Permission.objects.get(
         codename="change_question", content_type__app_label="quizzes"
@@ -113,14 +114,14 @@ def test_quiz_pictures_are_for_staff_who_may_change_questions() -> None:
     not_staff = UserFactory.create()
     not_staff.user_permissions.add(permission)
 
-    assert _start(allowed, "quiz_choice")
+    assert _start(allowed, kind)
     for user in (
         UserFactory.create(),
         StaffUserFactory.create(is_superuser=False),
         not_staff,
     ):
         with pytest.raises(PermissionDenied):
-            _start(user, "quiz_choice")
+            _start(user, kind)
 
 
 # ------------------------------------------------------------------ finish

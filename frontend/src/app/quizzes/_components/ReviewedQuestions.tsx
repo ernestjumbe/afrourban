@@ -2,15 +2,19 @@ import type { ReactNode } from 'react';
 
 import { displayFontClass } from '@/lib/display-font';
 
-import { toPublicChoice } from '../_lib/public-choice';
+import { toPublicQuestion } from '../_lib/public-choice';
 import type { ReviewQuestion } from '../_lib/schemas';
 import { ChoiceLabel } from './ChoiceLabel';
+import { QuestionImage } from './QuestionImage';
 
-function ReviewedQuestion({ question }: { question: ReviewQuestion }) {
+function ReviewedQuestion({ question: reviewed }: { question: ReviewQuestion }) {
+    const question = toPublicQuestion(reviewed);
+
     return (
         <li>
             <h3 className={`heading-sm ${displayFontClass(question.text)}`}>{question.text}</h3>
             {question.outcome === 'timed_out' ? <p className="reading">You ran out of time.</p> : null}
+            <QuestionImage question={question} credit={question.image_credit} isLazy />
             <ul className="answers">
                 {question.choices.map((choice, index) => {
                     const isRight = choice.id === question.correct_choice_id;
@@ -18,7 +22,7 @@ function ReviewedQuestion({ question }: { question: ReviewQuestion }) {
 
                     return (
                         <li key={choice.id} className={`answer ${isRight ? 'is-right' : isPicked ? 'is-missed' : ''}`}>
-                            <ChoiceLabel choice={toPublicChoice(choice)} number={index + 1} />
+                            <ChoiceLabel choice={choice} number={index + 1} />
                             {isRight || isPicked ? (
                                 <small>{isRight ? (isPicked ? 'Your answer, right' : 'Right answer') : 'Your answer'}</small>
                             ) : null}

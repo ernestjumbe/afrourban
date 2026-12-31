@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { QuizTagSchema } from '@/lib/quiz-tag';
 
-import { ChoiceSchema } from '../../_lib/schemas';
+import { ChoiceSchema, QuestionImageSchema } from '../../_lib/schemas';
 
 /** The answers of the game endpoints: `backend/apps/quizzes/game_serializers.py`. */
 
@@ -80,8 +80,8 @@ export const GameStateSchema = z.object({
         attempt_id: z.number().int().nullable(),
     }),
     players: z.array(GamePlayerSchema),
-    question: z
-        .object({
+    question: QuestionImageSchema
+        .extend({
             id: z.number().int(),
             text: z.string(),
             time_limit_seconds: z.number().int(),

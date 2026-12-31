@@ -34,6 +34,13 @@
 - [Login](../login/docs/implementation.md) signs users in through server actions; [the adjacent proxy](../../proxy.ts) refreshes sessions and guards reserved prefixes. `/login`, `/password-reset/confirm` and `/legal/accept` are the only dynamic pages; the rest stay static because session state reaches the shell through the client `SessionProvider`. See [library architecture](../../lib/docs/architecture.md).
 - [Password reset](../password-reset/docs/implementation.md) requests an emailed link and sets a new password. Both pages are public.
 
+## Images in questions
+
+- [QuestionImage](../quizzes/_components/QuestionImage.tsx) shows the image of a question when playing alone, in a live game, in the reviewed answers and in the question of the day.
+- `toPublicQuestion` in [public-choice.ts](../quizzes/_lib/public-choice.ts) makes the addresses of the question and its choices public. Use it for every question that comes from Django.
+- `nextQuestionAction` copies each field of a question by hand, so a new field must be added there too.
+- `image_credit` can give the answer away. It comes only with the review and with the result of the question of the day.
+
 ## Quiz filters
 
 `/quizzes?q=&topic=&place=&difficulty=&length=&period=&new=&tag=&page=`

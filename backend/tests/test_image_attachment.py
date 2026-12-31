@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import dataclasses
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,13 +38,16 @@ class Place:
     large: str
     small: str
     body_field: str = "upload_id"
-    remove_body: dict[str, str] | None = None
+    remove_body: dict[str, str | None] | None = None
+    # What the API wants together with a new image.
+    more_body: dict[str, str] = dataclasses.field(default_factory=dict)
 
     def attach(self, client: APIClient, upload_id: Any) -> Any:
         """Send the request that uses an upload."""
 
         method = client.post if self.remove_body is None else client.patch
-        return method(self.url, {self.body_field: str(upload_id)}, format="json")
+        body = {self.body_field: str(upload_id), **self.more_body}
+        return method(self.url, body, format="json")
 
     def remove(self, client: APIClient) -> Any:
         """Send the request that removes the image."""
@@ -127,6 +131,25 @@ def _choice() -> Place:
     )
 
 
+def _question() -> Place:
+    question = TextChoiceFactory.create().question
+    url = f"/api/v1/admin/quizzes/questions/{question.pk}/"
+    return Place(
+        kind="quiz_question",
+        other_kind="quiz_choice",
+        user=StaffUserFactory.create(is_superuser=True),
+        row=question,
+        field="image",
+        url=url,
+        read_url=url,
+        large="image_url",
+        small="image_small_url",
+        body_field="image_upload_id",
+        remove_body={"image_upload_id": None},
+        more_body={"image_description": "A tower"},
+    )
+
+
 @pytest.fixture(
     params=[
         pytest.param(_avatar, id="avatar"),
@@ -136,6 +159,7 @@ def _choice() -> Place:
         ),
         pytest.param(_event_cover, id="event-cover"),
         pytest.param(_choice, id="quiz-choice"),
+        pytest.param(_question, id="quiz-question"),
     ]
 )
 def place(request: pytest.FixtureRequest) -> Place:
@@ -151,7 +175,7 @@ def client(place: Place) -> APIClient:
 
 def _shown(place: Place, client: APIClient) -> dict[str, Any]:
     body = client.get(place.read_url).json()
-    return body["choices"][0] if "choices" in body else body
+    return body["choices"][0] if place.kind == "quiz_choice" else body
 
 
 def test_attach_replace_and_remove(place: Place, client: APIClient) -> None:
@@ -243,6 +267,8 @@ def test_an_older_image_has_no_small_address(place: Place, client: APIClient) ->
     fields: dict[str, Any] = {place.field: "older/photo.png"}
     if place.kind == "quiz_choice":
         fields["text"] = None
+    if place.kind == "quiz_question":
+        fields["image_description"] = "A tower"
     type(place.row)._base_manager.filter(pk=place.row.pk).update(**fields)
 
     shown = _shown(place, client)

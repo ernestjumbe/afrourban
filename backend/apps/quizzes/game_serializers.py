@@ -9,7 +9,11 @@ from drf_spectacular.utils import PolymorphicProxySerializer
 from rest_framework import serializers
 
 from apps.members.serializers import FOLLOW_STATES
-from apps.quizzes.serializers import ChoiceOptionSerializer, TagSummarySerializer
+from apps.quizzes.serializers import (
+    ChoiceOptionSerializer,
+    QuestionImageSerializer,
+    TagSummarySerializer,
+)
 
 
 class GameQuizSerializer(serializers.Serializer):
@@ -58,7 +62,7 @@ class GamePlayerSerializer(serializers.Serializer):
     can_be_reported = serializers.BooleanField(read_only=True)
 
 
-class GameQuestionSerializer(serializers.Serializer):
+class GameQuestionSerializer(QuestionImageSerializer):
     """The open question. It never says which choice is right."""
 
     id = serializers.IntegerField(read_only=True)

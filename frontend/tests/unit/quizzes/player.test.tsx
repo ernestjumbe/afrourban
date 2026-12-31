@@ -6,6 +6,8 @@ import { ResultTitle } from '@/app/quizzes/_components/ResultTitle';
 import { markFinished, takeFinished } from '@/app/quizzes/_lib/just-finished';
 import { answerQuestionAction, nextQuestionAction, type PlayStep } from '@/app/quizzes/actions';
 
+import { addDialogMethods, questionImage } from './dialog';
+
 const refresh = vi.fn();
 const router = { refresh };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -131,4 +133,21 @@ it('offers another try when the connection fails', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await wait(1);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('shows the image of a question, and enlarging it sends no answer', async () => {
+    addDialogMethods();
+    vi.mocked(nextQuestionAction).mockResolvedValue({ ...question(1, 1), ...questionImage });
+    await play();
+    fireEvent.click(screen.getByRole('button', { name: /Enlarge image/ }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('30 seconds left');
+    await wait(10_000);
+    expect(screen.getByRole('dialog')).toHaveTextContent('20 seconds left');
+    expect(answerQuestionAction).not.toHaveBeenCalled();
+
+    // Nobody may study it after the time (FR-13), also not in the larger view (FR-18).
+    await wait(20_100);
+    expect(screen.getByRole('heading', { name: 'Time ran out on this question' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'A tower beside a river' })).not.toBeInTheDocument();
 });

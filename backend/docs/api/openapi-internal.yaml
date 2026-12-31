@@ -430,7 +430,9 @@ paths:
       x-access-scope: staff
     post:
       operationId: admin_quizzes_questions_create
-      description: The question is created inactive and without choices.
+      description: The question is created inactive and without choices. An image
+        is `image_upload_id` of a finished upload of kind `quiz_question`, with `image_description`.
+        `409` when the upload is not ready.
       summary: Create a question
       tags:
       - Admin Quiz Questions
@@ -461,6 +463,8 @@ paths:
           description: Staff access with the required model permission is needed.
         '400':
           description: Invalid input or a rule about the shape of the data.
+        '409':
+          description: The current state forbids the request.
       x-access-scope: staff
   /api/v1/admin/quizzes/questions/{question_id}/:
     get:
@@ -494,7 +498,8 @@ paths:
     patch:
       operationId: admin_quizzes_questions_partial_update
       description: Only supplied fields change. A supplied `tag_ids` replaces the
-        tag set.
+        tag set. A new image needs its own `image_description`, and empties the old
+        credit. `409` when the upload is not ready.
       summary: Update a question
       parameters:
       - in: path
@@ -532,6 +537,8 @@ paths:
           description: Invalid input or a rule about the shape of the data.
         '404':
           description: The resource was not found.
+        '409':
+          description: The current state forbids the request.
       x-access-scope: staff
     delete:
       operationId: admin_quizzes_questions_destroy
@@ -5290,6 +5297,21 @@ components:
       type: object
       description: Staff output serializer for questions.
       properties:
+        image_url:
+          type: string
+          nullable: true
+          description: Return the absolute image URL when the question has an image.
+          readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
+        image_description:
+          type: string
+          nullable: true
+          description: What the image shows, for people who cannot see it.
+          readOnly: true
         id:
           type: integer
           readOnly: true
@@ -5306,6 +5328,10 @@ components:
           - $ref: '#/components/schemas/DifficultyEnum'
           - $ref: '#/components/schemas/NullEnum'
         review_notes:
+          type: string
+          readOnly: true
+          nullable: true
+        image_credit:
           type: string
           readOnly: true
           nullable: true
@@ -5341,6 +5367,10 @@ components:
       - created_at
       - difficulty
       - id
+      - image_credit
+      - image_description
+      - image_small_url
+      - image_url
       - is_active
       - quiz_ids
       - review_notes
@@ -5376,6 +5406,23 @@ components:
           description: Staff-only sources, explanation and warnings. Never shown to
             users.
           maxLength: 4000
+        image_upload_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A finished upload of kind `quiz_question`. Needs `image_description`
+            in the same request. Null removes the image, its description and its credit.
+        image_description:
+          type: string
+          nullable: true
+          description: Required with an image. For people who cannot see it. It must
+            not give away the answer.
+          maxLength: 300
+        image_credit:
+          type: string
+          nullable: true
+          description: Who made the image. Players see it after they have answered.
+          maxLength: 200
         tag_ids:
           type: array
           items:
@@ -6234,6 +6281,21 @@ components:
       type: object
       description: The question of the day. It never says which choice is correct.
       properties:
+        image_url:
+          type: string
+          nullable: true
+          description: Return the absolute image URL when the question has an image.
+          readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
+        image_description:
+          type: string
+          nullable: true
+          description: What the image shows, for people who cannot see it.
+          readOnly: true
         id:
           type: integer
           readOnly: true
@@ -6248,6 +6310,9 @@ components:
       required:
       - choices
       - id
+      - image_description
+      - image_small_url
+      - image_url
       - text
     DeletionStatusEnum:
       enum:
@@ -7069,6 +7134,21 @@ components:
       type: object
       description: The open question. It never says which choice is right.
       properties:
+        image_url:
+          type: string
+          nullable: true
+          description: Return the absolute image URL when the question has an image.
+          readOnly: true
+        image_small_url:
+          type: string
+          nullable: true
+          description: Return the small image, or null when there is none.
+          readOnly: true
+        image_description:
+          type: string
+          nullable: true
+          description: What the image shows, for people who cannot see it.
+          readOnly: true
         id:
           type: integer
           readOnly: true
@@ -7086,6 +7166,9 @@ components:
       required:
       - choices
       - id
+      - image_description
+      - image_small_url
+      - image_url
       - text
       - time_limit_seconds
     GameQuiz:
@@ -7342,6 +7425,7 @@ components:
       - organization_cover
       - event_cover
       - quiz_choice
+      - quiz_question
       type: string
       description: |-
         * `avatar` - Profile picture
@@ -7349,6 +7433,7 @@ components:
         * `organization_cover` - Brand Space cover
         * `event_cover` - Event cover
         * `quiz_choice` - Quiz picture
+        * `quiz_question` - Quiz question picture
     ImageUploadState:
       type: object
       description: How far an upload has come.
@@ -8418,6 +8503,23 @@ components:
           description: Staff-only sources, explanation and warnings. Never shown to
             users.
           maxLength: 4000
+        image_upload_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A finished upload of kind `quiz_question`. Needs `image_description`
+            in the same request. Null removes the image, its description and its credit.
+        image_description:
+          type: string
+          nullable: true
+          description: Required with an image. For people who cannot see it. It must
+            not give away the answer.
+          maxLength: 300
+        image_credit:
+          type: string
+          nullable: true
+          description: Who made the image. Players see it after they have answered.
+          maxLength: 200
         tag_ids:
           type: array
           items:
@@ -9215,8 +9317,14 @@ components:
         correct_choice_id:
           type: integer
           readOnly: true
+        image_credit:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Who made the image of the question. Only sent after an answer.
       required:
       - correct_choice_id
+      - image_credit
       - is_correct
     QuizBookmark:
       type: object

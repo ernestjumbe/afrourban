@@ -13,6 +13,7 @@ from apps.quizzes.tests.factories import (
     QuizFactory,
     QuizQuestionFactory,
     make_published_quiz,
+    make_question_image,
     make_ready_question,
 )
 
@@ -55,7 +56,15 @@ def test_anyone_gets_a_question_without_its_answer():
     data = _today()
 
     assert data["quiz"]["id"] == quiz.pk
-    assert set(data["question"]) == {"id", "text", "choices"}
+    assert set(data["question"]) == {
+        "id",
+        "text",
+        "choices",
+        "image_url",
+        "image_small_url",
+        "image_description",
+    }
+    assert data["question"]["image_url"] is None
     choices = data["question"]["choices"]
     assert len(choices) == 4
     assert all(set(choice) == {"id", "text", "image_url", "image_small_url"} for choice in choices)
@@ -101,10 +110,12 @@ def test_answer_says_whether_it_was_right_and_saves_nothing():
     assert _answer(question.pk, right).json() == {
         "is_correct": True,
         "correct_choice_id": right,
+        "image_credit": None,
     }
     assert _answer(question.pk, wrong).json() == {
         "is_correct": False,
         "correct_choice_id": right,
+        "image_credit": None,
     }
     assert not QuizAttempt.objects.exists()
 
@@ -129,3 +140,20 @@ def test_invalid_body_is_rejected():
     make_published_quiz()
 
     assert APIClient().post(ANSWER_URL, {}, format="json").status_code == 400
+
+
+@pytest.mark.usefixtures("image_folders")
+def test_the_image_comes_first_and_its_credit_after_an_answer():
+    make_published_quiz().questions.update(**make_question_image())
+
+    response = APIClient().get(URL)
+
+    question = response.json()["question"]
+    image = Question.objects.get(pk=question["id"]).image.name
+    assert question["image_url"] == f"http://testserver/media/{image}"
+    assert question["image_description"] == "A tower beside a river"
+    assert b"Ama Mensah" not in response.content
+
+    answer = _answer(question["id"], question["choices"][0]["id"])
+    assert answer.json()["image_credit"] == "Photo: Ama Mensah"
+    assert b"Ama Mensah" not in _answer(question["id"], 999_999).content

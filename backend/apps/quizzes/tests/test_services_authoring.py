@@ -44,6 +44,7 @@ from apps.quizzes.tests.factories import (
     TopicFactory,
     TextChoiceFactory,
     make_image_choice,
+    make_image_question,
     make_published_quiz,
     make_ready_question,
 )
@@ -1082,3 +1083,201 @@ def test_places_are_set_only_when_they_are_sent():
 
     quiz_update(quiz=quiz, country_codes=[])
     assert not quiz.countries.exists()
+
+
+# Question images
+
+
+def _question_upload(actor):
+    return ready_upload(owner=actor, kind="quiz_question")
+
+
+def _image_state(question):
+    question = Question.objects.get(pk=question.pk)
+    return (
+        question.image.name if question.image else None,
+        question.image_description,
+        question.image_credit,
+    )
+
+
+def test_question_create_with_an_image(media_root):
+    actor = StaffUserFactory()
+    upload = _question_upload(actor)
+
+    question = question_create(
+        actor=actor,
+        text="Which city?",
+        time_limit_seconds=30,
+        image_upload_id=upload.pk,
+        image_description=" A tower ",
+        image_credit="Photo: Ama",
+    )
+
+    assert _image_state(question) == (upload.file_name, "A tower", "Photo: Ama")
+    upload.refresh_from_db()
+    assert upload.status == "used"
+
+
+@pytest.mark.parametrize("description", [None, "", "  "])
+def test_an_image_without_a_description_leaves_the_upload_usable(
+    media_root, description
+):
+    actor = StaffUserFactory()
+    upload = _question_upload(actor)
+
+    with pytest.raises(ValidationError) as error:
+        question_create(
+            actor=actor,
+            text="Which city?",
+            time_limit_seconds=30,
+            image_upload_id=upload.pk,
+            image_description=description,
+        )
+
+    assert set(error.value.detail) == {"image_description"}
+    assert not Question.objects.exists()
+    upload.refresh_from_db()
+    assert upload.status == "ready"
+
+
+def test_question_create_refuses_image_texts_without_an_image():
+    with pytest.raises(ValidationError) as error:
+        question_create(
+            actor=StaffUserFactory(),
+            text="Which city?",
+            time_limit_seconds=30,
+            image_description="A tower",
+            image_credit="Photo: Ama",
+        )
+    assert set(error.value.detail) == {"image_description", "image_credit"}
+
+
+def test_a_new_image_replaces_the_texts_of_the_old_one(media_root):
+    actor = StaffUserFactory()
+    question = make_image_question()
+    before = _image_state(question)
+    upload = _question_upload(actor)
+
+    # The old description may not stay with a new image.
+    with pytest.raises(ValidationError) as error:
+        question_update(question=question, actor=actor, image_upload_id=upload.pk)
+    assert set(error.value.detail) == {"image_description"}
+    assert _image_state(question) == before
+    upload.refresh_from_db()
+    assert upload.status == "ready"
+
+    question_update(
+        question=Question.objects.get(pk=question.pk),
+        actor=actor,
+        image_upload_id=upload.pk,
+        image_description="A bridge",
+    )
+    assert _image_state(question) == (upload.file_name, "A bridge", None)
+    assert _listed() == [before[0]]
+
+
+def test_removing_a_question_image_empties_its_texts(media_root):
+    question = make_image_question()
+    name = question.image.name
+
+    question_update(question=question, image_upload_id=None)
+
+    assert _image_state(question) == (None, None, None)
+    assert _listed() == [name]
+
+
+@pytest.mark.parametrize("field", ["image_description", "image_credit"])
+def test_removing_a_question_image_with_a_text_is_refused(media_root, field):
+    question = make_image_question()
+    before = _image_state(question)
+
+    with pytest.raises(ValidationError) as error:
+        question_update(question=question, image_upload_id=None, **{field: "Words"})
+
+    assert set(error.value.detail) == {field}
+    assert _image_state(question) == before
+
+
+def test_question_image_texts_change_alone(media_root):
+    question = make_image_question()
+    name = question.image.name
+
+    question_update(question=question, image_description="A bridge")
+    question_update(question=question, image_credit=None)
+    assert _image_state(question) == (name, "A bridge", None)
+
+    question_update(question=question, text="New words?")
+    assert _image_state(question) == (name, "A bridge", None)
+
+    with pytest.raises(ValidationError) as error:
+        question_update(question=question, image_description="")
+    assert set(error.value.detail) == {"image_description"}
+
+    with pytest.raises(ValidationError) as error:
+        question_update(question=QuestionFactory(), image_credit="Photo: Ama")
+    assert set(error.value.detail) == {"image_credit"}
+
+
+@pytest.mark.parametrize(
+    ("field", "length"), [("image_description", 300), ("image_credit", 200)]
+)
+def test_question_image_texts_have_a_limit(media_root, field, length):
+    question = make_image_question()
+    question_update(question=question, **{field: "x" * length})
+    with pytest.raises(ValidationError) as error:
+        question_update(question=question, **{field: "x" * (length + 1)})
+    assert set(error.value.detail) == {field}
+
+
+def test_a_question_in_a_published_quiz_can_get_an_image(media_root):
+    actor = StaffUserFactory()
+    question = make_published_quiz().questions.first()
+    upload = _question_upload(actor)
+
+    question_update(
+        question=question,
+        actor=actor,
+        image_upload_id=upload.pk,
+        image_description="A tower",
+    )
+
+    assert _image_state(question)[0] == upload.file_name
+
+
+def test_a_question_image_needs_an_actor(media_root):
+    upload = _question_upload(StaffUserFactory())
+    with pytest.raises(TypeError):
+        question_update(
+            question=QuestionFactory(),
+            image_upload_id=upload.pk,
+            image_description="A tower",
+        )
+
+
+def test_the_log_says_nothing_about_the_image_itself(media_root, monkeypatch):
+    logged = []
+    monkeypatch.setattr(
+        "apps.quizzes.services.log_quiz_outcome", lambda **fields: logged.append(fields)
+    )
+    actor = StaffUserFactory()
+    upload = _question_upload(actor)
+    question = question_create(
+        actor=actor,
+        text="Which city?",
+        time_limit_seconds=30,
+        image_upload_id=upload.pk,
+        image_description="Secret tower",
+        image_credit="Secret person",
+    )
+    question_update(question=question, image_credit="Secret other person")
+
+    assert [entry["has_image"] for entry in logged] == [True, True]
+    assert "Secret" not in str(logged) and upload.file_name not in str(logged)
+
+
+def test_question_delete_lists_its_own_image(media_root):
+    question = make_image_question()
+    name = question.image.name
+    question_delete(question=question)
+    assert _listed() == [name]

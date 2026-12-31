@@ -41,6 +41,40 @@ def _build_media_url(request: Any, file_field: Any) -> str | None:
     return str(request.build_absolute_uri(file_field.url))
 
 
+class QuestionImageSerializer(serializers.Serializer):
+    """The image of a question, for every serializer that shows one.
+
+    It leaves out the credit, which can hint at the answer: only staff, and players
+    who have answered, may see that. It takes a question, or a dictionary like it.
+    """
+
+    image_url = serializers.SerializerMethodField()
+    image_small_url = serializers.SerializerMethodField()
+    image_description = serializers.SerializerMethodField(
+        help_text="What the image shows, for people who cannot see it."
+    )
+
+    def _question_value(self, obj: Any, name: str) -> Any:
+        return obj[name] if isinstance(obj, dict) else getattr(obj, name)
+
+    def get_image_url(self, obj: Any) -> str | None:
+        """Return the absolute image URL when the question has an image."""
+
+        image = self._question_value(obj, "image")
+        return _build_media_url(self.context.get("request"), image)
+
+    def get_image_small_url(self, obj: Any) -> str | None:
+        """Return the small image, or null when there is none."""
+
+        image = self._question_value(obj, "image")
+        return small_image_url(file=image, request=self.context.get("request"))
+
+    def get_image_description(self, obj: Any) -> str | None:
+        """Return the description, or null without an image."""
+
+        return self._question_value(obj, "image_description") or None
+
+
 def _tag_ids_field() -> serializers.ListField:
     return serializers.ListField(
         child=serializers.IntegerField(min_value=1),
@@ -216,7 +250,7 @@ class AdminChoiceSerializer(serializers.Serializer):
         return small_image_url(file=obj.image, request=self.context.get("request"))
 
 
-class AdminQuestionSerializer(serializers.Serializer):
+class AdminQuestionSerializer(QuestionImageSerializer):
     """Staff output serializer for questions."""
 
     id = serializers.IntegerField(read_only=True)
@@ -226,6 +260,7 @@ class AdminQuestionSerializer(serializers.Serializer):
         choices=QuizDifficulty.choices, read_only=True, allow_null=True
     )
     review_notes = serializers.CharField(read_only=True, allow_null=True)
+    image_credit = serializers.CharField(read_only=True, allow_null=True)
     is_active = serializers.BooleanField(read_only=True)
     tags = AdminTagSerializer(many=True, read_only=True)
     choices = AdminChoiceSerializer(many=True, read_only=True)
@@ -364,6 +399,31 @@ class AdminQuestionCreateInputSerializer(serializers.Serializer):
         allow_blank=True,
         allow_null=True,
         help_text="Staff-only sources, explanation and warnings. Never shown to users.",
+    )
+    image_upload_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "A finished upload of kind `quiz_question`. Needs `image_description` in "
+            "the same request. Null removes the image, its description and its credit."
+        ),
+    )
+    image_description = serializers.CharField(
+        max_length=Question.IMAGE_DESCRIPTION_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text=(
+            "Required with an image. For people who cannot see it. It must not give "
+            "away the answer."
+        ),
+    )
+    image_credit = serializers.CharField(
+        max_length=Question.IMAGE_CREDIT_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Who made the image. Players see it after they have answered.",
     )
     tag_ids = _tag_ids_field()
 
@@ -675,7 +735,7 @@ class ChoiceOptionSerializer(serializers.Serializer):
         return small_image_url(file=obj.image, request=self.context.get("request"))
 
 
-class ServedQuestionSerializer(serializers.Serializer):
+class ServedQuestionSerializer(QuestionImageSerializer):
     """The question being answered. Choices keep the admin-defined order."""
 
     id = serializers.IntegerField(read_only=True)
@@ -690,7 +750,7 @@ class ServedQuestionSerializer(serializers.Serializer):
         return int(attempt_question.time_limit_seconds or obj.time_limit_seconds)
 
 
-class DailyQuestionSerializer(serializers.Serializer):
+class DailyQuestionSerializer(QuestionImageSerializer):
     """The question of the day. It never says which choice is correct."""
 
     id = serializers.IntegerField(read_only=True)
@@ -710,6 +770,11 @@ class QuestionOfTheDayResultSerializer(serializers.Serializer):
 
     is_correct = serializers.BooleanField(read_only=True)
     correct_choice_id = serializers.IntegerField(read_only=True)
+    image_credit = serializers.CharField(
+        read_only=True,
+        allow_null=True,
+        help_text="Who made the image of the question. Only sent after an answer.",
+    )
 
 
 class AttemptQuestionServedSerializer(serializers.Serializer):
@@ -801,7 +866,7 @@ class AttemptAnswerResultSerializer(serializers.Serializer):
     total_questions = serializers.IntegerField(read_only=True)
 
 
-class AttemptReviewQuestionSerializer(serializers.Serializer):
+class AttemptReviewQuestionSerializer(QuestionImageSerializer):
     """One reviewed question of a completed attempt."""
 
     position = serializers.IntegerField(read_only=True)
@@ -811,6 +876,12 @@ class AttemptReviewQuestionSerializer(serializers.Serializer):
     selected_choice_id = serializers.IntegerField(read_only=True, allow_null=True)
     correct_choice_id = serializers.SerializerMethodField()
     choices = serializers.SerializerMethodField()
+    image_credit = serializers.CharField(
+        source="question.image_credit", read_only=True, allow_null=True
+    )
+
+    def _question_value(self, obj: QuizAttemptQuestion, name: str) -> Any:
+        return getattr(obj.question, name)
 
     def get_text(self, obj: QuizAttemptQuestion) -> str:
         """Return the question text."""

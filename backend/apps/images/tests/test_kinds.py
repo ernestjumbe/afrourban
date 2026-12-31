@@ -26,6 +26,7 @@ def test_the_sizes_are_those_of_the_design() -> None:
         "organization_cover": KindSizes(1920, 960),
         "event_cover": KindSizes(1920, 960),
         "quiz_choice": KindSizes(1200, 600),
+        "quiz_question": KindSizes(1920, 960),
     }
     assert set(KINDS) == set(ImageKind)
 

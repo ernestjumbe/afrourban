@@ -23,7 +23,7 @@ from apps.organizations.tests.factories import OrganizationFactory
 from apps.places.tests.factories import make_place
 from apps.profiles.tests.factories import ProfileFactory
 from apps.quizzes.models import Choice
-from apps.quizzes.tests.factories import QuestionFactory
+from apps.quizzes.tests.factories import QuestionFactory, make_image_question
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("image_folders")]
 
@@ -115,6 +115,56 @@ def test_a_new_choice_can_have_only_a_picture(admin_client: Client) -> None:
     assert response.status_code == 302
     choice = Choice.objects.get()
     assert (choice.text, choice.image.name.endswith("-large.webp")) == (None, True)
+
+
+def test_staff_add_replace_and_clear_the_image_of_a_question(
+    admin_client: Client,
+) -> None:
+    question = QuestionFactory.create()
+    url = reverse("admin:quizzes_question_change", args=[question.pk])
+    data = _form_data(admin_client.get(url))
+
+    refused = admin_client.post(url, {**data, "image": image_file()})
+    assert "Describe the image." in refused.content.decode()
+    question.refresh_from_db()
+    assert not question.image
+
+    refused = admin_client.post(url, {**data, "image_credit": "Photo: Ama"})
+    assert "Add an image, or leave this empty." in refused.content.decode()
+
+    # A picture answer on the same page keeps working.
+    texts = {"image_description": "A tower", "image_credit": "Photo: Ama"}
+    response = admin_client.post(
+        url,
+        {**data, **texts, "image": image_file(), "choices-0-image": image_file()},
+    )
+    assert response.status_code == 302, response.context["errors"]
+    question.refresh_from_db()
+    first = question.image.name
+    assert first.startswith("images/quiz_question/")
+    assert question.choices.get().image
+
+    data = _form_data(admin_client.get(url))
+    response = admin_client.post(url, {**data, "image": image_file()})
+    assert response.status_code == 302, response.context["errors"]
+    question.refresh_from_db()
+    assert question.image.name != first
+    assert question.image_description == "A tower"
+
+    data = _form_data(admin_client.get(url))
+    response = admin_client.post(url, {**data, "image-clear": "on"})
+    assert response.status_code == 302, response.context["errors"]
+    question.refresh_from_db()
+    assert not question.image
+    assert (question.image_description, question.image_credit) == (None, None)
+
+
+def test_the_list_of_questions_says_which_have_an_image(admin_client: Client) -> None:
+    QuestionFactory.create()
+    make_image_question()
+    page = admin_client.get(reverse("admin:quizzes_question_changelist")).content
+    column = [part[:80] for part in page.split(b'class="field-has_image"')[1:]]
+    assert [b"icon-yes" in cell for cell in column] == [True, False]
 
 
 def test_no_admin_form_takes_an_image_past_the_worker(rf: Any, admin_user: Any) -> None:

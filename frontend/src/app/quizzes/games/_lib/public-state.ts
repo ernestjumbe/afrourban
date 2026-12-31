@@ -1,4 +1,4 @@
-import { toPublicChoice } from '../../_lib/public-choice';
+import { toPublicQuestion } from '../../_lib/public-choice';
 
 import type { GameState } from './schemas';
 
@@ -8,7 +8,5 @@ export function toPublicState(state: GameState): GameState {
         return state;
     }
 
-    const choices = state.question.choices.map(toPublicChoice);
-
-    return { ...state, question: { ...state.question, choices } };
+    return { ...state, question: toPublicQuestion(state.question) };
 }

@@ -13,7 +13,7 @@ browser -> POST .../avatar/ etc.    {upload_id}: the field gets the file name
 
 An upload is `pending`, `processing`, `ready` or `failed`, and `used` after it was attached. Only its owner can see or use it; for everybody else it does not exist (`404`).
 
-- [image_upload_start](../upload_services.py) refuses a wrong type or size before anything is sent. Quiz pictures are for staff. The limit is 30 uploads an hour (`image_upload` throttle).
+- [image_upload_start](../upload_services.py) refuses a wrong type or size before anything is sent. Quiz pictures (`QUIZ_KINDS`) are for staff who may change questions. The limit is 30 uploads an hour (`image_upload` throttle).
 - [original_sign](../storage.py) signs a form for one key, one type and 1 to 10,485,760 bytes, valid for 10 minutes. Spaces enforces all of it ([test](../../../../docs/tasks/TASK-1.0-IMAGE-UPLOADS-SPACES-TEST-COMPLETION-SUMMARY.md)).
 - [image_upload_use](../upload_services.py) locks the upload, so it is used once. Call it in the transaction that saves the field: when saving fails, the upload stays usable. It answers `409 upload_not_ready` or `400 upload_not_usable`. The caller checks who may change the field.
 - In local development and tests (`IMAGE_UPLOAD_DIRECT = False`) the file goes to `uploads/{id}/file/` instead of a bucket. In production that address answers `404`.

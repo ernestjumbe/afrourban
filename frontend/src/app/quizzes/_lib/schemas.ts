@@ -123,13 +123,24 @@ export const ChoiceSchema = z.object({
 
 export type Choice = z.infer<typeof ChoiceSchema>;
 
-const ReviewQuestionSchema = z.object({
+/** `QuestionImageSerializer`. All null without an image, and missing from an older backend. */
+export const QuestionImageSchema = z.object({
+    image_url: z.string().nullish(),
+    image_small_url: z.string().nullish(),
+    /** What it shows, for people who cannot see it. */
+    image_description: z.string().nullish(),
+});
+
+export type QuestionImageData = z.infer<typeof QuestionImageSchema>;
+
+const ReviewQuestionSchema = QuestionImageSchema.extend({
     position: z.number().int(),
     text: z.string(),
     outcome: z.string(),
     selected_choice_id: z.number().int().nullable(),
     correct_choice_id: z.number().int().nullable(),
     choices: z.array(ChoiceSchema),
+    image_credit: z.string().nullish(),
 });
 
 export type ReviewQuestion = z.infer<typeof ReviewQuestionSchema>;
@@ -148,7 +159,7 @@ export const ServedQuestionSchema = z.object({
     seconds_remaining: z.number().nullable(),
     served_at: z.string().nullish(),
     deadline_at: z.string().nullish(),
-    question: z.object({ id: z.number().int(), text: z.string(), choices: z.array(ChoiceSchema) }).nullable(),
+    question: QuestionImageSchema.extend({ id: z.number().int(), text: z.string(), choices: z.array(ChoiceSchema) }).nullable(),
 });
 
 /** `AttemptAnswerResultSerializer`. */
@@ -156,11 +167,15 @@ export const AnswerResultSchema = z.object({ status: z.string(), result: z.enum(
 
 /** `QuestionOfTheDaySerializer`. Public: it does not say which choice is right. */
 export const DailyQuestionSchema = z.object({
-    question: z.object({ id: z.number().int(), text: z.string(), choices: z.array(ChoiceSchema) }),
+    question: QuestionImageSchema.extend({ id: z.number().int(), text: z.string(), choices: z.array(ChoiceSchema) }),
     quiz: QuizSchema,
 });
 
 export type DailyQuestionData = z.infer<typeof DailyQuestionSchema>;
 
-/** `QuestionOfTheDayResultSerializer`. */
-export const DailyResultSchema = z.object({ is_correct: z.boolean(), correct_choice_id: z.number().int() });
+/** `QuestionOfTheDayResultSerializer`. The credit comes only now, because it can hint at the answer. */
+export const DailyResultSchema = z.object({
+    is_correct: z.boolean(),
+    correct_choice_id: z.number().int(),
+    image_credit: z.string().nullish(),
+});

@@ -229,6 +229,8 @@ def game_state(*, game: QuizGame, user: CustomUser, now: datetime) -> dict[str, 
         question = {
             "id": my_item.question_id,
             "text": my_item.question.text,
+            "image": my_item.question.image,
+            "image_description": my_item.question.image_description,
             "time_limit_seconds": my_item.time_limit_seconds,
             "choices": my_item.question.choices.all(),
         }

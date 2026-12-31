@@ -358,3 +358,43 @@ def test_choices_are_ordered_by_position_then_id() -> None:
     second_b = TextChoiceFactory(question=question, position=1)
 
     assert list(question.choices.all()) == [first, second_a, second_b, third]
+
+
+# --- Question images --------------------------------------------------------
+
+
+@pytest.mark.parametrize("description", [None, ""])
+def test_the_database_refuses_an_image_without_a_description(description) -> None:
+    with pytest.raises(IntegrityError), transaction.atomic():
+        QuestionFactory(image=IMAGE_NAME, image_description=description)
+
+
+@pytest.mark.parametrize("image", [None, ""])
+def test_a_question_without_an_image_needs_no_description(image) -> None:
+    question = QuestionFactory(image=image)
+    question.full_clean()
+    assert not question.image
+
+
+@pytest.mark.parametrize("description", [None, "", "   "])
+def test_question_clean_asks_for_a_description(description) -> None:
+    question = QuestionFactory.build(image=IMAGE_NAME, image_description=description)
+    with pytest.raises(ValidationError) as error:
+        question.full_clean()
+    assert error.value.message_dict == {"image_description": ["Describe the image."]}
+
+
+@pytest.mark.parametrize("field", ["image_description", "image_credit"])
+def test_question_clean_refuses_image_texts_without_an_image(field) -> None:
+    question = QuestionFactory.build(**{field: "Words"})
+    with pytest.raises(ValidationError) as error:
+        question.full_clean()
+    assert error.value.message_dict == {field: ["Add an image, or leave this empty."]}
+
+
+def test_question_clean_trims_the_image_texts() -> None:
+    question = QuestionFactory.build(
+        image=IMAGE_NAME, image_description=" A tower ", image_credit="  "
+    )
+    question.full_clean()
+    assert (question.image_description, question.image_credit) == ("A tower", None)

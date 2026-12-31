@@ -294,6 +294,23 @@ def make_game_finished(*, player_count: int = 2, quiz: Quiz | None = None) -> Qu
     return game
 
 
+def make_question_image(**fields: Any) -> dict[str, Any]:
+    """Return the image fields of a question. Use the ``image_folders`` fixture."""
+
+    return {
+        "image": stored_image(kind="quiz_question"),
+        "image_description": "A tower beside a river",
+        "image_credit": "Photo: Ama Mensah",
+        **fields,
+    }
+
+
+def make_image_question(**fields: Any) -> Question:
+    """Create a question with a stored image. Use the ``image_folders`` fixture."""
+
+    return QuestionFactory.create(**{**make_question_image(), **fields})
+
+
 def make_image_choice(*, question: Question | None = None, **fields: Any) -> Choice:
     """Create a choice with a stored picture. Use the ``image_folders`` fixture."""
 

@@ -7,8 +7,8 @@ import { BookmarkResultSchema, type BookmarkActionResult } from '@/lib/bookmarks
 import { formError, type FormState } from '@/lib/forms/form-state';
 import { parseId } from '@/lib/parse-id';
 
-import { toPublicChoice } from './_lib/public-choice';
-import { AnswerResultSchema, AttemptSchema, DailyResultSchema, ServedQuestionSchema, type Choice } from './_lib/schemas';
+import { toPublicQuestion } from './_lib/public-choice';
+import { AnswerResultSchema, AttemptSchema, DailyResultSchema, ServedQuestionSchema, type Choice, type QuestionImageData } from './_lib/schemas';
 
 /**
  * Quiz Server Actions. Django owns the questions, the timer and the score; it
@@ -16,7 +16,16 @@ import { AnswerResultSchema, AttemptSchema, DailyResultSchema, ServedQuestionSch
  */
 
 export type PlayStep =
-    | { kind: 'question'; id: number; text: string; choices: Choice[]; position: number; total: number; secondsLeft: number; timeLimit: number }
+    | (QuestionImageData & {
+          kind: 'question';
+          id: number;
+          text: string;
+          choices: Choice[];
+          position: number;
+          total: number;
+          secondsLeft: number;
+          timeLimit: number;
+      })
     /** The answer reached Django too late, so the question counts as a miss. */
     | { kind: 'late' }
     /** The attempt is over, or is no longer in progress. Reload the page to see how it ended. */
@@ -69,6 +78,7 @@ export async function nextQuestionAction(attemptId: number): Promise<PlayStep> {
         return { kind: 'over' };
     }
 
+    const shown = toPublicQuestion(question);
     const secondsLeft = seconds_remaining ?? 0;
     const timeLimit = served_at && deadline_at ? Math.round((Date.parse(deadline_at) - Date.parse(served_at)) / 1000) : 0;
 
@@ -76,7 +86,10 @@ export async function nextQuestionAction(attemptId: number): Promise<PlayStep> {
         kind: 'question',
         id: question.id,
         text: question.text,
-        choices: question.choices.map(toPublicChoice),
+        choices: shown.choices,
+        image_url: shown.image_url,
+        image_small_url: shown.image_small_url,
+        image_description: shown.image_description,
         position: position ?? 1,
         total,
         secondsLeft,
@@ -117,7 +130,7 @@ export async function answerQuestionAction(attemptId: number, questionId: number
     return nextQuestionAction(id);
 }
 
-export type DailyAnswer = { ok: true; isCorrect: boolean; correctChoiceId: number } | { ok: false; message: string };
+export type DailyAnswer = { ok: true; isCorrect: boolean; correctChoiceId: number; imageCredit?: string | null } | { ok: false; message: string };
 
 /** Check an answer to the public question of the day. Needs no account and saves nothing. */
 export async function checkDailyAnswerAction(questionId: number, choiceId: number): Promise<DailyAnswer> {
@@ -140,7 +153,7 @@ export async function checkDailyAnswerAction(questionId: number, choiceId: numbe
         };
     }
 
-    return { ok: true, isCorrect: result.data.is_correct, correctChoiceId: result.data.correct_choice_id };
+    return { ok: true, isCorrect: result.data.is_correct, correctChoiceId: result.data.correct_choice_id, imageCredit: result.data.image_credit };
 }
 
 const GONE = 'This quiz is not here any more.';

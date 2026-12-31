@@ -8,6 +8,7 @@ import type { TopicClass } from '@/lib/topics';
 
 import { ChoiceLabel } from '../../_components/ChoiceLabel';
 import { Clock, useSecondsLeft } from '../../_components/Countdown';
+import { QuestionImage } from '../../_components/QuestionImage';
 import { QuizCloth, type Strip } from '../../_components/QuizCloth';
 import type { RunGameAction } from '../_lib/action-result';
 import type { GameState } from '../_lib/schemas';
@@ -119,6 +120,7 @@ function OpenQuestion({ state, endsAt, run }: PhaseProps & { run: RunGameAction 
             <h1 ref={headingRef} tabIndex={-1} className={`heading ${displayFontClass(question.text)}`}>
                 {question.text}
             </h1>
+            <QuestionImage key={question.id} question={question} clock={{ endsAt, limit: question.time_limit_seconds }} />
             <div className="answers">
                 {question.choices.map((choice, index) => (
                     <button
