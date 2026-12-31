@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- question-images: Added an optional image for a quiz question (`Question.image`, `image_description`, `image_credit`, upload kind `quiz_question`), shown under the question when playing alone, in live games, in the reviewed answers and in the question of the day, with a larger view that zooms (`QuestionImage`). The description is required, and the credit shows only after answering
 - social-links: Added links to AfroUrban on Instagram, TikTok, Facebook, YouTube and X to the footer (`socialLinks` in `frontend/src/lib/site-config.ts`), in words, not icons ([design](docs/features/social-links/design.md))
 - quiz-bookmarks: Added private quiz bookmarks (`QuizBookmark`, `/api/v1/quizzes/bookmarks/`, `/api/v1/quizzes/{quiz_id}/bookmark/`), the bookmark button on `/quizzes/[quizId]` and on the result of a quiz played alone, "Saved quizzes" on one's own profile page and at `/account/quizzes`, and `BookmarkToggle`, shared with events. Works with events switched off
 - quiz-filters: Added filters on `/quizzes` (words, topic, country or region, difficulty, length, period, not played yet; `/api/v1/quizzes/filters/`), kinds and colours for tags (`TagKind`, `TopicColour`), countries and regions on quizzes, `Region` in `apps/places` (28 regions, filled by `places_load`), the topic "General" for published quizzes without one, "More like this" links on quiz pages, and `CollapsibleForm`, shared with `/search`
@@ -128,7 +129,8 @@ Python 3.13: Follow standard conventions
   [design](docs/features/address-search/design.md)),
   [quizzes](backend/apps/quizzes/docs/AGENTS.MD) ([design](docs/features/quiz-app/design.md); bookmarks
   [design](docs/features/quiz-bookmarks/design.md); filters
-  [design](docs/features/quiz-filters/design.md) and [how to tag a quiz](docs/features/quiz-filters/tagging.md); multiplayer
+  [design](docs/features/quiz-filters/design.md) and [how to tag a quiz](docs/features/quiz-filters/tagging.md); question images
+  [design](docs/features/question-images/design.md) and [how to add one](docs/features/question-images/writing.md); multiplayer
   [design](docs/features/multiplayer-quiz/design.md) and
   [frontend](frontend/src/app/quizzes/games/docs/AGENTS.MD)),
   [images](backend/apps/images/docs/AGENTS.MD) ([design](docs/features/image-uploads/design.md),
@@ -177,6 +179,8 @@ Python 3.13: Follow standard conventions
 - A quiz tag has a kind: topic, period or other. Only topics have a colour. Every published quiz has a topic: any code that changes the tags or
   the publishing of a quiz must go through `apps/quizzes/services.py`, or call `quizzes_ensure_topic`, which adds "General".
 - Quizzes have countries and regions from `apps/places`, not towns. A region finds the countries in it, and a country never finds its region.
+- An image of a question always has a description, for people who cannot see it. Its `image_credit` can give the answer away: send it only with the review of a
+  finished attempt, with the result of the question of the day, and to staff.
 - Bookmarks of events and quizzes are private to the user who made them: never in the members API, the admin, a count or a log.
   `is_bookmarked` is about the caller, so load events with their viewer (`with_bookmarked`). A quiz never says it, because
   the quiz endpoint is public: ask `/quizzes/{quiz_id}/bookmark/`.

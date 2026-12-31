@@ -26,7 +26,7 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - [admin.py](../admin.py): Django admin site for every model but `QuizBookmark`, which is private.
 - [exceptions.py](../exceptions.py): `Conflict`, the `409` API exception.
 - [permissions.py](../permissions.py): `StaffModelPermissionMixin` and `STAFF_PERMISSION_CLASSES`.
-- [migrations](../migrations/): `0004` adds tag kinds, countries and regions; `0005` turns existing tags into topics and creates "General" and the periods; `0006` adds bookmarks.
+- [migrations](../migrations/): `0004` adds tag kinds, countries and regions; `0005` turns existing tags into topics and creates "General" and the periods; `0006` adds bookmarks; `0008` adds question images.
 - [tests](../tests/): factories, model, permission-helper, service, selector, admin-site, question-selection, attempt service and selector, staff API, and user API (browse, attempt flow, attempt rules) tests.
 
 ## Documentation
@@ -41,6 +41,8 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - Filters use subqueries, never joins. "Not played yet" is about the caller only and is never logged.
 - Staff who tag quizzes read [how to tag a quiz](../../../../docs/features/quiz-filters/tagging.md).
 - A choice is text or an image, never both and never neither.
+- A question always has text, and can have one image beside it. An image needs a description, which the database enforces ([design](../../../../docs/features/question-images/design.md)).
+- `Question.image_credit` can hint at the answer. Only staff, the review of a finished attempt and the result of the question of the day may have it. Show the other image fields with `QuestionImageSerializer`, which leaves it out.
 - A question has at most one correct choice. It starts inactive and can only be activated with at least two choices and exactly one correct.
 - A quiz presents `question_count` questions drawn at random from its larger pool. Publishing needs more active questions than `question_count`.
 - While a quiz is published, its `question_count` and question pool are frozen.

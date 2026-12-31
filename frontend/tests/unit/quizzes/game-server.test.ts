@@ -117,6 +117,16 @@ describe('the sync route', () => {
         expect((await response.json()).question.choices[1]).toMatchObject({ image_url: 'public:/media/e.t.png', image_small_url: 'public:/media/e.t-small.png' });
     });
 
+    it('makes the image addresses of the question public too', async () => {
+        const question = { ...questionState.question, image_url: '/media/q.webp', image_small_url: '/media/q-small.webp', image_description: 'A tower' };
+        vi.mocked(djangoSend).mockResolvedValue(ok({ ...questionState, question }));
+        expect((await (await sync()).json()).question).toMatchObject({
+            image_url: 'public:/media/q.webp',
+            image_small_url: 'public:/media/q-small.webp',
+            image_description: 'A tower',
+        });
+    });
+
     it('answers 401 without a login, and passes on refusals', async () => {
         vi.mocked(readAccessToken).mockResolvedValueOnce(null);
         expect((await sync()).status).toBe(401);

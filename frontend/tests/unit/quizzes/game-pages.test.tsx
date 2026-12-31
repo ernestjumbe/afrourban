@@ -15,6 +15,7 @@ import JoinPage from '@/app/quizzes/join/page';
 import { readAccessToken } from '@/lib/api/access-token';
 import { djangoGet } from '@/lib/api/django-client';
 
+import { addDialogMethods, questionImage } from './dialog';
 import {
     answeredState,
     closedState,
@@ -200,6 +201,22 @@ describe('playing', () => {
         rerender(play({ ...questionState, players: questionState.players.map((player) => ({ ...player, has_answered: player.id === 1 })) }));
         expect(screen.getByRole('button', { name: 'Picture 2' })).toHaveFocus();
         expect(screen.getByText('1 of 2 others have answered. 1 is away.')).toBeInTheDocument();
+    });
+
+    it('keeps the larger image open when others answer, and closes it for the next question', () => {
+        addDialogMethods();
+        const withImage = (id: number): GameState => ({ ...questionState, question: { ...questionState.question!, ...questionImage, id } });
+        const { rerender } = render(play(withImage(51)));
+        fireEvent.click(screen.getByRole('button', { name: /Enlarge image/ }));
+        rerender(play({ ...withImage(51), players: questionState.players.map((player) => ({ ...player, has_answered: true })) }));
+        expect(screen.getByRole('dialog')).toHaveTextContent('20 seconds left');
+
+        rerender(play(withImage(52)));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.getByRole('img', { name: 'A tower beside a river' })).toBeInTheDocument();
+
+        rerender(play(countdownState));
+        expect(screen.queryByRole('img', { name: 'A tower beside a river' })).not.toBeInTheDocument();
     });
 
     it('sends one answer, then says who everyone is waiting for', async () => {

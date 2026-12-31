@@ -108,7 +108,7 @@ Sources and details: [account deletion design](features/account-deletion/design.
   Each answer weaves a strip; right and wrong answers show when the quiz is done.
   The result of a quiz played alone cannot be shared, and there are no explanations of the answers.
 - Staff build multiple-choice quizzes from a shared question bank with tags,
-  text or image choices, question activation, and quiz publishing, through
+  text or image choices, an optional image for each question, question activation, and quiz publishing, through
   `/api/v1/admin/quizzes/` or the Django admin site. Staff access needs
   `is_staff` plus the Django model permission.
 - Authenticated users browse published quizzes and tags and run attempts through
@@ -121,6 +121,9 @@ Sources and details: [account deletion design](features/account-deletion/design.
   Each quiz page has "More like this" links to quizzes with the same topic, place, period or tag.
 - Every published quiz has a topic: Django adds "General" when staff choose none. Staff read
   [how to tag a quiz](features/quiz-filters/tagging.md).
+- **Images in questions:** the image shows under the question, and pressing it opens a larger view with zoom and
+  the time left. It has a description for people who cannot see it. Who made it shows only after answering. Staff read
+  [how to add one](features/question-images/writing.md) ([design](features/question-images/design.md)).
 - **Saved quizzes:** any signed-in user, staff too, can bookmark a published quiz on its page or on the result page.
   **Only they can see it:** other members and the Django admin get no list and no count. One's own profile page shows the
   first five, and `/account/quizzes` shows all of them with the best score. An unpublished quiz leaves the list until it is

@@ -4,7 +4,7 @@ import { ALLOWED_IMAGE_TYPES, IMAGE_SIZE_MESSAGE, IMAGE_TYPE_MESSAGE, MAX_IMAGE_
 
 /* The answers of the images API: `backend/apps/images/serializers.py`. Client and server safe. */
 
-export const ImageKindSchema = z.enum(['avatar', 'organization_logo', 'organization_cover', 'event_cover', 'quiz_choice']);
+export const ImageKindSchema = z.enum(['avatar', 'organization_logo', 'organization_cover', 'event_cover', 'quiz_choice', 'quiz_question']);
 
 export type ImageKind = z.infer<typeof ImageKindSchema>;
 

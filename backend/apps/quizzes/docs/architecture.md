@@ -12,6 +12,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 - **One default topic.** "General" has `is_default`. Published quizzes without another topic get it (see [Topics](#topics-and-general)).
 - **Places are not tags.** `Quiz.countries` and `Quiz.regions` point at the standard list of the [places app](../../places/docs/architecture.md), so one country never has two spellings. A region means the region as a whole.
 - **Single correct answer.** A partial unique constraint on [Choice](../models.py) allows at most one `is_correct` row per question. A question is only allowed to become active when it has exactly one correct choice (enforced by the authoring services).
+- **Question images.** `image`, `image_description` and `image_credit` are nullable, because the previous release inserts questions without them. The constraint `quizzes_question_image_has_description` requires a description with an image; `clean()` also refuses a description or credit without one.
 - **Text or image choices.** A check constraint requires exactly one of `text` and `image`. `ImageField` stores `""` instead of NULL when empty, so the constraint treats `""` as absent.
 - **Quiz size.** `question_count` has a check constraint of 2 or more. The rule that the active pool must be strictly larger than `question_count` is enforced when publishing, not by the database.
 - **Attempts are snapshots.** [QuizAttempt](../models.py) copies `total_questions` at start. [QuizAttemptQuestion](../models.py) stores the order (`position`), the time limit copied when served, `served_at`, `deadline_at`, the selected choice and the outcome. Editing a question later does not change a running timer.
@@ -29,6 +30,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 - **Publishing.** [quiz_publish](../services.py) needs strictly more active attached questions than `question_count`, otherwise `400 quiz_pool_too_small`. Inactive questions do not count. Publish, unpublish, activate and deactivate are idempotent.
 - **Frozen structure.** While a quiz is published, changing `question_count` to a different value, attaching questions or detaching a question is `409 quiz_structure_frozen`. Title, difficulty, tags, countries and regions can still change. Unpublishing lifts the lock.
 - **Deleting quizzes.** A quiz with attempts cannot be deleted (`409 in_use`).
+- **Question images.** A new image needs its description in the same call, and empties the old credit. `image_upload_id=None` removes the image with both texts. It can change while a quiz is published, as the question text can.
 - **Choices.** Exactly one of text and image. Supplying text on update clears the image and the reverse. Setting `is_correct` clears the other correct choice in the same transaction.
 - **Atomicity and logging.** Services use `transaction.atomic()`, call `full_clean()` and log each outcome through `log_quiz_outcome`. `Question.text` is a `TextField`, so the 1000-character limit is checked in the question services, as is the 4000-character limit of `review_notes`.
 
@@ -110,7 +112,7 @@ Every filter on another table is an `Exists` subquery. A join would repeat quizz
 
 - **Start.** [attempt_start](../services.py) re-reads the quiz and raises `409 quiz_unavailable` if it is unpublished or its active pool is not larger than `question_count` (a quiz that is not published at all is a `404` in the view). It abandons any in-progress attempt, reports it as `abandoned_attempt_id`, then creates the new attempt and its question rows in one transaction. The partial unique constraint is the backstop for concurrent starts; the service retries once on `IntegrityError`.
 - **Selection and order.** Questions are drawn at random from the active pool. After an abandoned attempt the same set is reused in a different order (a repeated order is rotated by one position, so the order always differs). After a completed attempt a fresh random set is drawn.
-- **Serve.** [attempt_serve_next_question](../services.py) serves the first unresolved question and sets `served_at` and `deadline_at` from the question's time limit. Repeating the call returns the same question without moving the deadline. Choices are returned as `id`, `text`, `image_url`, `image_small_url`, never `is_correct`.
+- **Serve.** [attempt_serve_next_question](../services.py) serves the first unresolved question and sets `served_at` and `deadline_at` from the question's time limit. Repeating the call returns the same question without moving the deadline. Choices are returned as `id`, `text`, `image_url`, `image_small_url`, never `is_correct`. The question has `image_url`, `image_small_url` and `image_description`, never `image_credit`.
 - **Answer.** [attempt_answer](../services.py) checks, in order: attempt in progress (`attempt_not_in_progress`), a question was served (`no_question_served`), the answer is for the served question (`not_current_question`), then that the choice belongs to it (`400`). The timing decision follows.
 - **Timing.** The server enforces the limit. `QUIZZES_ANSWER_GRACE_SECONDS` allows for network delay: an answer up to `deadline_at + grace` is `recorded`. Later answers are `timed_out`, with no selected choice, and count as not correct. A missed deadline never abandons the attempt; the next question is served. A served question past the deadline plus grace is resolved as timed out when the next one is requested.
 - **Completion.** Resolving the last question (by answer or timeout) sets the attempt to `completed`. Further calls on a finished attempt are `409 attempt_not_in_progress`.
@@ -119,7 +121,7 @@ Every filter on another table is an `Exists` subquery. A join would repeat quizz
 
 ## Result visibility
 
-While an attempt is in progress or abandoned, no response contains `is_correct`, `correct_choice_id`, the review `questions`, `correct_count` or `score_percent` (the last three are `null`). Only after completion do the detail and list responses carry `correct_count` and `score_percent` (`round(100 * correct / total)`), and the detail adds the review with `correct_choice_id`, the selected choice and the outcome per question.
+While an attempt is in progress or abandoned, no response contains `is_correct`, `correct_choice_id`, the review `questions`, `correct_count` or `score_percent` (the last three are `null`). Only after completion do the detail and list responses carry `correct_count` and `score_percent` (`round(100 * correct / total)`), and the detail adds the review with `correct_choice_id`, the selected choice, the outcome and `image_credit` per question.
 
 ## Attempt access
 
@@ -144,18 +146,18 @@ Design and reasons: [multiplayer design](../../../../docs/features/multiplayer-q
 
 ## Image lifecycle
 
-Staff send `image_upload_id` of a finished upload with the kind `quiz_choice`. [choice_create and choice_update](../services.py) use it in the transaction that saves the choice, so it stays usable when saving fails. The [images app](../../images/docs/architecture.md) resizes, stores and deletes the files. A replaced image, or that of a deleted choice, goes to its deletion list. URLs are built with `request.build_absolute_uri`.
+Staff send `image_upload_id` of a finished upload, with the kind `quiz_choice` for a choice and `quiz_question` for a question. The [services](../services.py) use it in the transaction that saves the row, so it stays usable when saving fails. The [images app](../../images/docs/architecture.md) resizes, stores and deletes the files. A replaced image, or that of a deleted choice or question, goes to its deletion list. URLs are built with `request.build_absolute_uri`.
 
 ## Django admin
 
-[admin.py](../admin.py) registers every model but `QuizBookmark`. Tag slugs are read-only and generated on save. The default topic has a read-only kind and cannot be deleted; deleting several tags at once leaves it out with a warning. Quizzes have list filters for a topic, "General only", "No topic" and whether they have a place. `is_active` and `is_published` are read-only and change only through the actions `activate_questions`, `deactivate_questions`, `publish_quizzes` and `unpublish_quizzes`, which call the services and report each failure as an error message. The choice inline enforces the one-correct-choice rule, and for active questions at least two choices. The quiz-question inline cannot be added to, changed or deleted while the quiz is published, and `question_count` is read-only then. `created_by` is set when an object is created. Attempts and games are read-only. Name reports list open ones first by filter, and change only through "Mark as handled"; staff correct a name on the player's profile.
+[admin.py](../admin.py) registers every model but `QuizBookmark`. Tag slugs are read-only and generated on save. The default topic has a read-only kind and cannot be deleted; deleting several tags at once leaves it out with a warning. Quizzes have list filters for a topic, "General only", "No topic" and whether they have a place. `is_active` and `is_published` are read-only and change only through the actions `activate_questions`, `deactivate_questions`, `publish_quizzes` and `unpublish_quizzes`, which call the services and report each failure as an error message. "Clear" on the image of a question also empties its description and credit (`QuestionAdminForm`). The choice inline enforces the one-correct-choice rule, and for active questions at least two choices. The quiz-question inline cannot be added to, changed or deleted while the quiz is published, and `question_count` is read-only then. `created_by` is set when an object is created. Attempts and games are read-only. Name reports list open ones first by filter, and change only through "Mark as handled"; staff correct a name on the player's profile.
 
 ## Data model
 
 | Model | Purpose | Key constraints |
 | --- | --- | --- |
 | `Tag` | Label for quizzes and questions, with kind, colour and position | unique `slug`, `quizzes_tag_one_default`, `quizzes_tag_default_is_topic`, `quizzes_tag_colour_only_for_topics` |
-| `Question` | Prompt, time limit, optional difficulty, staff-only review notes, active flag, tags | `quizzes_question_time_limit_range` (5 to 3600) |
+| `Question` | Prompt, optional image with description and credit, time limit, optional difficulty, staff-only review notes, active flag, tags | `quizzes_question_time_limit_range` (5 to 3600), `quizzes_question_image_has_description` |
 | `Choice` | One option of a question | `quizzes_choice_text_xor_image`, `quizzes_choice_one_correct_per_question` |
 | `Quiz` | Title, difficulty, question count, published flag, tags, countries, regions | `quizzes_quiz_question_count_min` |
 | `QuizQuestion` | Quiz and question link | `quizzes_quizquestion_unique` |
@@ -173,7 +175,7 @@ The models also repeat the simple rules in `clean()` (trimming, blank checks, ra
 - Enums are `TextChoices`: `TagKind`, `TopicColour`, `QuizDifficulty`, `AttemptStatus` and `AttemptQuestionOutcome`.
 - Partial unique and check constraints work on SQLite (dev and test) and PostgreSQL (production). No PostgreSQL-only fields are used.
 - A migration puts "General" and six periods in every database, test databases too. Tests that count tags use the `no_tags` fixture. Tests with real transactions empty the tables, so the code creates "General" when it is missing.
-- Test factories in [factories.py](../tests/factories.py) include `TopicFactory`, `PeriodFactory`, `make_ready_question`, `make_published_quiz` and `make_image_choice`. [Model tests](../tests/test_models.py) cover each database constraint and each `clean()` rule.
+- Test factories in [factories.py](../tests/factories.py) include `TopicFactory`, `PeriodFactory`, `make_ready_question`, `make_published_quiz`, `make_image_choice` and `make_image_question`. [Model tests](../tests/test_models.py) cover each database constraint and each `clean()` rule.
 - Authoring tests: [services](../tests/test_services_authoring.py), [selectors](../tests/test_selectors_authoring.py), [filters](../tests/test_selectors_filters.py), [admin site](../tests/test_admin_site.py), and the staff API in `test_api_admin_tags.py`, `test_api_admin_questions.py`, `test_api_admin_quizzes.py` and `test_api_admin_permissions.py` (all 23 operations against each access case).
 - Quiz-taking tests: `test_question_selection.py`, `test_services_attempts.py`, `test_selectors_attempts.py`, and the user API in `test_api_browse.py`, `test_api_filters.py`, `test_api_attempt_flow.py` and `test_api_attempt_rules.py`. Time is simulated by moving `deadline_at` into the past, never by sleeping.
 - Bookmark tests: `test_bookmark_models.py`, `test_bookmark_services.py`, `test_bookmark_selectors.py` and `test_api_bookmarks.py`; the admin's delete pages in [apps/common](../../common/tests/test_admin.py), and error reports in [test_sentry.py](../../../tests/test_sentry.py).

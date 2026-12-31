@@ -269,16 +269,38 @@ def _run_action(
         )
 
 
+class QuestionAdminForm(forms.ModelForm):
+    """Empties the description and credit together with the image."""
+
+    class Meta:
+        model = Question
+        fields = "__all__"
+        widgets = {"image_description": forms.Textarea(attrs={"rows": 4})}
+
+    def clean(self) -> dict[str, Any]:
+        """Treat a ticked "Clear" as removing all three (FR-5)."""
+
+        data = super().clean() or self.cleaned_data
+        # The file field gives False for "Clear", and None when nothing was chosen.
+        if data.get("image") is False:
+            data["image_description"] = None
+            data["image_credit"] = None
+        return data
+
+
 @admin.register(Question)
 class QuestionAdmin(ProcessedImagesMixin, admin.ModelAdmin):
     """Admin interface for questions with inline choices."""
 
+    form = QuestionAdminForm
+    image_kinds = {"image": ImageKind.QUIZ_QUESTION}
     inlines = (ChoiceInline,)
     list_display = (
         "text",
         "difficulty",
         "time_limit_seconds",
         "is_active",
+        "has_image",
         "choice_count",
         "created_by",
         "created_at",
@@ -291,6 +313,9 @@ class QuestionAdmin(ProcessedImagesMixin, admin.ModelAdmin):
     readonly_fields = ("is_active", "created_by", "created_at", "updated_at")
     fields = (
         "text",
+        "image",
+        "image_description",
+        "image_credit",
         "difficulty",
         "time_limit_seconds",
         "review_notes",
@@ -306,6 +331,12 @@ class QuestionAdmin(ProcessedImagesMixin, admin.ModelAdmin):
         """Annotate the choice count shown in the list."""
 
         return super().get_queryset(request).annotate(_choice_count=Count("choices"))
+
+    @admin.display(description="Image", boolean=True)
+    def has_image(self, obj: Question) -> bool:
+        """Say whether the question has an image."""
+
+        return bool(obj.image)
 
     @admin.display(description="Choices", ordering="_choice_count")
     def choice_count(self, obj: Question) -> int:

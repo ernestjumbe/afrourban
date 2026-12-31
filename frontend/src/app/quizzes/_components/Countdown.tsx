@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 /** From here on the countdown stands out. */
 const LOW_SECONDS = 5;
 
-function secondsUntil(endsAt: number): number {
+export function secondsUntil(endsAt: number): number {
     return Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
 }
 
@@ -55,14 +55,15 @@ export function Clock({ left, limit, initial }: ClockProps) {
 }
 
 type CountdownProps = {
+    endsAt: number;
+    /** Seconds there were when the question came. */
     seconds: number;
     limit: number;
     onTimeUp: () => void;
 };
 
-/** Counts down to zero, then calls `onTimeUp`. */
-export function Countdown({ seconds, limit, onTimeUp }: CountdownProps) {
-    const [endsAt] = useState(() => Date.now() + seconds * 1000);
+/** Counts down to `endsAt`, then calls `onTimeUp`. */
+export function Countdown({ endsAt, seconds, limit, onTimeUp }: CountdownProps) {
     const left = useSecondsLeft(endsAt, seconds);
 
     useEffect(() => {

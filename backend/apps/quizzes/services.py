@@ -304,8 +304,14 @@ def question_create(
     tag_ids: Sequence[int] | None = None,
     difficulty: str | None = None,
     review_notes: str | None = None,
+    image_upload_id: uuid.UUID | None = None,
+    image_description: str | None = None,
+    image_credit: str | None = None,
 ) -> Question:
-    """Create an inactive question without choices."""
+    """Create an inactive question without choices.
+
+    An image needs an ``image_description``.
+    """
 
     tags = _resolve_tags(tag_ids=tag_ids) if tag_ids is not None else None
     question = Question(
@@ -313,12 +319,18 @@ def question_create(
         time_limit_seconds=time_limit_seconds,
         difficulty=difficulty,
         review_notes=review_notes,
+        image_description=image_description,
+        image_credit=image_credit,
         is_active=False,
         created_by=actor,
     )
-    _full_clean_question(question)
 
     with transaction.atomic():
+        if image_upload_id is not None:
+            question.image = image_upload_use(  # type: ignore[assignment]
+                user=actor, upload_id=image_upload_id, kind=ImageKind.QUIZ_QUESTION
+            )
+        _full_clean_question(question)
         question.save()
         if tags is not None:
             question.tags.set(tags)
@@ -327,6 +339,7 @@ def question_create(
         outcome="question_created",
         question_id=question.pk,
         actor_user_id=getattr(actor, "pk", None),
+        has_image=bool(question.image),
     )
     return question
 
@@ -334,15 +347,21 @@ def question_create(
 def question_update(
     *,
     question: Question,
+    actor: CustomUser | None = None,
     text: Any = _UNSET,
     time_limit_seconds: Any = _UNSET,
     tag_ids: Any = _UNSET,
     difficulty: Any = _UNSET,
     review_notes: Any = _UNSET,
+    image_upload_id: Any = _UNSET,
+    image_description: Any = _UNSET,
+    image_credit: Any = _UNSET,
 ) -> Question:
     """Update the supplied question fields.
 
-    ``None`` clears ``difficulty`` and ``review_notes``.
+    ``None`` clears ``difficulty`` and ``review_notes``. A new image needs the
+    ``actor`` who uploaded it and its own ``image_description``.
+    ``image_upload_id=None`` removes the image with its description and credit.
     """
 
     tags = (
@@ -358,14 +377,34 @@ def question_update(
         question.difficulty = difficulty
     if review_notes is not _UNSET:
         question.review_notes = review_notes
-    _full_clean_question(question)
+    if image_upload_id is not _UNSET:
+        # They were about the old image (FR-5, FR-6).
+        question.image_description = None
+        question.image_credit = None
+    if image_description is not _UNSET:
+        question.image_description = image_description
+    if image_credit is not _UNSET:
+        question.image_credit = image_credit
 
     with transaction.atomic():
+        if image_upload_id is None:
+            question.image = None  # type: ignore[assignment]
+        elif image_upload_id is not _UNSET:
+            if actor is None:
+                raise TypeError("An image needs the actor who uploaded it.")
+            question.image = image_upload_use(  # type: ignore[assignment]
+                user=actor, upload_id=image_upload_id, kind=ImageKind.QUIZ_QUESTION
+            )
+        _full_clean_question(question)
         question.save()
         if tag_ids is not _UNSET:
             question.tags.set(tags or [])
 
-    log_quiz_outcome(outcome="question_updated", question_id=question.pk)
+    log_quiz_outcome(
+        outcome="question_updated",
+        question_id=question.pk,
+        has_image=bool(question.image),
+    )
     return question
 
 

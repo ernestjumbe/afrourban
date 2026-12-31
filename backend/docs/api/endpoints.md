@@ -55,7 +55,7 @@ their documentation visibility.
 | PATCH | `/api/v1/profiles/me/` | authenticated | authenticated user | no | yes |
 | POST | `/api/v1/profiles/me/avatar/` | authenticated | authenticated user | no | yes |
 | DELETE | `/api/v1/profiles/me/avatar/` | authenticated | authenticated user | no | yes |
-| POST | `/api/v1/images/uploads/` | authenticated | authenticated user; staff for `quiz_choice` | no | yes |
+| POST | `/api/v1/images/uploads/` | authenticated | authenticated user; staff for `quiz_choice` and `quiz_question` | no | yes |
 | GET | `/api/v1/images/uploads/{upload_id}/` | authenticated | uploader | no | yes |
 | POST | `/api/v1/images/uploads/{upload_id}/finish/` | authenticated | uploader | no | yes |
 | POST | `/api/v1/images/uploads/{upload_id}/file/` | authenticated | uploader; local development only | no | yes |
@@ -299,7 +299,7 @@ their documentation visibility.
   credentials, within 10 minutes. Then call `finish/`, and read the upload until its
   `status` is `ready` or `failed`
 - `kind` is `avatar`, `organization_logo`, `organization_cover`, `event_cover` or
-  `quiz_choice` (staff only). JPEG, PNG and WebP are accepted, up to 10,485,760 bytes
+  `quiz_choice` and `quiz_question` (staff only). JPEG, PNG and WebP are accepted, up to 10,485,760 bytes
 - `finish/` returns `202`, or `409 upload_missing` when no file arrived. Calling it again is
   harmless
 - A failed upload has a `failure_code`: `wrong_type`, `too_large`, `too_many_pixels`
@@ -522,6 +522,12 @@ their documentation visibility.
 - Staff set `kind`, `colour` and `position` on a tag, and `country_codes` and
   `region_codes` on a quiz. The default topic cannot be deleted or change its kind:
   `409` `default_topic`.
+- A question can have an image: `image_url`, `image_small_url` and `image_description`, all
+  `null` without one. `image_credit` is only in the review of a completed attempt, in the
+  answer to the question of the day and for staff. Staff send `image_upload_id` (an upload of
+  kind `quiz_question`) together with `image_description`, and optionally `image_credit`;
+  `image_upload_id: null` removes all three. `409` `upload_not_ready`, `400`
+  `upload_not_usable`.
 - Staff question requests and responses carry optional `difficulty` (`easy`,
   `intermediate`, `difficult` or `null`) and `review_notes` (staff only, up to 4000
   characters, or `null`). `GET /api/v1/admin/quizzes/questions/` filters by

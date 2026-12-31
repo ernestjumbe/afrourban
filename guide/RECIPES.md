@@ -73,7 +73,7 @@ Someone who does not exist, has blocked the visitor, or has no page gives the sa
 
 ## Playing a quiz
 
-The question and its answers beside the cloth. On a phone the question comes first while playing, and the cloth comes first when done. Example: `frontend/src/app/quizzes/attempts/[attemptId]/page.tsx`.
+The question and its answers beside the cloth. An image of the question stands above the cloth, or between the question and its answers on a phone. On a phone the question comes first while playing, and the cloth comes first when done. Example: `frontend/src/app/quizzes/attempts/[attemptId]/page.tsx`.
 
 ## Playing together
 

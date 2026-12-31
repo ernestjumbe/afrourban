@@ -378,10 +378,14 @@ class AdminQuestionCollectionApi(StaffModelPermissionMixin, APIView):
 
     @extend_schema(
         summary="Create a question",
-        description="The question is created inactive and without choices.",
+        description=(
+            "The question is created inactive and without choices. An image is "
+            "`image_upload_id` of a finished upload of kind `quiz_question`, with "
+            "`image_description`. `409` when the upload is not ready."
+        ),
         request=AdminQuestionCreateInputSerializer,
         responses=_responses(
-            {status.HTTP_201_CREATED: AdminQuestionSerializer}, BAD_REQUEST
+            {status.HTTP_201_CREATED: AdminQuestionSerializer}, BAD_REQUEST, CONFLICT
         ),
         tags=QUESTIONS_TAG,
     )
@@ -397,6 +401,9 @@ class AdminQuestionCollectionApi(StaffModelPermissionMixin, APIView):
             time_limit_seconds=data["time_limit_seconds"],
             difficulty=data.get("difficulty"),
             review_notes=data.get("review_notes"),
+            image_upload_id=data.get("image_upload_id"),
+            image_description=data.get("image_description"),
+            image_credit=data.get("image_credit"),
             tag_ids=data.get("tag_ids"),
         )
         return _question_response(
@@ -434,10 +441,17 @@ class AdminQuestionDetailApi(StaffModelPermissionMixin, APIView):
 
     @extend_schema(
         summary="Update a question",
-        description="Only supplied fields change. A supplied `tag_ids` replaces the tag set.",
+        description=(
+            "Only supplied fields change. A supplied `tag_ids` replaces the tag set. "
+            "A new image needs its own `image_description`, and empties the old "
+            "credit. `409` when the upload is not ready."
+        ),
         request=AdminQuestionUpdateInputSerializer,
         responses=_responses(
-            {status.HTTP_200_OK: AdminQuestionSerializer}, BAD_REQUEST, NOT_FOUND
+            {status.HTTP_200_OK: AdminQuestionSerializer},
+            BAD_REQUEST,
+            NOT_FOUND,
+            CONFLICT,
         ),
         tags=QUESTIONS_TAG,
     )
@@ -447,7 +461,9 @@ class AdminQuestionDetailApi(StaffModelPermissionMixin, APIView):
         question = _get_question_or_404(question_id=question_id)
         input_serializer = AdminQuestionUpdateInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        question_update(question=question, **input_serializer.validated_data)
+        question_update(
+            question=question, actor=request.user, **input_serializer.validated_data
+        )
         return _question_response(request=request, question_id=question_id)
 
     @extend_schema(
@@ -1026,7 +1042,11 @@ class QuestionOfTheDayAnswerApi(APIView):
 
         correct_id = next(pk for pk, choice in choices.items() if choice.is_correct)
         serializer = QuestionOfTheDayResultSerializer(
-            {"is_correct": choice_id == correct_id, "correct_choice_id": correct_id}
+            {
+                "is_correct": choice_id == correct_id,
+                "correct_choice_id": correct_id,
+                "image_credit": question.image_credit,
+            }
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
 

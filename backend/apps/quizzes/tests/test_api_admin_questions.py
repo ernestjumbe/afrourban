@@ -19,6 +19,7 @@ from apps.quizzes.tests.factories import (
     TagFactory,
     TextChoiceFactory,
     make_image_choice,
+    make_image_question,
     make_ready_question,
 )
 from apps.users.tests.factories import StaffUserFactory
@@ -798,3 +799,73 @@ def test_inactive_question_may_be_incomplete(client):
 
     assert response.status_code == 200
     assert response.json()["is_correct"] is False
+
+
+# Question images
+
+
+def _question_upload_id(client: APIClient, **fields: Any) -> str:
+    owner = client.handler._force_user  # type: ignore[attr-defined]
+    return str(ready_upload(owner=owner, kind="quiz_question", **fields).pk)
+
+
+def test_question_with_an_image_is_created_and_changed(client):
+    body = {"text": "Which city?", "time_limit_seconds": 20}
+    created = client.post(
+        BASE,
+        {
+            **body,
+            "image_upload_id": _question_upload_id(client),
+            "image_description": "A tower",
+            "image_credit": "Photo: Ama",
+        },
+        format="json",
+    )
+    assert created.status_code == 201, created.content
+    data = created.json()
+    assert data["image_url"].startswith("http://testserver/media/images/quiz_question/")
+    assert data["image_small_url"].endswith("-small.webp")
+    assert (data["image_description"], data["image_credit"]) == (
+        "A tower",
+        "Photo: Ama",
+    )
+
+    url = _detail_url(data["id"])
+    changed = client.patch(url, {"text": "Which town?"}, format="json").json()
+    assert changed["image_url"] == data["image_url"]
+    assert changed["image_credit"] == "Photo: Ama"
+
+    removed = client.patch(url, {"image_upload_id": None}, format="json").json()
+    for field in ("image_url", "image_small_url", "image_description", "image_credit"):
+        assert removed[field] is None
+
+
+def test_question_image_errors(client):
+    question = make_image_question()
+    url = _detail_url(question.pk)
+    plain = _detail_url(QuestionFactory().pk)
+
+    for target, body, field in (
+        (url, {"image_upload_id": _question_upload_id(client)}, "image_description"),
+        (url, {"image_upload_id": None, "image_credit": "Ama"}, "image_credit"),
+        (url, {"image_description": ""}, "image_description"),
+        (url, {"image_description": "x" * 301}, "image_description"),
+        (plain, {"image_description": "A tower"}, "image_description"),
+        (plain, {"image_credit": "Ama"}, "image_credit"),
+    ):
+        response = client.patch(target, body, format="json")
+        assert response.status_code == 400, body
+        assert field in response.content.decode()
+
+    response = client.patch(
+        url,
+        {
+            "image_upload_id": _question_upload_id(client, status="processing"),
+            "image_description": "A bridge",
+        },
+        format="json",
+    )
+    assert (response.status_code, response.json()["code"]) == (409, "upload_not_ready")
+    before = question.image.name
+    question.refresh_from_db()
+    assert question.image.name == before

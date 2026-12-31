@@ -12,6 +12,7 @@ import { answerQuestionAction, nextQuestionAction, type PlayStep } from '../acti
 import { markFinished } from '../_lib/just-finished';
 import { ChoiceLabel } from './ChoiceLabel';
 import { Countdown } from './Countdown';
+import { QuestionImage } from './QuestionImage';
 import { QuizCloth, type Strip } from './QuizCloth';
 
 /** Django accepts answers for 2 seconds past the deadline and only then moves on. */
@@ -46,6 +47,8 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
     const [error, setError] = useState('');
     /** Counts the questions received, so each one gets a fresh countdown. */
     const [turn, setTurn] = useState(0);
+    /** When the clock of the question runs out. */
+    const [endsAt, setEndsAt] = useState(0);
 
     const run = useCallback(
         async (step: () => Promise<PlayStep>) => {
@@ -88,6 +91,7 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
 
             setIsTimeUp(false);
             setQuestion(next);
+            setEndsAt(Date.now() + next.secondsLeft * 1000);
             setTurn((value) => value + 1);
         },
         [attemptId, router],
@@ -155,7 +159,7 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
                     {isTimeUp && !isOver ? (
                         <span className="quiz-play__time is-low">Time is up</span>
                     ) : question && !isOver && !error ? (
-                        <Countdown key={turn} seconds={question.secondsLeft} limit={question.timeLimit} onTimeUp={stopQuestion} />
+                        <Countdown key={turn} endsAt={endsAt} seconds={question.secondsLeft} limit={question.timeLimit} onTimeUp={stopQuestion} />
                     ) : null}
                 </p>
                 {isOver ? (
@@ -175,6 +179,7 @@ export function QuizPlayer({ attemptId, quizId, title, total, topic }: QuizPlaye
                         <h1 ref={headingRef} tabIndex={-1} className={`heading ${displayFontClass(question.text)}`}>
                             {question.text}
                         </h1>
+                        <QuestionImage key={question.id} question={question} clock={{ endsAt, limit: question.timeLimit }} />
                         <div className="answers">
                             {question.choices.map((choice, index) => (
                                 <button

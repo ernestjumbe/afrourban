@@ -119,6 +119,8 @@ When a second button would lose someone's work, use `<details className="start-a
 
 `answer`: a real `button` while playing. In the review add `is-right` or `is-missed`, and always write "Right answer" or "Your answer" too.
 
+`QuestionImage` (`app/quizzes/_components/QuestionImage.tsx`): the image of a question. It comes after the heading and before the answers. From 900px, `quiz-play` shows it in the second column, above the cloth, so that the answers stay on a laptop screen. Its space has a fixed height (360px, and 120 to 220px on a phone, depending on the screen), so the answers never move when it arrives. Nothing is cut off or stretched. The button "Enlarge image" covers the image, and is left out when there is nothing more to see. The larger view is a `dialog` on the ground of the page, with "Close" and, when the file has more to show, "Zoom in". Give it the `clock` while one runs, because the larger view covers the one on the page, and give `credit` only once the question is answered. It draws nothing without an image. Give it the question's ID as `key` where one question replaces another.
+
 `quiz-play__time` and `quiz-play__bar`: the countdown as a number and a bar. Add `is-low` for the last 5 seconds. When the time runs out, stop and say so; never start the next clock without the player. A multiplayer game is the one exception: everyone moves on together, after a countdown of 4 seconds.
 
 `QuizCloth` (`app/quizzes/_components/QuizCloth.tsx`): one strip for each question, in the quiz's topic colours. Patterned is right, plain grey is missed, plain topic colour is answered but not marked yet, and bare threads are still to come. Describe it in `label`.

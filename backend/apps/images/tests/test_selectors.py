@@ -34,6 +34,9 @@ USES: dict[str, Callable[[], object]] = {
     "quizzes.Choice.image": lambda: Choice.objects.create(
         question=QuestionFactory.create(), image=NAME
     ),
+    "quizzes.Question.image": lambda: QuestionFactory.create(
+        image=NAME, image_description="A tower"
+    ),
     "wagtailimages.Image.file": lambda: Image.objects.create(
         title="x", file=NAME, width=1, height=1
     ),

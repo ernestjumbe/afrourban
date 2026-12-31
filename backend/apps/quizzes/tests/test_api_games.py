@@ -29,6 +29,7 @@ from apps.quizzes.tests.factories import (
     make_game_lobby,
     make_game_playing,
     make_published_quiz,
+    make_question_image,
 )
 from apps.users.tests.factories import UserFactory
 
@@ -395,3 +396,31 @@ def test_sync_queries_do_not_grow_with_the_players() -> None:
         counts.append(len(queries))
     assert counts[0] == counts[1] <= 14
     assert QuizGame.objects.filter(status=GameStatus.PLAYING).count() == 2
+
+
+@pytest.mark.usefixtures("image_folders")
+def test_the_image_shows_with_the_question_and_never_before() -> None:
+    quiz = make_published_quiz()
+    quiz.questions.update(**make_question_image())
+    game = make_game_playing(quiz=quiz)
+    client = _player(game, 1)
+    QuizGame.objects.filter(pk=game.pk).update(
+        opens_at=timezone.now() + timedelta(seconds=4)
+    )
+
+    countdown = client.post(_url(game, "sync/"))
+    assert countdown.json()["phase"] == "countdown"
+    assert b"quiz_question" not in countdown.content
+    assert b"A tower" not in countdown.content
+
+    _skip_countdown(game)
+    opened = client.post(_url(game, "sync/"))
+    assert opened.json()["phase"] == "question"
+    question = opened.json()["question"]
+    assert question["image_url"].startswith(
+        "http://testserver/media/images/quiz_question/"
+    )
+    assert question["image_small_url"].endswith("-small.webp")
+    assert question["image_description"] == "A tower beside a river"
+    # The credit can hint at the answer (FR-20).
+    assert b"Ama Mensah" not in opened.content and b"credit" not in opened.content

@@ -533,6 +533,12 @@
     background: var(--error);
 }
 
+/* A new question takes the focus. The margin brings the clock above it out from under the header,
+   when the last answer was far down the page. */
+.quiz-play h1 {
+    scroll-margin-top: 200px;
+}
+
 /* Headings that take focus from the page, not from the keyboard */
 .quiz-play h1:focus {
     outline: none;
@@ -601,11 +607,133 @@ button.answer {
     border-color: var(--error);
 }
 
+/* On a narrow screen "Your answer" goes below the picture. */
+.answer:has(> .answer__image) {
+    flex-wrap: wrap;
+}
+
 /* A fixed height: the browser picks one of two files, and the picture must not change size with it. */
 .answer__image {
     max-width: 100%;
     height: 220px;
     object-fit: contain;
+}
+
+/* The image of a question. Its space has a fixed height, so that the answers never move when it arrives.
+   The image keeps its own size when that is smaller, because stretched it would be blurred. */
+.question-image {
+    --image-height: 360px;
+    /* With "Enlarge image" below it. */
+    --image-space: calc(var(--image-height) + 36px);
+
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    font-size: 17px;
+}
+
+.question-image__space {
+    height: var(--image-space);
+}
+
+/* As large as the image, because the button covers it. */
+.question-image__press {
+    position: relative;
+    display: grid;
+    width: fit-content;
+    max-width: 100%;
+    justify-items: start;
+    gap: 8px;
+}
+
+.question-image__press img {
+    max-width: 100%;
+    max-height: var(--image-height);
+}
+
+.question-image__press button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    line-height: 28px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+    cursor: zoom-in;
+}
+
+/* Pressing the image is pressing the button. They are apart so that the button has a short name
+   and screen readers find the image and its description. */
+.question-image__press button::after {
+    position: absolute;
+    inset: 0;
+    min-height: 44px;
+    content: '';
+}
+
+.question-image figcaption {
+    overflow-wrap: anywhere;
+}
+
+.image-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--ground);
+    color: var(--ink);
+}
+
+/* Only while open: a closed dialog has to stay hidden. */
+.image-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.image-dialog__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+}
+
+.image-dialog__bar .quiz-play__time {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.image-dialog__bar .quiz-play__bar {
+    margin-top: 0;
+}
+
+.image-dialog__area {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+/* `margin: auto` centres it, and unlike centring the row it never cuts off the left side. */
+.image-dialog__area img {
+    max-width: 100%;
+    max-height: 100%;
+    flex-shrink: 0;
+    margin: auto;
+    object-fit: contain;
+}
+
+.image-dialog__area.is-zoomed img {
+    max-width: none;
+    max-height: none;
 }
 
 /* One strip for each question */
@@ -656,6 +784,27 @@ button.answer {
     gap: 16px;
 }
 
+/* The image stands beside the question and above the cloth. Below the question it would push
+   every answer off a laptop screen while the clock runs. */
+@media (min-width: 900px) {
+    .quiz-play:has(> .quiz-play__main > .question-image) {
+        position: relative;
+    }
+
+    .quiz-play__main > .question-image {
+        position: absolute;
+        top: 0;
+        right: 0;
+        /* The second column of `.quiz-play`. */
+        width: calc((100% - 64px) / 2.15);
+    }
+
+    .quiz-play:has(> .quiz-play__main > .question-image) .quiz-cloth {
+        height: 220px;
+        margin-top: 424px;
+    }
+}
+
 @media (max-width: 899px) {
     .detail__cover {
         min-width: calc(100% + 40px);
@@ -664,6 +813,11 @@ button.answer {
     .quiz-play {
         grid-template-columns: minmax(0, 1fr);
         gap: 28px;
+    }
+
+    /* Lower on a short screen, so that more answers show with the image. */
+    .question-image {
+        --image-height: clamp(120px, 100svh - 624px, 220px);
     }
 
     /* While playing the question comes first; when done the cloth does. */

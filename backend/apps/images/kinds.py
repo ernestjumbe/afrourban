@@ -28,6 +28,7 @@ class ImageKind(StrEnum):
     ORGANIZATION_COVER = "organization_cover"
     EVENT_COVER = "event_cover"
     QUIZ_CHOICE = "quiz_choice"
+    QUIZ_QUESTION = "quiz_question"
 
 
 KIND_CHOICES = [
@@ -36,8 +37,12 @@ KIND_CHOICES = [
     (ImageKind.ORGANIZATION_COVER.value, "Brand Space cover"),
     (ImageKind.EVENT_COVER.value, "Event cover"),
     (ImageKind.QUIZ_CHOICE.value, "Quiz picture"),
+    (ImageKind.QUIZ_QUESTION.value, "Quiz question picture"),
 ]
 
+
+# Only for staff who may change questions.
+QUIZ_KINDS = frozenset({ImageKind.QUIZ_CHOICE, ImageKind.QUIZ_QUESTION})
 
 # Not accepted from the site while events and Brand Spaces are switched off.
 LISTING_KINDS = frozenset(
@@ -80,6 +85,8 @@ KINDS: dict[str, KindSizes] = {
     ImageKind.ORGANIZATION_COVER: KindSizes(large=1920, small=960),
     ImageKind.EVENT_COVER: KindSizes(large=1920, small=960),
     ImageKind.QUIZ_CHOICE: KindSizes(large=1200, small=600),
+    # Players can zoom in, so it is larger than the picture of a choice.
+    ImageKind.QUIZ_QUESTION: KindSizes(large=1920, small=960),
 }
 
 # Every field that holds an image, with its kind. Wagtail makes its own smaller copies,
@@ -90,6 +97,7 @@ IMAGE_FIELDS: dict[str, ImageKind | None] = {
     "organizations.Organization.cover_image": ImageKind.ORGANIZATION_COVER,
     "events.Event.cover_image": ImageKind.EVENT_COVER,
     "quizzes.Choice.image": ImageKind.QUIZ_CHOICE,
+    "quizzes.Question.image": ImageKind.QUIZ_QUESTION,
     "wagtailimages.Image.file": None,
 }
 

@@ -85,8 +85,9 @@ def test_start_refuses(change: dict[str, Any], field: str, message: str | None) 
     assert message is None or errors[field] == [message]
 
 
-def test_quiz_pictures_are_for_staff() -> None:
-    body = {**BODY, "kind": "quiz_choice"}
+@pytest.mark.parametrize("kind", ["quiz_choice", "quiz_question"])
+def test_quiz_pictures_are_for_staff(kind: str) -> None:
+    body = {**BODY, "kind": kind}
     assert _client().post(START, body, format="json").status_code == 403
 
 

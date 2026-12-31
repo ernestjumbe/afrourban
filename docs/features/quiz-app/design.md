@@ -269,6 +269,7 @@ Requirement numbers are stable. Tests and tasks should refer to them.
 - Quiz creation by regular users or organizations.
 - Questions with more than one correct choice, free-text answers or partial credit.
 - An image or other media on the question prompt itself. Only choices can be images.
+  (Replaced: questions can have an image since [question images](../question-images/design.md).)
 - Shuffling the order of choices. Choices are shown in the admin-defined order.
 - Skipping a question or going back to a previous one.
 - Resuming an abandoned attempt.
@@ -760,6 +761,7 @@ changed.
 2. **`question_count` must be at least 2.** With one question a different order is
    impossible.
 3. **A choice is text or an image, never both.** The question prompt is text only.
+   (Replaced: a question can have an image beside its text, see [question images](../question-images/design.md).)
 4. **Several tags in a filter mean "all of them"**, not "any of them".
 5. **Attempts in progress survive unpublishing** and can be finished.
 6. **An attempt left in progress never expires on its own.**

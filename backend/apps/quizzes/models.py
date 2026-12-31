@@ -188,12 +188,40 @@ class Question(models.Model):
 
     TEXT_MAX_LENGTH = 1000
     REVIEW_NOTES_MAX_LENGTH = 4000
+    IMAGE_DESCRIPTION_MAX_LENGTH = 300
+    IMAGE_CREDIT_MAX_LENGTH = 200
     MIN_TIME_LIMIT_SECONDS = 5
     MAX_TIME_LIMIT_SECONDS = 3600
 
     text = models.TextField(
         max_length=TEXT_MAX_LENGTH,
         help_text="Question prompt shown to the user.",
+    )
+    # The image fields are nullable: during a blue/green release the previous version
+    # still inserts questions without these columns.
+    image = models.ImageField(
+        upload_to="quizzes/questions/",
+        blank=True,
+        null=True,
+        help_text="Optional image shown with the question.",
+    )
+    image_description = models.CharField(
+        max_length=IMAGE_DESCRIPTION_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text=(
+            "Required with an image. Read out to people who cannot see the image. "
+            "Say what it shows, but do not give away the answer."
+        ),
+    )
+    image_credit = models.CharField(
+        max_length=IMAGE_CREDIT_MAX_LENGTH,
+        blank=True,
+        null=True,
+        help_text=(
+            "Shown after the question is answered. "
+            "For example: Photo: Ama Mensah, CC BY 4.0."
+        ),
     )
     time_limit_seconds = models.PositiveIntegerField(
         help_text="Seconds a user has to answer this question.",
@@ -249,6 +277,19 @@ class Question(models.Model):
                 ),
                 name="quizzes_question_time_limit_range",
             ),
+            # ImageField stores "" (not NULL) when empty, so both count as absent.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(image__isnull=True)
+                    | models.Q(image="")
+                    | (
+                        models.Q(image_description__isnull=False)
+                        & ~models.Q(image_description="")
+                    )
+                ),
+                name="quizzes_question_image_has_description",
+                violation_error_message="An image needs a description.",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -257,17 +298,27 @@ class Question(models.Model):
         return self.text[:60]
 
     def clean(self) -> None:
-        """Trim the prompt and enforce the time-limit range."""
+        """Trim the texts, check the time limit, and keep image and texts together."""
 
         super().clean()
 
         self.text = (self.text or "").strip()
         self.difficulty = _normalize_optional_text(self.difficulty)
         self.review_notes = _normalize_optional_text(self.review_notes)
+        self.image_description = _normalize_optional_text(self.image_description)
+        self.image_credit = _normalize_optional_text(self.image_credit)
 
         errors: dict[str, list[str]] = {}
         if not self.text:
             errors["text"] = ["Question text is required."]
+
+        if self.image:
+            if not self.image_description:
+                errors["image_description"] = ["Describe the image."]
+        else:
+            for field in ("image_description", "image_credit"):
+                if getattr(self, field):
+                    errors[field] = ["Add an image, or leave this empty."]
 
         if self.time_limit_seconds is not None and not (
             self.MIN_TIME_LIMIT_SECONDS
