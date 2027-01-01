@@ -14,7 +14,7 @@ function bestLine(row: QuizRow): string {
     return `Best: ${row.best_correct} of ${row.best_total} right${place}`;
 }
 
-/** Quizzes someone played, one row for each. Not `QuizBlocks`: there, width means the number of questions. */
+/** Quizzes someone played, one row for each. Not `QuizBlocks`: there, width means the length of the quiz. */
 export function QuizRows({ quizzes }: { quizzes: QuizRow[] }) {
     return (
         <ul className="rows">

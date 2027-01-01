@@ -81,7 +81,7 @@ To choose between kinds of the same thing, such as at a place or online, use rad
 
 ## Quiz blocks
 
-`QuizBlocks` (`app/quizzes/_components/QuizBlocks.tsx`): quizzes with a patterned band. Give it a `title` when it is one part of a page. Width is the number of questions, from 3 to 12 parts of a twelve-part row, and what is left of a row shows bare threads. On a phone the cloth turns: two columns, and height is the number of questions. The whole block is a link (`block-link`). It shows the player's best score, or that they have not finished. `weaveQuizzes()` fills the rows and puts the quizzes in the order they are drawn: never reorder blocks with CSS (`order`, `dense`), because the keyboard does not follow.
+`QuizBlocks` (`app/quizzes/_components/QuizBlocks.tsx`): quizzes with a patterned band. Give it a `title` when it is one part of a page. Width is the length of the quiz, with the same limits as the Length filter (`LENGTHS`): a quarter of a row for short (up to 5 questions), a third for medium (6 to 10) and half for long (11 or more). What is left of a row shows bare threads. On a phone the cloth turns: two columns, and height is the length. The whole block is a link (`block-link`). It shows the player's best score, or that they have not finished. `weaveQuizzes()` fills the rows and puts the quizzes in the order they are drawn: never reorder blocks with CSS (`order`, `dense`), because the keyboard does not follow.
 
 ## Kind rows
 

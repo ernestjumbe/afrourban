@@ -9,7 +9,7 @@ Each visual choice carries one meaning:
 | What you see | What it means |
 | --- | --- |
 | Colour of a block | Its topic |
-| Width of a block | How long it takes (for a quiz, how many questions), or how many days it lasts |
+| Width of a block | How long it takes (for a quiz: short, medium or long), or how many days it lasts |
 | Pattern on a block | It is a quiz (on the homepage and in mixed lists) |
 | Bare threads | Nothing here yet |
 | Gold button | The main thing to do on this page |

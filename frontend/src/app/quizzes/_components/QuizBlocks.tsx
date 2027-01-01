@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { displayFontClass } from '@/lib/display-font';
 import { quizPattern, quizTopic, TOPICS } from '@/lib/topics';
 
+import { quizLength, type QuizLength } from '../_lib/filters';
 import { quizFacts, quizProgress, type Quiz } from '../_lib/schemas';
 
 const ROW_PARTS = 12;
 
-/** Parts of a twelve-part row. Under three there is no room for a title. */
-const blockSize = (questions: number) => Math.min(Math.max(questions, 3), ROW_PARTS);
+/** Parts of a twelve-part row: a quarter, a third or half. Under three there is no room for a title. */
+const LENGTH_PARTS: Record<QuizLength, number> = { short: 3, medium: 4, long: 6 };
+
+const blockSize = (questions: number) => LENGTH_PARTS[quizLength(questions)];
 
 /**
  * Put quizzes in the order they are drawn, so Tab and screen readers follow the
@@ -44,8 +47,8 @@ type QuizBlocksProps = {
 };
 
 /**
- * Quizzes woven into rows. Width is the number of questions; on a phone the
- * cloth turns and height is.
+ * Quizzes woven into rows. Width is the length of the quiz: short, medium or long.
+ * On a phone the cloth turns and height is.
  */
 export function QuizBlocks({ quizzes, title, chosenPlaces }: QuizBlocksProps) {
     const BlockHeading = title ? 'h3' : 'h2';
