@@ -1,6 +1,6 @@
 # Sample questions for visitors: design
 
-**Status**: Built, waiting for review.
+**Status**: Built.
 **Last Updated**: 2027-01-01
 
 ## 1. Overview
@@ -12,6 +12,7 @@ Visitors without an account can answer one question on the homepage, the questio
 - Staff match the sample question to what brings visitors that day, such as a social media post.
 - Staff can tell whether choosing is worth the work.
 - Nothing is stored about a visitor.
+- It stays a hook for visitors without an account. Signed-in members never see it: they get the quizzes.
 
 ## 3. Requirements
 
@@ -47,14 +48,6 @@ Visitors without an account can answer one question on the homepage, the questio
 
 Small numbers say little. To notice a rise from 3 to 5 accounts for every 100 visits, expect to need about 3,000 visits of each kind.
 
-## 7. Privacy text to publish
-
-Only the maintainer can do this, in the CMS. Not legally reviewed.
-
-> **The question on our homepage**
->
-> You can answer it without an account. We count how often it is shown and answered, and how many accounts are made afterwards. We only keep totals for each day, and nothing about you.
-
-## 8. Not included
+## 7. Not included
 
 A question in the address of a social post, results for each network, and choosing questions through the API.
