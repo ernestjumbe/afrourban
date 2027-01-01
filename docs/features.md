@@ -128,6 +128,9 @@ Sources and details: [account deletion design](features/account-deletion/design.
   **Only they can see it:** other members and the Django admin get no list and no count. One's own profile page shows the
   first five, and `/account/quizzes` shows all of them with the best score. An unpublished quiz leaves the list until it is
   published again. There are no reminders ([design](features/quiz-bookmarks/design.md)).
+- **Sample questions.** Staff can choose the question of the day for visitors without an account, and compare
+  it with the automatic one by the accounts that follow. Only daily totals are kept
+  ([design](features/sample-questions/design.md)).
 - **Together:** "Play with others" on a quiz's page opens a lobby for up to six people, who join with a
   link or a code (`/quizzes/join`). Everyone gets the same question at the same time, 25 seconds at
   most. At the end all see one ranking, each sees only their own answers, and the ranking can be

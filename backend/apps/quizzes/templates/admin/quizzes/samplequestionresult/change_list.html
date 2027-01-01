@@ -1,0 +1,38 @@
+{% extends "admin/change_list.html" %}
+
+{% block result_list %}
+  <div class="module">
+    <h2>Do chosen questions lead to more accounts?</h2>
+    {% if comparison %}
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            <th scope="col">Shown</th>
+            <th scope="col">Answered</th>
+            <th scope="col">Signed up</th>
+            <th scope="col">Signed up, of 100 shown</th>
+            <th scope="col">Likely between</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in comparison.groups %}
+            <tr>
+              <th scope="row">{{ group.label }}</th>
+              <td>{{ group.shown }}</td>
+              <td>{{ group.answered }}</td>
+              <td>{{ group.signed_up }}</td>
+              <td>{% if group.shown %}{{ group.sign_up_rate|floatformat:1 }}{% else %}-{% endif %}</td>
+              <td>{% if group.shown %}{{ group.sign_up_range.0|floatformat:1 }} and {{ group.sign_up_range.1|floatformat:1 }}{% else %}-{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p><strong>{{ comparison.verdict }}</strong></p>
+      <p class="help">From {{ comparison.days }} day{{ comparison.days|pluralize }} in this list on which visitors got either kind by chance.</p>
+    {% else %}
+      <p>No day in this list has both kinds. Add a sample question with "Compare with the automatic question" ticked.</p>
+    {% endif %}
+  </div>
+  {{ block.super }}
+{% endblock %}

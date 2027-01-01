@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Any, Sequence, TypeVar
 
 from django.db.models import (
@@ -29,6 +30,7 @@ from apps.quizzes.models import (
     QuizAttemptQuestion,
     QuizBookmark,
     QuizLength,
+    SampleQuestion,
     Tag,
     TagKind,
 )
@@ -87,9 +89,7 @@ def _quiz_base_queryset() -> QuerySet[Quiz]:
     )
 
 
-def tag_list(
-    *, search: str | None = None, kind: str | None = None
-) -> QuerySet[Tag]:
+def tag_list(*, search: str | None = None, kind: str | None = None) -> QuerySet[Tag]:
     """Return tags ordered by name, optionally of one kind or with a name search."""
 
     queryset = Tag.objects.all()
@@ -164,9 +164,9 @@ def _in_region(code: str) -> Q | None:
     codes = region_codes_within(code=code)
     if not codes:
         return None
-    return Q(
-        Exists(Region.objects.filter(quizzes=OuterRef("pk"), code__in=codes))
-    ) | Q(Exists(Country.objects.filter(quizzes=OuterRef("pk"), region__in=codes)))
+    return Q(Exists(Region.objects.filter(quizzes=OuterRef("pk"), code__in=codes))) | Q(
+        Exists(Country.objects.filter(quizzes=OuterRef("pk"), region__in=codes))
+    )
 
 
 def _has_word(word: str) -> Q:
@@ -370,25 +370,56 @@ def quiz_eligible_question_ids(*, quiz: Quiz) -> list[int]:
     )
 
 
-def question_of_the_day_get() -> tuple[Question, Quiz] | None:
-    """Return today's public question and a published quiz that has it.
+def _daily_questions() -> QuerySet[Question]:
+    """Questions that visitors without an account may see."""
 
-    Everyone gets the same question for a whole UTC day. Its answer is public, so
-    one a day limits how much of the question bank visitors can see. ``None`` when
-    no published quiz has an active question.
-    """
-
-    questions = Question.objects.filter(
+    return Question.objects.filter(
         is_active=True, quiz_questions__quiz__is_published=True
     ).distinct()
-    ids = list(questions.order_by("pk").values_list("pk", flat=True))
-    if not ids:
+
+
+def question_of_the_day_choices() -> dict[int, bool]:
+    """Return today's public questions: ID to whether staff chose it.
+
+    Staff can choose questions (``SampleQuestion``). Without one, everyone gets the
+    same automatic question for a whole UTC day. A chosen question that is no longer
+    active, or in no published quiz, is left out. Every answer here is public, so
+    this is also the limit on what visitors can learn about the question bank.
+    """
+
+    today = timezone.now().date()
+    chosen = list(
+        SampleQuestion.objects.filter(
+            starts_on__lte=today, ends_on__gte=today, question__in=_daily_questions()
+        ).order_by("pk")
+    )
+    choices = {sample.question_id: True for sample in chosen}
+    if chosen and not any(sample.compare for sample in chosen):
+        return choices
+
+    ids = list(_daily_questions().order_by("pk").values_list("pk", flat=True))
+    if ids:
+        choices.setdefault(ids[today.toordinal() % len(ids)], False)
+    return choices
+
+
+def question_of_the_day_get(
+    *, question_id: int | None = None
+) -> tuple[Question, Quiz] | None:
+    """Return a public question of today and a published quiz that has it.
+
+    With more than one question today, each visit gets one by chance. Nothing is
+    remembered about the visitor, so loading the page again can give another.
+    ``None`` when there is no question, or ``question_id`` is not one of today's.
+    """
+
+    choices = question_of_the_day_choices()
+    if question_id is None and choices:
+        question_id = secrets.choice(list(choices))
+    if question_id not in choices:
         return None
 
-    today = timezone.now().date().toordinal()
-    question = Question.objects.prefetch_related("choices").get(
-        pk=ids[today % len(ids)]
-    )
+    question = Question.objects.prefetch_related("choices").get(pk=question_id)
     quiz = (
         _quiz_base_queryset()
         .filter(is_published=True, quiz_questions__question=question)

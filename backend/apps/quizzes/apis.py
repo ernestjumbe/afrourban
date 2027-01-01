@@ -16,12 +16,17 @@ from rest_framework.views import APIView
 
 from apps.quizzes.models import Choice, Question, Quiz, QuizAttempt, Tag
 from apps.quizzes.permissions import STAFF_PERMISSION_CLASSES, StaffModelPermissionMixin
+from apps.quizzes.sample_question_services import (
+    sample_question_count_answer,
+    sample_question_count_event,
+)
 from apps.quizzes.selectors import (
     attempt_get_for_user,
     attempt_list_for_user,
     choice_get_by_id,
     question_get_by_id,
     question_list,
+    question_of_the_day_choices,
     question_of_the_day_get,
     quiz_filter_options,
     quiz_get_by_id,
@@ -40,6 +45,7 @@ from apps.quizzes.serializers import (
     AttemptListResponseSerializer,
     AttemptQuestionServedSerializer,
     AttemptStartSerializer,
+    QuestionOfTheDayEventSerializer,
     QuestionOfTheDayResultSerializer,
     QuestionOfTheDaySerializer,
     QuizFilterOptionsSerializer,
@@ -966,10 +972,12 @@ class QuizFilterOptionsApi(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-def _get_question_of_the_day_or_404() -> tuple[Question, Quiz]:
-    """Load today's public question through the selector."""
+def _get_question_of_the_day_or_404(
+    question_id: int | None = None,
+) -> tuple[Question, Quiz]:
+    """Load a public question of today through the selector."""
 
-    found = question_of_the_day_get()
+    found = question_of_the_day_get(question_id=question_id)
     if found is None:
         raise NotFound("There is no question today.")
     return found
@@ -984,7 +992,11 @@ class QuestionOfTheDayApi(APIView):
 
     @extend_schema(
         summary="Get the question of the day",
-        description="Public. Everyone gets the same question for a whole UTC day.",
+        description=(
+            "Public. Staff can choose the question for a UTC day. Otherwise everyone "
+            "gets the same automatic one. On days when two are compared, each request "
+            "gets one of them by chance."
+        ),
         operation_id="quizzes_question_of_the_day_retrieve",
         responses={
             status.HTTP_200_OK: QuestionOfTheDaySerializer,
@@ -1012,8 +1024,9 @@ class QuestionOfTheDayAnswerApi(APIView):
     @extend_schema(
         summary="Check an answer to the question of the day",
         description=(
-            "Public. Nothing is saved. `404` when `question_id` is not today's "
-            "question, so the answers to other questions stay hidden."
+            "Public. Adds one to the day's totals and saves nothing about the "
+            "visitor. `404` when `question_id` is not one of today's questions, so "
+            "the answers to other questions stay hidden."
         ),
         operation_id="quizzes_question_of_the_day_answer",
         request=AnswerInputSerializer,
@@ -1029,9 +1042,10 @@ class QuestionOfTheDayAnswerApi(APIView):
 
         input_serializer = AnswerInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        question, _quiz = _get_question_of_the_day_or_404()
-        if input_serializer.validated_data["question_id"] != question.pk:
+        question_id = input_serializer.validated_data["question_id"]
+        if question_id not in question_of_the_day_choices():
             raise NotFound("This is not today's question.")
+        question, _quiz = _get_question_of_the_day_or_404(question_id)
 
         choice_id = input_serializer.validated_data["choice_id"]
         choices = {choice.pk: choice for choice in question.choices.all()}
@@ -1041,6 +1055,9 @@ class QuestionOfTheDayAnswerApi(APIView):
             )
 
         correct_id = next(pk for pk, choice in choices.items() if choice.is_correct)
+        sample_question_count_answer(
+            question_id=question.pk, is_correct=choice_id == correct_id
+        )
         serializer = QuestionOfTheDayResultSerializer(
             {
                 "is_correct": choice_id == correct_id,
@@ -1049,6 +1066,38 @@ class QuestionOfTheDayAnswerApi(APIView):
             }
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class QuestionOfTheDayEventApi(APIView):
+    """POST /api/v1/quizzes/question-of-the-day/events/"""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    serializer_class = QuestionOfTheDayEventSerializer
+
+    @extend_schema(
+        summary="Count a visit or a new account for the question of the day",
+        description=(
+            "Public. Adds one to the day's totals and saves nothing about the "
+            "visitor. `signed_up` also works the day after."
+        ),
+        operation_id="quizzes_question_of_the_day_event",
+        request=QuestionOfTheDayEventSerializer,
+        responses={
+            status.HTTP_204_NO_CONTENT: None,
+            BAD_REQUEST: OpenApiResponse(description="Invalid input."),
+            NOT_FOUND: OpenApiResponse(description="The question was not shown."),
+        },
+        tags=USER_QUIZZES_TAG,
+    )
+    def post(self, request: Request) -> Response:
+        """Count one event."""
+
+        serializer = QuestionOfTheDayEventSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not sample_question_count_event(**serializer.validated_data):
+            raise NotFound("The question was not shown.")
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class QuizTagCollectionApi(APIView):
