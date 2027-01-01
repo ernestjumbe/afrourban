@@ -33,7 +33,7 @@ it('says which answer was right after a wrong one, and takes one answer only', a
     expect(await screen.findByText('Not this time. The answer is Yoruba.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Zulu/ })).toHaveTextContent('Your answer');
     expect(screen.getByRole('button', { name: /Yoruba/ })).toHaveTextContent('Right answer');
-    expect(screen.getByRole('link', { name: 'Create an account to keep playing' })).toHaveAttribute('href', '/registration');
+    expect(screen.getByRole('link', { name: 'Create an account to keep playing' })).toHaveAttribute('href', '/registration?question=20');
 
     fireEvent.click(screen.getByRole('button', { name: /Yoruba/ }));
     expect(check).toHaveBeenCalledExactlyOnceWith(20, 77);

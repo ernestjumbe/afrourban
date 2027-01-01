@@ -8,8 +8,10 @@ vi.mock('@/app/legal/_lib/fetch-legal-page', () => ({ fetchLegalPage: vi.fn() })
 
 const fetchLegalPageMock = vi.mocked(fetchLegalPage);
 
+const props = { searchParams: Promise.resolve({}) };
+
 async function renderedTermsVersion(): Promise<string | undefined> {
-    const { container } = render(await RegistrationPage());
+    const { container } = render(await RegistrationPage(props));
 
     return container.querySelector<HTMLInputElement>('input[name="termsVersion"]')?.value;
 }
@@ -36,6 +38,17 @@ describe('RegistrationPage', () => {
 
         expect(await renderedTermsVersion()).toBe('1.0');
         expect(fetchLegalPageMock).toHaveBeenCalledWith('terms');
+    });
+
+    it.each([
+        ['20', '20'],
+        ['<script>', undefined],
+        [['20', '21'], undefined],
+    ])('passes on the question of the day that led here: %s', async (question, expected) => {
+        fetchLegalPageMock.mockResolvedValue(null);
+        const { container } = render(await RegistrationPage({ searchParams: Promise.resolve({ question }) }));
+
+        expect(container.querySelector<HTMLInputElement>('input[name="question"]')?.value).toBe(expected);
     });
 
     it('sends no version while no Terms are published', async () => {

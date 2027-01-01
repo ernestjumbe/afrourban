@@ -1,5 +1,8 @@
 'use server';
 
+import { after } from 'next/server';
+
+import { countDailyEvent } from '@/app/quizzes/_lib/daily-events';
 import { getReservedServerConfig } from '@/lib/env';
 import {
     RegistrationInputSchema,
@@ -125,6 +128,13 @@ export async function registerUser(
                 success: false,
                 error: 'Received an unexpected response from the server.',
             };
+        }
+
+        const question = formData.get('question');
+
+        if (question) {
+            // Adds one to a total. Django is not told which account this is.
+            after(() => countDailyEvent(question, 'signed_up'));
         }
 
         return { success: true, data: successParse.data };

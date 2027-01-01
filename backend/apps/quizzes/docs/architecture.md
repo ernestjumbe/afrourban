@@ -65,8 +65,9 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 | GET | `` | List published quizzes, with the filters [below](#filters), `ordering` and pagination |
 | GET | `filters/` | The topics, periods, other tags, regions and countries that published quizzes have |
 | GET | `tags/` | List tags |
-| GET | `question-of-the-day/` | Public: today's question, without its answer (`404` if there is none) |
-| POST | `question-of-the-day/answers/` | Public: whether a choice is right, and which one is. Saves nothing |
+| GET | `question-of-the-day/` | Public: a question of today, without its answer (`404` if there is none) |
+| POST | `question-of-the-day/answers/` | Public: whether a choice is right, and which one is. Adds to the day's totals |
+| POST | `question-of-the-day/events/` | Public: adds `shown` or `signed_up` to the day's totals (`204`) |
 | GET | `<quiz_id>/` | Public: one published quiz's title, difficulty, number of questions, tags and places (`404` if unpublished) |
 | GET | `bookmarks/` | The caller's bookmarked quizzes, newest bookmark first |
 | GET, POST, DELETE | `<quiz_id>/bookmark/` | Whether the caller bookmarked the quiz, add the bookmark, remove it |
@@ -77,7 +78,7 @@ The quizzes app lets site admins build quizzes from a shared bank of multiple-ch
 | POST | `attempts/<id>/answers/` | Answer the served question |
 | POST | `attempts/<id>/abandon/` | Abandon the attempt |
 
-Browse responses never contain question or choice data. The quiz list adds the caller's own `best_correct_count`, `best_total_questions` and `has_attempt_in_progress` ([quiz_list_with_progress](../selectors.py)). [question_of_the_day_get](../selectors.py) picks one active question from the published quizzes for each UTC day, the same for everyone. Its answer is public, so the answers endpoint refuses any other question with `404`: visitors learn at most one answer a day. `tags` means "has all of these tags". `tags/` is matched before `<int:quiz_id>/`.
+Browse responses never contain question or choice data. The quiz list adds the caller's own `best_correct_count`, `best_total_questions` and `has_attempt_in_progress` ([quiz_list_with_progress](../selectors.py)). [question_of_the_day_choices](../selectors.py) gives the questions visitors may get on a UTC day: those staff chose (`SampleQuestion`), and the automatic one when nothing is chosen or it is being compared. Their answers are public, so the answers endpoint refuses any other question with `404`. Only totals are kept ([design](../../../../docs/features/sample-questions/design.md)). `tags` means "has all of these tags". `tags/` is matched before `<int:quiz_id>/`.
 
 ### Filters
 

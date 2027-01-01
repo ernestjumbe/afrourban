@@ -983,3 +983,86 @@ class QuizBookmark(models.Model):
         """Name nobody: the admin lists this text when it deletes a quiz."""
 
         return f"QuizBookmark({self.pk})"
+
+
+class SampleQuestion(models.Model):
+    """A question that staff chose for visitors without an account.
+
+    It takes the place of the automatic question of the day. Days are UTC days,
+    like the automatic question's.
+    """
+
+    question = models.ForeignKey(
+        Question,
+        on_delete=models.CASCADE,
+        related_name="sample_periods",
+        help_text="An active question from a published quiz. Its answer becomes public.",
+    )
+    starts_on = models.DateField(help_text="First day it is shown.")
+    ends_on = models.DateField(help_text="Last day it is shown.")
+    compare = models.BooleanField(
+        "compare with the automatic question",
+        default=True,
+        help_text=(
+            "Visitors get this question or the automatic one by chance, so the "
+            "results show which one leads to more accounts."
+        ),
+    )
+    note = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text="Why you chose it, such as the post it belongs to. Staff only.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "sample question"
+        verbose_name_plural = "sample questions"
+        ordering = ["-starts_on", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends_on__gte=models.F("starts_on")),
+                name="quizzes_samplequestion_ends_after_start",
+                violation_error_message="The last day can't be before the first day.",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a compact summary."""
+
+        return f"{self.question} ({self.starts_on} to {self.ends_on})"
+
+
+class SampleQuestionResult(models.Model):
+    """What visitors did with one sample question on one day.
+
+    Only totals. Nothing says who saw, answered or signed up, and nothing links a
+    visit to an account: keep it that way.
+    """
+
+    day = models.DateField()
+    question = models.ForeignKey(
+        Question, on_delete=models.CASCADE, related_name="sample_results"
+    )
+    is_chosen = models.BooleanField(
+        "chosen by staff", help_text="No means the automatic question of the day."
+    )
+    shown = models.PositiveIntegerField(default=0)
+    answered = models.PositiveIntegerField(default=0)
+    correct = models.PositiveIntegerField(default=0)
+    signed_up = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "sample question result"
+        verbose_name_plural = "sample question results"
+        ordering = ["-day", "-is_chosen", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["day", "question"], name="quizzes_sampleresult_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a compact summary."""
+
+        return f"{self.question} on {self.day}"

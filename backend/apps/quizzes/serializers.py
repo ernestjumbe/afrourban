@@ -21,6 +21,7 @@ from apps.quizzes.models import (
     TagKind,
     TopicColour,
 )
+from apps.quizzes.sample_question_services import SampleQuestionEvent
 from apps.quizzes.selectors import quiz_eligible_question_ids
 
 TIME_LIMIT_MIN_SECONDS = 5
@@ -549,7 +550,6 @@ class QuizListQuerySerializer(_TagSlugsQueryMixin, AdminListQuerySerializer):
         ),
     )
 
-
     country = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -775,6 +775,13 @@ class QuestionOfTheDayResultSerializer(serializers.Serializer):
         allow_null=True,
         help_text="Who made the image of the question. Only sent after an answer.",
     )
+
+
+class QuestionOfTheDayEventSerializer(serializers.Serializer):
+    """Something that happened with the question of the day. Never who did it."""
+
+    question_id = serializers.IntegerField(min_value=1)
+    event = serializers.ChoiceField(choices=SampleQuestionEvent.choices)
 
 
 class AttemptQuestionServedSerializer(serializers.Serializer):

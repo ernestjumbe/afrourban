@@ -100,6 +100,7 @@ their documentation visibility.
 | GET | `/api/v1/quizzes/tags/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/question-of-the-day/` | public | none | yes | yes |
 | POST | `/api/v1/quizzes/question-of-the-day/answers/` | public | none | yes | yes |
+| POST | `/api/v1/quizzes/question-of-the-day/events/` | public | none | yes | yes |
 | GET | `/api/v1/quizzes/{quiz_id}/` | public | none | yes | yes |
 | GET | `/api/v1/quizzes/bookmarks/` | authenticated | authenticated user | no | yes |
 | GET | `/api/v1/quizzes/{quiz_id}/bookmark/` | authenticated | authenticated user | no | yes |
