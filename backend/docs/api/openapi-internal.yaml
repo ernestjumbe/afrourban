@@ -4912,7 +4912,9 @@ paths:
   /api/v1/quizzes/question-of-the-day/:
     get:
       operationId: quizzes_question_of_the_day_retrieve
-      description: Public. Everyone gets the same question for a whole UTC day.
+      description: Public. Staff can choose the question for a UTC day. Otherwise
+        everyone gets the same automatic one. On days when two are compared, each
+        request gets one of them by chance.
       summary: Get the question of the day
       tags:
       - Quizzes
@@ -4931,8 +4933,9 @@ paths:
   /api/v1/quizzes/question-of-the-day/answers/:
     post:
       operationId: quizzes_question_of_the_day_answer
-      description: Public. Nothing is saved. `404` when `question_id` is not today's
-        question, so the answers to other questions stay hidden.
+      description: Public. Adds one to the day's totals and saves nothing about the
+        visitor. `404` when `question_id` is not one of today's questions, so the
+        answers to other questions stay hidden.
       summary: Check an answer to the question of the day
       tags:
       - Quizzes
@@ -4961,6 +4964,36 @@ paths:
           description: Invalid input.
         '404':
           description: This is not today's question.
+      x-access-scope: public
+  /api/v1/quizzes/question-of-the-day/events/:
+    post:
+      operationId: quizzes_question_of_the_day_event
+      description: Public. Adds one to the day's totals and saves nothing about the
+        visitor. `signed_up` also works the day after.
+      summary: Count a visit or a new account for the question of the day
+      tags:
+      - Quizzes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionOfTheDayEvent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuestionOfTheDayEvent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuestionOfTheDayEvent'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Invalid input.
+        '404':
+          description: The question was not shown.
       x-access-scope: public
   /api/v1/quizzes/tags/:
     get:
@@ -6558,6 +6591,14 @@ components:
       - timezone
       - title
       - updated_at
+    EventEnum:
+      enum:
+      - shown
+      - signed_up
+      type: string
+      description: |-
+        * `shown` - Shown
+        * `signed_up` - Signed up
     EventFacts:
       type: object
       description: An event at one moment.
@@ -9306,6 +9347,19 @@ components:
       required:
       - question
       - quiz
+    QuestionOfTheDayEvent:
+      type: object
+      description: Something that happened with the question of the day. Never who
+        did it.
+      properties:
+        question_id:
+          type: integer
+          minimum: 1
+        event:
+          $ref: '#/components/schemas/EventEnum'
+      required:
+      - event
+      - question_id
     QuestionOfTheDayResult:
       type: object
       description: Whether the answer was right. The correct choice is public for

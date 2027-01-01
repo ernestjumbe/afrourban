@@ -16,6 +16,7 @@ import { EventListSchema } from './events/_lib/schemas';
 import { DailyQuestion } from './quizzes/_components/DailyQuestion';
 import { QuizBlocks } from './quizzes/_components/QuizBlocks';
 import { getDailyQuestion } from './quizzes/_lib/daily-question';
+import { registrationHref } from './quizzes/_lib/registration-link';
 import { QuizListSchema } from './quizzes/_lib/schemas';
 
 const HERO_TITLE = '54 countries. How many do you know?';
@@ -91,7 +92,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                     body: siteShell.description,
                     action: isSignedIn
                         ? { label: 'Play a quiz', href: '/quizzes' }
-                        : { label: 'Create an account to play', href: '/registration' },
+                        : { label: 'Create an account to play', href: registrationHref(daily?.question.id) },
                 }}
             />
             {quizzes.length > 0 ? (

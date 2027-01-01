@@ -15,6 +15,7 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - [services.py](../services.py): tag, question, choice and quiz writes, outcome logging, and the attempt services (`attempt_start`, `attempt_serve_next_question`, `attempt_answer`, `attempt_abandon`).
 - [selectors.py](../selectors.py): filtered, prefetched reads for tags, questions, quizzes and attempts.
 - [serializers.py](../serializers.py), [apis.py](../apis.py), [urls.py](../urls.py): the staff API (`Admin*Api` views, `Admin*` serializers) and the user API (`Quiz*Api` and `Attempt*Api` views).
+- [sample_question_services.py](../sample_question_services.py): totals of the question of the day, and chosen against automatic ([design](../../../../docs/features/sample-questions/design.md)).
 - [bookmark_services.py](../bookmark_services.py), [bookmark_apis.py](../bookmark_apis.py): adding, removing and listing the caller's own bookmarks ([design](../../../../docs/features/quiz-bookmarks/design.md)).
 - Multiplayer games:
   - [game_rules.py](../game_rules.py): limits, code letters, locking, expiry and closing.
@@ -26,7 +27,7 @@ Staff author quizzes from a shared question bank, and authenticated users take t
 - [admin.py](../admin.py): Django admin site for every model but `QuizBookmark`, which is private.
 - [exceptions.py](../exceptions.py): `Conflict`, the `409` API exception.
 - [permissions.py](../permissions.py): `StaffModelPermissionMixin` and `STAFF_PERMISSION_CLASSES`.
-- [migrations](../migrations/): `0004` adds tag kinds, countries and regions; `0005` turns existing tags into topics and creates "General" and the periods; `0006` adds bookmarks; `0008` adds question images.
+- [migrations](../migrations/): `0004` adds tag kinds, countries and regions; `0005` turns existing tags into topics and creates "General" and the periods; `0006` adds bookmarks; `0008` adds question images; `0009` adds sample questions and their results.
 - [tests](../tests/): factories, model, permission-helper, service, selector, admin-site, question-selection, attempt service and selector, staff API, and user API (browse, attempt flow, attempt rules) tests.
 
 ## Documentation

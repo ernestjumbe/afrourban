@@ -32,9 +32,11 @@ import { RegistrationSuccess } from './RegistrationSuccess';
 type RegistrationFormProps = {
     /** Current Terms of Service version label, or null when none is published. */
     termsVersion: string | null;
+    /** The question of the day that led here, or null. Only used to count new accounts. */
+    questionId?: number | null;
 };
 
-export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
+export function RegistrationForm({ termsVersion, questionId = null }: RegistrationFormProps) {
     const formRef = useRef<HTMLFormElement>(null);
     const [authMethod, setAuthMethod] = useState<AuthMethod>('passkey');
     const [password, setPassword] = useState('');
@@ -153,6 +155,7 @@ export function RegistrationForm({ termsVersion }: RegistrationFormProps) {
                     value={acceptedTerms ? 'true' : 'false'}
                 />
                 <input type="hidden" name="termsVersion" value={termsVersion ?? ''} />
+                {questionId ? <input type="hidden" name="question" value={questionId} /> : null}
 
                 {/* Username */}
                 <label className="registration-field">

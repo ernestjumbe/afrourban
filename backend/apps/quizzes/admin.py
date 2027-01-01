@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import Count, Q, QuerySet
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpRequest, HttpResponse
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -24,6 +25,7 @@ from rest_framework.exceptions import APIException
 
 from apps.common.admin import HidePrivateRelationsMixin
 from apps.quizzes import services
+from apps.quizzes.sample_question_services import sample_question_compare
 from apps.images.forms import ProcessedImagesMixin
 from apps.images.kinds import ImageKind
 from apps.quizzes.models import (
@@ -36,6 +38,8 @@ from apps.quizzes.models import (
     QuizGamePlayer,
     QuizNameReport,
     QuizQuestion,
+    SampleQuestion,
+    SampleQuestionResult,
     Tag,
     TagKind,
 )
@@ -806,5 +810,103 @@ class QuizNameReportAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
         """Reports go only when the reported account or the game is deleted."""
+
+        return False
+
+
+class SampleQuestionAdminForm(forms.ModelForm):
+    """Refuses a question that visitors could not see."""
+
+    class Meta:
+        model = SampleQuestion
+        fields = ("question", "starts_on", "ends_on", "compare", "note")
+
+    def clean_question(self) -> Question:
+        """Only active questions of published quizzes are ever shown."""
+
+        question: Question = self.cleaned_data["question"]
+        if not question.is_active:
+            raise forms.ValidationError("This question is not active.")
+        if not question.quiz_questions.filter(quiz__is_published=True).exists():
+            raise forms.ValidationError("This question is in no published quiz.")
+        return question
+
+
+@admin.register(SampleQuestion)
+class SampleQuestionAdmin(admin.ModelAdmin):
+    """Choose what visitors without an account can answer on the homepage."""
+
+    form = SampleQuestionAdminForm
+    autocomplete_fields = ("question",)
+    list_display = ("question", "starts_on", "ends_on", "compare", "period", "note")
+    list_filter = ("compare", "starts_on")
+    list_select_related = ("question",)
+    search_fields = ("question__text", "note")
+    date_hierarchy = "starts_on"
+
+    @admin.display(description="Now")
+    def period(self, obj: SampleQuestion) -> str:
+        """Say whether visitors can get it today."""
+
+        today = timezone.now().date()
+        if obj.ends_on < today:
+            return "Ended"
+        if obj.starts_on > today:
+            return "Planned"
+        return "Shown"
+
+
+@admin.register(SampleQuestionResult)
+class SampleQuestionResultAdmin(admin.ModelAdmin):
+    """Read-only totals, with chosen questions set against automatic ones."""
+
+    change_list_template = "admin/quizzes/samplequestionresult/change_list.html"
+    list_display = (
+        "day",
+        "question",
+        "is_chosen",
+        "shown",
+        "answered",
+        "correct",
+        "signed_up",
+        "sign_up_rate",
+    )
+    list_filter = ("is_chosen", "day")
+    list_select_related = ("question",)
+    search_fields = ("question__text",)
+    date_hierarchy = "day"
+
+    @admin.display(description="Signed up, of 100 shown")
+    def sign_up_rate(self, obj: SampleQuestionResult) -> str:
+        """Return the share of visits that led to an account."""
+
+        return f"{100 * obj.signed_up / obj.shown:.1f}" if obj.shown else "-"
+
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
+        """Add the comparison of the listed results above the list."""
+
+        response = super().changelist_view(request, extra_context)
+        if isinstance(response, TemplateResponse) and response.context_data:
+            changelist = response.context_data.get("cl")
+            if changelist is not None:
+                response.context_data["comparison"] = sample_question_compare(
+                    changelist.queryset
+                )
+        return response
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Results are counted by the site."""
+
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Results are never changed by hand."""
+
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Results are kept as a record."""
 
         return False

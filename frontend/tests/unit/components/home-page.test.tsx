@@ -52,7 +52,7 @@ describe('HomePage', () => {
         expect(screen.getByRole('button', { name: 'Yoruba' })).toBeInTheDocument();
         expect(screen.getAllByText(/log in/i)).toHaveLength(1);
         expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
-        expect(screen.getByRole('link', { name: 'Create an account to play' })).toHaveAttribute('href', '/registration');
+        expect(screen.getByRole('link', { name: 'Create an account to play' })).toHaveAttribute('href', '/registration?question=20');
         expect(screen.queryByRole('list', { name: 'Topics' })).not.toBeInTheDocument();
         expect(djangoGet).not.toHaveBeenCalled();
     });

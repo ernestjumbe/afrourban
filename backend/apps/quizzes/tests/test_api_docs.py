@@ -41,6 +41,7 @@ PUBLIC_EXPECTED_OPERATIONS: dict[str, set[str]] = {
     "/api/v1/quizzes/{quiz_id}/": {"get"},
     "/api/v1/quizzes/question-of-the-day/": {"get"},
     "/api/v1/quizzes/question-of-the-day/answers/": {"post"},
+    "/api/v1/quizzes/question-of-the-day/events/": {"post"},
 }
 
 STAFF_EXPECTED_OPERATIONS: dict[str, set[str]] = {
@@ -86,13 +87,13 @@ def internal_schema() -> dict:
 
 
 def test_expected_operation_counts():
-    """The expected inventory is 14 staff, 22 user and 3 public paths."""
+    """The expected inventory is 14 staff, 22 user and 4 public paths."""
 
     assert len(USER_EXPECTED_OPERATIONS) == 22
     assert len(STAFF_EXPECTED_OPERATIONS) == 14
     assert sum(len(m) for m in USER_EXPECTED_OPERATIONS.values()) == 24
     assert sum(len(m) for m in STAFF_EXPECTED_OPERATIONS.values()) == 23
-    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 50
+    assert sum(len(m) for m in ALL_EXPECTED_OPERATIONS.values()) == 51
 
 
 def test_internal_schema_includes_every_quiz_path_with_exact_methods(
@@ -106,7 +107,7 @@ def test_internal_schema_includes_every_quiz_path_with_exact_methods(
 
 
 def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
-    """Internal schema has no quiz path or operation beyond the 50 expected."""
+    """Internal schema has no quiz path or operation beyond the 51 expected."""
 
     quiz_paths = {
         path
@@ -115,7 +116,7 @@ def test_internal_schema_has_no_unexpected_quiz_paths(internal_schema: dict):
     }
     assert quiz_paths == set(ALL_EXPECTED_OPERATIONS)
     total = sum(len(_operation_methods(internal_schema, p)) for p in quiz_paths)
-    assert total == 50
+    assert total == 51
 
 
 def test_user_quiz_paths_have_authenticated_scope(internal_schema: dict):
