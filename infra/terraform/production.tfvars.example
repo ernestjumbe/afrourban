@@ -24,7 +24,6 @@ app_hostnames                 = ["afrourban.co"]
 redirect_hostnames            = ["www.afrourban.co"]
 admin_hostname                = "admin.afrourban.co"
 cloudflare_access_team_domain = "<team>.cloudflareaccess.com"
-cloudflare_access_otp_idp_id  = "<one-time-pin idp id>" # Zero Trust → Settings → Authentication
 
 # Staff who may open admin.afrourban.co (they still sign in to Django after Access).
 admin_access_emails = ["<staff email>"]

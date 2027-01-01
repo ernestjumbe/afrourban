@@ -13,7 +13,8 @@ provider "github" {
 
 # Authenticates with AFROURBAN_CLOUDFLARE_API_TOKEN, passed in as var.cloudflare_api_token
 # (export TF_VAR_cloudflare_api_token="$AFROURBAN_CLOUDFLARE_API_TOKEN"). Scopes: Account:
-# Cloudflare Tunnel edit, Access: Apps and Policies edit, Access: Service Tokens edit; Zone:
+# Cloudflare Tunnel edit, Access: Apps and Policies edit, Access: Service Tokens edit,
+# Access: Organizations, Identity Providers, and Groups edit (the passkey login); Zone:
 # DNS edit and Zone Settings edit on var.cloudflare_zone_name.
 # Set explicitly so a CLOUDFLARE_API_TOKEN left over from another project is never used.
 provider "cloudflare" {

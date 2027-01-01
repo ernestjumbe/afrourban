@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- access-passkeys: People sign in to Cloudflare Access with passkeys instead of emailed one-time codes (`infra/terraform/passkeys.tf`, [steps](infra/docs/deployment.md#passkeys-for-people)); the deploy check and the quiz tool keep their service tokens
 - question-images: Added an optional image for a quiz question (`Question.image`, `image_description`, `image_credit`, upload kind `quiz_question`), shown under the question when playing alone, in live games, in the reviewed answers and in the question of the day, with a larger view that zooms (`QuestionImage`). The description is required, and the credit shows only after answering
 - social-links: Added links to AfroUrban on Instagram, TikTok, Facebook, YouTube and X to the footer (`socialLinks` in `frontend/src/lib/site-config.ts`), in words, not icons ([design](docs/features/social-links/design.md))
 - quiz-bookmarks: Added private quiz bookmarks (`QuizBookmark`, `/api/v1/quizzes/bookmarks/`, `/api/v1/quizzes/{quiz_id}/bookmark/`), the bookmark button on `/quizzes/[quizId]` and on the result of a quiz played alone, "Saved quizzes" on one's own profile page and at `/account/quizzes`, and `BookmarkToggle`, shared with events. Works with events switched off

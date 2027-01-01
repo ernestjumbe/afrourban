@@ -4,7 +4,7 @@
 # API. It may reach two paths on the admin hostname and nothing else. Access picks the
 # application with the most specific path, and that one inherits nothing, so:
 #   - the tool's service token does not open /admin/ or /cms/ (admin_access.tf)
-#   - a staff member's one-time PIN does not open these two paths
+#   - a staff member's passkey does not open these two paths
 # The gateway allows the same two paths (infra/swarm/nginx), and the backend verifies the
 # Access JWT against this application's aud (config/admin_access.py; github.tf passes it on
 # as CF_ACCESS_CONTENT_AUD). After Access the tool still signs in as its own staff account.

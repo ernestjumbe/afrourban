@@ -165,7 +165,7 @@ variable "admin_hostname" {
 
 variable "admin_access_emails" {
   type        = list(string)
-  description = "Emails Cloudflare Access lets onto admin_hostname (email one-time code). Staff still sign in to Django after that. Keep real addresses in the git-ignored production.tfvars."
+  description = "Emails Cloudflare Access lets onto admin_hostname (they sign in with a passkey). Staff still sign in to Django after that. Keep real addresses in the git-ignored production.tfvars."
 
   validation {
     condition     = length(var.admin_access_emails) > 0
@@ -181,7 +181,7 @@ variable "site_access_enabled" {
 
 variable "site_access_emails" {
   type        = list(string)
-  description = "Emails allowed onto the public site while site_access_enabled is true (email one-time code)."
+  description = "Emails allowed onto the public site while site_access_enabled is true (they sign in with a passkey)."
   default     = []
 
   validation {
@@ -193,12 +193,6 @@ variable "site_access_emails" {
 variable "cloudflare_access_team_domain" {
   type        = string
   description = "AfroUrban's Zero Trust team domain, e.g. \"<team>.cloudflareaccess.com\" (Zero Trust → Settings → Custom pages). The backend checks Access tokens against its keys and issuer."
-}
-
-variable "cloudflare_access_otp_idp_id" {
-  type        = string
-  description = "ID of the account's One-time PIN login method (Zero Trust → Settings → Authentication). When set, the Access applications offer only that login; null allows every configured login method."
-  default     = null
 }
 
 variable "cloudflare_manage_zone_settings" {

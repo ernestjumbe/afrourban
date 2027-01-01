@@ -106,6 +106,26 @@ run "defaults" {
   }
 
   assert {
+    condition = (
+      cloudflare_zero_trust_access_identity_provider.passkeys.type == "passkeys" &&
+      alltrue([
+        for app in [cloudflare_zero_trust_access_application.admin, cloudflare_zero_trust_access_application.site[0]] :
+        tolist(app.allowed_idps) == tolist([cloudflare_zero_trust_access_identity_provider.passkeys.id]) && !app.auto_redirect_to_identity
+      ])
+    )
+    error_message = "People must sign in with passkeys only, on a login page where they can set one up."
+  }
+
+  assert {
+    condition = (
+      [for p in cloudflare_zero_trust_access_application.site[0].policies : p.id] == [cloudflare_zero_trust_access_policy.deploy.id, cloudflare_zero_trust_access_policy.site_testers[0].id] &&
+      cloudflare_zero_trust_access_policy.deploy.decision == "non_identity" &&
+      [for i in cloudflare_zero_trust_access_policy.deploy.include : i.service_token.token_id] == [cloudflare_zero_trust_access_service_token.deploy.id]
+    )
+    error_message = "The deploy check must still get through with its service token alone."
+  }
+
+  assert {
     condition = toset([for d in cloudflare_zero_trust_access_application.content.destinations : d.uri]) == toset([
       "admin.afrourban.co/api/v1/admin/quizzes", "admin.afrourban.co/api/v1/auth/token",
     ])
