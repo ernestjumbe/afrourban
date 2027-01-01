@@ -195,6 +195,17 @@ variable "cloudflare_access_team_domain" {
   description = "AfroUrban's Zero Trust team domain, e.g. \"<team>.cloudflareaccess.com\" (Zero Trust → Settings → Custom pages). The backend checks Access tokens against its keys and issuer."
 }
 
+variable "content_extra_service_tokens" {
+  type        = map(string)
+  description = "Service tokens made by hand in Cloudflare that may also use the quiz tool's two paths (content_access.tf): name => token ID, not the client ID or secret."
+  default     = {}
+
+  validation {
+    condition     = alltrue([for id in values(var.content_extra_service_tokens) : can(regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", id))])
+    error_message = "content_extra_service_tokens takes token IDs (UUIDs), never a client ID or secret."
+  }
+}
+
 variable "cloudflare_manage_zone_settings" {
   type        = bool
   description = "Manage zone-wide settings (SSL Full, Always Use HTTPS, minimum TLS 1.2)."

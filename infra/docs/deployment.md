@@ -672,7 +672,13 @@ terraform output -raw content_access_client_id
 terraform output -raw content_access_client_secret
 ```
 
-**The token expires after a year.** Only the quiz tool stops then. See the date with:
+**Another tool on the same two paths:** create its service token in Cloudflare, then add its
+name and token ID (not the client ID or secret) to `content_extra_service_tokens` in
+`production.tfvars`, plan and apply. Don't add it to the policy in the dashboard: the next
+apply would remove it. Like the quiz tool, it still needs its own staff account, and that
+account's permissions decide what it may do.
+
+**The quiz tool's token expires after a year.** Only the quiz tool stops then. See the date with:
 
 ```bash
 terraform output -raw content_access_expires_at

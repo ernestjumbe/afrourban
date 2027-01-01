@@ -138,7 +138,7 @@ run "defaults" {
       cloudflare_zero_trust_access_policy.content.decision == "non_identity" &&
       [for i in cloudflare_zero_trust_access_policy.content.include : i.service_token.token_id] == [cloudflare_zero_trust_access_service_token.content.id]
     )
-    error_message = "Only the quiz tool's own service token may open its paths."
+    error_message = "Only the quiz tool's own service token may open its paths unless others are listed."
   }
 
   assert {
@@ -213,6 +213,36 @@ run "defaults" {
     condition     = toset(keys(github_repository_environment_deployment_policy.tag)) == toset(["v*"]) && length(github_repository_environment_deployment_policy.branch) == 0
     error_message = "Production must accept v* tags and no branches."
   }
+}
+
+run "extra_quiz_service_tokens" {
+  command = apply
+
+  variables {
+    content_extra_service_tokens = { reader = "00000000-0000-4000-8000-000000000001" }
+  }
+
+  assert {
+    condition = toset([for i in cloudflare_zero_trust_access_policy.content.include : i.service_token.token_id]) == toset([
+      cloudflare_zero_trust_access_service_token.content.id, "00000000-0000-4000-8000-000000000001",
+    ])
+    error_message = "A listed token must get in next to the quiz tool's own."
+  }
+
+  assert {
+    condition     = [for p in cloudflare_zero_trust_access_application.admin.policies : p.id] == [cloudflare_zero_trust_access_policy.admin_staff.id]
+    error_message = "A listed token must not open the admin."
+  }
+}
+
+run "rejects_extra_token_that_is_not_an_id" {
+  command = plan
+
+  variables {
+    content_extra_service_tokens = { reader = "not-a-token-id.access" }
+  }
+
+  expect_failures = [var.content_extra_service_tokens]
 }
 
 run "launched" {
