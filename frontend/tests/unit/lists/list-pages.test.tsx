@@ -147,13 +147,28 @@ it('shows how the player has done on each quiz', async () => {
 });
 
 it('orders quizzes the way the rows are drawn', () => {
-    const sized = [5, 4, 4, 4, 5, 3, 3].map((question_count, index) => ({ ...quiz, id: index + 1, question_count }));
+    const sized = [15, 5, 8, 8, 3, 8, 15].map((question_count, index) => ({ ...quiz, id: index + 1, question_count }));
 
-    // Rows: 5+4+3, 4+4+3, 5.
-    expect(weaveQuizzes(sized).map(({ id }) => id)).toEqual([1, 2, 6, 3, 4, 7, 5]);
+    // Rows: half and two quarters, three thirds, half.
+    expect(weaveQuizzes(sized).map(({ id }) => id)).toEqual([1, 2, 5, 3, 4, 6, 7]);
 });
 
-it('weaves quizzes by topic and number of questions, with page links', async () => {
+it.each([
+    [1, '3'],
+    [5, '3'],
+    [6, '4'],
+    [10, '4'],
+    [11, '6'],
+    [15, '6'],
+])('gives a quiz with %i questions %s of the twelve parts of a row', async (question_count, size) => {
+    answer([{ ...quiz, question_count }]);
+
+    render(await QuizzesPage(props()));
+
+    expect(within(screen.getByRole('list', { name: 'Quizzes' })).getByRole('listitem')).toHaveStyle({ '--size': size });
+});
+
+it('weaves quizzes by topic and length, with page links', async () => {
     answer([quiz, { ...quiz, id: 2, title: 'Riddles', question_count: 1, tags: [] }], { count: 60, next: 'x', previous: 'x' });
 
     render(await QuizzesPage(props('2')));
@@ -162,7 +177,7 @@ it('weaves quizzes by topic and number of questions, with page links', async () 
     expect(tagged).toHaveTextContent('Around the Continent');
     expect(tagged).toHaveTextContent('Geography quiz, easy, 5 questions');
     expect(tagged).toHaveClass('topic-history');
-    expect(tagged).toHaveStyle({ '--size': '5' });
+    expect(tagged).toHaveStyle({ '--size': '3' });
     expect(untagged).toHaveTextContent('Quiz, easy, 1 question');
     expect(untagged).toHaveClass('topic-none');
     expect(within(tagged!).getByRole('link', { name: 'Around the Continent' })).toHaveAttribute('href', '/quizzes/1');

@@ -27,7 +27,7 @@ With nothing to list, use `EmptyPage` instead. Example: the empty case in `front
 | Page | Cloth | Size means |
 | --- | --- | --- |
 | Events | `WeekLoom`, one for each week | Days |
-| Quizzes | `QuizBlocks` | Questions |
+| Quizzes | `QuizBlocks` | Short, medium or long |
 | Brand Spaces | `KindRows` | Nothing: blocks share the row |
 
 Example: `frontend/src/app/events/page.tsx`.

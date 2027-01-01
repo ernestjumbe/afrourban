@@ -9,12 +9,16 @@ export const WORDS_MAX_LENGTH = 100;
 
 export const DIFFICULTIES = ['easy', 'intermediate', 'difficult'] as const;
 
-/** The number of questions in one round. Django has the limits (`QuizLength`). */
+/** The number of questions in one round. Django filters by the same limits (`QuizLength`). */
 export const LENGTHS = [
-    { value: 'short', label: 'Short, up to 5 questions' },
-    { value: 'medium', label: 'Medium, 6 to 10 questions' },
-    { value: 'long', label: 'Long, 11 questions or more' },
+    { value: 'short', label: 'Short, up to 5 questions', most: 5 },
+    { value: 'medium', label: 'Medium, 6 to 10 questions', most: 10 },
+    { value: 'long', label: 'Long, 11 questions or more', most: Infinity },
 ] as const;
+
+export type QuizLength = (typeof LENGTHS)[number]['value'];
+
+export const quizLength = (questions: number): QuizLength => LENGTHS.find(({ most }) => questions <= most)?.value ?? 'long';
 
 /** What `/quizzes` is narrowed to, as it stands in the address. Empty strings mean everything. */
 export type QuizFilters = {

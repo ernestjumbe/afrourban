@@ -86,7 +86,7 @@ export default async function QuizzesPage({ searchParams }: QuizzesPageProps) {
             body={
                 isFiltered
                     ? `Filtered by ${chosen}.`
-                    : 'Short quizzes about Africa and African lives around the world. The bigger the block, the more questions it has.'
+                    : 'Short quizzes about Africa and African lives around the world. The bigger the block, the longer the quiz.'
             }
             path={QUIZZES_PATH}
             page={page}
