@@ -319,8 +319,8 @@ Create these in the dashboards:
 | Spaces access key | Shared team → API → Spaces Keys, name it `afrourban-terraform` | Full access (Terraform manages the media bucket and its own scoped key) |
 | Firewall token | Shared team → API → Tokens → Custom scopes, name it `afrourban-deploy-firewall` | `firewall`: read and update, nothing else. Used only by the deploy workflow. |
 | GitHub fine-grained token | github.com → Settings → Developer settings → Fine-grained tokens | Repository access: only `ernestjumbe/afrourban`. Repository permissions: Administration, Environments, Secrets and Variables, each read and write. |
-| Cloudflare API token | AfroUrban's Cloudflare account → My Profile → API Tokens → Custom token | Account: Cloudflare Tunnel Edit; Access: Apps and Policies Edit; Access: Service Tokens Edit; Access: Organizations, Identity Providers, and Groups Read. Zone `afrourban.co` only: DNS Edit, Zone Settings Edit. |
-| Cloudflare Zero Trust | Zero Trust dashboard | Pick the team domain (`<team>.cloudflareaccess.com`). Settings → Authentication: add **One-time PIN**, then note its ID. Note the account ID too. |
+| Cloudflare API token | AfroUrban's Cloudflare account → My Profile → API Tokens → Custom token | Account: Cloudflare Tunnel Edit; Access: Apps and Policies Edit; Access: Service Tokens Edit; Access: Organizations, Identity Providers, and Groups Edit. Zone `afrourban.co` only: DNS Edit, Zone Settings Edit. |
+| Cloudflare Zero Trust | Zero Trust dashboard | Pick the team domain (`<team>.cloudflareaccess.com`). Terraform adds the passkey login. Note the account ID too. |
 | Resend | AfroUrban's Resend account | Add the domain `mail.afrourban.co` in region `eu-west-1`, and copy the DKIM `p=` value. Create a **Sending access** API key restricted to that domain. |
 | Sentry (optional) | AfroUrban's Sentry org | The projects exist. Copy the DSNs of `afrourban-backend` and `afrourban-frontend` ([Sentry](../../docs/features/google-tag-manager/sentry.md)). For readable frontend code lines, also add the repository secret `SENTRY_AUTH_TOKEN` in GitHub ([steps](../../docs/features/google-tag-manager/sentry.md#readable-code-lines)). |
 | Admin SSH key | your machine | `ssh-keygen -t ed25519 -f ~/.ssh/afrourban_admin -C afrourban-admin` (skip it if the key exists) |
@@ -421,7 +421,7 @@ cp secrets.tfvars.example production.secrets.tfvars
 All three copies are git-ignored. Fill in every `<...>` placeholder:
 
 - **`production.tfvars`:**
-  - The Cloudflare account ID, team domain and One-time PIN ID.
+  - The Cloudflare account ID and team domain.
   - The Resend DKIM value.
   - `trusted_ssh_cidrs`: your public IP as `<ip>/32`. Find it with `curl -4 https://ifconfig.me`.
   - `admin_access_emails` and `site_access_emails`: the maintainer's own email.
@@ -578,10 +578,10 @@ accept the Terms. Replace the text and publish the pages at
       ```bash
       DOCKER_HOST="ssh://afrourban@$(terraform -chdir=infra/terraform output -raw droplet_ip)" infra/swarm/deploy.sh status
       ```
-- [ ] `https://afrourban.co` shows the Cloudflare Access login, and after the one-time
-      PIN the site loads. The footer shows `v0.1.0`.
+- [ ] `https://afrourban.co` shows the Cloudflare Access login, and after you
+      [set up a passkey](#passkeys-for-people) the site loads. The footer shows `v0.1.0`.
 - [ ] `https://afrourban.co/admin/` returns 404 (Django isn't reachable on the public
-      host). `https://admin.afrourban.co/admin/` reaches the Django login after the PIN.
+      host). `https://admin.afrourban.co/admin/` reaches the Django login after the passkey.
 - [ ] Registering an account sends a verification email from `noreply@mail.afrourban.co`.
 - [ ] An uploaded Brand Space logo loads from the Spaces URL.
 - [ ] Blue/green works: run the loop below in one terminal, tag and push `v0.1.1` on
@@ -620,10 +620,37 @@ Access. To open the site to everyone:
    The plan should only destroy the pre-launch Access application and its policies.
 3. In a private browser window, `https://afrourban.co` loads with no login.
 4. `https://afrourban.co/admin/` still returns 404, and `https://admin.afrourban.co`
-   still asks for the one-time PIN. The admin host stays behind Access.
+   still asks for a passkey. The admin host stays behind Access.
 
 Deploys keep working: the deploy service token simply isn't needed for the public check
 any more.
+
+## Passkeys for people
+
+Staff (`admin_access_emails`) and testers (`site_access_emails`) sign in to Cloudflare
+Access with a passkey ([`passkeys.tf`](../terraform/passkeys.tf)). The deploy check and the
+quiz tool keep their service tokens.
+
+**Before the first apply**, two things in AfroUrban's Cloudflare account:
+
+- The API token needs **Access: Organizations, Identity Providers, and Groups Edit**.
+- Look in Zero Trust → Integrations → Identity providers. If **Passkeys** is already listed,
+  import it with its ID, or Terraform tries to add a second one:
+
+  ```bash
+  terraform import -var-file=production.tfvars -var-file=production.secrets.tfvars cloudflare_zero_trust_access_identity_provider.passkeys 'accounts/<account id>/<passkeys id>'
+  ```
+
+**First time, each person:** open the site or the admin host, choose **Sign in with a
+passkey**, then **Don't have a passkey? Set one up**. Cloudflare emails a code once to
+confirm the address. The device or password manager must ask for a fingerprint, face or PIN.
+
+**Lost passkey:** set up a new one in the same way. Then delete the old one in Zero Trust →
+Team & Resources → Users → the person → User identity → Passkeys. That does not end a
+session that is already open, so after a theft revoke the person's sessions too.
+
+Anyone who can read a listed person's email can set up a passkey for them, so each of those
+mailboxes needs two-step sign-in. Staff still sign in to Django after Access.
 
 ## Quiz tool access
 
@@ -645,7 +672,13 @@ terraform output -raw content_access_client_id
 terraform output -raw content_access_client_secret
 ```
 
-**The token expires after a year.** Only the quiz tool stops then. See the date with:
+**Another tool on the same two paths:** create its service token in Cloudflare, then add its
+name and token ID (not the client ID or secret) to `content_extra_service_tokens` in
+`production.tfvars`, plan and apply. Don't add it to the policy in the dashboard: the next
+apply would remove it. Like the quiz tool, it still needs its own staff account, and that
+account's permissions decide what it may do.
+
+**The quiz tool's token expires after a year.** Only the quiz tool stops then. See the date with:
 
 ```bash
 terraform output -raw content_access_expires_at

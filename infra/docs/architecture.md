@@ -71,7 +71,7 @@ Things to notice:
 - **The quiz tool has its own way in.** `afrourban-content` sends quiz drafts to the staff
   quiz API with a Cloudflare service token
   ([`terraform/content_access.tf`](../terraform/content_access.tf)), then signs in as its
-  own staff account. Its token does not open the admin, and a staff member's one-time PIN
+  own staff account. Its token does not open the admin, and a staff member's passkey
   does not open its two paths: Django checks a different audience for each. The gateway
   refuses these paths when they contain dots, encoded characters or double slashes,
   because nginx and Django could read such a path differently. It also refuses publishing

@@ -1,7 +1,7 @@
 # Pre-launch: Cloudflare Access in front of the whole public site (decision 7 in
 # docs/features/infrastructure/design.md).
 #
-# Testers open https://afrourban.co, confirm their email with a one-time code, and use the
+# Testers open https://afrourban.co, sign in with a passkey (passkeys.tf), and use the
 # site normally. The deploy workflow's public check gets through with the service token
 # (access.tf). The admin hostname has its own, more specific application (admin_access.tf).
 #
@@ -27,9 +27,10 @@ resource "cloudflare_zero_trust_access_application" "site" {
     type = "public"
     uri  = hostname
   }]
-  session_duration          = "168h"
-  allowed_idps              = var.cloudflare_access_otp_idp_id == null ? null : [var.cloudflare_access_otp_idp_id]
-  auto_redirect_to_identity = var.cloudflare_access_otp_idp_id != null
+  session_duration = "168h"
+  allowed_idps     = [cloudflare_zero_trust_access_identity_provider.passkeys.id]
+  # Keep Cloudflare's login page: people set up their first passkey there.
+  auto_redirect_to_identity = false
   app_launcher_visible      = false
 
   policies = [

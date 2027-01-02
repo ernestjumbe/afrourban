@@ -1,7 +1,7 @@
 """Gate the staff admin (Django ``/admin/``, Wagtail ``/cms/`` and ``/documents/``) behind Cloudflare Access.
 
 In production staff reach the admin on a dedicated hostname (``ADMIN_HOSTNAME``,
-admin.afrourban.co) that Cloudflare Access protects with an email one-time code.
+admin.afrourban.co) that Cloudflare Access protects with a passkey.
 Cloudflare forwards each request with a signed JWT in the ``Cf-Access-Jwt-Assertion``
 header. This middleware verifies that token, so a mistake in the Cloudflare
 dashboard (the Access application deleted or its policy loosened) can never expose

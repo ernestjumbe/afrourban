@@ -50,11 +50,11 @@ Droplet afrourban-production-app (reserved IP)            Docker Swarm: gateway,
   - The app's daily image cleanup removes every version of an image it deletes, so those
     cannot be recovered from old versions
     ([design](../../docs/features/image-uploads/design.md)).
-- **Cloudflare** (`cloudflare.tf`, `access.tf`, `admin_access.tf`, `content_access.tf`, `site_access.tf`,
+- **Cloudflare** (`cloudflare.tf`, `access.tf`, `passkeys.tf`, `admin_access.tf`, `content_access.tf`, `site_access.tf`,
   `email_dns.tf`): a tunnel whose routes send `afrourban.co`, `www` and `admin` to the
   gateway; their CNAME records; zone settings (SSL Full, Always Use HTTPS, TLS 1.2+);
   Access applications for the admin host, the quiz tool's API paths and, before launch,
-  the whole site; a service token that lets deploy checks through and one for the quiz
+  the whole site; passkeys as the login for people; a service token that lets deploy checks through and one for the quiz
   tool; the Resend DNS records for `mail.afrourban.co`.
 - **GitHub** (`github.tf`): the `production` environment (no reviewers; only `v*` tags,
   no branch, may enter it), with every secret and variable the deploy needs, including
@@ -143,7 +143,7 @@ export AWS_ACCESS_KEY_ID="$SPACES_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$SPACES_
 | Spaces key | Shared team → Spaces keys | full access (Terraform manages the bucket) |
 | Firewall token (`deploy_firewall_token`) | Shared team → API | `firewall:read`, `firewall:update` only |
 | GitHub fine-grained token | `ernestjumbe/afrourban` only | Administration, Environments, Secrets, Variables: read and write |
-| Cloudflare API token | AfroUrban's Cloudflare account | Account: Cloudflare Tunnel edit, Access: Apps and Policies edit, Access: Service Tokens edit; Zone `afrourban.co`: DNS edit, Zone Settings edit |
+| Cloudflare API token | AfroUrban's Cloudflare account | Account: Cloudflare Tunnel edit, Access: Apps and Policies edit, Access: Service Tokens edit, Access: Organizations, Identity Providers, and Groups edit; Zone `afrourban.co`: DNS edit, Zone Settings edit |
 
 ### Remote state
 
@@ -168,7 +168,7 @@ cp secrets.tfvars.example production.secrets.tfvars             # Resend key, Se
 ```
 
 You need, from the dashboards: the Cloudflare account ID, the Zero Trust team domain,
-the One-time PIN login method's ID, the Resend DKIM value for `mail.afrourban.co`, your
+the Resend DKIM value for `mail.afrourban.co`, your
 public IP for `trusted_ssh_cidrs`, and the emails for `admin_access_emails` and
 `site_access_emails`. Real emails stay in `production.tfvars` only.
 

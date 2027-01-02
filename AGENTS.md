@@ -89,6 +89,7 @@ See [backend testing](backend/docs/testing.md) for runner differences and
 Python 3.13: Follow standard conventions
 
 ## Recent Changes
+- access-passkeys: People sign in to Cloudflare Access with passkeys instead of emailed one-time codes (`infra/terraform/passkeys.tf`, [steps](infra/docs/deployment.md#passkeys-for-people)); the deploy check and the quiz tool keep their service tokens
 - sample-questions: Staff can choose the question of the day for visitors without an account (`SampleQuestion` in the Django admin), optionally compared by chance with the automatic one, with daily totals of shown, answered and new accounts (`SampleQuestionResult`, `POST /api/v1/quizzes/question-of-the-day/events/`, frontend `/api/question-of-the-day/shown`, `/registration?question=<id>`)
 - question-images: Added an optional image for a quiz question (`Question.image`, `image_description`, `image_credit`, upload kind `quiz_question`), shown under the question when playing alone, in live games, in the reviewed answers and in the question of the day, with a larger view that zooms (`QuestionImage`). The description is required, and the credit shows only after answering
 - social-links: Added links to AfroUrban on Instagram, TikTok, Facebook, YouTube and X to the footer (`socialLinks` in `frontend/src/lib/site-config.ts`), in words, not icons ([design](docs/features/social-links/design.md))

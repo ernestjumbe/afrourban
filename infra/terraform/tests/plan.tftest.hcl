@@ -106,6 +106,26 @@ run "defaults" {
   }
 
   assert {
+    condition = (
+      cloudflare_zero_trust_access_identity_provider.passkeys.type == "passkeys" &&
+      alltrue([
+        for app in [cloudflare_zero_trust_access_application.admin, cloudflare_zero_trust_access_application.site[0]] :
+        tolist(app.allowed_idps) == tolist([cloudflare_zero_trust_access_identity_provider.passkeys.id]) && !app.auto_redirect_to_identity
+      ])
+    )
+    error_message = "People must sign in with passkeys only, on a login page where they can set one up."
+  }
+
+  assert {
+    condition = (
+      [for p in cloudflare_zero_trust_access_application.site[0].policies : p.id] == [cloudflare_zero_trust_access_policy.deploy.id, cloudflare_zero_trust_access_policy.site_testers[0].id] &&
+      cloudflare_zero_trust_access_policy.deploy.decision == "non_identity" &&
+      [for i in cloudflare_zero_trust_access_policy.deploy.include : i.service_token.token_id] == [cloudflare_zero_trust_access_service_token.deploy.id]
+    )
+    error_message = "The deploy check must still get through with its service token alone."
+  }
+
+  assert {
     condition = toset([for d in cloudflare_zero_trust_access_application.content.destinations : d.uri]) == toset([
       "admin.afrourban.co/api/v1/admin/quizzes", "admin.afrourban.co/api/v1/auth/token",
     ])
@@ -118,7 +138,7 @@ run "defaults" {
       cloudflare_zero_trust_access_policy.content.decision == "non_identity" &&
       [for i in cloudflare_zero_trust_access_policy.content.include : i.service_token.token_id] == [cloudflare_zero_trust_access_service_token.content.id]
     )
-    error_message = "Only the quiz tool's own service token may open its paths."
+    error_message = "Only the quiz tool's own service token may open its paths unless others are listed."
   }
 
   assert {
@@ -193,6 +213,36 @@ run "defaults" {
     condition     = toset(keys(github_repository_environment_deployment_policy.tag)) == toset(["v*"]) && length(github_repository_environment_deployment_policy.branch) == 0
     error_message = "Production must accept v* tags and no branches."
   }
+}
+
+run "extra_quiz_service_tokens" {
+  command = apply
+
+  variables {
+    content_extra_service_tokens = { reader = "00000000-0000-4000-8000-000000000001" }
+  }
+
+  assert {
+    condition = toset([for i in cloudflare_zero_trust_access_policy.content.include : i.service_token.token_id]) == toset([
+      cloudflare_zero_trust_access_service_token.content.id, "00000000-0000-4000-8000-000000000001",
+    ])
+    error_message = "A listed token must get in next to the quiz tool's own."
+  }
+
+  assert {
+    condition     = [for p in cloudflare_zero_trust_access_application.admin.policies : p.id] == [cloudflare_zero_trust_access_policy.admin_staff.id]
+    error_message = "A listed token must not open the admin."
+  }
+}
+
+run "rejects_extra_token_that_is_not_an_id" {
+  command = plan
+
+  variables {
+    content_extra_service_tokens = { reader = "not-a-token-id.access" }
+  }
+
+  expect_failures = [var.content_extra_service_tokens]
 }
 
 run "launched" {
